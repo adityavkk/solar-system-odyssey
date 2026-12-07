@@ -191,3 +191,113 @@ button:focus-visible, select:focus-visible, input:focus-visible, summary:focus-v
 }
 
 #fatal { background: var(--space-bg); z-index: 40; }
+
+/* ===========================================================================
+   Real photos, telescope, gravity assists, destination pip, lightbox
+   =========================================================================== */
+.photo-fig { margin: 0 0 12px; }
+.photo-open {
+  position: relative; display: block; width: 100%; padding: 0; border: 1px solid var(--hairline);
+  border-radius: 14px; overflow: hidden; background: #000; cursor: zoom-in;
+}
+.photo-open img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.kind-unresolved .photo-open img { object-fit: contain; image-rendering: auto; }
+.photo-kind {
+  position: absolute; left: 8px; bottom: 8px; font-size: 10.5px; font-weight: 700; letter-spacing: 0.6px;
+  text-transform: uppercase; background: rgba(4, 8, 22, 0.78); color: var(--cyan);
+  border: 1px solid var(--hairline); border-radius: 999px; padding: 3px 9px;
+}
+.kind-unresolved .photo-kind { color: var(--gold); border-color: rgba(246, 200, 95, 0.5); }
+.photo-zoom {
+  position: absolute; right: 8px; top: 8px; width: 30px; height: 30px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center; font-size: 16px;
+  background: rgba(4, 8, 22, 0.7); color: #fff; border: 1px solid var(--hairline);
+}
+.photo-fig figcaption { margin-top: 6px; font-size: 11.5px; line-height: 1.4; color: var(--muted); }
+.photo-fig figcaption b { color: #dceeff; font-weight: 600; }
+.sheet-fig .photo-open { aspect-ratio: 16 / 8; }
+.pc-fig .photo-open { aspect-ratio: 16 / 10; }
+.codex-fig .photo-open { aspect-ratio: 1; }
+
+.fact-blocks { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 8px; margin-top: 10px; }
+.fb { background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(130, 185, 255, 0.22); border-radius: 12px; padding: 9px 12px; }
+.fb h4 { margin: 0 0 5px; font-size: 11px; letter-spacing: 0.8px; text-transform: uppercase; color: var(--gold); }
+.fb ul { margin: 0; padding-left: 17px; }
+.fb li, .fb p { font-size: 13px; line-height: 1.42; color: #e6f1ff; margin: 0 0 3px; }
+.fb.stand { border-color: rgba(88, 220, 255, 0.35); }
+
+/* Space Log photo gallery */
+.codex-fact { flex-shrink: 0; max-height: 46vh; overflow-y: auto; }
+.codex-detail { display: grid; grid-template-columns: minmax(180px, 280px) 1fr; gap: 14px; align-items: start; }
+@media (max-width: 760px) { .codex-detail { grid-template-columns: 1fr; } }
+.photo-card-tile .tile-img {
+  width: 100%; aspect-ratio: 1; border-radius: 12px; overflow: hidden; background: #02040c;
+  display: flex; align-items: center; justify-content: center; font-size: 34px; font-weight: 700; color: rgba(150, 190, 255, 0.35);
+  border: 1px solid rgba(130, 185, 255, 0.18);
+}
+.photo-card-tile .tile-img img { width: 100%; height: 100%; max-width: none; object-fit: cover; opacity: 1; }
+.photo-card-tile.locked .tile-img { background: radial-gradient(circle, rgba(60, 80, 140, 0.35), #02040c 70%); }
+.photo-card-tile .badge { background: rgba(76, 227, 160, 0.22); color: var(--green); font-size: 9.5px; letter-spacing: 0.5px; }
+
+/* Star chart thumbnails */
+.sc-thumb { width: 46px; height: 46px; flex-shrink: 0; padding: 0; border-radius: 50%; overflow: hidden; border: 1px solid var(--hairline); background: #000; cursor: zoom-in; }
+.sc-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+/* Telemetry thumbnail */
+#telemetry { display: flex; align-items: center; gap: 8px; }
+.tel-thumb { width: 22px; height: 22px; border-radius: 50%; object-fit: cover; margin-left: -10px; border: 1px solid var(--hairline); }
+
+/* Telescope button */
+.c-btn.scope { flex-direction: column; gap: 1px; border-color: rgba(88, 220, 255, 0.7); color: var(--cyan); animation: scopePulse 1.8s ease-in-out infinite; width: auto; min-width: 64px; padding: 0 8px; }
+.c-btn.scope .sub { font-size: 9px; font-weight: 600; color: #dceeff; max-width: 76px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@keyframes scopePulse { 50% { box-shadow: 0 6px 20px rgba(0, 0, 0, 0.4), 0 0 18px rgba(88, 220, 255, 0.5); } }
+
+/* Viewfinder */
+#viewfinder { position: fixed; inset: 6% 8%; z-index: 9; pointer-events: none; }
+.vf-c { position: absolute; width: 46px; height: 46px; border: 3px solid rgba(200, 240, 255, 0.85); }
+.vf-c.tl { left: 0; top: 0; border-right: none; border-bottom: none; }
+.vf-c.tr { right: 0; top: 0; border-left: none; border-bottom: none; }
+.vf-c.bl { left: 0; bottom: 0; border-right: none; border-top: none; }
+.vf-c.br { right: 0; bottom: 0; border-left: none; border-top: none; }
+.vf-reticle { position: absolute; left: 50%; top: 50%; width: 84px; height: 84px; margin: -42px 0 0 -42px; border-radius: 50%; border: 2px solid rgba(88, 220, 255, 0.8); box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.3); }
+.vf-reticle::before, .vf-reticle::after { content: ''; position: absolute; background: rgba(88, 220, 255, 0.8); }
+.vf-reticle::before { left: 50%; top: -14px; bottom: -14px; width: 2px; margin-left: -1px; }
+.vf-reticle::after { top: 50%; left: -14px; right: -14px; height: 2px; margin-top: -1px; }
+.vf-hud { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); text-align: center; font-size: 13px; font-weight: 700; letter-spacing: 1.2px; color: #dff6ff; text-shadow: 0 1px 4px #000; }
+.vf-track { width: 220px; height: 5px; margin: 6px auto 0; border-radius: 3px; background: rgba(255, 255, 255, 0.2); overflow: hidden; }
+#vf-bar { height: 100%; background: var(--cyan); transform-origin: left; transform: scaleX(0); }
+
+/* Telescope capture card */
+#photo-card {
+  position: fixed; right: calc(14px + var(--safe-r)); top: calc(64px + var(--safe-t)); z-index: 9;
+  width: min(360px, calc(100vw - 32px)); background: var(--glass-strong); border: 1px solid var(--cyan);
+  border-radius: 16px; padding: 12px 14px; box-shadow: 0 14px 36px rgba(0, 0, 0, 0.55); animation: slideIn 0.28s ease-out;
+}
+.pc-head { display: flex; justify-content: space-between; align-items: center; font-size: 11px; font-weight: 700; letter-spacing: 1px; color: var(--cyan); margin-bottom: 8px; }
+.pc-fact { font-size: 13.5px; line-height: 1.4; color: #eef5ff; }
+@media (max-width: 900px) { #photo-card { top: auto; bottom: calc(110px + var(--safe-b)); right: 50%; transform: translateX(50%); } }
+
+/* Destination pip */
+#target-pip { position: fixed; left: 0; top: 0; z-index: 5; pointer-events: none; }
+#target-pip .pip-arrow {
+  position: absolute; left: -9px; top: -9px; width: 18px; height: 18px;
+  border: 2px solid rgba(255, 210, 74, 0.9); transform: rotate(45deg); border-radius: 3px;
+}
+#target-pip.edge .pip-arrow { border: none; width: 0; height: 0; left: -8px; top: -9px; border-radius: 0;
+  border-top: 9px solid transparent; border-bottom: 9px solid transparent; border-left: 16px solid rgba(255, 210, 74, 0.95); }
+#target-pip .pip-label {
+  position: absolute; left: 50%; top: 14px; transform: translateX(-50%); white-space: nowrap;
+  font-size: 11.5px; font-weight: 600; color: #ffe9a8; text-shadow: 0 1px 3px #000; background: rgba(6, 10, 26, 0.55);
+  padding: 1px 7px; border-radius: 999px;
+}
+
+/* Lightbox */
+#lightbox { position: fixed; inset: 0; z-index: 30; background: rgba(2, 3, 10, 0.94); display: flex; flex-direction: column;
+  padding: calc(10px + var(--safe-t)) calc(12px + var(--safe-r)) calc(10px + var(--safe-b)) calc(12px + var(--safe-l)); }
+.lb-bar { display: flex; align-items: center; gap: 10px; font-size: 15px; font-weight: 600; color: #fff; }
+.lb-bar span { flex: 1; }
+.lb-stage { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+#lb-img { max-width: 100%; max-height: 100%; object-fit: contain; cursor: zoom-in; transition: transform 0.25s ease; touch-action: none; }
+#lightbox.zoomed #lb-img { transform: scale(2.4); cursor: zoom-out; transition: transform 0.25s ease, transform-origin 0.05s linear; }
+.lb-caption { font-size: 13px; line-height: 1.45; color: #cfe2ff; text-align: center; max-width: 900px; margin: 6px auto 0; }
+.lb-hint { font-size: 11px; color: var(--muted); text-align: center; margin-top: 4px; }

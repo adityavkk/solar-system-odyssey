@@ -1,0 +1,164 @@
+{
+  "sun": {
+    "file": "File:The Sun by the Atmospheric Imaging Assembly of NASA's Solar Dynamics Observatory - 20100819.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:The_Sun_by_the_Atmospheric_Imaging_Assembly_of_NASA%27s_Solar_Dynamics_Observatory_-_20100819.jpg",
+    "license": "Public domain",
+    "artist": "NASA/SDO (AIA)",
+    "date": "2010-08-19 00:32:21",
+    "bytes": 880095,
+    "ext": ".jpg"
+  },
+  "mercury": {
+    "file": "File:Mercury in color - Prockter07-edit1.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Mercury_in_color_-_Prockter07-edit1.jpg",
+    "license": "Public domain",
+    "artist": "National Aeronautics and Space Administration/Johns Hopkins University Applied Physics Laboratory/Carnegie Institution of Washington",
+    "date": "2008-01-14",
+    "bytes": 275977,
+    "ext": ".jpg"
+  },
+  "venus": {
+    "file": "File:PIA23791-Venus-NewlyProcessedView-20200608.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:PIA23791-Venus-NewlyProcessedView-20200608.jpg",
+    "license": "Public domain (NASA)",
+    "artist": "NASA/JPL-Caltech",
+    "date": "2020-06-08",
+    "bytes": 376346,
+    "ext": ".jpg"
+  },
+  "earth": {
+    "file": "File:The Earth seen from Apollo 17.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:The_Earth_seen_from_Apollo_17.jpg",
+    "license": "Public domain",
+    "artist": "NASA/Apollo 17 crew; taken by either Harrison Schmitt or Ron Evans",
+    "date": "7 December 1972date QS:P571,+1972-12-07T00:00:00Z/11",
+    "bytes": 811693,
+    "ext": ".jpg"
+  },
+  "moon": {
+    "file": "File:Moon nearside LRO 5000.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Moon_nearside_LRO_5000.jpg",
+    "license": "Public domain",
+    "artist": "NASA/GSFC/Arizona State University",
+    "date": "2010",
+    "bytes": 1261020,
+    "ext": ".jpg"
+  },
+  "mars": {
+    "file": "File:Mars Valles Marineris.jpeg",
+    "page": "https://commons.wikimedia.org/wiki/File:Mars_Valles_Marineris.jpeg",
+    "license": "Public domain",
+    "artist": "NASA / USGS (see PIA04304 catalog page)",
+    "date": "1980-02-22",
+    "bytes": 262191,
+    "ext": ".jpeg"
+  },
+  "ceres": {
+    "file": "File:Ceres - RC3 - Haulani Crater (22381131691) (cropped).jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Ceres_-_RC3_-_Haulani_Crater_(22381131691)_(cropped).jpg",
+    "license": "Public domain",
+    "artist": "Justin Cowart",
+    "date": "2015-05-04",
+    "bytes": 269287,
+    "ext": ".jpg"
+  },
+  "jupiter": {
+    "file": "File:Jupiter and its shrunken Great Red Spot.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Jupiter_and_its_shrunken_Great_Red_Spot.jpg",
+    "license": "Public domain",
+    "artist": "NASA, ESA, and A. Simon (Goddard Space Flight Center)",
+    "date": "2014-04-21",
+    "bytes": 143547,
+    "ext": ".jpg"
+  },
+  "europa": {
+    "file": "File:Europa-moon-with-margins.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Europa-moon-with-margins.jpg",
+    "license": "Public domain",
+    "artist": "NASA/JPL/DLR",
+    "date": "1996-09-07",
+    "bytes": 622906,
+    "ext": ".jpg"
+  },
+  "saturn": {
+    "file": "File:Saturn during Equinox.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Saturn_during_Equinox.jpg",
+    "license": "Public domain",
+    "artist": "NASA / JPL / Space Science Institute",
+    "date": "2008-07-23",
+    "bytes": 75097,
+    "ext": ".jpg"
+  },
+  "titan": {
+    "file": "File:Titan in true color.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Titan_in_true_color.jpg",
+    "license": "Public domain",
+    "artist": "NASA/JPL-Caltech/Space Science Institute",
+    "date": "2012-01-30",
+    "bytes": 257277,
+    "ext": ".jpg"
+  },
+  "uranus": {
+    "file": "File:Uranus2.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Uranus2.jpg",
+    "license": "Public domain",
+    "artist": "NASA/JPL-Caltech",
+    "date": "1986-12-16",
+    "bytes": 100359,
+    "ext": ".jpg"
+  },
+  "neptune": {
+    "file": "File:Neptune - Voyager 2 (29347980845) flatten crop.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Neptune_-_Voyager_2_(29347980845)_flatten_crop.jpg",
+    "license": "Public domain",
+    "artist": "NASA / JPL / Voyager-ISS / Aster Cowart",
+    "date": "Taken on 20 August 1989",
+    "bytes": 462455,
+    "ext": ".jpg"
+  },
+  "pluto": {
+    "file": "File:Pluto in True Color - High-Res.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Pluto_in_True_Color_-_High-Res.jpg",
+    "license": "Public domain",
+    "artist": "NASA/Johns Hopkins University Applied Physics Laboratory/Southwest Research Institute/Alex Parker",
+    "date": "2015-07-14",
+    "bytes": 740952,
+    "ext": ".jpg"
+  },
+  "haumea": {
+    "file": "File:Haumea, 30.06.2015, Hubble.png",
+    "page": "https://commons.wikimedia.org/wiki/File:Haumea,_30.06.2015,_Hubble.png",
+    "license": "Public domain",
+    "artist": "Renerpho",
+    "date": "2015-06-30",
+    "bytes": 11957,
+    "ext": ".png"
+  },
+  "makemake": {
+    "file": "File:Makemake moon Hubble image with legend (cropped).jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Makemake_moon_Hubble_image_with_legend_(cropped).jpg",
+    "license": "Public domain",
+    "artist": "NASA, ESA, A. Parker and M. Buie (Southwest Research Institute), W. Grundy (Lowell Observatory), and K. Noll (NASA GSFC)",
+    "date": "2016-04-26",
+    "bytes": 84398,
+    "ext": ".jpg"
+  },
+  "eris": {
+    "file": "File:Eris and dysnomia2.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Eris_and_dysnomia2.jpg",
+    "license": "Public domain",
+    "artist": "NASA, ESA, and M. Brown",
+    "date": "",
+    "bytes": 29274,
+    "ext": ".jpg"
+  },
+  "comet": {
+    "file": "File:Lspn comet halley.jpg",
+    "page": "https://commons.wikimedia.org/wiki/File:Lspn_comet_halley.jpg",
+    "license": "Public domain",
+    "artist": "NASA/W. Liller",
+    "date": "1986-03-08",
+    "bytes": 2355610,
+    "ext": ".jpg"
+  }
+}

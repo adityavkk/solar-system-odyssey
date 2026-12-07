@@ -78,7 +78,7 @@ const SOLAR_BODIES = [
     id: 'jupiter', name: 'Jupiter', icon: '🟠', kind: 'Gas Giant', category: 'planet',
     orbitR: 146, radius: 8.6, tilt: 3.1, rotSpeed: 0.85, orbitSpeed: 0.011, startAngle: 2.75,
     color: 0xd9a878, accent: 0xc45a36,
-    au: '5.20 AU', diameter: '139,820 km', moonsCount: '95 known',
+    au: '5.20 AU', diameter: '139,820 km', moonsCount: '97 known',
     dayLen: '9.9 hours', yearLen: '11.9 Earth years', gravity: '2.53g', temp: '-110 °C clouds',
     landmark: 'The Great Red Spot Storm',
     fact: 'Jupiter is the largest planet and spins the fastest — a full day lasts under 10 hours! Its Great Red Spot is a storm wider than Earth.',
@@ -100,7 +100,7 @@ const SOLAR_BODIES = [
     orbitR: 186, radius: 7.3, tilt: 26.7, rotSpeed: 0.78, orbitSpeed: 0.0085, startAngle: -0.25,
     color: 0xe8d094, accent: 0xc7a362,
     rings: { inner: 9.2, outer: 16.5, color: 0xe8d8b0 },
-    au: '9.58 AU', diameter: '116,460 km', moonsCount: '146+ known',
+    au: '9.58 AU', diameter: '116,460 km', moonsCount: '274 known',
     dayLen: '10.7 hours', yearLen: '29.5 Earth years', gravity: '1.07g', temp: '-140 °C clouds',
     landmark: 'Cassini Division Icy Rings',
     fact: 'Saturn’s dazzling rings stretch over 280,000 km wide yet are thinner than a football field in most places!',
@@ -121,7 +121,7 @@ const SOLAR_BODIES = [
     orbitR: 224, radius: 5.1, tilt: 97.8, rotSpeed: -0.58, orbitSpeed: 0.0062, startAngle: 1.75,
     color: 0x7de0ea, accent: 0x52b8cc,
     rings: { inner: 6.8, outer: 9.1, color: 0x9ce8f2, faint: true },
-    au: '19.2 AU', diameter: '50,724 km', moonsCount: '28 known',
+    au: '19.2 AU', diameter: '50,724 km', moonsCount: '29 known',
     dayLen: '17.2 hours', yearLen: '84 Earth years', gravity: '0.89g', temp: '-195 °C',
     landmark: '98° Sideways Vertical Rings',
     fact: 'Uranus rolls on its side at a 97.8° tilt! Because of this extreme tilt, its faint icy rings stand straight up and down.',
@@ -193,6 +193,17 @@ const SOLAR_BODIES = [
     ]
   }
 ];
+
+
+// Spacious layout: v1 packed the orbits so tightly that worlds overlapped on
+// screen. Planet radii stay the same; orbits and moon clearances grow.
+const ORBIT_SCALE = 1.75;
+const MOON_SCALE = 1.35;
+const WORLD_EDGE = 405 * ORBIT_SCALE + 30; // outer flight boundary
+for (const def of SOLAR_BODIES) {
+  def.orbitR = (def.orbitR || 0) * ORBIT_SCALE;
+  for (const m of def.moons || []) m.dist *= MOON_SCALE;
+}
 
 // ============================================================================
 // 18 Visitable Cosmic Worlds — Each has its own:
@@ -732,13 +743,15 @@ const COSMIC_POWERS = [
   { id: 'boost', icon: '⚡', name: 'Plasma Afterburner', how: 'Press Shift or tap ⚡ for blazing turbo speed & smash asteroid debris!', key: 'Shift' },
   { id: 'altitude', icon: '🛸', name: '3D Altitude Flight', how: 'Press F or tap 🛸 to soar above the ecliptic plane & Saturn’s rings!', key: 'F' },
   { id: 'magnet', icon: '🧲', name: 'Tractor Beam Magnet', how: 'Automatically pulls nearby Star Crystals right into your ship!', key: '' },
+  { id: 'scope', icon: '◎', name: 'Space Telescope', how: 'Fly near any world and press T or tap PHOTO to capture its real NASA / ESA photograph.', key: 'T' },
+  { id: 'assist', icon: '↻', name: 'Gravity Assist', how: 'Skim the golden arc beside a planet sideways to steal some of its orbital speed, just like Voyager.', key: '' },
   { id: 'warp', icon: '🌀', name: 'Instant Warp Drive', how: 'Press E, tap 🌀, or pick ANY world in the Star Chart to warp there instantly!', key: 'E' }
 ];
 
 const DIFF_CONFIG = {
-  easy: { id: 'easy', label: 'Space Cadet', icon: '🛰️', desc: 'Fun trivia • easy math • relaxed mini-games', speedScale: 0.85, warpGates: 5 },
-  medium: { id: 'medium', label: 'Star Pilot', icon: '🚀', desc: 'Reading logs • trivia & math • classic mini-games', speedScale: 1.0, warpGates: 6 },
-  hard: { id: 'hard', label: 'Commander', icon: '🪐', desc: 'Deep astronomy • science math • pro mini-games', speedScale: 1.22, warpGates: 7 }
+  easy: { id: 'easy', label: 'Space Cadet', icon: '🛰️', desc: 'Fun trivia • easy math • relaxed mini-games', speedScale: 0.85 },
+  medium: { id: 'medium', label: 'Star Pilot', icon: '🚀', desc: 'Reading logs • trivia & math • classic mini-games', speedScale: 1.0 },
+  hard: { id: 'hard', label: 'Commander', icon: '🪐', desc: 'Deep astronomy • science math • pro mini-games', speedScale: 1.22 }
 };
 
 function randInt(min, max, rng = Math.random) {
@@ -755,52 +768,4 @@ function shuffled(arr, rng = Math.random) {
     [a[i], a[j]] = [a[j], a[i]];
   }
   return a;
-}
-
-// Fly-Through Cosmic Math & Trivia Warp Gate generator
-const TRIVIA_MATH_GATES = [
-  { text: 'Major planets in our Solar System?', answer: 8, opts: [7, 8, 9] },
-  { text: 'Official IAU Dwarf Planets?', answer: 5, opts: [3, 5, 7] },
-  { text: 'Earth’s moons?', answer: 1, opts: [0, 1, 2] },
-  { text: 'Mars’s moons (Phobos & Deimos)?', answer: 2, opts: [1, 2, 4] },
-  { text: 'Rocky inner planets?', answer: 4, opts: [3, 4, 5] },
-  { text: 'Galilean moons of Jupiter?', answer: 4, opts: [3, 4, 6] },
-  { text: 'Pluto’s total moons?', answer: 5, opts: [1, 3, 5] },
-  { text: 'Hours for Haumea to spin once?', answer: 4, opts: [4, 12, 24] }
-];
-
-function generateWarpGateQuestion(diff, rng = Math.random) {
-  if (rng() < 0.4) {
-    const t = pickOne(TRIVIA_MATH_GATES, rng);
-    const options = shuffled(t.opts, rng);
-    return { prompt: t.text, answer: t.answer, options, isTrivia: true };
-  }
-  let prompt, answer;
-  if (diff === 'easy') {
-    const a = randInt(1, 6, rng), b = randInt(1, 6, rng);
-    prompt = `${a} + ${b} = ?`; answer = a + b;
-  } else if (diff === 'medium') {
-    if (rng() < 0.55) {
-      const a = randInt(5, 12, rng), b = randInt(2, 9, rng);
-      prompt = `${a} + ${b} = ?`; answer = a + b;
-    } else {
-      const a = randInt(9, 18, rng), b = randInt(2, a - 1, rng);
-      prompt = `${a} − ${b} = ?`; answer = a - b;
-    }
-  } else {
-    const r = rng();
-    if (r < 0.5) {
-      const a = randInt(2, 8, rng), b = randInt(2, 7, rng);
-      prompt = `${a} × ${b} = ?`; answer = a * b;
-    } else {
-      const a = randInt(14, 28, rng), b = randInt(5, 15, rng);
-      prompt = `${a} + ${b} = ?`; answer = a + b;
-    }
-  }
-  const wrongSet = new Set([answer]);
-  while (wrongSet.size < 3) {
-    const cand = answer + pickOne([-3, -2, -1, 1, 2, 3, 4], rng);
-    if (cand >= 0 && !wrongSet.has(cand)) wrongSet.add(cand);
-  }
-  return { prompt, answer, options: shuffled([...wrongSet], rng), isTrivia: false };
 }

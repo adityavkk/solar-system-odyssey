@@ -15,3 +15,6 @@ node_modules/
 # Agent scratch & build caches
 .tmp/
 .cache/
+
+# Full-size photo downloads (8.8 MB; re-download from real-images/CREDITS.md links)
+real-images/originals/

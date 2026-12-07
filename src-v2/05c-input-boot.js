@@ -20,12 +20,12 @@ const pointer = new PointerRouter({
   el: renderer.domElement,
   stickEl: $('vstick'),
   knobEl: $('vstick-knob'),
-  canUseStick: () => G.state === 'run' && (G.phase === 'roam' || G.phase === 'surface') && !G.challengeOpen && !G.starChartOpen,
+  canUseStick: () => G.state === 'run' && (G.phase === 'roam' || G.phase === 'surface') && !G.challengeOpen && !G.starChartOpen && !LB.open,
   onTap: handleTap
 });
 
 function handleTap(x, y) {
-  if (G.state !== 'run' || G.challengeOpen || G.starChartOpen) return;
+  if (G.state !== 'run' || G.challengeOpen || G.starChartOpen || LB.open) return;
   ndc.set((x / window.innerWidth) * 2 - 1, -(y / window.innerHeight) * 2 + 1);
   raycaster.setFromCamera(ndc, camera);
   if (G.phase === 'surface') {
@@ -60,6 +60,7 @@ window.addEventListener('keydown', e => {
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement || e.target instanceof HTMLTextAreaElement) return;
   const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+  if (LB.open) { if (k === 'Escape' || k === 'Enter') { e.preventDefault(); closeLightbox(); } return; }
   if (G.state === 'title' && k === 'Enter' && !(e.target instanceof HTMLButtonElement)) { openDiffPicker(); return; }
   if (G.state === 'diffpick') {
     if (k === 'Escape') goHome();
@@ -92,6 +93,7 @@ window.addEventListener('keydown', e => {
     else if (k === 'f' || k === ' ') { e.preventDefault(); toggleAltitude(); }
     else if (k === 'e' || k === 'Enter') { e.preventDefault(); triggerLandOrWarp(); }
     else if (k === 'r') { e.preventDefault(); toggleSpeedMode(); }
+    else if (k === 't') { e.preventDefault(); triggerTelescope(); }
     else if (k === 'Tab') { e.preventDefault(); lockOntoNextBase(); }
   }
 });
@@ -168,6 +170,7 @@ bindHold('c-speed', toggleSpeedMode);
 bindHold('c-boost', triggerBoost);
 bindHold('c-alt', toggleAltitude);
 bindHold('c-warp', triggerLandOrWarp);
+bindHold('c-scope', triggerTelescope);
 
 document.querySelectorAll('#diff button').forEach(btn => {
   btn.addEventListener('click', () => startVoyage(btn.dataset.diff));
@@ -268,6 +271,7 @@ function tick() {
     }
     fx.update(dt);
     updateSpaceCamera(dt, simTime);
+    world.followSky(camera.position);
     composer.bloomStrength = 0.78;
     composer.render(scene, camera);
     updateOverlays(dt);
@@ -275,6 +279,7 @@ function tick() {
 }
 
 applyTouchMode();
+initLightbox();
 goHome();
 show('loading', false);
 tick();
@@ -283,5 +288,6 @@ window.__cosmicGame = {
   G, world, surface, ship, astronaut, scene, camera, renderer, composer, quality, speech, audio, pointer, SAVE,
   startVoyage, warpToWorld, flyAutopilotToWorld, enterPlanetSurface, leaveSurfaceToSpace, beginAtmosphericDescent,
   triggerSurfaceInteract, triggerLandOrWarp, openChallengeModal, closeChallengeModal, answerChallenge, toggleStarChart,
-  worldProgress, goHome, NARRATION_MAP
+  worldProgress, goHome, NARRATION_MAP,
+  assists, scope, pip, triggerTelescope, onGravityAssist, openLightbox, closeLightbox, WORLD_PHOTOS, photoUrl
 };

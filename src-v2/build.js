@@ -25,6 +25,7 @@ const outHtmlPath = path.join(rootDir, EMBED ? 'CosmicSpellExplorer-v2-portable.
 const JS_FILES = [
   '01-data.js',
   '01b-platform.js',
+  '01c-world-photos.js',
   '02-materials-textures.js',
   '02b-models.js',
   '03-solar-world.js',
@@ -36,11 +37,14 @@ const JS_FILES = [
   '06b-surface-world.js',
   '06c-surface-builders.js',
   '08-touch-controls.js',
+  '09-space-gameplay.js',
   '05b-hud-ui.js',
   '05e-challenge.js',
   '05f-progress.js',
+  '05g-photo-ui.js',
   '05-game.js',
   '05d-flight.js',
+  '05h-space-events.js',
   '05c-input-boot.js'
 ];
 
@@ -205,6 +209,25 @@ async function narrationCode() {
 }
 
 // ---------------------------------------------------------------------------
+// Real photographs: every real-images/optimized/<bodyId>.jpg is inlined as
+// base64 so both builds work fully offline from one file.
+// ---------------------------------------------------------------------------
+function photoCode() {
+  const dir = path.join(rootDir, 'real-images', 'optimized');
+  const data = {};
+  let bytes = 0;
+  if (fs.existsSync(dir)) {
+    for (const f of fs.readdirSync(dir).filter(n => n.endsWith('.jpg')).sort()) {
+      const buf = fs.readFileSync(path.join(dir, f));
+      bytes += buf.length;
+      data[path.basename(f, '.jpg')] = buf.toString('base64');
+    }
+  }
+  const n = Object.keys(data).length;
+  console.log(`Embedded ${n} real photos: ${kb(bytes)} (${kb(Math.ceil(bytes / 3) * 4)} base64).`);
+  return { code: `const STATIC_PHOTOS = ${JSON.stringify(data)};\n`, n, bytes };
+}
+
 async function main() {
   const fontCss = fs.readFileSync(path.join(vendorDir, 'fredoka-font.css'), 'utf8');
   const threePart = fs.readFileSync(path.join(vendorDir, 'three-r170-part.js'), 'utf8');
@@ -219,6 +242,8 @@ async function main() {
   });
 
   const narr = await narrationCode();
+  const photos = photoCode();
+  narr.code = photos.code + narr.code;
   const gameCode = modules.join('\n\n');
   new Function('THREE', narr.code + gameCode);
   console.log(`Syntax check passed for ${JS_FILES.length} modules (${kb(gameCode.length)} game code).`);

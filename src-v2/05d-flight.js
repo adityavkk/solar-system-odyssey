@@ -84,7 +84,11 @@ function updateRun(dt, t) {
   }
   if (G.bannerTimer > 0) {
     G.bannerTimer -= dt;
-    if (G.bannerTimer <= 0 && !G.activeGate) hideBanner();
+    if (G.bannerTimer <= 0) hideBanner();
+  }
+  if (G.photoCardT > 0) {
+    G.photoCardT -= dt;
+    if (G.photoCardT <= 0) hidePhotoCard();
   }
   if (G.discoveryTimer > 0) {
     G.discoveryTimer -= dt;
@@ -146,7 +150,8 @@ function updateRoam(dt, t) {
   const thrust = mv.y >= 0 ? mv.y : mv.y * 0.65;
   if (mv.mag > 0.15 && G.targetPos) clearAutopilot();
 
-  const baseMaxSpd = G.speedMode === 'fast' ? 46 : 28;
+  // Tuned for the 1.75x spacious layout: quick, never sluggish.
+  const baseMaxSpd = G.speedMode === 'fast' ? 66 : 38;
   let maxSpd = G.boostT > 0 ? baseMaxSpd * 1.7 : baseMaxSpd;
   let desiredSpd = 0, bankTarget = 0;
   let supercruising = false;
@@ -185,8 +190,8 @@ function updateRoam(dt, t) {
       G.heading += clamp(diff, -4.6 * dt, 4.6 * dt);
       bankTarget = clamp(-diff * 0.72, -0.62, 0.62);
 
-      if (dist > 34) { supercruising = true; maxSpd = clamp(52 + dist * 0.48, 65, 175); }
-      else maxSpd = clamp(dist * 1.65, 16, 52);
+      if (dist > 50) { supercruising = true; maxSpd = clamp(70 + dist * 0.62, 90, 290); }
+      else maxSpd = clamp(dist * 1.7, 16, 72);
       desiredSpd = maxSpd * clamp(Math.cos(diff), 0.35, 1.0);
 
       for (let i = 0; i < navDots.length; i++) {
@@ -199,7 +204,7 @@ function updateRoam(dt, t) {
       }
 
       const destName = G.targetBase ? getBodyMeta(G.targetBase.bodyId).name : 'Waypoint';
-      setText($('ap-label'), `AUTOPILOT → ${destName.toUpperCase()} · ${Math.round(dist * 2.4)}M km · ${supercruising ? 'SUPERCRUISE' : 'APPROACH'}`);
+      setText($('ap-label'), `AUTOPILOT → ${destName.toUpperCase()} · ${Math.round(dist * 2.4 / ORBIT_SCALE)}M km · ${supercruising ? 'SUPERCRUISE' : 'APPROACH'}`);
       show('autopilot-hud', true);
       show('btn-ap-land', !!G.targetBase);
     }
@@ -218,7 +223,7 @@ function updateRoam(dt, t) {
   G.pos.z += fwdZ * G.speed * dt;
 
   // Supercruise star-streaks + radial warp
-  const warpNorm = clamp((G.speed - 52) / 110, 0, 1);
+  const warpNorm = clamp((G.speed - 75) / 170, 0, 1);
   composer.warpIntensity = damp(composer.warpIntensity, Math.max(warpNorm, G.boostT > 0 ? 0.55 : 0), 5, dt);
   if (warpNorm > 0.1 && Math.random() < 0.75 * quality.tier.particles) {
     const sideX = -fwdZ, sideZ = fwdX;
@@ -237,7 +242,7 @@ function updateRoam(dt, t) {
   G.pitch = clamp((prevAlt - G.alt) * 3.5, -0.35, 0.35);
 
   const radial = Math.hypot(G.pos.x, G.pos.z);
-  if (radial > 425) { G.pos.x *= 425 / radial; G.pos.z *= 425 / radial; }
+  if (radial > WORLD_EDGE) { G.pos.x *= WORLD_EDGE / radial; G.pos.z *= WORLD_EDGE / radial; }
   for (const rec of world.bodies.values()) {
     if (rec.parentId || rec.id === 'comet') continue;
     const minR = rec.radius + 2.8;
@@ -262,6 +267,17 @@ function updateRoam(dt, t) {
       vel: new THREE.Vector3(-fwdX * 3, 0, -fwdZ * 3)
     });
   }
+
+  // Gravity assists (manual flight only) and telescope framing.
+  assists.update(dt, t, { pos: G.pos, heading: G.heading, speed: G.speed, manual: !G.targetPos }, onGravityAssist);
+  if (assists.hint && !G.assistHinted.has(assists.hint.rec.id) && G.bannerTimer <= 0) {
+    G.assistHinted.add(assists.hint.rec.id);
+    showBanner(`Skim the <b>golden arc</b> around ${assists.hint.rec.def.name} sideways for a gravity assist`, 3.2);
+  }
+  const scopeEvt = scope.update(dt, G.pos);
+  if (scope.state === 'framing') $('vf-bar').style.transform = `scaleX(${scope.progress.toFixed(3)})`;
+  if (scopeEvt === 'captured') onTelescopeCapture(scope.target);
+  else if (scopeEvt === 'lost') { showViewfinder(false); showBanner('Target drifted out of telescope range. Fly closer!', 2.2); }
 
   // Docking: autopilot docks automatically at its target. Manual flight only
   // offers a Land prompt (v1 hijacked anyone who flew past a base, B3).
@@ -321,12 +337,6 @@ const worldCallbacks = {
     persistSave();
     fx.burst(c.mesh.position.clone(), { count: 10, speed: 3.5, size: 0.3, life: 0.45, colors: [0xffe066, 0x55f0ff] });
   },
-  onPad: p => {
-    audio.slingshot(); G.boostT = Math.max(G.boostT, 1.5); G.speed = Math.max(G.speed, 48);
-    G.shake = Math.max(G.shake, 0.5);
-    fx.burst(p.pos.clone(), { count: 20, speed: 6, size: 0.38, life: 0.55, colors: [0x55f0ff, 0xffd24a] });
-    showBanner('Gravity Slingshot Boost Engaged', 1.8);
-  },
   onSmashDebris: deb => {
     audio.smash(); SAVE.crystals = (SAVE.crystals || 0) + 5; setText($('crystal-count'), String(SAVE.crystals));
     persistSave();
@@ -340,25 +350,6 @@ const worldCallbacks = {
     G.pos.addScaledVector(away, 2.5); G.speed = -6;
     G.shake = Math.max(G.shake, 0.3);
     showBanner(pointer.touchUI ? 'Tap BOOST to smash through meteoroids' : 'Use Shift afterburner to smash meteoroids', 2.2);
-  },
-  onGateNear: (gate, near) => {
-    if (near && !gate.done) {
-      G.activeGate = gate;
-      showBanner(`<span class="bn-q">${gate.q.prompt}</span> <span class="bn-sub">Fly through the matching ring</span>`);
-    } else if (!near && G.activeGate === gate) { G.activeGate = null; hideBanner(); }
-  },
-  onGatePass: (gate, idx, correct) => {
-    if (G.activeGate === gate) G.activeGate = null;
-    if (correct) {
-      audio.fanfare(); G.boostT = Math.max(G.boostT, 1.7);
-      SAVE.crystals = (SAVE.crystals || 0) + 8; setText($('crystal-count'), String(SAVE.crystals));
-      persistSave();
-      fx.burst(gate.meshes[idx].position.clone(), { count: 32, speed: 7, size: 0.45, life: 0.8 });
-      showBanner(`Warp Gate Correct · <b>${gate.q.answer}</b> · +8 Crystals`, 2.6);
-    } else {
-      audio.boop();
-      showBanner(`Answer was <b>${gate.q.answer}</b>`, 2.6);
-    }
   }
 };
 
@@ -395,6 +386,13 @@ function updateSpaceCamera(dt, t) {
     camGoalPos.set(G.pos.x - fx_ * pullBack, G.pos.y + height, G.pos.z - fz * pullBack);
     const ahead = 9.0 * (1 - Math.min(1, Math.abs(G.camYawOff) / 1.2) * 0.9);
     camGoalLook.set(G.pos.x + Math.sin(G.heading) * ahead, G.pos.y + 0.5, G.pos.z + Math.cos(G.heading) * ahead);
+    if (scope.state === 'framing') {
+      // Telescope: swing the view onto the target and zoom in.
+      const k = clamp(scope.t / 0.45, 0, 1);
+      const e = k * k * (3 - 2 * k);
+      camGoalLook.lerp(scope.target.worldPos, e);
+      G.fovTarget = 52 - 24 * e;
+    }
   }
 
   if (!G.camReady) {
@@ -433,13 +431,32 @@ function updateOverlays(dt) {
     G.nextBase = findNextUnexploredBase();
     setText($('c-find').querySelector('.left'), String(Math.max(0, WORLD_MISSIONS.length - countCompletedWorlds())));
 
-    let nearBody = null, nearDist = 28;
+    // Telescope availability (PHOTO button + one-time "in range" notice)
+    const cand = scope.state === 'idle' ? scope.findCandidate(G.pos) : scope.target;
+    const candId = cand ? cand.id : null;
+    if (candId !== G.scopeShown) {
+      G.scopeShown = candId;
+      show('c-scope', !!cand);
+      if (cand) setText($('c-scope').querySelector('.sub'), cand.def.name);
+      if (cand && !G.seenInRange.has(candId) && !(SAVE.photos && SAVE.photos[candId]) && G.bannerTimer <= 0) {
+        G.seenInRange.add(candId);
+        showBanner(`<b>${cand.def.name}</b> is in telescope range · ${pointer.touchUI ? 'tap PHOTO' : 'press T'} to capture its real photo`, 3.2);
+      }
+    }
+
+    let nearBody = null, nearDist = 45;
     for (const rec of world.bodies.values()) {
       if (rec.parentId) continue;
       const d = G.pos.distanceTo(rec.worldPos) - rec.radius;
       if (d < nearDist) { nearDist = d; nearBody = rec; }
     }
-    if (nearBody && nearBody.def.au) setText($('telemetry'), `${nearBody.def.name} · ${nearBody.def.au} · ${nearBody.def.landmark || nearBody.def.kind}`);
+    const tel = $('telemetry');
+    if (nearBody && nearBody.def.au && tel.dataset.body !== nearBody.id) {
+      tel.dataset.body = nearBody.id;
+      const thumb = WORLD_PHOTOS[nearBody.id] ? `<img class="tel-thumb" src="${photoUrl(nearBody.id)}" alt="" />` : '';
+      tel.innerHTML = `${thumb}<span>${esc(nearBody.def.name)} · ${esc(nearBody.def.au)} · ${esc(nearBody.def.landmark || nearBody.def.kind)}</span>`;
+    }
+    if (!(nearBody && nearBody.def.au)) tel.dataset.body = '';
     show('telemetry', !!(nearBody && nearBody.def.au));
   }
   const next = G.nextBase;
@@ -448,6 +465,19 @@ function updateOverlays(dt) {
     const ang = Math.atan2(next.root.position.x - G.pos.x, next.root.position.z - G.pos.z) - Math.atan2(tmpVec.x, tmpVec.z);
     $('c-find').querySelector('.arrow').style.transform = `rotate(${(-ang).toFixed(2)}rad)`;
   }
+  // Destination pip: autopilot target, else the next unexplored base.
+  const pipBase = G.targetBase || (G.targetPos ? null : next);
+  const pipPos = pipBase ? pipBase.root.position : G.targetPos;
+  if (pipPos && scope.state === 'idle') {
+    const d = Math.hypot(pipPos.x - G.pos.x, pipPos.z - G.pos.z);
+    if (d < 14) pip.hide();
+    else {
+      const name = pipBase ? getBodyMeta(pipBase.bodyId).name : 'Waypoint';
+      const eta = G.speed > 8 ? ` · ${Math.max(1, Math.round(d / G.speed))}s` : '';
+      pip.update(camera, pipPos, name + eta);
+    }
+  } else pip.hide();
+
   if ((radarFrame++ & 1) === 0) {
     world.drawRadar($('radar-canvas'), G.pos, G.heading, G.bases, G.targetBase, b => worldProgress(b.bodyId).complete);
   }

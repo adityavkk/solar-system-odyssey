@@ -121,7 +121,7 @@ function renderNavigators() {
       card.className = 'sc-card' + (p.complete ? ' done' : '');
       card.innerHTML = `
         <div class="sc-top">
-          <div class="sc-dot" style="background:#${(meta.color || 0x55d8ff).toString(16).padStart(6, '0')}"></div>
+          ${WORLD_PHOTOS[id] ? `<button class="sc-thumb photo-open" data-photo="${id}" aria-label="View ${meta.name} photo"><img src="${photoUrl(id)}" alt="" decoding="async" /></button>` : `<div class="sc-dot" style="background:#${(meta.color || 0x55d8ff).toString(16).padStart(6, '0')}"></div>`}
           <div class="sc-info">
             <b>${meta.name}</b>
             <small>${meta.au} · ${meta.landmark}</small>
@@ -133,6 +133,7 @@ function renderNavigators() {
           <button class="sc-btn warp">Land &amp; Explore</button>
         </div>
       `;
+      bindPhotoButtons(card);
       card.querySelector('.fly').addEventListener('click', () => {
         toggleStarChart(false);
         flyAutopilotToWorld(id);

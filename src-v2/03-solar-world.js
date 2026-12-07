@@ -1,21 +1,6 @@
 // ============================================================================
-// 03-solar-world.js — Cosmically Accurate 3D Solar System, Belts, Gates & Radar
+// 03-solar-world.js — Spacious 3D Solar System, belts, comet, collectibles & radar
 // ============================================================================
-
-function makeNumberSprite(txt, color = '#ffffff') {
-  const tex = makeCanvasTex(160, 160, (ctx, w, h) => {
-    ctx.fillStyle = 'rgba(20,16,48,0.82)';
-    ctx.beginPath(); ctx.arc(w / 2, h / 2, 62, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = color; ctx.lineWidth = 8; ctx.stroke();
-    ctx.fillStyle = '#ffffff';
-    ctx.font = '700 68px Fredoka, system-ui, sans-serif';
-    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillText(txt, w / 2, h / 2 + 3);
-  });
-  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, fog: false }));
-  sp.scale.setScalar(2.4);
-  return sp;
-}
 
 class SolarWorld {
   constructor(scene) {
@@ -24,8 +9,6 @@ class SolarWorld {
     this.moons = [];
     this.orbitRings = [];
     this.crystals = [];
-    this.pads = [];
-    this.gates = [];
     this.debris = [];
     this.dynamicGroup = new THREE.Group();
     scene.add(this.dynamicGroup);
@@ -36,6 +19,13 @@ class SolarWorld {
     this.buildSolarSystem();
     this.buildAsteroidBelts();
     this.buildHalleyComet();
+  }
+
+  // Starfield + nebula are a sky backdrop: keep them centered on the camera so
+  // the spacious system can never fly past them.
+  followSky(pos) {
+    this.stars.position.copy(pos);
+    this.nebulaDome.position.copy(pos);
   }
 
   // Multi-spectral starfield (realistic O/B blue, A white, G yellow, K/M orange-red stars + Milky Way band!)
@@ -267,7 +257,7 @@ class SolarWorld {
         inst.setMatrixAt(i, dummy.matrix);
         c.setHex(colArr[Math.floor(rng() * colArr.length)]);
         inst.setColorAt(i, c);
-        meta.push({ angle, r, y, sx, sy, sz, speed: (0.008 + rng() * 0.008) * (rMin > 200 ? 0.35 : 1) });
+        meta.push({ angle, r, y, sx, sy, sz, speed: (0.008 + rng() * 0.008) * (rMin > 300 ? 0.35 : 1) });
       }
       inst.instanceMatrix.needsUpdate = true;
       inst.instanceColor.needsUpdate = true;
@@ -276,9 +266,9 @@ class SolarWorld {
     };
 
     // Main Asteroid Belt between Mars & Jupiter (rocks 0.09..0.44 — properly much smaller than Ceres r=1.85!)
-    this.mainBelt = makeBelt(460, 105, 128, 10.5, [0x8c857d, 0xa39a90, 0x706a64, 0xb5aba0], 0.09, 0.44);
+    this.mainBelt = makeBelt(720, 105 * ORBIT_SCALE, 128 * ORBIT_SCALE, 12, [0x8c857d, 0xa39a90, 0x706a64, 0xb5aba0], 0.09, 0.44);
     // Icy Kuiper Belt & Scattered Disc (objects 0.11..0.48 — properly smaller than Pluto/Eris/Haumea/Makemake!)
-    this.kuiperBelt = makeBelt(380, 276, 405, 18, [0x99b8cc, 0xc7d9e6, 0x7b98b0, 0xd4c7c0], 0.11, 0.48);
+    this.kuiperBelt = makeBelt(640, 276 * ORBIT_SCALE, 405 * ORBIT_SCALE, 24, [0x99b8cc, 0xc7d9e6, 0x7b98b0, 0xd4c7c0], 0.11, 0.48);
 
     // Add Vesta & Pallas (2nd & 3rd largest real Main Belt asteroids, ~525 km — ~half Ceres's diameter!)
     for (const [name, ang, rad, sz, col] of [
@@ -286,7 +276,7 @@ class SolarWorld {
       ['Pallas', 2.65, 119, 0.58, 0x8f8c8a]
     ]) {
       const vg = new THREE.Group();
-      vg.position.set(Math.cos(ang) * rad, (ang - 1.5) * 1.4, Math.sin(ang) * rad);
+      vg.position.set(Math.cos(ang) * rad * ORBIT_SCALE, (ang - 1.5) * 1.4, Math.sin(ang) * rad * ORBIT_SCALE);
       addPart(vg, GEO.dodeca, toonMat(col), [0, 0, 0], { scale: [sz * 1.12, sz * 0.9, sz], outlineAmt: 0.025 });
       const tag = makeBadgeSprite(name, 'rgba(18,22,48,0.72)', '#b5aea6');
       tag.position.set(0, sz + 1.4, 0); tag.scale.set(2.8, 0.8, 1);
@@ -354,9 +344,9 @@ class SolarWorld {
 
   getCometPos(angle) {
     // Eccentric tilted orbit sweeping from inner system to outer belt!
-    const x = Math.cos(angle) * 145 - 65;
-    const z = Math.sin(angle) * 95;
-    const y = Math.sin(angle) * 14;
+    const x = (Math.cos(angle) * 145 - 65) * ORBIT_SCALE;
+    const z = Math.sin(angle) * 95 * ORBIT_SCALE;
+    const y = Math.sin(angle) * 18;
     return new THREE.Vector3(x, y, z);
   }
 
@@ -391,12 +381,13 @@ class SolarWorld {
     );
   }
 
-  // Build mission-run dynamic collectibles: Star Crystals, Slingshot Pads, Math Warp Gates, Debris!
+  // Mission-run collectibles: star crystal trails and smashable debris. v1's
+  // floating number-puzzle rings and slingshot pads are gone: space stays clean,
+  // puzzles live in the planetary bases, and speed boosts come from real
+  // gravity assists (see 09-space-gameplay.js).
   clearRunObjects() {
-    disposeChildren(this.dynamicGroup); // frees per-gate geometries, number textures, pad materials
+    disposeChildren(this.dynamicGroup);
     this.crystals = [];
-    this.pads = [];
-    this.gates = [];
     this.debris = [];
   }
 
@@ -409,20 +400,6 @@ class SolarWorld {
     m.position.copy(pos);
     this.dynamicGroup.add(m);
     this.crystals.push({ mesh: m, base: pos.clone(), taken: false, pull: false, k: idx, highOrbit });
-  }
-
-  addSlingshotPad(pos) {
-    const g = new THREE.Group();
-    g.position.copy(pos);
-    addPart(g, GEO.torus, new THREE.MeshBasicMaterial({ color: 0x55f0ff }), [0, 0, 0], { scale: 2.3, rot: [Math.PI / 2, 0, 0], outline: false });
-    addPart(g, GEO.torusThin, new THREE.MeshBasicMaterial({ color: 0xffd24a }), [0, 0.35, 0], { scale: 1.5, rot: [Math.PI / 2, 0, 0], outline: false });
-    const core = new THREE.Sprite(new THREE.SpriteMaterial({
-      map: TEX_DOT, color: 0x62f5ff, transparent: true, opacity: 0.7, blending: THREE.AdditiveBlending, depthWrite: false
-    }));
-    core.scale.setScalar(3.4);
-    g.add(core);
-    this.dynamicGroup.add(g);
-    this.pads.push({ g, pos: pos.clone(), cd: 0 });
   }
 
   addDebrisCluster(pos) {
@@ -443,50 +420,10 @@ class SolarWorld {
     this.debris.push({ g, pos: pos.clone(), rocks, smashed: false, vel: [] });
   }
 
-  addMathWarpGate(centerPos, forwardDir, diff, rng) {
-    const q = generateWarpGateQuestion(diff, rng);
-    const right = new THREE.Vector3(-forwardDir.z, 0, forwardDir.x).normalize();
-    const spacing = 7.4;
-    const meshes = [];
-    const yaw = Math.atan2(forwardDir.x, forwardDir.z);
-    const ringColors = [0xff7ec8, 0x55d8ff, 0xffd24a];
-
-    [-1, 0, 1].forEach((lane, idx) => {
-      const g = new THREE.Group();
-      const p = centerPos.clone().addScaledVector(right, lane * spacing);
-      g.position.copy(p);
-      g.rotation.y = yaw;
-      addPart(g, new THREE.TorusGeometry(2.6, 0.24, 10, 32), toonMat(ringColors[idx]), [0, 0, 0], { outlineAmt: 0.04 });
-      const glow = new THREE.Mesh(
-        new THREE.CircleGeometry(2.35, 24),
-        new THREE.MeshBasicMaterial({ color: ringColors[idx], transparent: true, opacity: 0.14, side: THREE.DoubleSide, depthWrite: false })
-      );
-      g.add(glow);
-      const numSp = makeNumberSprite(String(q.options[idx]), '#' + ringColors[idx].toString(16).padStart(6, '0'));
-      numSp.position.set(0, 0, 0);
-      g.add(numSp);
-      this.dynamicGroup.add(g);
-      meshes.push(g);
-    });
-
-    this.gates.push({
-      center: centerPos.clone(),
-      fwd: forwardDir.clone().normalize(),
-      right,
-      q,
-      meshes,
-      near: false,
-      done: false,
-      prevDot: null,
-      picked: -1,
-      correct: false
-    });
-  }
-
   populateMissionSpace(bases, diff, rng = Math.random) {
     this.clearRunObjects();
-    // Create scenic Star Crystal trails & Math Warp Gates connecting mission bases!
-    const waypoints = [new THREE.Vector3(70, 0, -45), ...bases.map(b => b.root.position.clone())];
+    // Scenic star crystal trails connecting mission bases
+    const waypoints = [new THREE.Vector3(70 * ORBIT_SCALE, 0, -45 * ORBIT_SCALE), ...bases.map(b => b.root.position.clone())];
 
     for (let i = 0; i < waypoints.length - 1; i++) {
       const a = waypoints[i], b = waypoints[i + 1];
@@ -496,7 +433,7 @@ class SolarWorld {
       const side = new THREE.Vector3(-dir.z, 0, dir.x);
 
       // Curved arc of 6 Star Crystals along the flight corridor
-      const curveAmt = (i % 2 ? 1 : -1) * Math.min(12, dist * 0.14);
+      const curveAmt = (i % 2 ? 1 : -1) * Math.min(18, dist * 0.12);
       for (let k = 1; k <= 6; k++) {
         const u = k / 7;
         const p = a.clone().lerp(b, u);
@@ -505,22 +442,8 @@ class SolarWorld {
         this.addCrystal(p, i % 3 === 1);
       }
 
-      // Gravity Slingshot Boost Pad 30% of the way between bases
-      if (dist > 34) {
-        const padPos = a.clone().lerp(b, 0.28).addScaledVector(side, curveAmt * 0.5);
-        padPos.y = 0;
-        this.addSlingshotPad(padPos);
-      }
-
-      // 3-Ring Cosmic Math Warp Gate halfway along major legs!
-      if (dist > 38 && this.gates.length < (DIFF_CONFIG[diff]?.warpGates ?? 5)) {
-        const gatePos = a.clone().lerp(b, 0.54);
-        gatePos.y = 0.5;
-        this.addMathWarpGate(gatePos, dir, diff, rng);
-      }
-
       // Smashable Asteroid Debris Cluster on outer legs (rewarding Afterburner Boost!)
-      if (dist > 45 && i > 0 && i % 2 === 0) {
+      if (dist > 70 && i > 0 && i % 3 === 0) {
         const debPos = a.clone().lerp(b, 0.74).addScaledVector(side, -curveAmt * 0.4);
         debPos.y = 0;
         this.addDebrisCluster(debPos);
@@ -611,17 +534,6 @@ class SolarWorld {
       }
     }
 
-    // Gravity Slingshot Pads
-    for (const p of this.pads) {
-      p.g.rotation.y = t * 2.2;
-      if (p.cd > 0) { p.cd = Math.max(0, p.cd - dt); continue; }
-      const d = Math.hypot(shipPos.x - p.pos.x, shipPos.z - p.pos.z);
-      if (d < 3.4 && Math.abs(shipPos.y - p.pos.y) < 3.8) {
-        p.cd = 2.0;
-        callbacks.onPad(p);
-      }
-    }
-
     // Smashable Asteroid Debris Clusters
     for (const deb of this.debris) {
       deb.g.rotation.y += dt * 0.5;
@@ -645,42 +557,6 @@ class SolarWorld {
         }
       }
     }
-
-    // 3-Ring Cosmic Math Warp Gates!
-    for (const g of this.gates) {
-      if (g.done) {
-        g.meshes.forEach((m, idx) => {
-          if (idx === g.picked && g.correct) {
-            m.rotation.z += dt * 8;
-            m.scale.multiplyScalar(Math.exp(-dt * 2));
-          } else {
-            m.scale.setScalar(Math.max(0.001, m.scale.x - dt * 2.4));
-          }
-          if (m.scale.x < 0.02) m.visible = false;
-        });
-        continue;
-      }
-      g.meshes.forEach((m, idx) => {
-        m.children[0].scale.setScalar(1 + Math.sin(t * 4 + idx) * 0.04);
-      });
-      const rel = shipPos.clone().sub(g.center);
-      const dist = Math.hypot(rel.x, rel.z);
-      const isNear = dist < 34;
-      if (isNear !== g.near) {
-        g.near = isNear;
-        callbacks.onGateNear(g, isNear);
-      }
-      const fwdDot = rel.x * g.fwd.x + rel.z * g.fwd.z;
-      const sideDot = rel.x * g.right.x + rel.z * g.right.z;
-      if (g.prevDot !== null && Math.sign(fwdDot) !== Math.sign(g.prevDot) && Math.abs(sideDot) < 12.5 && Math.abs(rel.y) < 5.5) {
-        g.done = true;
-        const lane = clamp(Math.round(sideDot / 7.4), -1, 1);
-        g.picked = lane + 1;
-        g.correct = g.q.options[g.picked] === g.q.answer;
-        callbacks.onGatePass(g, g.picked, g.correct);
-      }
-      g.prevDot = fwdDot;
-    }
   }
 
   // Render crisp Solar Orrery Mini-Map Radar in HUD (DPR-aware, keeps completed worlds,
@@ -693,7 +569,11 @@ class SolarWorld {
     const ctx = this._radarCtx || (this._radarCtx = canvas.getContext('2d'));
     const w = canvas.width, h = canvas.height;
     const cx = w / 2, cy = h / 2;
-    const scale = (w * 0.46) / 398;
+    // Square-root radial projection: the outer system fits while the inner
+    // planets (now far more spread out) stay readable.
+    const R = 398 * ORBIT_SCALE, Rpx = w * 0.46;
+    const rr = r => Math.sqrt(Math.max(0, r) / R) * Rpx;
+    const P = (x, z) => { const r = Math.hypot(x, z); const k = r > 0.001 ? rr(r) / r : 0; return [cx + x * k, cy + z * k]; };
     const u = w / 160; // design units (v1 was authored at 160px)
 
     ctx.clearRect(0, 0, w, h);
@@ -704,35 +584,34 @@ class SolarWorld {
     ctx.strokeStyle = 'rgba(130, 175, 255, 0.16)'; ctx.lineWidth = 1 * u;
     for (const def of SOLAR_BODIES) {
       if (def.orbitR <= 0) continue;
-      ctx.beginPath(); ctx.arc(cx, cy, def.orbitR * scale, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath(); ctx.arc(cx, cy, rr(def.orbitR), 0, Math.PI * 2); ctx.stroke();
     }
     ctx.strokeStyle = 'rgba(195, 185, 165, 0.18)'; ctx.setLineDash([2 * u, 3 * u]);
-    ctx.beginPath(); ctx.arc(cx, cy, 116 * scale, 0, Math.PI * 2); ctx.stroke();
+    ctx.beginPath(); ctx.arc(cx, cy, rr(116 * ORBIT_SCALE), 0, Math.PI * 2); ctx.stroke();
     ctx.setLineDash([]);
 
     for (const rec of this.bodies.values()) {
       if (rec.parentId || rec.id === 'comet') continue;
       ctx.fillStyle = '#' + rec.def.color.toString(16).padStart(6, '0');
       const r = (rec.id === 'sun' ? 5.5 : Math.max(2.2, rec.radius * 0.36)) * u;
-      ctx.beginPath(); ctx.arc(cx + rec.worldPos.x * scale, cy + rec.worldPos.z * scale, r, 0, Math.PI * 2); ctx.fill();
+      const [px_, pz_] = P(rec.worldPos.x, rec.worldPos.z);
+      ctx.beginPath(); ctx.arc(px_, pz_, r, 0, Math.PI * 2); ctx.fill();
     }
 
-    const sx = cx + shipPos.x * scale;
-    const sy = cy + shipPos.z * scale;
+    const [sx, sy] = P(shipPos.x, shipPos.z);
 
     // Autopilot course line
     if (activeTarget) {
       ctx.strokeStyle = 'rgba(88, 220, 255, 0.85)'; ctx.lineWidth = 1.4 * u; ctx.setLineDash([3 * u, 3 * u]);
       ctx.beginPath(); ctx.moveTo(sx, sy);
-      ctx.lineTo(cx + activeTarget.root.position.x * scale, cy + activeTarget.root.position.z * scale); ctx.stroke();
+      ctx.lineTo(...P(activeTarget.root.position.x, activeTarget.root.position.z)); ctx.stroke();
       ctx.setLineDash([]);
     }
 
     // Mission bases: gold = unexplored, green = complete (they stay on the map)
     const pulse = 0.5 + 0.5 * Math.sin(performance.now() * 0.008);
     for (const b of bases) {
-      const bx = cx + b.root.position.x * scale;
-      const by = cy + b.root.position.z * scale;
+      const [bx, by] = P(b.root.position.x, b.root.position.z);
       const done = isDone(b);
       const col = done ? '#4ce3a0' : '#ffd24a';
       if (!done || b === activeTarget) {

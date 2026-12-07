@@ -49,6 +49,19 @@
 <div id="telemetry" class="hidden"></div>
 <div id="quick-nav" class="hidden"><div id="quick-nav-list"></div></div>
 
+<!-- Space: destination pip (on-screen marker or edge arrow) -->
+<div id="target-pip" class="hidden" aria-hidden="true"><span class="pip-arrow"></span><span class="pip-label"></span></div>
+
+<!-- Space: telescope viewfinder -->
+<div id="viewfinder" class="hidden" aria-hidden="true">
+  <i class="vf-c tl"></i><i class="vf-c tr"></i><i class="vf-c bl"></i><i class="vf-c br"></i>
+  <div class="vf-reticle"></div>
+  <div class="vf-hud"><span id="vf-label">TELESCOPE</span><div class="vf-track"><div id="vf-bar"></div></div></div>
+</div>
+
+<!-- Space: telescope capture result -->
+<div id="photo-card" class="hidden" role="status"></div>
+
 <!-- Space: manual landing prompt -->
 <div id="land-prompt" class="hidden">
   <button class="ctx-btn accent" id="btn-land"><b class="kbd">E</b><span id="land-label">Land</span></button>
@@ -61,6 +74,7 @@
       <span class="arrow">▲</span><span class="left">18</span>
     </button>
     <button class="c-btn" id="c-speed" title="Cruise / Max thrust (R)"><span class="lbl">MAX</span></button>
+    <button class="c-btn scope hidden" id="c-scope" title="Telescope photo (T)"><span class="lbl">PHOTO</span><span class="sub"></span></button>
   </div>
   <div class="c-side">
     <button class="c-btn" id="c-warp" title="Land / Warp to next world (E)">LAND</button>
@@ -150,7 +164,7 @@
     </div>
     <details class="grownups">
       <summary>Controls, Settings &amp; Voice</summary>
-      <div class="set-label kb-only">Space: WASD/Arrows fly · Shift boost · F altitude · E land · Tab autopilot · M star chart · drag to look · wheel zoom</div>
+      <div class="set-label kb-only">Space: WASD/Arrows fly · Shift boost · F altitude · E land · T telescope photo · Tab autopilot · M star chart · drag to look · wheel zoom</div>
       <div class="set-label kb-only">Surface: WASD walk · Space jump · Shift jetpack · E scan · drag to look</div>
       <div class="set-label touch-only">Touch: left thumb = stick · drag right side = look · pinch = zoom · tap a world = autopilot</div>
       <div class="set-grid">
@@ -224,10 +238,18 @@
       <span class="pill codex-count">0 / 18</span>
       <button class="round-btn codex-close" aria-label="Close">✕</button>
     </div>
-    <div class="codex-sub">Select any world to inspect its planetary telemetry and science brief.</div>
+    <div class="codex-sub">Real photographs from NASA and ESA spacecraft and telescopes. Capture each world with your telescope (T) or land on it to unlock its photo and science brief.</div>
     <div class="codex-fact hidden"></div>
     <div class="codex-grid"></div>
   </div>
+</div>
+
+<!-- Fullscreen photo lightbox -->
+<div id="lightbox" class="hidden" role="dialog" aria-modal="true" aria-labelledby="lb-title">
+  <div class="lb-bar"><span id="lb-title"></span><button class="round-btn" id="lb-close" aria-label="Close photo">✕</button></div>
+  <div class="lb-stage"><img id="lb-img" alt="" /></div>
+  <div class="lb-caption" id="lb-caption"></div>
+  <div class="lb-hint">Tap the photo to zoom · move to pan · tap outside to close</div>
 </div>
 
 <div id="loading" class="screen"><div class="spinner"></div></div>

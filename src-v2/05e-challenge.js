@@ -47,7 +47,9 @@ function closeChallengeModal() {
 }
 
 function renderFactSheet(meta) {
+  const id = meta.id;
   $('cm-facts-body').innerHTML = `
+    ${photoFigureHtml(id, { cls: 'sheet-fig' })}
     <div class="hf-quote">${meta.fact}</div>
     <div class="hf-grid">
       <div class="hf-stat"><span>Distance from Sun</span><b>${meta.au}</b></div>
@@ -59,7 +61,9 @@ function renderFactSheet(meta) {
       <div class="hf-stat"><span>Temperature</span><b>${meta.temp}</b></div>
       <div class="hf-stat"><span>Featured Landmark</span><b>${meta.landmark}</b></div>
     </div>
+    ${factBlocksHtml(id)}
   `;
+  bindPhotoButtons($('cm-facts-body'));
 }
 
 function renderChallengeModal() {

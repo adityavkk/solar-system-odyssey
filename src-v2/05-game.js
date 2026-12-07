@@ -25,9 +25,9 @@ const composer = new CinematicComposer(renderer);
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x040714);
-scene.fog = new THREE.Fog(0x040714, 520, 1100);
+scene.fog = new THREE.Fog(0x040714, 900, 2100);
 
-const camera = new THREE.PerspectiveCamera(52, window.innerWidth / window.innerHeight, 0.25, 1600);
+const camera = new THREE.PerspectiveCamera(52, window.innerWidth / window.innerHeight, 0.25, 2600);
 
 const hemiLight = new THREE.HemisphereLight(0xbcdbff, 0x1b2038, 1.25);
 scene.add(hemiLight);
@@ -69,6 +69,10 @@ const audio = new SpaceAudio();
 const speech = new NarrationPlayer(audio);
 audio.setMuted(!!SAVE.muted);
 speech.muted = !!SAVE.muted;
+
+const assists = new GravityAssists(world, scene);
+const scope = new TelescopeCapture(world);
+const pip = new TargetPip($('target-pip'));
 
 const ship = new SpaceshipModel(SAVE.look);
 scene.add(ship.root);
@@ -128,8 +132,11 @@ const G = {
   lastNewWords: [],
   phaseT: 0,
   cheerT: 0,
-  activeGate: null,
   bannerTimer: 0,
+  photoCardT: 0,
+  scopeShown: null,     // world whose PHOTO button is currently offered
+  seenInRange: new Set(), // worlds already announced as "in telescope range" this run
+  assistHinted: new Set(),
 
   // Spaceflight kinematics
   pos: new THREE.Vector3(64, 0, -48),
@@ -199,15 +206,13 @@ const hangar = new HangarUI({
   }
 });
 
-// Cosmic Space Log UI (portraits render on the main renderer: no 2nd GL context)
+// Space Log: real-photo gallery
 const codex = new CodexUI({
   el: $('codex'),
-  getRenderer: () => renderer,
   onSay: (entry) => {
     audio.unlock();
     audio.pop();
     speech.say([entry.worldName || entry.word, entry.fact], { pitch: 1.12 });
-    codex.showFact(entry);
   },
   onClose: () => goHome()
 });
@@ -219,7 +224,7 @@ function syncBodyClasses() {
   const cl = document.body.classList;
   cl.toggle('state-run', G.state === 'run');
   for (const p of ['roam', 'descent', 'surface', 'liftoff']) cl.toggle('phase-' + p, G.state === 'run' && G.phase === p);
-  cl.toggle('modal-open', G.challengeOpen || G.starChartOpen);
+  cl.toggle('modal-open', G.challengeOpen || G.starChartOpen || LB.open);
 }
 
 // Close every transient overlay / input latch. Called on every phase change so
@@ -230,12 +235,19 @@ function resetTransient() {
   if (G.starChartOpen) toggleStarChart(false);
   clearAutopilot();
   G.landCandidate = null;
-  G.activeGate = null;
   G.discoveryTimer = 0;
   G.surfJetHeld = false;
   G.surfJumpQueued = false;
   keysDown.clear();
   pointer?.reset();
+  if (scope.state !== 'idle') scope.cancel();
+  showViewfinder(false);
+  hidePhotoCard();
+  closeLightbox();
+  assists.hideAll();
+  pip.hide();
+  G.scopeShown = null;
+  show('c-scope', false);
   show('discovery-card', false);
   show('surf-prompt', false);
   show('land-prompt', false);
@@ -383,6 +395,8 @@ function startVoyage(diff) {
   const scenicBases = ['mercury', 'venus', 'earth', 'mars', 'ceres', 'jupiter', 'saturn', 'uranus', 'neptune', 'pluto', 'haumea', 'makemake', 'eris']
     .map(id => G.bases.find(b => b.bodyId === id)).filter(Boolean);
   world.populateMissionSpace(scenicBases, G.diff);
+  G.seenInRange.clear();
+  G.assistHinted.clear();
 
   G.state = 'run';
   G.phase = 'roam';
