@@ -6,62 +6,108 @@
 // camera (06g). Hangar "Hover-Rover Turbo" raises top speed and boost.
 // ============================================================================
 const ROVER_TUNE = { top: 22, accel: 13, turn: 2.5, grip: 3.4, driftGrip: 1.2, bound: 100 };
+const ROVER_SEAT = new THREE.Vector3(0, 0.6, -0.15); // astronaut origin in the seat, rover-local (body is scaled 1.2)
+const UP_AXIS = new THREE.Vector3(0, 1, 0);
 
-function buildHoverRover(accent = 0x55e2ff) {
+// Open-cockpit hover buggy: low chassis, roll cage, windshield, rear cargo
+// module with a spinning radar dish, 4 articulated hover pods on outriggers
+// (front pair steers), twin headlights with a light pool on the ground, red
+// tail lights and twin ion thrusters. No cone geometry.
+function buildHoverRover(accent = 0x55e2ff, turbo = false) {
   const root = new THREE.Group();
   const body = new THREE.Group();
+  body.scale.setScalar(1.2);
   root.add(body);
-  const hull = sciFiMat(0xe9eef7, { roughness: 0.3, metalness: 0.35, env: 1, rimStrength: 0.35 });
-  const dark = sciFiMat(0x20283d, { roughness: 0.5, metalness: 0.6 });
-  const trim = sciFiMat(accent, { emissive: accent, emissiveIntensity: 0.6 });
-  const glass = sciFiMat(0x7fd8ff, { roughness: 0.05, metalness: 0.9, opacity: 0.55, transparent: true, env: 1 });
-  addPart(body, GEO.capsule, hull, [0, 0.75, 0], { scale: [0.95, 0.85, 1.0], rot: [Math.PI / 2, 0, 0] });
-  addPart(body, GEO.box, dark, [0, 0.45, 0], { scale: [2.3, 0.28, 3.4] });
-  addPart(body, GEO.box, trim, [0, 0.62, 0], { scale: [2.34, 0.06, 3.0] });
-  addPart(body, GEO.sphere, glass, [0, 1.25, 0.25], { scale: [0.75, 0.5, 0.95] });
-  addPart(body, GEO.box, dark, [0, 1.05, -1.55], { scale: [1.6, 0.2, 0.35], rot: [0.3, 0, 0] }); // spoiler
-  for (const sx of [-0.7, 0.7]) addPart(body, GEO.box, trim, [sx, 1.3, -1.6], { scale: [0.06, 0.45, 0.3] });
-  const pads = [];
-  const padGlow = new THREE.MeshBasicMaterial({ color: accent, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false });
-  for (const sx of [-1.05, 1.05]) for (const sz of [-1.2, 1.2]) {
-    addPart(body, GEO.cyl, dark, [sx, 0.32, sz], { scale: [0.48, 0.22, 0.48] });
-    const ring = addPart(body, GEO.torusThin, padGlow, [sx, 0.18, sz], { scale: 0.42, rot: [Math.PI / 2, 0, 0] });
-    const disc = addPart(body, GEO.disc, padGlow, [sx, 0.16, sz], { scale: 0.36, rot: [Math.PI / 2, 0, 0] });
-    pads.push(ring, disc);
+  const glowCol = turbo ? 0xffcf52 : accent;
+  const hull = sciFiMat(0xe9eef7, { roughness: 0.26, metalness: 0.4, env: 1, rimStrength: 0.35 });
+  const acc = sciFiMat(turbo ? 0xffc847 : accent, { roughness: 0.22, metalness: 0.6, env: 0.8 });
+  const dark = sciFiMat(0x1e263b, { roughness: 0.4, metalness: 0.75 });
+  const chrome = sciFiMat(0xb8c8de, { roughness: 0.15, metalness: 0.9, env: 1 });
+  const glowM = new THREE.MeshBasicMaterial({ color: glowCol });
+  const shield = sciFiMat(0x6ae0ff, { roughness: 0.05, metalness: 0.9, opacity: 0.34, transparent: true, env: 1, rimColor: 0xffffff, rimStrength: 0.7 });
+
+  // Chassis, nose cowling, hood stripe, bumper, glowing rocker strips
+  addPart(body, GEO.box, hull, [0, 0.62, 0.05], { scale: [1.58, 0.32, 2.55] });
+  addPart(body, GEO.box, dark, [0, 0.44, 0], { scale: [1.34, 0.16, 2.32] });
+  addPart(body, GEO.box, hull, [0, 0.66, 1.44], { scale: [1.26, 0.24, 0.56], rot: [0.22, 0, 0] });
+  addPart(body, GEO.box, acc, [0, 0.8, 1.05], { scale: [1.05, 0.08, 0.85], rot: [0.1, 0, 0] });
+  addPart(body, GEO.cyl, chrome, [0, 0.55, 1.72], { scale: [0.045, 1.18, 0.045], rot: [0, 0, Math.PI / 2] });
+  for (const sx of [-1, 1]) addPart(body, GEO.box, glowM, [sx * 0.8, 0.6, 0.04], { scale: [0.035, 0.06, 2.05] });
+
+  // Open cockpit: seat, backrest, dash display, tilted windshield
+  addPart(body, GEO.box, dark, [0, 0.8, -0.05], { scale: [0.88, 0.14, 0.92] });
+  addPart(body, GEO.box, dark, [0, 1.06, -0.46], { scale: [0.78, 0.44, 0.14], rot: [-0.15, 0, 0] });
+  addPart(body, GEO.box, new THREE.MeshBasicMaterial({ color: 0x58f0ff }), [0, 1.02, 0.58], { scale: [0.56, 0.14, 0.04], rot: [-0.5, 0, 0] });
+  addPart(body, GEO.box, shield, [0, 1.18, 0.72], { scale: [1.12, 0.42, 0.05], rot: [-0.58, 0, 0] });
+
+  // Roll cage with a roof light bar
+  for (const sx of [-0.56, 0.56]) {
+    addPart(body, GEO.cyl, chrome, [sx, 1.24, -0.42], { scale: [0.038, 0.92, 0.038], rot: [-0.12, 0, 0] });
+    addPart(body, GEO.cyl, chrome, [sx, 1.48, 0.08], { scale: [0.034, 1.15, 0.034], rot: [Math.PI / 2 + 0.16, 0, 0] });
   }
-  // Headlights: lamps, flares and a light pool painted on the ground ahead.
+  addPart(body, GEO.cyl, chrome, [0, 1.66, -0.46], { scale: [0.038, 1.16, 0.038], rot: [0, 0, Math.PI / 2] });
+  addPart(body, GEO.box, new THREE.MeshBasicMaterial({ color: 0xfff8dc }), [0, 1.72, -0.42], { scale: [0.52, 0.055, 0.08] });
+
+  // Rear science cargo module + spinning radar dish on a mast
+  addPart(body, GEO.box, acc, [0, 0.96, -0.92], { scale: [1.22, 0.42, 0.68] });
+  addPart(body, GEO.cyl, chrome, [0.42, 1.38, -1.04], { scale: [0.035, 0.48, 0.035] });
+  const radar = new THREE.Group();
+  radar.position.set(0.42, 1.64, -1.04);
+  addPart(radar, GEO.sphere, chrome, [0, 0, 0], { scale: [0.3, 0.07, 0.3], rot: [0.55, 0, 0] });
+  addPart(radar, GEO.sphere, glowM, [0, 0.1, 0.06], { scale: 0.05 });
+  body.add(radar);
+
+  // 4 articulated hover pods on outrigger arms, glowing repulsor rings
+  const pods = [], pads = [];
+  const padGlow = new THREE.MeshBasicMaterial({ color: glowCol, transparent: true, opacity: 0.7, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false });
+  for (const [sx, sz] of [[-1.12, 0.96], [1.12, 0.96], [-1.18, -0.92], [1.18, -0.92]]) {
+    const side = Math.sign(sx);
+    addPart(body, GEO.box, chrome, [side * 0.9, 0.56, sz], { scale: [0.46, 0.1, 0.22], rot: [0, 0, -side * 0.18] });
+    const pod = new THREE.Group();
+    pod.position.set(sx, 0.4, sz);
+    addPart(pod, GEO.cyl, dark, [0, 0.08, 0], { scale: [0.42, 0.16, 0.42] });
+    addPart(pod, GEO.torusThin, acc, [0, 0.08, 0], { scale: 0.42, rot: [Math.PI / 2, 0, 0] });
+    const mag = addPart(pod, GEO.torusThin, holoRingMat(glowCol), [0, -0.02, 0], { scale: 0.36, rot: [Math.PI / 2, 0, 0] });
+    pads.push(addPart(pod, GEO.disc, padGlow, [0, -0.08, 0], { scale: 0.3, rot: [Math.PI / 2, 0, 0] }));
+    body.add(pod);
+    pods.push({ pod, mag, front: sz > 0, side });
+  }
+
+  // Headlights: housings, lamp discs, flares and a light pool on the ground.
   const lamps = [];
-  for (const sx of [-0.55, 0.55]) {
-    addPart(body, GEO.sphere, new THREE.MeshBasicMaterial({ color: 0xfff6d8 }), [sx, 0.7, 1.68], { scale: [0.16, 0.1, 0.06] });
-    const fl = navLight(0xfff2c8, 0.9);
-    fl.position.set(sx, 0.7, 1.75);
+  for (const sx of [-0.46, 0.46]) {
+    addPart(body, GEO.cyl, dark, [sx, 0.68, 1.66], { scale: [0.13, 0.14, 0.13], rot: [Math.PI / 2, 0, 0] });
+    addPart(body, GEO.disc, new THREE.MeshBasicMaterial({ color: 0xfffbe8 }), [sx, 0.68, 1.74], { scale: 0.11 });
+    const fl = navLight(0xfff2c8, 0.8);
+    fl.position.set(sx, 0.68, 1.8);
     body.add(fl);
     lamps.push(fl);
   }
-  const poolMat = new THREE.MeshBasicMaterial({ color: 0xfff0c8, map: TEX_DOT, transparent: true, opacity: 0.32, blending: THREE.AdditiveBlending, depthWrite: false });
+  const poolMat = new THREE.MeshBasicMaterial({ color: 0xfff0c8, map: TEX_DOT, transparent: true, opacity: 0.3, blending: THREE.AdditiveBlending, depthWrite: false });
   const pool = new THREE.Mesh(GEO.disc, poolMat);
   pool.rotation.x = -Math.PI / 2;
-  pool.scale.set(3.2, 6, 1);
+  pool.scale.set(3.0, 5.5, 1);
   root.add(pool);
-  const beamMat = new THREE.MeshBasicMaterial({ color: 0xfff0c8, transparent: true, opacity: 0.08, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
-  const beam = new THREE.Mesh(GEO_PLUME, beamMat); // lathe light cone, nozzle at the lamps
-  beam.scale.set(1.5, 0.7, 8);
-  beam.rotation.y = Math.PI;
-  beam.position.set(0, 0.62, 1.7);
-  body.add(beam);
-  // Twin ion thrusters at the back.
+
+  // Red tail lights
+  for (const sx of [-0.66, 0.66]) addPart(body, GEO.box, new THREE.MeshBasicMaterial({ color: 0xff4d6a }), [sx, 0.66, -1.25], { scale: [0.18, 0.06, 0.03] });
+
+  // Twin rear ion thrusters (bigger nozzles with the Turbo upgrade)
   const plumes = [];
-  for (const sx of [-0.55, 0.55]) {
-    addPart(body, GEO.cyl, dark, [sx, 0.75, -1.75], { scale: [0.22, 0.4, 0.22], rot: [Math.PI / 2, 0, 0] });
-    const p = new THREE.Mesh(GEO_PLUME, plumeMat(accent));
-    p.position.set(sx, 0.75, -1.95);
-    p.scale.set(0.2, 0.2, 0.6);
+  const nz = turbo ? 0.18 : 0.14;
+  for (const sx of [-0.42, 0.42]) {
+    addPart(body, GEO.cyl, dark, [sx, 0.66, -1.32], { scale: [nz, 0.32, nz], rot: [Math.PI / 2, 0, 0] });
+    addPart(body, GEO.disc, acc, [sx, 0.66, -1.49], { scale: nz * 0.8, rot: [0, Math.PI, 0] });
+    if (turbo) addPart(body, GEO.torusThin, glowM, [sx, 0.66, -1.46], { scale: 0.2 });
+    const p = new THREE.Mesh(GEO_PLUME, plumeMat(glowCol));
+    p.position.set(sx, 0.66, -1.5);
+    p.scale.set(0.16, 0.16, 0.5);
     body.add(p);
     plumes.push(p);
   }
   const shadow = makeBlobShadow(1.8);
-  shadow.scale.set(1.5, 2.2, 1);
-  return { root, body, pads, lamps, pool, beam, plumes, shadow };
+  shadow.scale.set(1.6, 2.3, 1);
+  return { root, body, pods, pads, radar, lamps, pool, plumes, shadow, glowCol };
 }
 
 Object.assign(PlanetSurfaceWorld.prototype, {
@@ -73,7 +119,7 @@ Object.assign(PlanetSurfaceWorld.prototype, {
     if (!this.rover) this.rover = { active: false, model: null, heading: Math.PI, steer: 0, airT: 0, dist: 0, boostT: 0, spin: 0 };
     const rv = this.rover;
     if (!rv.model) {
-      rv.model = buildHoverRover(resolveLook(SAVE.look).thruster?.colors?.[0] ?? 0x55e2ff);
+      rv.model = buildHoverRover(resolveLook(SAVE.look).thruster?.colors?.[0] ?? 0x55e2ff, hasGear('turbo'));
       this.worldGroup.add(rv.model.root, rv.model.shadow);
     }
     if (rv.active) {
@@ -173,9 +219,19 @@ Object.assign(PlanetSurfaceWorld.prototype, {
     const rollGoal = (grounded ? Math.atan2(hR, 2.2) : 0) + rv.steer * speedK * 0.22 + clamp(vR * 0.03, -0.2, 0.2);
     m.body.rotation.x = damp(m.body.rotation.x, pitchGoal, 8, dt);
     m.body.rotation.z = damp(m.body.rotation.z, rollGoal, 8, dt);
-    const padA = 0.55 + 0.35 * Math.abs(thr) + (boosting ? 0.3 : 0);
-    for (const p of m.pads) p.material.opacity = padA;
-    for (const p of m.plumes) p.scale.set(0.2, 0.2, 0.3 + Math.max(0, thr) * 0.9 + (boosting ? 1.4 : 0));
+    const padA = grounded ? 0.45 + 0.25 * Math.abs(thr) + (boosting ? 0.25 : 0) + Math.sin(t * 9) * 0.08 : 0.9;
+    m.pads[0].material.opacity = clamp(padA, 0, 1); // shared by all 4 pads
+    const fwdSpd = Math.abs(vF);
+    for (const pd of m.pods) {
+      pd.mag.rotation.z = t * (4.5 + fwdSpd * 0.22) * pd.side;
+      pd.pod.rotation.x = clamp(vF * 0.012, -0.25, 0.32) + (boosting ? 0.18 : 0);
+      pd.pod.rotation.y = pd.front ? -rv.steer * 0.35 : 0;
+    }
+    m.radar.rotation.y = t * 1.8;
+    const thrK = Math.max(0, thr);
+    const plumeLen = boosting ? 1.6 : 0.08 + thrK * 0.8;
+    const plumeW = boosting ? 0.22 : 0.06 + thrK * 0.1;
+    for (const p of m.plumes) { p.visible = boosting || thrK > 0.05; p.scale.set(plumeW, plumeW, plumeLen * (0.9 + Math.sin(t * 40) * 0.1)); }
     m.pool.position.set(this.pos.x + nf.x * 5.5, groundY + 0.08, this.pos.z + nf.z * 5.5);
     m.pool.rotation.z = -rv.heading;
     m.shadow.visible = true;
@@ -192,12 +248,16 @@ Object.assign(PlanetSurfaceWorld.prototype, {
       this.fx.spawn(p, { color: this._dustColor(), size: 0.55 + spd * 0.025, life: 0.8, normal: true, opacity: 0.42, drag: 1.8,
         vel: new THREE.Vector3(-rv.vel.x * 0.15 + (Math.random() - 0.5) * 2, 1.2 + Math.random() * 1.5, -rv.vel.z * 0.15 + (Math.random() - 0.5) * 2) });
     }
-    if (boosting && Math.random() < 0.7) {
-      this.fx.spawn(this.pos.clone().addScaledVector(nf, -2.2).add(new THREE.Vector3(0, 1.2, 0)), { color: 0x9fe8ff, size: 0.45, life: 0.35, vel: nf.clone().multiplyScalar(-8) });
+    // Thruster sparkles: a light trickle when cruising, a stream on turbo.
+    if (Math.random() < (boosting ? 0.85 : clamp(spd / 30, 0.08, 0.4))) {
+      const side = Math.random() < 0.5 ? -0.5 : 0.5;
+      const sp = this.pos.clone().addScaledVector(nf, -2.0).addScaledVector(nr, side).add(new THREE.Vector3(0, 1.3, 0));
+      this.fx.spawn(sp, { color: Math.random() < 0.6 ? m.glowCol : 0xffffff, size: boosting ? 0.45 : 0.3, life: boosting ? 0.4 : 0.3,
+        vel: nf.clone().multiplyScalar(boosting ? -10 : -4).add(new THREE.Vector3((Math.random() - 0.5) * 1.5, Math.random() * 1.2, (Math.random() - 0.5) * 1.5)) });
     }
 
-    // Astronaut rides in the cockpit.
-    this.astronaut.root.position.copy(m.root.position).add(new THREE.Vector3(0, 0.15, 0).applyEuler(m.body.rotation));
+    // Astronaut rides in the open cockpit seat.
+    this.astronaut.root.position.copy(m.root.position).add(ROVER_SEAT.clone().applyEuler(m.body.rotation).applyAxisAngle(UP_AXIS, rv.heading));
     this.astronaut.root.rotation.set(m.body.rotation.x, rv.heading, m.body.rotation.z);
     this.astronaut.root.scale.setScalar(0.8);
     this.astronaut.update(t, 'drive');

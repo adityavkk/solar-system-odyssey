@@ -199,12 +199,41 @@ const hangar = new HangarUI({
       speech.say(`Welcome aboard, Captain ${name}.`, { pitch: 1.15 });
     }
   },
+  onGear: (g, r) => {
+    if (r === 'bought') {
+      ship.build(SAVE.look); // gear shows on the ship (telephoto turret, afterburner rings, sweeper ring)
+      audio.triumph();
+      speech.say(`${g.name} installed.`, { pitch: 1.12 });
+    } else if (r === 'poor') audio.boop();
+    setText($('crystal-count'), String(SAVE.crystals || 0));
+    updateHomeStats();
+  },
   onDone: () => {
     hangar.close();
     persistSave();
-    goHome();
+    if (G.hangarReturnRun) resumeRunFromHangar();
+    else goHome();
   }
 });
+
+// The HUD Gear button opens the Hangar mid-run; Confirm / Esc returns to the
+// same spot in space or on the surface.
+function resumeRunFromHangar() {
+  G.hangarReturnRun = false;
+  hangar.close();
+  G.state = 'run';
+  show('hud', true);
+  if (G.phase === 'roam') {
+    ship.root.position.copy(G.pos);
+    ship.root.rotation.set(0, G.heading, 0);
+    ship.setPilotVisible(true);
+    G.camReady = false;
+  }
+  astronaut.root.visible = false;
+  updateHudReadouts();
+  updateControlVisibility();
+  syncBodyClasses();
+}
 
 // Space Log: real-photo gallery
 const codex = new CodexUI({
@@ -277,6 +306,7 @@ function clearMissionBases() {
 }
 
 function goHome() {
+  G.hangarReturnRun = false;
   speech.stop();
   resetTransient();
   surface.exit();
@@ -321,13 +351,26 @@ function openDiffPicker() {
   document.querySelector('#diff .dp-default')?.focus({ preventScroll: true });
 }
 
-function openHangar() {
+function openHangar(tab = null) {
   audio.unlock();
   audio.startMusic();
+  G.hangarReturnRun = G.state === 'run';
+  if (G.hangarReturnRun) {
+    if (surface.scan) surface.cancelScan();
+    closeChallengeModal();
+    if (G.starChartOpen) toggleStarChart(false);
+    clearAutopilot();
+    keysDown.clear();
+    pointer?.reset();
+    G.surfJetHeld = false;
+    hideBanner();
+    for (const id of ['hud', 'controls', 'radar-wrap', 'quick-nav', 'surface-hud', 'surface-controls', 'compass', 'mission-tracker',
+      'probe-hud', 'land-prompt', 'telemetry', 'discovery-card', 'surf-prompt', 'autopilot-hud']) show(id, false);
+  }
   show('title', false);
   G.state = 'hangar';
   placeHomeShowcase();
-  hangar.open();
+  hangar.open(typeof tab === 'string' ? tab : null);
   syncBodyClasses();
 }
 
@@ -541,7 +584,7 @@ function enterPlanetSurface(base) {
   const how = pointer?.touchUI
     ? 'Left thumb walks · drag to look · tap ground to walk there'
     : 'WASD walk · Space jump · Shift jetpack · drag to look';
-  const extra = surface.canRover() ? (pointer?.touchUI ? ' · ROVER to drive' : ' · V to drive the rover') : (PROBE_PROFILES[base.bodyId] ? ' · P launches a probe at the deck edge' : '');
+  const extra = surface.canRover() ? (pointer?.touchUI ? ' · ROVER to drive' : ' · V to drive the rover') : (PROBE_PROFILES[base.bodyId] ? (pointer?.touchUI ? ' · PROBE dives into the clouds' : ' · P launches a drop-probe') : '');
   showBanner(`Touchdown on <b>${meta.name}</b> · ${how}${extra}`, 5.0);
   speech.say(`Touchdown on ${meta.name}. Explore ${meta.landmark} and scan the surface features!`, { pitch: 1.12 });
 }

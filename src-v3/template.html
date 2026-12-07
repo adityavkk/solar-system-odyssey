@@ -29,6 +29,7 @@
     <button class="pill-btn" id="hud-diff-btn" title="Switch difficulty rank">Star Pilot</button>
   </div>
   <div class="hud-right">
+    <button class="pill-btn gear-hud-btn" id="btn-hud-gear" title="Open Hangar Gear upgrades">&#9881; Gear</button>
     <button class="round-btn" id="btn-mute" title="Toggle audio" aria-label="Mute sound">🔊</button>
     <button class="round-btn" id="btn-home" title="Return to title" aria-label="Return home">⌂</button>
   </div>
@@ -55,7 +56,7 @@
 
 <!-- v3: active mission tracker (tap to autopilot) -->
 <div id="mission-tracker" class="hidden" role="status">
-  <div class="mt-top"><span class="mt-label">MISSION</span><span class="mt-reward"></span><button class="mt-skip" aria-label="Skip mission">Skip</button></div>
+  <div class="mt-top"><span class="mt-label">MISSION</span><span class="mt-reward"></span><button class="mt-go hidden" aria-label="Autopilot to mission world">GO &#9656;</button><button class="mt-skip" aria-label="Skip mission">Skip</button></div>
   <div class="mt-text"></div>
   <div class="mt-row"><div class="mt-bar"><i></i></div><span class="mt-count"></span></div>
 </div>
@@ -120,11 +121,11 @@
 
 <!-- Surface: jump / jetpack -->
 <div id="surface-controls" class="hidden">
-  <span class="sc-hint">WASD move · Space jump · Shift jetpack · V rover · P probe · Drag to look · E scan</span>
-  <button class="c-btn v3 hidden" id="sc-probe" title="Launch drop-probe at the deck edge (P)">PROBE</button>
+  <span class="sc-hint" id="sc-hint">WASD move · Space jump · Shift jetpack · V rover · P probe · Drag to look · E scan</span>
+  <button class="c-btn v3 hidden" id="sc-probe" title="Launch atmospheric drop-probe (P)">PROBE</button>
   <button class="c-btn v3 hidden" id="sc-rover" title="Hover-Rover (V)">ROVER</button>
   <button class="c-btn v3 hidden" id="sc-scan" title="Scan / interact (E)">SCAN</button>
-  <button class="c-btn" id="sc-jet" title="Hold for jetpack (Shift)">JET</button>
+  <button class="c-btn" id="sc-jet" title="Hold for jetpack / rover turbo (Shift)">JET</button>
   <button class="c-btn big" id="sc-jump" title="Jump (Space)">JUMP</button>
 </div>
 
@@ -182,7 +183,7 @@
     <details class="grownups">
       <summary>Controls, Settings &amp; Voice</summary>
       <div class="set-label kb-only">Space: WASD/Arrows fly · Shift boost · F altitude · E land · T telescope photo · Tab autopilot · M star chart · drag to look · wheel zoom</div>
-      <div class="set-label kb-only">Surface: WASD walk · Space jump · Shift jetpack · E scan · drag to look</div>
+      <div class="set-label kb-only">Surface: WASD walk/drive · V Hover-Rover · P drop-probe · Space jump · Shift jetpack/turbo · E scan · drag to look</div>
       <div class="set-label touch-only">Touch: left thumb = stick · drag right side = look · pinch = zoom · tap a world = autopilot</div>
       <div class="set-grid">
         <label>Touch controls

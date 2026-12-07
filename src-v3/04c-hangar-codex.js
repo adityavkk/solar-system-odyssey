@@ -60,7 +60,8 @@ class HangarUI {
     });
   }
 
-  open() {
+  open(tab = null) {
+    if (tab) this.tab = tab;
     this.nameInput.value = SAVE.name || '';
     this.el.classList.remove('hidden');
     this.render();

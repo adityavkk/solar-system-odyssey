@@ -4,8 +4,9 @@
 //             Old Faithful on Earth: erupt on a cycle, ride the updraft.
 //   devils    Martian dust devils that wander the plains and fling you up.
 //   vents     Venus thermal vents: steady hot-air lift over glowing fissures.
-//   probe     Drop-probe launcher at the deck edge on Jupiter, Saturn, Uranus,
-//             Neptune and the Sun, with live telemetry until signal loss.
+//   probe     Drop-probe on Jupiter, Saturn, Uranus, Neptune and the Sun:
+//             launch from anywhere on a deck, it arcs over the nearest rim
+//             and dives through 3 real cloud layers with live telemetry.
 // Toys report through callbacks.onToy(kind, info); rewards live in 05i.
 // ============================================================================
 const TOY_SPECS = {
@@ -19,16 +20,34 @@ const TOY_SPECS = {
   venus: { vents: [[2, -22], [-14, -8], [18, -2], [-4, -36]] }
 };
 
-// Galileo-style descent profiles: depth km at signal loss, temps K, pressure bar.
+// Descent profiles (Galileo / Cassini / Parker style): depth at signal loss,
+// pressure (field strength on the Sun), peak wind, temperature range and the
+// 3 cloud layers the probe breaks through, at fractions of the full depth.
 const PROBE_PROFILES = {
-  jupiter: { maxKm: 160, t0: 110, t1: 430, p1: 23, layers: [[0, 'Ammonia ice clouds'], [45, 'Ammonium hydrosulfide clouds'], [90, 'Water clouds and lightning'], [140, 'Hot hydrogen haze']] },
-  saturn: { maxKm: 180, t0: 95, t1: 400, p1: 20, layers: [[0, 'Ammonia ice clouds'], [60, 'Ammonium hydrosulfide clouds'], [120, 'Water ice clouds']] },
-  uranus: { maxKm: 140, t0: 55, t1: 320, p1: 18, layers: [[0, 'Methane haze'], [40, 'Hydrogen sulfide clouds'], [100, 'Ammonia and water clouds']] },
-  neptune: { maxKm: 150, t0: 55, t1: 340, p1: 19, layers: [[0, 'Methane ice clouds'], [50, 'Supersonic wind shear'], [110, 'Hydrogen sulfide clouds']] },
-  sun: { maxKm: 2000, t0: 5800, t1: 12000, p1: 0.2, layers: [[0, 'Photosphere granules'], [500, 'Convection cell'], [1400, 'Rising plasma plume']] }
+  jupiter: { title: 'JUPITER', maxKm: 220, p0: 0.3, p1: 24, wind: 620, t0: -145, t1: 152, layers: [
+    { at: 0.2, name: 'Ammonia ice clouds', note: 'White NH3 crystal decks at -110 °C' },
+    { at: 0.56, name: 'Ammonium hydrosulfide layer', note: 'Rust-gold storm bands' },
+    { at: 0.9, name: 'Water clouds and lightning', note: 'Towering storm cells far below the tops' }] },
+  saturn: { title: 'SATURN', maxKm: 300, p0: 0.3, p1: 18, wind: 1650, t0: -175, t1: 110, layers: [
+    { at: 0.2, name: 'Upper ammonia haze', note: 'Pale-gold haze in 1,600 km/h jets' },
+    { at: 0.56, name: 'Hydrosulfide storm deck', note: 'Dense ochre clouds under the ring shadow' },
+    { at: 0.9, name: 'Water ice clouds', note: 'Deep, warm and crushing pressure' }] },
+  uranus: { title: 'URANUS', maxKm: 260, p0: 0.2, p1: 28, wind: 900, t0: -224, t1: 45, layers: [
+    { at: 0.2, name: 'Methane haze', note: 'Coldest planetary air measured: -224 °C' },
+    { at: 0.56, name: 'Hydrogen sulfide clouds', note: 'H2S decks below the frozen methane' },
+    { at: 0.9, name: 'Ammonia and water clouds', note: 'Above a hot, icy, electric mantle' }] },
+  neptune: { title: 'NEPTUNE', maxKm: 280, p0: 0.2, p1: 42, wind: 2100, t0: -214, t1: 185, layers: [
+    { at: 0.2, name: 'Methane ice cirrus', note: 'Fastest winds in the Solar System' },
+    { at: 0.56, name: 'Hydrogen sulfide storm deck', note: 'Dark vortex currents from inner heat' },
+    { at: 0.9, name: 'Deep high-pressure zone', note: 'Where methane may squeeze into diamond rain' }] },
+  sun: { title: 'THE SUN', maxKm: 4800, p0: 1, p1: 3000, pressLabel: 'FIELD', pressUnit: 'G', wind: 700000, t0: 1200000, t1: 5500, layers: [
+    { at: 0.2, name: 'Million-degree corona', note: 'Thin magnetic plasma over 1,000,000 °C' },
+    { at: 0.56, name: 'Chromosphere transition', note: 'Spicule jets along magnetic loops' },
+    { at: 0.9, name: 'Photosphere granules', note: '5,500 °C convection cells that make sunlight' }] }
 };
 
-const PROBE_MISSION_T = 12;
+const PROBE_DESCENT_T = 9;   // s of streamed telemetry after the probe clears the rim
+const PROBE_REWARD = 12;     // paid by onSurfaceToy('probe') in 05j
 
 function geyserPointsMat(color) {
   return new THREE.ShaderMaterial({
@@ -165,79 +184,151 @@ Object.assign(PlanetSurfaceWorld.prototype, {
 
   // --- Drop-probe (cloud-deck worlds) ---------------------------------------
   canLaunchProbe() {
-    if (!this.active || this.spec.mode !== 'clouddeck' || this.probe || !PROBE_PROFILES[this.bodyId]) return false;
-    return this._deckEdgeDir() !== null;
+    return !!(this.active && this.spec.mode === 'clouddeck' && !this.probe && PROBE_PROFILES[this.bodyId]);
   },
 
-  // Unit vector from the deck centre toward the player when standing near any
-  // deck rim (the hub or a landmark platform), else null.
-  _deckEdgeDir() {
-    const decks = [[0, 14, 17], ...this.spec.features.map(f => [f.x, f.z, 12])];
-    for (const [cx, cz, r] of decks) {
-      const dx = this.pos.x - cx, dz = this.pos.z - cz, d = Math.hypot(dx, dz);
-      if (d > r - 5.5 && d < r + 0.5) return new THREE.Vector3(dx / d, 0, dz / d);
+  // Decks as [cx, cz, r]: the hub and one platform per landmark (see _onDeck).
+  _decks() { return [[0, 14, 17], ...this.spec.features.map(f => [f.x, f.z, 12])]; },
+
+  // Shortest way off the deck the player stands on (or the nearest one) whose
+  // landing point is open cloud, not another deck or bridge. Returns
+  // { dir, rimDist } in the xz plane.
+  _probeExit() {
+    const P = this.pos;
+    let deck = null, best = Infinity;
+    for (const d of this._decks()) {
+      const k = Math.hypot(P.x - d[0], P.z - d[1]) - d[2];
+      if (k < best) { best = k; deck = d; }
     }
-    return null;
+    const [cx, cz, r] = deck;
+    const ox = P.x - cx, oz = P.z - cz, o2 = ox * ox + oz * oz;
+    let pick = null;
+    for (let i = 0; i < 32; i++) {
+      const a = (i / 32) * Math.PI * 2;
+      const ux = Math.sin(a), uz = Math.cos(a);
+      const b = ox * ux + oz * uz;
+      const disc = b * b - (o2 - r * r);
+      const t = disc > 0 ? Math.max(0.5, -b + Math.sqrt(disc)) : 0.5;
+      // Open cloud just past the rim and a little further out.
+      const open = !this._onDeck(P.x + ux * (t + 3), P.z + uz * (t + 3)) && !this._onDeck(P.x + ux * (t + 7), P.z + uz * (t + 7));
+      const score = t + (open ? 0 : 1000);
+      if (!pick || score < pick.score) pick = { score, dir: new THREE.Vector3(ux, 0, uz), rimDist: t };
+    }
+    return pick;
   },
 
+  // true | 'busy' | false
   launchProbe() {
+    if (this.probe) return 'busy';
     if (!this.canLaunchProbe()) return false;
-    const dir = this._deckEdgeDir();
+    const prof = PROBE_PROFILES[this.bodyId];
+    const { dir, rimDist } = this._probeExit();
+    const acc = this.spec.accent || 0x58dcff;
     const g = new THREE.Group();
-    addPart(g, GEO.sphere, sciFiMat(0xd9c7a0, { metalness: 0.7, roughness: 0.3, env: 1 }), [0, 0, 0], { scale: [0.6, 0.45, 0.6] });
-    addPart(g, GEO.cyl, sciFiMat(0x3a2a1a, { roughness: 0.6 }), [0, -0.35, 0], { scale: [0.75, 0.18, 0.75] });
-    const glow = addPart(g, GEO.sphere, new THREE.MeshBasicMaterial({ color: 0xff9a40, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }), [0, -0.5, 0], { scale: [0.9, 0.5, 0.9] });
-    const strobe = navLight(0x55e2ff, 0.8);
-    strobe.position.y = 0.5;
+    const shellM = sciFiMat(0x28324d, { roughness: 0.35, metalness: 0.8, env: 1 });
+    const goldM = sciFiMat(0xffc847, { roughness: 0.18, metalness: 0.9, env: 1, rimStrength: 0.5 });
+    addPart(g, GEO.sphere, shellM, [0, -0.32, 0], { scale: [0.8, 0.34, 0.8] });           // heat shield
+    addPart(g, GEO.cyl, goldM, [0, 0.1, 0], { scale: [0.52, 0.62, 0.52] });               // instrument drum
+    addPart(g, GEO.torusThin, goldM, [0, 0.42, 0], { scale: 0.5, rot: [Math.PI / 2, 0, 0] });
+    const beacon = addPart(g, GEO.sphere, new THREE.MeshBasicMaterial({ color: acc }), [0, 0.55, 0], { scale: 0.17 });
+    const ring = addPart(g, GEO.torusThin, holoRingMat(acc), [0, 0.12, 0], { scale: 0.9, rot: [Math.PI / 2, 0, 0] });
+    for (let i = 0; i < 4; i++) {
+      const a = (i / 4) * Math.PI * 2 + Math.PI / 4;
+      addPart(g, GEO.box, shellM, [Math.cos(a) * 0.6, 0.18, Math.sin(a) * 0.6], { scale: [0.05, 0.5, 0.3], rot: [0, -a, 0] });
+    }
+    const glow = addPart(g, GEO.sphere, new THREE.MeshBasicMaterial({ color: 0xff9a40, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }), [0, -0.45, 0], { scale: [1.05, 0.55, 1.05] });
+    const strobe = navLight(acc, 1.1);
+    strobe.position.y = 0.6;
     g.add(strobe);
-    g.position.copy(this.pos).addScaledVector(dir, 1.5).add(new THREE.Vector3(0, 1.4, 0));
+    g.scale.setScalar(1.25);
+
+    // Ballistic arc from the player's hands to just past the rim.
+    const start = this.pos.clone().addScaledVector(dir, 0.9).add(new THREE.Vector3(0, 1.6, 0));
+    const flat = rimDist + 4.5, endY = -2.5, apex = 3.2 + flat * 0.12, grav = 15;
+    const vy = Math.sqrt(2 * grav * apex);
+    const tArc = vy / grav + Math.sqrt(2 * (start.y + apex - endY) / grav);
+    g.position.copy(start);
     this.worldGroup.add(g);
-    this.probe = { g, glow, strobe, vel: dir.clone().multiplyScalar(7).add(new THREE.Vector3(0, 4, 0)), t: 0, km: 0, layer: -1, prof: PROBE_PROFILES[this.bodyId], done: false };
+    this.fx.burst(start.clone(), { count: 28, speed: 7, size: 0.45, life: 0.7, colors: [acc, 0xffffff, 0xffd24a] });
+    this.probe = {
+      g, glow, ring, beacon, strobe, prof, dir: dir.clone(), grav, tArc,
+      vel: dir.clone().multiplyScalar(flat / tArc).add(new THREE.Vector3(0, vy, 0)),
+      t: 0, km: 0, frac: 0, hits: [false, false, false], phase: 'arc', done: false, paid: false
+    };
+    this.walkTarget = null;
     audio.liftoff();
     return true;
   },
 
-  // Telemetry for the HUD: null when no probe is falling.
+  // Telemetry for the LIVE DEEP PROBE card: null when no probe is out.
   getProbeTelemetry() {
     const p = this.probe;
     if (!p) return null;
-    const f = clamp(p.km / p.prof.maxKm, 0, 1);
+    const P = p.prof, f = p.frac;
     return {
-      km: p.km, frac: f, done: p.done,
-      tempK: Math.round(lerp(p.prof.t0, p.prof.t1, Math.pow(f, 1.3))),
-      bar: +(lerp(0.4, p.prof.p1, f * f)).toFixed(1),
-      speed: Math.round(Math.hypot(p.vel.x, p.vel.y, p.vel.z) * 36),
-      layer: p.layer >= 0 ? p.prof.layers[p.layer][1] : 'Separation'
+      title: P.title, phase: p.phase, done: p.done, paid: p.paid, reward: PROBE_REWARD,
+      km: p.km, frac: f,
+      bar: lerp(P.p0, P.p1, f * f),
+      pressLabel: P.pressLabel || 'PRESSURE', pressUnit: P.pressUnit || 'bar',
+      wind: P.wind * (0.25 + 0.75 * Math.sin(Math.min(1, f * 1.2) * Math.PI / 2)),
+      tempC: lerp(P.t0, P.t1, Math.pow(f, 1.2)),
+      layers: P.layers, hits: p.hits.slice()
     };
+  },
+
+  // World position the camera should glance at (null when nothing to watch).
+  probeFocus() {
+    const p = this.probe;
+    return p && !p.done && p.t < p.tArc + 4.5 ? p.g.position : null;
   },
 
   _updateProbe(dt, t, callbacks) {
     const p = this.probe;
     p.t += dt;
-    if (!p.done) {
-      // Parachute descent: drag caps the fall near 3.5 u/s so you can watch
-      // it sink into the clouds; virtual depth follows a ~12 s mission clock.
-      p.vel.y -= this.spec.gravity * 0.5 * dt;
-      p.vel.multiplyScalar(Math.exp(-0.9 * dt));
-      p.vel.y = Math.max(p.vel.y, -3.5);
+    if (p.phase === 'arc') {
+      p.vel.y -= p.grav * dt;
       p.g.position.addScaledVector(p.vel, dt);
-      p.g.rotation.y += dt * 2;
-      p.km = p.prof.maxKm * Math.pow(clamp((p.t - 0.8) / PROBE_MISSION_T, 0, 1), 1.25);
-      p.glow.material.opacity = clamp((p.km / p.prof.maxKm) * 1.4, 0, 0.9);
-      p.strobe.visible = Math.sin(t * 14) > 0;
-      if (Math.random() < 0.6) this.fx.spawn(p.g.position.clone(), { color: p.km > 20 ? 0xffa050 : 0xffffff, size: 0.5, life: 0.6, vel: new THREE.Vector3(0, 2, 0) });
-      const li = p.prof.layers.reduce((acc, l, i) => (p.km >= l[0] ? i : acc), -1);
-      if (li !== p.layer) { p.layer = li; audio.tone(520 + li * 140, { dur: 0.12, vol: 0.06 }); }
-      if (p.km >= p.prof.maxKm) {
-        p.done = true; p.doneT = 0;
+      p.g.rotation.y += dt * 5;
+      p.g.rotation.z = Math.sin(p.t * 6) * 0.25;
+      if (p.t >= p.tArc) { p.phase = 'descent'; p.descT = 0; p.vel.set(p.dir.x * 2.2, -4.5, p.dir.z * 2.2); audio.tone(440, { dur: 0.14, vol: 0.06, slide: 880 }); }
+    } else if (!p.done) {
+      // Parachute descent: sinks toward the cloud sea and fades into it while
+      // the virtual depth follows the telemetry clock.
+      p.descT += dt;
+      p.vel.y = damp(p.vel.y, -3.2, 1.5, dt);
+      p.g.position.addScaledVector(p.vel, dt);
+      p.g.rotation.y += dt * 2.4;
+      p.g.rotation.z = damp(p.g.rotation.z, 0, 3, dt);
+      p.frac = clamp(p.descT / PROBE_DESCENT_T, 0, 1);
+      p.km = p.prof.maxKm * Math.pow(p.frac, 1.15);
+      p.glow.material.opacity = clamp(p.frac * 1.4, 0, 0.9);
+      for (let i = 0; i < p.prof.layers.length; i++) {
+        if (!p.hits[i] && p.frac >= p.prof.layers[i].at) {
+          p.hits[i] = true;
+          this.fx.burst(p.g.position.clone(), { count: 30, speed: 7, size: 0.6, life: 0.9, colors: [0xffffff, this.spec.accent || 0x58dcff, 0xffb070] });
+          callbacks.onToy?.('probeLayer', { bodyId: this.bodyId, i, name: p.prof.layers[i].name });
+        }
+      }
+      if (p.g.position.y < -16) p.g.visible = false; // swallowed by the clouds
+      if (p.frac >= 1) {
+        p.done = true; p.paid = true; p.doneT = 0;
         p.g.visible = false;
         audio.fanfare();
         callbacks.onToy?.('probe', { bodyId: this.bodyId, km: Math.round(p.prof.maxKm) });
       }
-      if (p.g.position.y < -13.5) p.g.visible = false; // swallowed by the clouds
     } else {
       p.doneT += dt;
-      if (p.doneT > 3.2) { disposeTree(p.g); this.worldGroup.remove(p.g); this.probe = null; }
+      if (p.doneT > 3.5) { disposeTree(p.g); this.worldGroup.remove(p.g); this.probe = null; }
+      return;
+    }
+    p.strobe.visible = Math.sin(t * 14) > 0;
+    p.ring.scale.setScalar(0.9 + Math.sin(t * 12) * 0.12);
+    if (p.g.visible && Math.random() < 0.8) {
+      this.fx.spawn(p.g.position.clone().add(new THREE.Vector3(0, 0.5, 0)), {
+        color: p.km > 20 ? 0xffa050 : (Math.random() < 0.5 ? (this.spec.accent || 0x58e8ff) : 0xffffff),
+        size: 0.5, life: 0.8, drag: 0.5,
+        vel: new THREE.Vector3((Math.random() - 0.5) * 1.2, 2.6, (Math.random() - 0.5) * 1.2)
+      });
     }
   }
 });

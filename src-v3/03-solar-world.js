@@ -324,6 +324,9 @@ class SolarWorld {
     this.clearRunObjects();
     // Scenic star crystal trails connecting mission bases
     const waypoints = [new THREE.Vector3(70 * ORBIT_SCALE, 0, -45 * ORBIT_SCALE), ...bases.map(b => b.root.position.clone())];
+    // Keep the launch view around Earth clean: half the shard clusters there.
+    const earth = this.getBodyWorldPos('earth');
+    const nearHome = p => p.distanceTo(earth) < 50;
 
     for (let i = 0; i < waypoints.length - 1; i++) {
       const a = waypoints[i], b = waypoints[i + 1];
@@ -339,6 +342,7 @@ class SolarWorld {
         const p = a.clone().lerp(b, u);
         p.addScaledVector(side, Math.sin(u * Math.PI) * curveAmt);
         p.y += Math.sin(u * Math.PI) * (i % 3 === 1 ? 6.5 : 1.5);
+        if (nearHome(p) && k % 2 === 0) continue;
         this.addCrystal(p, i % 3 === 1);
       }
 
@@ -358,8 +362,9 @@ class SolarWorld {
     }
     // Ring of crystals around each Mission Base
     for (const base of bases) {
-      for (let k = 0; k < 6; k++) {
-        const ang = (k / 6) * Math.PI * 2;
+      const n = nearHome(base.root.position) ? 3 : 6;
+      for (let k = 0; k < n; k++) {
+        const ang = (k / n) * Math.PI * 2;
         this.addCrystal(new THREE.Vector3(
           base.root.position.x + Math.cos(ang) * 7.2,
           base.root.position.y + 1.2,

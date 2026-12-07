@@ -225,10 +225,14 @@ Object.assign(PlanetSurfaceWorld.prototype, {
       addPart(this.worldGroup, GEO_DECK_KEEL, underMat, [f.x, -2.6, f.z], { scale: [10.5, 3.8, 10.5] });
       addPart(this.worldGroup, GEO.torusThin, trimMat, [f.x, 0.04, f.z], { scale: 11.6, rot: [Math.PI / 2, 0, 0] });
 
+      // Bridges run rim to rim (trimmed to the hub and platform edges), so no
+      // guide lines cross the deck floors.
       const from = new THREE.Vector3(0, 0, 14), to = new THREE.Vector3(f.x, 0, f.z);
-      const mid = from.clone().lerp(to, 0.5);
-      const len = from.distanceTo(to);
-      const ang = Math.atan2(to.x - from.x, to.z - from.z);
+      const dir = to.clone().sub(from).normalize();
+      const a = from.clone().addScaledVector(dir, 16.2), b = to.clone().addScaledVector(dir, -11.2);
+      const mid = a.clone().lerp(b, 0.5);
+      const len = Math.max(1, a.distanceTo(b));
+      const ang = Math.atan2(dir.x, dir.z);
       const bridge = addPart(this.worldGroup, GEO.box, sciFiMat(0x3a527a, { opacity: 0.82, transparent: true, env: 1 }), [mid.x, -0.2, mid.z], { scale: [4.4, 0.35, len], rot: [0, ang, 0] });
       bridge.name = 'surface_ground';
       for (const sd of [-1, 1]) {

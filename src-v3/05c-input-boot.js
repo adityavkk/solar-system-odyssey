@@ -66,6 +66,7 @@ window.addEventListener('keydown', e => {
     if (k === 'Escape') goHome();
     return; // Enter / Space activate the focused rank button natively
   }
+  if (G.state === 'hangar' && G.hangarReturnRun && k === 'Escape') { persistSave(); resumeRunFromHangar(); return; }
   if ((G.state === 'hangar' || G.state === 'codex') && k === 'Escape') { goHome(); return; }
   if (G.state !== 'run') return;
 
@@ -122,7 +123,8 @@ function cycleHudDiff() {
 }
 
 bindBtn('btn-play', openDiffPicker);
-bindBtn('btn-hangar', openHangar);
+bindBtn('btn-hangar', () => openHangar());
+bindBtn('btn-hud-gear', () => openHangar('gear'));
 bindBtn('btn-codex', openCodex);
 bindBtn('btn-home', goHome);
 bindBtn('btn-mute', toggleMute);

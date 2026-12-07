@@ -27,7 +27,8 @@ const SURFACE_VISTA = {
   europa: { az: -125, el: 18, sunCol: 0xffffff, glowCol: 0xd8ecff, glow: 0.2, size: 0.009, flare: 0.8, fogNear: 110, fogFar: 380 },
   titan: { az: 25, el: 22, sunCol: 0xffd690, glowCol: 0xffa840, glow: 1.0, size: 0.03, flare: 0.0,
     skyTop: 0x3a1c06, skyMid: 0x9a5414, skyHoriz: 0xe8a040, fogColor: 0xc07a2a, fogNear: 50, fogFar: 240, haze: 3 },
-  jupiter: { az: 30, el: 18, sunCol: 0xfff0d8, glowCol: 0xffc890, glow: 0.5, size: 0.008, flare: 0.5, fogNear: 70, fogFar: 300 },
+  jupiter: { az: 30, el: 18, sunCol: 0xfff0d8, glowCol: 0xffb060, glow: 0.8, size: 0.008, flare: 0.5,
+    skyTop: 0x2a1006, skyMid: 0xa04c1a, skyHoriz: 0xf2b068, fogColor: 0xb8622c, fogNear: 70, fogFar: 300 },
   saturn: { az: -30, el: 16, sunCol: 0xfff4e0, glowCol: 0xffe0b0, glow: 0.45, size: 0.007, flare: 0.6, fogNear: 75, fogFar: 310 },
   uranus: { az: 32, el: 20, sunCol: 0xf0fbff, glowCol: 0xb0f0ff, glow: 0.35, size: 0.005, flare: 0.5, fogNear: 75, fogFar: 310 },
   neptune: { az: -30, el: 18, sunCol: 0xf4f8ff, glowCol: 0x9cb8ff, glow: 0.35, size: 0.004, flare: 0.5, fogNear: 70, fogFar: 300 },
@@ -176,19 +177,27 @@ Object.assign(PlanetSurfaceWorld.prototype, {
     this.worldGroup.add(new THREE.Mesh(geo, mat));
   },
 
-  _skyPlanet(id, pos, scale, { clouds = false, atmo = null, rings = null, spin = 0.05 } = {}) {
+  // frontLit: light the body mostly from behind the viewer (tilted toward the
+  // real sun) so a hero sky body in front of a low sun reads as a bright
+  // gibbous disc instead of a black silhouette.
+  _skyPlanet(id, pos, scale, { clouds = false, atmo = null, rings = null, spin = 0.05, frontLit = false } = {}) {
     const g = new THREE.Group();
     g.position.copy(pos);
-    const mesh = new THREE.Mesh(GEO.sphereHi, makePlanetMaterial(id, { sun: this.skySun, radius: scale, ringTex: rings ? rings.tex : null, ringR: rings ? [rings.inner, rings.outer] : null }));
+    let sun = this.skySun;
+    if (frontLit) {
+      const L = pos.clone().normalize().multiplyScalar(-0.9).addScaledVector(this.sunDir, 0.6).add(new THREE.Vector3(0, 0.2, 0)).normalize();
+      sun = { value: new THREE.Vector4(L.x, L.y, L.z, 0) };
+    }
+    const mesh = new THREE.Mesh(GEO.sphereHi, makePlanetMaterial(id, { sun, radius: scale, ringTex: rings ? rings.tex : null, ringR: rings ? [rings.inner, rings.outer] : null }));
     mesh.scale.setScalar(scale);
     g.add(mesh);
-    if (clouds) { const c = new THREE.Mesh(GEO.sphereHi, makeCloudMaterial(this.skySun)); c.scale.setScalar(scale * 1.018); g.add(c); this.skyAnims.push({ obj: c, spinY: spin * 1.2 }); }
-    if (atmo) g.add(createAtmosphereShell(scale, atmo, 0.9, this.skySun));
+    if (clouds) { const c = new THREE.Mesh(GEO.sphereHi, makeCloudMaterial(sun)); c.scale.setScalar(scale * 1.018); g.add(c); this.skyAnims.push({ obj: c, spinY: spin * 1.2 }); }
+    if (atmo) g.add(createAtmosphereShell(scale, atmo, 0.9, sun));
     if (rings) {
       const rGeo = new THREE.RingGeometry(scale * rings.inner, scale * rings.outer, 160, 2);
       const P = rGeo.attributes.position, U = rGeo.attributes.uv;
       for (let i = 0; i < P.count; i++) U.setXY(i, clamp((Math.hypot(P.getX(i), P.getY(i)) / scale - rings.inner) / (rings.outer - rings.inner), 0, 1), 0.5);
-      const ring = new THREE.Mesh(rGeo, makeRingMaterial(rings.tex, scale, this.skySun, rings.opacity || 1));
+      const ring = new THREE.Mesh(rGeo, makeRingMaterial(rings.tex, scale, sun, rings.opacity || 1));
       ring.rotation.x = -Math.PI / 2;
       const tilt = new THREE.Group();
       tilt.rotation.set(rings.tiltX || 0.35, 0, rings.tiltZ || 0.25);
@@ -219,10 +228,13 @@ Object.assign(PlanetSurfaceWorld.prototype, {
     } else if (p === 'charonBig') {
       this._skyPlanet('charon', at(-28, 14, 230), 28, { spin: 0.01 });
     } else if (p === 'saturnHaze') {
+      // Colossal ringed Saturn arching across Titan's amber sky: the rings
+      // sweep most of the view, softened by a thin veil of orange haze.
       const tex = skyRingTex(false);
-      const sat = this._skyPlanet('saturn', at(-20, 15, 260), 38, { atmo: 0xf2d9a0, rings: { tex, inner: 1.55, outer: 2.75, tiltX: 0.42, tiltZ: -0.35 }, spin: 0.02 });
-      const haze = new THREE.Mesh(GEO.sphere, new THREE.MeshBasicMaterial({ color: 0xd08a30, transparent: true, opacity: 0.32, depthWrite: false, fog: false }));
-      haze.scale.setScalar(118); sat.add(haze);
+      const R = 60;
+      const sat = this._skyPlanet('saturn', at(-3, 5.5, 300), R, { atmo: 0xf2d9a0, rings: { tex, inner: 1.5, outer: 2.6, tiltX: 0.5, tiltZ: -0.3 }, spin: 0.02, frontLit: true });
+      const haze = new THREE.Mesh(GEO.sphere, new THREE.MeshBasicMaterial({ color: 0xd08a30, transparent: true, opacity: 0.2, depthWrite: false, fog: false }));
+      haze.scale.setScalar(R * 2.8); sat.add(haze);
     } else if (p === 'giantSun') {
       const c = makeCoronaSprite(130, 0xffd070, 1.1);
       c.position.copy(this.sunDir).multiplyScalar(240);
@@ -275,7 +287,12 @@ Object.assign(PlanetSurfaceWorld.prototype, {
       this.lightningT = 2;
     }
     if (this.bodyId === 'sun') this._buildProminences();
-    if (this.bodyId === 'jupiter') { this._skyPlanet('io', at(-30, 30, 240), 8); this._skyPlanet('europa', at(36, 22, 250), 7); this.lightningT = 3; }
+    if (this.bodyId === 'jupiter') {
+      // Volcanic Io and cracked icy Europa loom in the glowing amber sky.
+      this._skyPlanet('io', at(-12, 8, 250), 20, { atmo: 0xffd070, spin: 0.03, frontLit: true });
+      this._skyPlanet('europa', at(18, 7, 260), 16, { atmo: 0xcfe6ff, spin: 0.02, frontLit: true });
+      this.lightningT = 3;
+    }
     if (this.bodyId === 'neptune') this._skyPlanet('triton', at(34, 28, 240), 10);
     if (this.bodyId === 'uranus') this._skyPlanet('titania', at(-38, 24, 240), 8);
   },

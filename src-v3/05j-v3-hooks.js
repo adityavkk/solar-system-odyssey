@@ -1,7 +1,8 @@
 // ============================================================================
 // 05j-v3-hooks.js — Glue for v3 mechanics: Hover-Rover / drop-probe triggers,
 // surface toy rewards, Halley's tail surfing (streaks, shard combos), the
-// probe telemetry panel, surface button visibility and quick-nav scroll cues.
+// LIVE DEEP PROBE telemetry card, the right-side card stack, surface button
+// visibility (JET becomes TURBO while driving) and quick-nav scroll cues.
 // ============================================================================
 
 // --- Surface: rover + probe ---------------------------------------------------
@@ -12,18 +13,23 @@ function triggerRover() {
     showBanner(surface.spec?.mode === 'clouddeck' ? 'No ground to drive on here. Try the drop-probe at the deck edge.' : 'Finish the scan first.', 2.2);
     return;
   }
-  if (r === 'on') showBanner(pointer.touchUI ? '<b>Hover-Rover</b> · stick steers · JUMP hops · JET boosts' : '<b>Hover-Rover</b> · W/S throttle · A/D steer · Space hop · Shift boost · V to hop out', 3.2);
+  if (r === 'on') showBanner(pointer.touchUI ? '<b>Hover-Rover</b> · stick steers · JUMP hops · TURBO boosts · EXIT hops out' : '<b>Hover-Rover</b> · W/S throttle · A/D steer · Space hop · Shift turbo · V hops out', 3.2);
   updateV3SurfaceButtons(true);
 }
 
+// Launches from anywhere on a gas-giant / ice-giant / Sun deck: the probe
+// arcs over the nearest deck rim and dives into the clouds (06e).
 function triggerProbe() {
   if (G.state !== 'run' || G.phase !== 'surface' || G.challengeOpen) return;
-  if (!surface.launchProbe()) {
-    showBanner(surface.spec?.mode === 'clouddeck' ? 'Walk to the edge of a deck to launch a probe.' : 'Probes launch from gas-giant and Sun decks.', 2.2);
+  const r = surface.launchProbe();
+  if (r === 'busy') { showBanner('Probe already descending · watch the <b>live telemetry</b>', 1.8); return; }
+  if (!r) {
+    showBanner(surface.spec?.mode === 'clouddeck' ? 'Probe bay recharging…' : 'Drop-probes launch from Jupiter, Saturn, Uranus, Neptune and the Sun.', 2.2);
     return;
   }
-  show('probe-hud', true);
-  showBanner('<b>Probe away!</b> Watch the live telemetry', 2.4);
+  updateProbeHud();
+  updateV3SurfaceButtons(true);
+  showBanner('<b>Drop-Probe launched!</b> Streaming live telemetry', 2.4);
 }
 
 function onSurfaceToy(kind, info) {
@@ -35,7 +41,12 @@ function onSurfaceToy(kind, info) {
     updateHudReadouts();
     audio.crystal(true);
   }
-  const label = { geyser: 'Geyser ride!', vent: 'Thermal vent lift!', devil: 'Dust devil launch!', probe: `Probe reached ${info.km} km before signal loss!` }[kind];
+  if (kind === 'probeLayer') {
+    audio.tone(620 + info.i * 160, { dur: 0.16, vol: 0.08, echo: true });
+    showBanner(`<b>Layer ${info.i + 1}/3 breakthrough</b> · ${esc(info.name)}`, 2.2);
+    return;
+  }
+  const label = { geyser: 'Geyser ride!', vent: 'Thermal vent lift!', devil: 'Dust devil launch!', probe: `Probe reached ${Number(info.km).toLocaleString()} km before signal loss!` }[kind];
   if (label) showBanner(`<b>${label}</b> +${pay} crystals`, 2.4);
   missionEvent(kind, { bodyId: info.bodyId });
 }
@@ -81,38 +92,89 @@ let _v3BtnKey = '';
 function updateV3SurfaceButtons(force = false) {
   const on = G.state === 'run' && G.phase === 'surface';
   const rover = on && surface.canRover();
-  const probe = on && surface.canLaunchProbe();
+  const driving = on && !!surface.rover?.active;
+  // PROBE stays on screen for the whole visit to a probe world (LIVE while one is out).
+  const probe = on && surface.spec?.mode === 'clouddeck' && !!PROBE_PROFILES[surface.bodyId];
+  const probeBusy = probe && !!surface.probe;
   const scan = on && !!(surface.nearFeature || surface.nearBase || surface.nearShip);
-  const key = `${rover}|${probe}|${scan}|${surface.rover?.active}`;
+  const key = `${rover}|${probe}|${probeBusy}|${scan}|${driving}|${pointer.touchUI}`;
   if (key === _v3BtnKey && !force) return;
   _v3BtnKey = key;
   show('sc-rover', rover);
-  $('sc-rover').classList.toggle('on', !!surface.rover?.active);
-  setText($('sc-rover'), surface.rover?.active ? 'EXIT' : 'ROVER');
+  $('sc-rover').classList.toggle('on', driving);
+  setText($('sc-rover'), driving ? 'EXIT' : 'ROVER');
   show('sc-probe', probe);
-  show('sc-scan', scan);
+  $('sc-probe').classList.toggle('busy', probeBusy);
+  setText($('sc-probe'), probeBusy ? 'LIVE' : 'PROBE');
+  show('sc-scan', scan && !driving);
+  // While driving the jetpack key is the rover turbo.
+  setText($('sc-jet'), driving ? 'TURBO' : 'JET');
+  $('sc-jet').classList.toggle('turbo', driving);
+  setText($('sc-hint'), driving
+    ? 'W/S throttle · A/D steer · Shift turbo · Space hop · V hop out · Drag to look'
+    : probe ? 'WASD move · Space jump · Shift jetpack · P drop-probe · Drag to look · E scan'
+    : 'WASD move · Space jump · Shift jetpack · V rover · Drag to look · E scan');
 }
 
+let _probeKey = '';
 function updateProbeHud() {
   const tel = G.phase === 'surface' ? surface.getProbeTelemetry() : null;
   const el = $('probe-hud');
-  if (!tel) { if (!el.classList.contains('hidden')) show('probe-hud', false); return; }
+  if (!tel) { if (!el.classList.contains('hidden')) { show('probe-hud', false); _probeKey = ''; } return; }
   if (el.classList.contains('hidden')) show('probe-hud', true);
+  const fmt = n => Math.round(n).toLocaleString();
+  const press = tel.bar < 1 ? tel.bar.toFixed(2) : tel.bar < 10 ? tel.bar.toFixed(1) : fmt(tel.bar);
+  const pct = Math.round(tel.frac * 100);
+  const key = [tel.title, fmt(tel.km), press, fmt(tel.wind), fmt(tel.tempC), tel.hits.join(''), tel.done, tel.paid, pct].join('|');
+  if (key === _probeKey) return;
+  _probeKey = key;
   el.innerHTML = `
-    <div class="ph-head">${tel.done ? 'SIGNAL LOST' : 'PROBE TELEMETRY'} · ${esc(getBodyMeta(surface.bodyId).name)}</div>
-    <div class="ph-grid">
-      <span>Depth</span><b>${Math.round(tel.km)} km</b>
-      <span>Pressure</span><b>${tel.bar} bar</b>
-      <span>Temp</span><b>${tel.tempK.toLocaleString()} K</b>
-      <span>Speed</span><b>${tel.speed} km/h</b>
-    </div>
-    <div class="ph-layer">${esc(tel.layer)}</div>
-    <div class="ph-bar"><i style="width:${Math.round(tel.frac * 100)}%"></i></div>`;
+    <div class="ph-head"><span class="ph-title">LIVE DEEP PROBE · ${esc(tel.title)}</span><span class="ph-live${tel.done ? ' done' : ''}">${tel.done ? 'SIGNAL LOST' : tel.phase === 'arc' ? '● SEPARATION' : '● LIVE'}</span></div>
+    <div class="ph-body">
+      <div class="ph-gauge"><i style="height:${pct}%"></i><b style="top:${pct}%"></b></div>
+      <div class="ph-right">
+        <div class="ph-grid">
+          <div class="ph-cell"><span>DEPTH</span><b>${fmt(tel.km)} km</b></div>
+          <div class="ph-cell"><span>${esc(tel.pressLabel)}</span><b>${press} ${esc(tel.pressUnit)}</b></div>
+          <div class="ph-cell"><span>WIND</span><b>${fmt(tel.wind)} km/h</b></div>
+          <div class="ph-cell"><span>TEMP</span><b>${fmt(tel.tempC)} °C</b></div>
+        </div>
+        <div class="ph-layers">${tel.layers.map((l, i) => `<div class="ph-layer${tel.hits[i] ? ' hit' : ''}"><span class="ph-chk">✓</span><span><b>${esc(l.name)}</b><small>${esc(l.note)}</small></span></div>`).join('')}</div>
+        <div class="ph-reward${tel.paid ? ' got' : ''}"><span class="crystal-icon"></span>${tel.paid ? `+${tel.reward} crystals earned` : `+${tel.reward} crystals at full depth`}</div>
+      </div>
+    </div>`;
+}
+
+// Right-side card stack: mission tracker, probe telemetry, discovery card and
+// telescope photo card are laid out top-down so they can never overlap.
+const RIGHT_STACK = ['mission-tracker', 'probe-hud', 'discovery-card', 'photo-card'];
+let _safeProbe = null;
+function layoutRightStack() {
+  const wide = window.innerWidth > 900;
+  if (!_safeProbe) {
+    // env(safe-area-inset-top) is only readable through layout.
+    _safeProbe = document.createElement('div');
+    _safeProbe.style.cssText = 'position:fixed;left:0;width:0;height:0;visibility:hidden;pointer-events:none;top:var(--safe-t)';
+    document.body.appendChild(_safeProbe);
+  }
+  const safeT = _safeProbe.offsetTop || 0;
+  let y = 64 + safeT;
+  for (const id of RIGHT_STACK) {
+    const el = $(id);
+    if (!el) continue;
+    if (!wide) { if (el.style.top) el.style.top = ''; continue; }
+    const cs = getComputedStyle(el);
+    if (el.classList.contains('hidden') || cs.display === 'none') continue;
+    const top = `${Math.round(y)}px`;
+    if (el.style.top !== top) el.style.top = top;
+    y += el.offsetHeight + 8;
+  }
 }
 
 function updateV3Hud() {
   if (G.state !== 'run') return;
   if (G.phase === 'surface') { updateV3SurfaceButtons(); updateProbeHud(); }
+  layoutRightStack();
 }
 
 // --- Quick-nav scroll cues ----------------------------------------------------

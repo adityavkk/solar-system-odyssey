@@ -15,20 +15,38 @@ The build flags (`--embed-audio=N`, `--codec=aach`) and the audio size trade-off
 
 | File | Bytes | Narration |
 |---|---|---|
-| `CosmicSpellExplorer-v3.html` | 2,357,930 | sibling `narration-audio/`, else the device voice |
-| `CosmicSpellExplorer-v3-portable.html` | 10,156,385 | all 267 clips embedded |
+| `CosmicSpellExplorer-v3.html` | 2,381,362 | sibling `narration-audio/`, else the device voice |
+| `CosmicSpellExplorer-v3-portable.html` | 10,179,821 | all 267 clips embedded |
 
-Both files embed the 18 photos. The game code is 477 KB across 35 modules, up from 349 KB in v2.
+Both files embed the 18 photos. The game code is 495 KB across 35 modules, up from 349 KB in v2.
 
 ## Controls added in v3
 
 | Action | Keyboard | Touch |
 |---|---|---|
-| Hover-rover on or off (rocky surfaces) | V | ROVER button |
-| Rover boost | jetpack key (Shift) | JET button |
-| Drop probe (Jupiter, Saturn, Uranus, Neptune, Sun) | P | PROBE button |
+| Hover-rover on or off (rocky surfaces) | V | ROVER / EXIT button |
+| Rover turbo | jetpack key (Shift) | TURBO button (JET becomes TURBO while driving) |
+| Drop probe from anywhere on a deck (Jupiter, Saturn, Uranus, Neptune, Sun) | P | PROBE button (shown on landing) |
 | Telescope photo | T | PHOTO button |
-| Go to the active mission | tap the mission card | tap the mission card |
+| Go to the active mission | GO on the mission card | GO on the mission card |
+| Hangar Gear upgrades mid-run | Gear button (Esc returns) | Gear button |
+
+## v3-final: what came from each build
+
+`v3-final` starts from `v3-opus-mini` and folds in the best parts of `v3-neon-xhigh`.
+
+- **Kept from v3-opus-mini:** the planet GPU shaders (Earth city lights, clouds, oceans, cratered Moon, Saturn ring shadow), the delta-wing twin-nacelle ship, the compact 3-ring orbital bases with no cones, the Mars sun halo, lens flare, ridges and dark dust devils, the 35-module layout and the flat GPU disposal, and the Space Log fixes.
+- **Ported from v3-neon-xhigh:**
+  - Rover look: open cockpit with the seated astronaut, roll cage, windshield, 4 articulated hover pods (front pair steers), spinning radar dish, headlights, tail lights and thruster sparkles. Built without cone geometry.
+  - Drop probe: launch from anywhere on a deck. The probe arcs over the nearest open rim and dives through 3 real cloud layers. The LIVE DEEP PROBE card shows depth, pressure, wind, temperature, the 3 layers with checkmarks and the crystal reward.
+  - HUD: the Gear button and a GO pill on the mission card.
+  - Ship: red port and green starboard wingtip strobes with a white anti-collision strobe, plus visible gear (telephoto turret, gold afterburner rings, sweeper ring).
+  - Skies: colossal ringed Saturn over Titan; Io and Europa large in Jupiter's amber sky. Hero sky bodies can be front-lit (`frontLit`) so they do not show as black discs against a low sun.
+  - Cloud decks: bridges run rim to rim, so no guide lines cross the deck floors.
+- **Fixes in both builds:**
+  - Rover chase camera keeps the rover in the lower-centre third, well above the bottom buttons. The touchdown establishing shot keeps the astronaut in frame.
+  - Banner layout: the banner sits in a centre lane (`max-width: min(560px, 100vw - 652px)`), and the right-side cards (mission tracker, probe card, discovery card, photo card) are stacked top-down by `layoutRightStack()` in `05j`, so none of them overlap. Verified at 1024x768, 1280x800 and 1440x900.
+  - Fewer shard clusters around Earth so the launch view is cleaner.
 
 ## What is new in v3
 
@@ -51,9 +69,9 @@ Both files embed the 18 photos. The game code is 477 KB across 35 modules, up fr
 ### Fun
 - **Hover-rover** (`06d`): drift grip, boost, jumps and crest launches, pitch and roll on slopes, dust trails, a chase camera and a ground light pool. A mission event fires every 60 m driven.
 - **Surface toys** (`06e`): geysers on Europa, Pluto, Ceres, Eris, the comet and Earth lift you high into the air. Mars has 3 roaming dust devils and Venus has vents.
-- **Drop probe** on the gas giants and the Sun: the probe falls from the cloud deck with drag, and a telemetry HUD shows depth, pressure, temperature, speed and the current cloud layer. A complete run gives +12 crystals.
+- **Drop probe** on the gas giants and the Sun: launch from anywhere on a deck; the probe arcs over the nearest rim and dives through 3 cloud layers while the LIVE DEEP PROBE card streams depth, pressure, wind and temperature. A complete run gives +12 crystals.
 - **Halley tail surfing:** flying inside the comet's tail gives speed and streaks. Ice shards in the tail can be scooped up in combos for bonus crystals.
-- **Active Missions** (`05i`): a tracker card always shows one of 16 short missions (land on Mars, drive 300 m, ride a geyser, drop a probe, photograph a world and others). Missions pay crystals, rotate automatically and can be skipped. Tapping the card sets the autopilot.
+- **Active Missions** (`05i`): a tracker card always shows one of 16 short missions (land on Mars, drive 300 m, ride a geyser, drop a probe, photograph a world and others). Missions pay crystals, rotate automatically and can be skipped. GO (or tapping the card) sets the autopilot to the mission's world, from space or from another world's surface.
 - **Hangar Gear** (`04d`): 5 low-cost items bought with crystals: Turbo (rover), Telephoto (longer telescope range and faster framing), Afterburner (longer boost), Geyser Jets (stronger lift) and Sweeper (bigger crystal magnet).
 
 ## Getting it onto an iPad

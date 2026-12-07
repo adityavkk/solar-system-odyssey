@@ -296,6 +296,15 @@ class SpaceshipModel {
     addPart(cockpit, GEO.torusThin, metalM, [0, -0.02, 0], { scale: [0.33, 0.73, 0.5], rot: [Math.PI / 2, 0, 0] });
     B.add(cockpit);
 
+    // Navigation strobe: solid bulb + additive halo that double-flashes.
+    const addStrobe = (pos, col, phase, wingtip) => {
+      const bulb = addPart(B, GEO.sphereLo, new THREE.MeshBasicMaterial({ color: col }), pos, { scale: 0.055 });
+      const halo = navLight(col, 0.5);
+      halo.position.set(pos[0], pos[1], pos[2]);
+      B.add(halo);
+      this.strobes.push({ bulb, sp: halo, phase, wingtip });
+    };
+
     // Wings
     const wId = L.wings.id;
     for (const [s, mirror] of [[1, false], [-1, true]]) {
@@ -304,9 +313,8 @@ class SpaceshipModel {
       w.rotation.z = s * (wId === 'cruiser' ? 0.16 : -0.06);
       const span = (WING_SHAPES[wId] || WING_SHAPES.delta).pts[1][0];
       const tipZ = (WING_SHAPES[wId] || WING_SHAPES.delta).pts[1][1] - 0.15;
-      const strobe = navLight(s > 0 ? 0x44ff88 : 0xff4455, 0.32);
-      strobe.position.set(s * (span + 0.08), 0.45 + (wId === 'cruiser' ? s * span * 0.16 : -span * 0.06 * s * s), tipZ - 0.25);
-      B.add(strobe); this.strobes.push({ sp: strobe, phase: 0, steady: true });
+      // Nav lights: red on the port (+x, left when seen from behind), green on starboard.
+      addStrobe([s * (span + 0.08), 0.45 + (wId === 'cruiser' ? s * span * 0.16 : -span * 0.06 * s * s), tipZ - 0.25], s > 0 ? 0xff3a55 : 0x3aff8a, s > 0 ? 0 : 0.25, true);
       if (wId === 'cruiser') {
         const w2 = addPart(B, wingGeo('cruiser', mirror), hullM, [0, 0.38, -0.55]);
         w2.rotation.z = -s * 0.22;
@@ -330,16 +338,18 @@ class SpaceshipModel {
       const fin = addPart(B, GEO.box, hullM, [s * 0.32, 1.05, -1.05], { scale: [0.05, 0.55, 0.55], rot: [-0.45, 0, s * 0.35] });
       fin.rotation.order = 'ZXY';
     }
-    const tailStrobe = navLight(0xffffff, 0.3); tailStrobe.position.set(0, 1.12, -1.3);
-    B.add(tailStrobe); this.strobes.push({ sp: tailStrobe, phase: 0.5, steady: false });
+    addStrobe([0, 1.12, -1.3], 0xffffff, 0.6, false); // white anti-collision strobe
 
-    // Ion nacelles with pulsing rings + volumetric plumes
+    // Ion nacelles with pulsing rings + volumetric plumes (gold rings and a
+    // wider collar once the Ion Afterburner is installed)
+    const afterburner = hasGear('afterburner');
     const plM = plumeMat(glowCol);
-    const ringM = holoRingMat(glowCol);
+    const ringM = holoRingMat(afterburner ? 0xffd24a : glowCol);
     for (const s of [-0.62, 0.62]) {
       addPart(B, GEO.cyl, darkM, [s, 0.5, -0.85], { scale: [0.2, 1.3, 0.2], rot: [Math.PI / 2, 0, 0] });
       addPart(B, GEO.cyl, metalM, [s, 0.5, -0.17], { scale: [0.22, 0.08, 0.22], rot: [Math.PI / 2, 0, 0] });
       addPart(B, GEO.cyl, glowM, [s, 0.5, -1.51], { scale: [0.16, 0.03, 0.16], rot: [Math.PI / 2, 0, 0] });
+      if (afterburner) addPart(B, GEO.torus, metalM, [s, 0.5, -1.47], { scale: [0.25, 0.25, 0.5] });
       for (let k = 0; k < 3; k++) {
         const r = addPart(B, GEO.torusThin, ringM, [s, 0.5, -1.0 - k * 0.2], { scale: 0.25 });
         this.rings.push(r);
@@ -349,6 +359,17 @@ class SpaceshipModel {
       addPart(fg, GEO_PLUME, plM, [0, 0, 0], { scale: [0.1, 0.1, 0.6] });
       B.add(fg);
       this.flames.push(fg);
+    }
+
+    // Visible gear upgrades: chin telephoto turret, bow magnet ring.
+    if (hasGear('telephoto')) {
+      addPart(B, GEO.cyl, metalM, [0, 0.24, 1.38], { scale: [0.11, 0.48, 0.11], rot: [Math.PI / 2, 0, 0] });
+      addPart(B, GEO.torusThin, accM, [0, 0.24, 1.58], { scale: 0.12 });
+      addPart(B, GEO.disc, new THREE.MeshBasicMaterial({ color: 0x70f5ff }), [0, 0.24, 1.63], { scale: 0.09 });
+    }
+    if (hasGear('sweeper')) {
+      const arc = addPart(B, GEO.torusThin, holoRingMat(0x52ff9b), [0, 0.52, 1.72], { scale: 0.42 });
+      this.rings.push(arc);
     }
 
     // Landing struts
@@ -388,8 +409,11 @@ class SpaceshipModel {
       if (r.material.uniforms) r.material.uniforms.uAlpha.value = pulse;
     }
     for (const s of this.strobes) {
-      const on = s.steady ? 0.75 + 0.25 * Math.sin(t * 3) : (((t * 1.1 + s.phase) % 1) < 0.08 ? 1 : 0.05);
-      s.sp.material.opacity = on;
+      const p = (t * 0.85 + s.phase) % 1;
+      const flash = p < 0.07 || (p > 0.13 && p < 0.2);
+      s.sp.material.opacity = flash ? 1 : (s.wingtip ? 0.38 : 0.0);
+      s.sp.scale.setScalar(flash ? 0.78 : 0.42);
+      s.bulb.visible = flash || s.wingtip;
     }
   }
 }
