@@ -1,0 +1,13 @@
+# Local TTS venv & ONNX model weights (disposable, ~480 MB)
+.kokoro-tts/
+
+# Secrets & local runtime caches
+.env
+.env.*
+narration-cache/
+
+# OS & tooling artifacts
+.DS_Store
+node_modules/
+*.tmp
+*.tmp.wav
