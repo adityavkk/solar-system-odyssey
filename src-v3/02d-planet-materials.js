@@ -206,12 +206,15 @@ function makeCoronaSprite(radius, color = 0xffc860, strength = 1) {
       void main() {
         float r = length(vUv) * 2.0;
         float a = atan(vUv.y, vUv.x);
-        float core = 0.24;
+        // Radiate outward from the Sun's physical limb (~0.38 on a 5.2x plane) and mask
+        // out the interior disc so additive corona glare never blows out the photosphere.
+        float core = 0.37;
         float k = max(r - core, 0.0);
+        float limbMask = smoothstep(0.26, 0.39, r);
         float streak = n1(a * 5.0 + uTime * 0.05) * 0.6 + n1(a * 13.0 - uTime * 0.08) * 0.4;
-        float glow = exp(-k * 7.0) * 1.3 + exp(-k * 2.6) * (0.25 + 0.55 * streak);
-        glow *= smoothstep(1.0, 0.75, r);
-        vec3 col = mix(uColor, vec3(1.0, 0.95, 0.85), exp(-k * 10.0)) * glow * uStrength;
+        float glow = (exp(-k * 9.5) * 0.72 + exp(-k * 3.2) * (0.16 + 0.38 * streak)) * limbMask;
+        glow *= smoothstep(1.0, 0.74, r);
+        vec3 col = mix(uColor, vec3(1.0, 0.88, 0.68), exp(-k * 12.0)) * glow * uStrength;
         gl_FragColor = vec4(col, 1.0);
       }`
   });

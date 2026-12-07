@@ -363,16 +363,30 @@ void main() {
   vec3 V = normalize(cameraPosition - vWorldPos);
   float mu = max(dot(N, V), 0.0);
   float t = uTime;
+  // Spacecraft solar-visor auto-exposure: dial glare down smoothly when flying close
+  // so boiling granulation, dark sunspots and active filaments stay crisp at full scale.
+  float camD = length(cameraPosition - vWorldPos);
+  float closeFilter = smoothstep(14.0, 95.0, camD);
   float gran = fbm(p * 22.0 + vec3(0.0, t * 0.08, 0.0), 3);
-  float cells = 1.0 - abs(snoise(p * 40.0 + t * 0.12));
-  float act = smoothstep(0.1, 0.5, fbm(p * 3.0 + t * 0.01, 4));
-  float spots = smoothstep(0.68, 0.75, snoise(p * 6.0 + 3.0)) * smoothstep(0.55, 0.15, abs(p.y));
-  vec3 hot = vec3(2.6, 1.9, 0.95), warm = vec3(2.1, 1.05, 0.28);
-  vec3 col = mix(warm, hot, gran * 0.5 + 0.5 + cells * 0.15);
-  col += vec3(0.6, 0.35, 0.1) * act * 0.4;
-  col = mix(col, vec3(0.35, 0.08, 0.01), spots * 0.85);
-  float limb = 0.35 + 0.65 * pow(mu, 0.45);
+  float cells = 1.0 - abs(snoise(p * 42.0 + t * 0.12));
+  float act = smoothstep(0.08, 0.48, fbm(p * 3.2 + t * 0.012, 4));
+  float spotN = snoise(p * 6.0 + 3.0);
+  float penumbra = smoothstep(0.60, 0.72, spotN) * smoothstep(0.58, 0.15, abs(p.y));
+  float umbra = smoothstep(0.70, 0.78, spotN) * smoothstep(0.55, 0.15, abs(p.y));
+  vec3 deepOrange = vec3(0.72, 0.20, 0.025);
+  vec3 warm = vec3(1.05, 0.48, 0.08);
+  vec3 hot = vec3(1.28, 0.94, 0.44);
+  float gMix = clamp(gran * 0.55 + 0.45 + (cells - 0.5) * 0.28, 0.0, 1.0);
+  vec3 col = mix(deepOrange, warm, smoothstep(0.05, 0.65, gMix));
+  col = mix(col, hot, smoothstep(0.52, 0.96, gMix));
+  col += vec3(0.32, 0.18, 0.04) * act * 0.55;
+  col = mix(col, vec3(0.34, 0.11, 0.02), penumbra * 0.68);
+  col = mix(col, vec3(0.09, 0.02, 0.004), umbra * 0.92);
+  // Real solar limb darkening + fiery crimson-gold chromosphere rim
+  float limb = 0.34 + 0.66 * pow(mu, 0.52);
   col *= limb;
-  col += vec3(1.4, 0.55, 0.12) * pow(1.0 - mu, 3.0) * 0.9 * (0.6 + act);
+  col += vec3(1.05, 0.34, 0.06) * pow(1.0 - mu, 3.2) * (0.48 + 0.42 * act);
+  // Slightly brighter when seen from afar as a star, balanced & crisp up close
+  col *= mix(0.76, 1.12, closeFilter);
   gl_FragColor = vec4(col, 1.0);
 }`;

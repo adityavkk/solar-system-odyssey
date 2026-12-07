@@ -297,8 +297,16 @@ function tick() {
     fx.update(dt);
     updateSpaceCamera(dt, simTime);
     world.followSky(camera.position);
-    composer.bloomStrength = 0.78;
-    composer.updateFlare(camera, FLARE_SUN_POS, false, 0.85, spaceSunVisibility, dt);
+    const sunDist = camera.position.distanceTo(FLARE_SUN_POS);
+    // Spacecraft solar-visor auto-exposure when flying near the Sun: keep full massive
+    // scale while dialing back bloom, corona glare and optical starburst so it never blows out.
+    const sunFar = clamp((sunDist - 24) / 95, 0, 1);
+    composer.bloomStrength = lerp(0.32, 0.74, sunFar);
+    if (world.sunCorona?.material?.uniforms?.uStrength) {
+      world.sunCorona.material.uniforms.uStrength.value = lerp(0.34, 0.92, sunFar);
+    }
+    const flareStr = lerp(0.10, 0.82, sunFar);
+    composer.updateFlare(camera, FLARE_SUN_POS, false, flareStr, spaceSunVisibility, dt);
     composer.render(scene, camera);
     updateOverlays(dt);
   }
