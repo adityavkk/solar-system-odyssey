@@ -1,0 +1,309 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="theme-color" content="#040714" />
+<meta name="format-detection" content="telephone=no" />
+<title>Solar System Odyssey v3</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23040714'/%3E%3Cellipse cx='32' cy='34' rx='26' ry='7' fill='none' stroke='%2358dcff' stroke-width='3' transform='rotate(-22 32 34)'/%3E%3Ccircle cx='32' cy='32' r='13' fill='%23f6c85f'/%3E%3C/svg%3E" />
+<style>{{FONT_CSS}}
+{{CSS}}</style>
+</head>
+<body>
+<div id="game"></div>
+<div id="entry-flash"></div>
+
+<!-- Floating virtual thumbstick (touch UI) -->
+<div id="vstick" aria-hidden="true"><div id="vstick-knob"></div></div>
+<div id="stick-hint" aria-hidden="true"><span>Drag here to move</span></div>
+
+<!-- Top HUD -->
+<div id="hud" class="hidden">
+  <div class="hud-left">
+    <div class="pill" id="crystals-pill" aria-label="Star crystals"><span class="crystal-icon"></span><b id="crystal-count">0</b></div>
+    <div class="pill" id="world-count">0 / 18 Worlds</div>
+    <button class="pill-btn chart-btn" id="btn-starchart" title="Star Chart (M)">Star Chart</button>
+    <button class="pill-btn" id="hud-diff-btn" title="Switch difficulty rank">Star Pilot</button>
+  </div>
+  <div class="hud-right">
+    <button class="pill-btn gear-hud-btn" id="btn-hud-gear" title="Open Hangar &amp; Gear Upgrades">⚙ Gear</button>
+    <button class="round-btn" id="btn-mute" title="Toggle audio" aria-label="Mute sound">🔊</button>
+    <button class="round-btn" id="btn-home" title="Return to title" aria-label="Return home">⌂</button>
+  </div>
+</div>
+
+<!-- Dynamic Active Mission Tracker (1 clean goal at a time) -->
+<div id="mission-tracker" class="hidden" role="status">
+  <div class="mt-top">
+    <span class="mt-badge">MISSION · <b class="mt-prog">ACTIVE</b></span>
+    <span class="mt-rew-wrap"><span class="crystal-icon"></span><b class="mt-rew">+15</b></span>
+    <button class="mt-mini-btn" id="btn-mt-go" title="Navigate to mission target">GO ▸</button>
+    <button class="mt-mini-btn skip" id="btn-mt-skip" title="Next mission" aria-label="Skip mission">↻</button>
+  </div>
+  <div class="mt-main">
+    <span class="mt-icon">◎</span>
+    <div class="mt-text">
+      <div class="mt-title">Capture Earth’s real photo</div>
+      <div class="mt-hint">Press T / PHOTO near Earth</div>
+    </div>
+  </div>
+  <div class="mt-bar"><div class="mt-bar-fill"></div></div>
+</div>
+
+<!-- Live autopilot pill (top center, never under the banner) -->
+<div id="autopilot-hud" class="hidden" role="status">
+  <span id="ap-label">AUTOPILOT</span>
+  <button class="ap-btn land" id="btn-ap-land">Land Now</button>
+  <button class="ap-btn" id="btn-ap-cancel">Cancel</button>
+</div>
+
+<!-- Space: orrery radar, proximity telemetry, quick-jump bar -->
+<div id="radar-wrap" class="hidden" title="Open Star Chart" role="button" aria-label="Open Star Chart">
+  <canvas id="radar-canvas" width="160" height="160"></canvas>
+  <span class="radar-tag">Orrery Radar</span>
+</div>
+<div id="telemetry" class="hidden"></div>
+<div id="quick-nav" class="hidden">
+  <button class="qn-arrow prev" id="qn-prev" aria-label="Scroll worlds left" title="Scroll left">‹</button>
+  <div id="quick-nav-list"></div>
+  <button class="qn-arrow next" id="qn-next" aria-label="Scroll worlds right" title="Scroll right">›</button>
+</div>
+
+<!-- Space: destination pip (on-screen marker or edge arrow) -->
+<div id="target-pip" class="hidden" aria-hidden="true"><span class="pip-arrow"></span><span class="pip-label"></span></div>
+
+<!-- Space: telescope viewfinder -->
+<div id="viewfinder" class="hidden" aria-hidden="true">
+  <i class="vf-c tl"></i><i class="vf-c tr"></i><i class="vf-c bl"></i><i class="vf-c br"></i>
+  <div class="vf-reticle"></div>
+  <div class="vf-hud"><span id="vf-label">TELESCOPE</span><div class="vf-track"><div id="vf-bar"></div></div></div>
+</div>
+
+<!-- Space: telescope capture result -->
+<div id="photo-card" class="hidden" role="status"></div>
+
+<!-- Space: manual landing prompt -->
+<div id="land-prompt" class="hidden">
+  <button class="ctx-btn accent" id="btn-land"><b class="kbd">E</b><span id="land-label">Land</span></button>
+</div>
+
+<!-- Space: flight action cluster (right thumb on touch) -->
+<div id="controls" class="hidden">
+  <div class="c-side">
+    <button class="c-btn find" id="c-find" title="Autopilot to next unexplored world (Tab)" aria-label="Autopilot to next world">
+      <span class="arrow">▲</span><span class="left">18</span>
+    </button>
+    <button class="c-btn" id="c-speed" title="Cruise / Max thrust (R)"><span class="lbl">MAX</span></button>
+    <button class="c-btn scope hidden" id="c-scope" title="Telescope photo (T)"><span class="lbl">PHOTO</span><span class="sub"></span></button>
+  </div>
+  <div class="c-side">
+    <button class="c-btn" id="c-warp" title="Land / Warp to next world (E)">LAND</button>
+    <button class="c-btn alt" id="c-alt" title="High-orbit flight (F / Space)">ALT</button>
+    <button class="c-btn boost" id="c-boost" title="Afterburner boost (Shift)">BOOST</button>
+  </div>
+</div>
+
+<!-- Surface: compass strip -->
+<div id="compass" class="hidden" aria-hidden="true"><div id="compass-track"></div><div class="cmp-center"></div></div>
+
+<!-- Surface: landmark checklist, progress and actions -->
+<div id="surface-hud" class="hidden">
+  <button class="sh-toggle" id="btn-surf-panel" aria-label="Toggle mission panel">Mission</button>
+  <div class="sh-body">
+    <div class="sh-title" id="surf-world-name">Mars</div>
+    <div class="sh-meta" id="surf-world-meta"></div>
+    <div class="sh-progress" id="surf-progress"></div>
+    <div class="sh-section">Landmarks (tap to auto-walk)</div>
+    <div id="surf-landmarks"></div>
+    <div class="sh-actions">
+      <button class="sh-btn primary" id="btn-surf-challenges">Trivia · Reading · Math</button>
+      <button class="sh-btn" id="btn-surf-facts">World Data</button>
+      <button class="sh-btn" id="btn-surf-next">Next World ▸</button>
+      <button class="sh-btn launch" id="btn-surf-launch">Launch to Space</button>
+    </div>
+  </div>
+</div>
+
+<!-- Surface: jump / jetpack / Hover-Rover (solid) / Drop-Probe (clouddeck) -->
+<div id="surface-controls" class="hidden">
+  <span class="sc-hint" id="sc-hint">WASD move · Space jump · Shift jet · V rover · E scan · Drag look</span>
+  <button class="c-btn rover hidden" id="sc-rover" title="Deploy / stow Hover-Rover (V)"><span class="lbl">ROVER</span></button>
+  <button class="c-btn probe hidden" id="sc-probe" title="Launch Atmospheric Drop-Probe (P)"><span class="lbl">PROBE</span></button>
+  <button class="c-btn" id="sc-jet" title="Hold for jetpack / rover turbo (Shift)"><span class="lbl">JET</span></button>
+  <button class="c-btn big" id="sc-jump" title="Jump (Space)">JUMP</button>
+</div>
+
+<!-- Cloud-deck: Live Atmospheric Drop-Probe Telemetry HUD -->
+<div id="probe-hud" class="hidden" role="status">
+  <div class="ph-head">
+    <span id="ph-title">ATMOSPHERIC PROBE</span>
+    <span class="ph-live" id="ph-status">● LIVE</span>
+    <button class="dc-close" id="btn-ph-close" aria-label="Close telemetry">✕</button>
+  </div>
+  <div class="ph-body">
+    <div class="ph-gauge"><div class="ph-gauge-fill" id="ph-bar"></div><div class="ph-dot" id="ph-dot"></div></div>
+    <div class="ph-right">
+      <div class="ph-grid">
+        <div class="ph-cell"><span>Depth</span><b id="ph-depth">0 km</b></div>
+        <div class="ph-cell"><span id="ph-bar-lbl">Pressure</span><b id="ph-press">0.1 bar</b></div>
+        <div class="ph-cell"><span>Wind</span><b id="ph-wind">0 km/h</b></div>
+        <div class="ph-cell"><span>Temp</span><b id="ph-temp">-145 °C</b></div>
+      </div>
+      <div class="ph-layers" id="ph-layers"></div>
+    </div>
+  </div>
+</div>
+
+<div id="surf-prompt" class="hidden"></div>
+<div id="discovery-card" class="hidden" role="status"></div>
+
+<div id="banner" class="banner hidden" role="status" aria-live="polite"></div>
+
+<!-- Star chart -->
+<div id="starchart" class="screen hidden" role="dialog" aria-modal="true" aria-labelledby="sc-title">
+  <div class="sc-wrap">
+    <div class="sc-head">
+      <h2 id="sc-title">Solar System Star Chart</h2>
+      <button class="round-btn" id="btn-sc-close" aria-label="Close">✕</button>
+    </div>
+    <div class="sc-body" id="starchart-body"></div>
+  </div>
+</div>
+
+<!-- Challenge modal -->
+<div id="challenge-modal" class="hidden" role="dialog" aria-modal="true" aria-labelledby="cm-title">
+  <div class="cm-card">
+    <div class="cm-head">
+      <div>
+        <h2 id="cm-title">World Missions</h2>
+        <div class="cm-sub" id="cm-sub"></div>
+      </div>
+      <button class="round-btn" id="btn-cm-close" aria-label="Close">✕</button>
+    </div>
+    <div class="cm-tabs" role="tablist">
+      <button class="cm-tab on" data-tab="quiz" role="tab">Trivia · Reading · Math</button>
+      <button class="cm-tab" data-tab="facts" role="tab">Planetary Data Sheet</button>
+    </div>
+    <div id="cm-pane-quiz"><div id="cm-quiz-body"></div></div>
+    <div id="cm-pane-facts" class="hidden"><div id="cm-facts-body"></div></div>
+  </div>
+</div>
+
+<!-- Title -->
+<div id="title" class="screen">
+  <div class="home-stats">
+    <div class="pill"><span>★</span><b id="stat-stars">0</b></div>
+    <div class="pill"><span class="crystal-icon"></span><b id="stat-crystals">25</b></div>
+    <div class="pill" title="Worlds completed"><b id="stat-friends">0 / 18</b></div>
+  </div>
+  <div class="title-card">
+    <h1><span class="c1">Solar</span> <span class="c2">System</span> <span class="c3">Odyssey</span></h1>
+    <p class="tag" id="tag">Fly across the Solar System and land on all 18 worlds to walk their 3D landmarks.</p>
+    <div class="powers-row" id="powers-row"></div>
+    <div class="home-row">
+      <button id="btn-hangar" class="side-btn"><span class="si">⚙</span><span>Hangar</span></button>
+      <button id="btn-play" class="big-btn">Launch Mission</button>
+      <button id="btn-codex" class="side-btn"><span class="si">✦</span><span>Space Log</span></button>
+    </div>
+    <details class="grownups">
+      <summary>Controls, Settings &amp; Voice</summary>
+      <div class="set-label kb-only">Space: WASD/Arrows fly · Shift boost · F altitude · E land · T telescope photo · Tab autopilot · M star chart · drag to look · wheel zoom</div>
+      <div class="set-label kb-only">Surface: WASD walk/drive · V Hover-Rover · P Drop-Probe · Space jump · Shift jet/turbo · E scan · drag to look</div>
+      <div class="set-label touch-only">Touch: left thumb = stick · drag right side = look · pinch = zoom · tap a world = autopilot</div>
+      <div class="set-grid">
+        <label>Touch controls
+          <select id="set-touch">
+            <option value="auto">Auto</option>
+            <option value="on">Always on</option>
+            <option value="off">Off</option>
+          </select>
+        </label>
+        <label>Graphics
+          <select id="set-quality">
+            <option value="auto">Auto</option>
+            <option value="low">Low</option>
+            <option value="medium">Medium</option>
+            <option value="high">High</option>
+          </select>
+        </label>
+        <button id="btn-mute-home" type="button" class="ap-btn">Sound: On</button>
+      </div>
+      <div class="set-label" id="set-voice-info"></div>
+      <div class="el-box">
+        <div class="el-row">
+          <label><input type="checkbox" id="el-enable" /> <b>Optional ElevenLabs fallback</b> (uncached lines via <code>elevenlabs-proxy.js</code>)</label>
+        </div>
+        <div class="el-row">
+          <select id="el-voice" title="ElevenLabs voice"></select>
+          <select id="el-model" title="ElevenLabs model">
+            <option value="eleven_flash_v2_5">Flash v2.5 (low latency)</option>
+            <option value="eleven_multilingual_v2">Multilingual v2 (cinematic)</option>
+          </select>
+        </div>
+        <div class="el-row">
+          <input type="text" id="el-proxy" placeholder="http://localhost:3847/api/tts" />
+          <button id="btn-el-test" type="button" class="ap-btn land">Test Voice</button>
+        </div>
+      </div>
+    </details>
+  </div>
+</div>
+
+<!-- Difficulty picker -->
+<div id="diffpick" class="screen hidden">
+  <div class="title-card">
+    <h2>Select Explorer Rank</h2>
+    <div class="diffpick-row" id="diff">
+      <button data-diff="easy"><span class="dp-i">I</span><b>Space Cadet</b><small>Accessible trivia &amp; space math</small></button>
+      <button data-diff="medium" class="dp-default"><span class="dp-i">II</span><b>Star Pilot</b><small>Field reading logs, trivia &amp; math</small></button>
+      <button data-diff="hard"><span class="dp-i">III</span><b>Commander</b><small>Deep planetary science &amp; orbital math</small></button>
+    </div>
+  </div>
+</div>
+
+<!-- Hangar -->
+<div id="hangar" class="panel hidden">
+  <div class="hangar-head-row">
+    <h2 class="hangar-title">Starship &amp; Gear Hangar</h2>
+    <div class="pill hangar-bal" aria-label="Star crystals"><span class="crystal-icon"></span><b id="hangar-crystals">25</b></div>
+  </div>
+  <div class="hangar-name-row">
+    <span class="name-label">Captain</span>
+    <input class="hangar-name-input" type="text" maxlength="14" placeholder="Enter callsign" autocomplete="off" autocapitalize="words" spellcheck="false" />
+  </div>
+  <div class="hangar-tabs"></div>
+  <div class="hangar-items"></div>
+  <button class="hangar-done big-btn">Confirm Loadout</button>
+</div>
+
+<!-- Cosmic Space Log -->
+<div id="codex" class="screen codex hidden">
+  <div class="codex-wrap">
+    <div class="codex-head">
+      <h2>Cosmic Space Log</h2>
+      <span class="pill codex-count">0 / 18</span>
+      <button class="round-btn codex-close" aria-label="Close">✕</button>
+    </div>
+    <div class="codex-sub">Real photographs from NASA and ESA spacecraft and telescopes. Capture each world with your telescope (T) or land on it to unlock its photo and science brief.</div>
+    <div class="codex-fact hidden"></div>
+    <div class="codex-grid"></div>
+  </div>
+</div>
+
+<!-- Fullscreen photo lightbox -->
+<div id="lightbox" class="hidden" role="dialog" aria-modal="true" aria-labelledby="lb-title">
+  <div class="lb-bar"><span id="lb-title"></span><button class="round-btn" id="lb-close" aria-label="Close photo">✕</button></div>
+  <div class="lb-stage"><img id="lb-img" alt="" /></div>
+  <div class="lb-caption" id="lb-caption"></div>
+  <div class="lb-hint">Tap the photo to zoom · move to pan · tap outside to close</div>
+</div>
+
+<div id="loading" class="screen"><div class="spinner"></div></div>
+<div id="fatal" class="screen hidden"><div class="title-card"><h2>WebGL unavailable</h2><p class="tag">This device or browser could not start 3D graphics. Try Safari or Chrome with hardware acceleration enabled.</p></div></div>
+<script>{{SCRIPT}}</script>
+</body>
+</html>

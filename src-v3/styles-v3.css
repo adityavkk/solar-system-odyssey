@@ -1,0 +1,241 @@
+/* ===========================================================================
+   styles-v3.css: Solar System Odyssey v3 polish layer.
+   - Snappy atmospheric touchdown flash (no grey-beige haze soup!)
+   - Quick-nav left/right scroll edge-fade & chevron affordance buttons
+   - Compact unobtrusive Active Mission tracker (zero HUD overlap!)
+   - Hover-Rover & Atmospheric Drop-Probe buttons + Live Probe Telemetry HUD
+   - Hangar functional Gear Upgrades cards & balance pill
+   - Unphotographed vs captured PHOTO badge distinction & Space Log VISITED tag
+   =========================================================================== */
+
+/* Crisp, fast atmospheric entry flash that clears immediately onto the vista */
+#entry-flash {
+  background: radial-gradient(circle, rgba(255, 240, 214, 0.58), rgba(10, 18, 42, 0.65));
+}
+#entry-flash.go { animation: entryFadeV3 0.30s ease-out forwards; }
+@keyframes entryFadeV3 { 0% { opacity: 0.62; } 100% { opacity: 0; } }
+
+/* --- Quick-nav bar clear scroll cue (left/right fade + chevron buttons) ---- */
+#quick-nav {
+  display: flex; align-items: center; gap: 2px; padding: 4px 6px;
+  position: fixed;
+}
+#quick-nav-list {
+  flex: 1; min-width: 0; scroll-behavior: smooth;
+  padding: 1px 4px;
+}
+#quick-nav.has-left.has-right #quick-nav-list {
+  -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 28px, #000 calc(100% - 28px), transparent 100%);
+          mask-image: linear-gradient(90deg, transparent 0, #000 28px, #000 calc(100% - 28px), transparent 100%);
+}
+#quick-nav.has-right:not(.has-left) #quick-nav-list {
+  -webkit-mask-image: linear-gradient(90deg, #000 0, #000 calc(100% - 32px), transparent 100%);
+          mask-image: linear-gradient(90deg, #000 0, #000 calc(100% - 32px), transparent 100%);
+}
+#quick-nav.has-left:not(.has-right) #quick-nav-list {
+  -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 32px, #000 100%);
+          mask-image: linear-gradient(90deg, transparent 0, #000 32px, #000 100%);
+}
+.qn-arrow {
+  flex: 0 0 auto; width: 26px; height: 28px; border-radius: 8px;
+  border: 1px solid rgba(88, 220, 255, 0.45);
+  background: rgba(14, 28, 64, 0.85); color: var(--cyan);
+  font-size: 18px; font-weight: 700; line-height: 1;
+  display: flex; align-items: center; justify-content: center;
+  transition: opacity 0.16s, background 0.14s, transform 0.1s;
+}
+.qn-arrow:hover { background: rgba(88, 220, 255, 0.24); color: #fff; }
+.qn-arrow:active { transform: scale(0.92); }
+.qn-arrow.prev { opacity: 0; pointer-events: none; width: 0; padding: 0; border-width: 0; overflow: hidden; }
+.qn-arrow.next { opacity: 0; pointer-events: none; width: 0; padding: 0; border-width: 0; overflow: hidden; }
+#quick-nav.has-left .qn-arrow.prev,
+#quick-nav.has-right .qn-arrow.next {
+  opacity: 1; pointer-events: auto; width: 26px; border-width: 1px;
+}
+
+/* --- Top HUD quick Gear button -------------------------------------------- */
+.pill-btn.gear-hud-btn {
+  background: rgba(246, 200, 95, 0.14);
+  border-color: rgba(246, 200, 95, 0.45);
+  color: #ffe8a8;
+  padding: 7px 11px;
+  font-size: 13px;
+}
+.pill-btn.gear-hud-btn:hover { border-color: var(--gold); background: rgba(246, 200, 95, 0.25); }
+
+/* --- Compact Dynamic Active Mission Tracker (top-right, zero overlap!) ---- */
+#mission-tracker {
+  position: fixed; top: calc(62px + var(--safe-t)); right: calc(14px + var(--safe-r));
+  z-index: 7; width: min(268px, calc(100vw - 28px));
+  background: var(--glass); border: 1px solid rgba(88, 220, 255, 0.34);
+  border-radius: 14px; padding: 8px 10px 9px;
+  backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+  box-shadow: 0 8px 26px rgba(0, 0, 0, 0.44);
+  display: flex; flex-direction: column; gap: 5px;
+  transition: border-color 0.25s, box-shadow 0.25s, background 0.25s;
+}
+#mission-tracker.done {
+  border-color: var(--green);
+  background: rgba(10, 36, 30, 0.88);
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.5), 0 0 22px rgba(76, 227, 160, 0.42);
+}
+.mt-top { display: flex; align-items: center; gap: 5px; font-size: 10px; font-weight: 700; letter-spacing: 0.75px; }
+.mt-badge { color: var(--cyan); flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#mission-tracker.done .mt-badge { color: var(--green); }
+.mt-rew-wrap { display: inline-flex; align-items: center; gap: 4px; color: var(--gold); font-size: 11px; }
+.mt-rew-wrap .crystal-icon { width: 8px; height: 8px; }
+.mt-mini-btn {
+  border: 1px solid rgba(88, 220, 255, 0.42); background: rgba(88, 220, 255, 0.16);
+  color: #eef7ff; border-radius: 7px; padding: 2px 7px; font-size: 10px; font-weight: 700;
+}
+.mt-mini-btn:hover { background: rgba(88, 220, 255, 0.30); border-color: #fff; }
+.mt-mini-btn.skip { padding: 2px 6px; background: rgba(255, 255, 255, 0.06); border-color: var(--hairline); color: var(--muted); }
+.mt-main { display: flex; align-items: center; gap: 8px; }
+.mt-icon {
+  width: 28px; height: 28px; border-radius: 8px; flex-shrink: 0;
+  display: flex; align-items: center; justify-content: center; font-size: 15px;
+  background: rgba(88, 220, 255, 0.14); border: 1px solid rgba(88, 220, 255, 0.28);
+}
+#mission-tracker.done .mt-icon { background: rgba(76, 227, 160, 0.25); border-color: var(--green); color: var(--green); font-weight: 700; }
+.mt-text { min-width: 0; flex: 1; }
+.mt-title { font-size: 12.8px; font-weight: 600; color: #fff; line-height: 1.2; }
+.mt-hint { font-size: 10.6px; color: var(--muted); line-height: 1.25; margin-top: 1px; }
+.mt-bar { height: 3px; border-radius: 2px; background: rgba(255, 255, 255, 0.12); overflow: hidden; margin-top: 1px; }
+.mt-bar-fill { height: 100%; background: linear-gradient(90deg, var(--cyan), var(--green)); transform-origin: left; transform: scaleX(0); transition: transform 0.25s ease-out; }
+
+/* Stack right-side transient cards neatly BELOW the compact mission tracker */
+#discovery-card, #photo-card {
+  top: calc(174px + var(--safe-t));
+}
+
+/* --- Live Atmospheric Drop-Probe Telemetry HUD ---------------------------- */
+#probe-hud {
+  position: fixed; right: calc(14px + var(--safe-r)); top: calc(174px + var(--safe-t));
+  z-index: 8; width: min(320px, calc(100vw - 28px));
+  background: var(--glass-strong); border: 1px solid var(--gold);
+  border-radius: 16px; padding: 11px 13px;
+  backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.58), 0 0 22px rgba(246, 200, 95, 0.18);
+  animation: slideIn 0.24s ease-out;
+}
+.ph-head { display: flex; align-items: center; gap: 6px; font-size: 10.5px; font-weight: 700; letter-spacing: 0.9px; color: var(--gold); margin-bottom: 8px; }
+.ph-head #ph-title { flex: 1; }
+.ph-live { font-size: 9.5px; color: var(--green); animation: pulseLive 1.2s ease-in-out infinite; }
+.ph-live.done { color: var(--cyan); animation: none; }
+@keyframes pulseLive { 50% { opacity: 0.35; } }
+.ph-body { display: flex; gap: 10px; align-items: stretch; }
+.ph-gauge {
+  position: relative; width: 10px; border-radius: 999px; flex-shrink: 0;
+  background: rgba(255, 255, 255, 0.12); overflow: visible;
+}
+.ph-gauge-fill {
+  position: absolute; left: 0; right: 0; top: 0; height: 0%; border-radius: 999px;
+  background: linear-gradient(180deg, var(--cyan), var(--gold), #ff6b4a);
+}
+.ph-dot {
+  position: absolute; left: 50%; top: 0%; width: 14px; height: 14px; margin: -7px 0 0 -7px;
+  border-radius: 50%; background: #fff; box-shadow: 0 0 10px var(--cyan);
+}
+.ph-right { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 7px; }
+.ph-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
+.ph-cell {
+  background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(130, 185, 255, 0.22);
+  border-radius: 8px; padding: 4px 7px; display: flex; flex-direction: column;
+}
+.ph-cell span { font-size: 9.5px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; }
+.ph-cell b { font-size: 12.5px; color: #eef7ff; font-variant-numeric: tabular-nums; }
+.ph-layers { display: flex; flex-direction: column; gap: 4px; }
+.ph-layer {
+  font-size: 11px; line-height: 1.25; padding: 4px 7px; border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.09); background: rgba(255, 255, 255, 0.03);
+  color: rgba(180, 205, 235, 0.5); transition: all 0.25s;
+}
+.ph-layer.hit {
+  border-color: rgba(76, 227, 160, 0.5); background: rgba(76, 227, 160, 0.12); color: #e2fff1;
+}
+.ph-layer b { display: block; font-size: 11.2px; }
+.ph-layer small { font-size: 10px; opacity: 0.88; }
+
+/* --- Surface ROVER & PROBE action buttons --------------------------------- */
+.c-btn.rover {
+  width: auto; min-width: 62px; padding: 0 10px;
+  border-color: rgba(88, 220, 255, 0.55); color: var(--cyan);
+}
+.c-btn.rover.on {
+  background: rgba(246, 200, 95, 0.28); border-color: var(--gold); color: #fff6d6;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45), 0 0 18px rgba(246, 200, 95, 0.45);
+}
+.c-btn.probe {
+  width: auto; min-width: 62px; padding: 0 10px;
+  border-color: rgba(246, 200, 95, 0.65); color: var(--gold);
+  animation: scopePulse 2.2s ease-in-out infinite;
+}
+.c-btn.probe.busy { opacity: 0.55; animation: none; }
+body.touch-ui .c-btn.rover, body.touch-ui .c-btn.probe { min-width: 72px; height: 64px; font-size: 13px; }
+
+/* --- PHOTO button: crisp visual contrast for unphotographed vs captured --- */
+.c-btn.scope.captured {
+  animation: none; border-color: rgba(76, 227, 160, 0.48); color: var(--green); opacity: 0.85;
+}
+
+/* --- Space Log VISITED badge ---------------------------------------------- */
+.photo-card-tile .badge.visited {
+  background: rgba(88, 220, 255, 0.20); color: var(--cyan);
+}
+
+/* --- Hangar Header & Functional Gear Upgrade Cards ------------------------ */
+.hangar-head-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.hangar-head-row .hangar-title { text-align: left; font-size: 20px; }
+.hangar-bal { padding: 5px 11px; font-size: 14px; border-color: rgba(246, 200, 95, 0.5); color: var(--gold); }
+.hangar-tabs { grid-template-columns: repeat(4, 1fr); }
+.tab.gear-tab { border-color: rgba(246, 200, 95, 0.45); color: #ffe8a8; }
+.tab.gear-tab.on { background: rgba(246, 200, 95, 0.24); border-color: var(--gold); color: #fff; }
+.hangar-items.gear-list { display: flex; flex-direction: column; gap: 8px; }
+.gear-card {
+  background: rgba(255, 255, 255, 0.045); border: 1px solid var(--hairline);
+  border-radius: 13px; padding: 9px 11px; display: flex; flex-direction: column; gap: 5px;
+  transition: border-color 0.15s, background 0.15s;
+}
+.gear-card.afford { border-color: rgba(246, 200, 95, 0.55); background: rgba(246, 200, 95, 0.07); }
+.gear-card.maxed { border-color: rgba(76, 227, 160, 0.5); background: rgba(76, 227, 160, 0.08); }
+.gc-top { display: flex; align-items: center; gap: 9px; }
+.gc-icon { font-size: 22px; width: 34px; height: 34px; display: flex; align-items: center; justify-content: center; border-radius: 9px; background: rgba(255, 255, 255, 0.06); flex-shrink: 0; }
+.gc-info { flex: 1; min-width: 0; }
+.gc-name { display: flex; align-items: center; gap: 6px; font-size: 13.5px; color: #fff; }
+.gc-pips { display: inline-flex; gap: 3px; }
+.gp { width: 7px; height: 7px; border-radius: 50%; background: rgba(255, 255, 255, 0.18); display: inline-block; }
+.gp.on { background: var(--green); box-shadow: 0 0 6px var(--green); }
+.gc-stat { font-size: 11px; font-weight: 600; color: var(--cyan); }
+.gear-card.maxed .gc-stat { color: var(--green); }
+.gc-desc { font-size: 11.2px; color: var(--muted); line-height: 1.32; }
+.gc-desc b { color: #ffe8a8; }
+.gc-buy {
+  flex-shrink: 0; border: 1px solid rgba(246, 200, 95, 0.55); background: rgba(246, 200, 95, 0.18);
+  color: #fff6d6; border-radius: 10px; padding: 6px 11px; font-size: 12.5px; font-weight: 700;
+  display: inline-flex; align-items: center; gap: 5px;
+}
+.gc-buy .crystal-icon { width: 9px; height: 9px; }
+.gear-card.afford .gc-buy { background: linear-gradient(135deg, rgba(246, 200, 95, 0.42), rgba(255, 148, 66, 0.36)); border-color: var(--gold); }
+.gear-card.afford .gc-buy:hover { filter: brightness(1.15); }
+.gear-card:not(.afford):not(.maxed) .gc-buy { opacity: 0.5; border-color: var(--hairline); background: rgba(255, 255, 255, 0.05); }
+.gc-buy:disabled { background: rgba(76, 227, 160, 0.22); border-color: var(--green); color: #ccffea; cursor: default; }
+
+@keyframes shake {
+  20%, 60% { transform: translateX(-4px); }
+  40%, 80% { transform: translateX(4px); }
+}
+.shake { animation: shake 0.3s ease-in-out; }
+
+/* Keep center compass / banner spacious on 1024x768 landscape & tablets */
+@media (max-width: 1160px) {
+  #mission-tracker { width: 236px; padding: 7px 9px; }
+  #compass { width: min(390px, calc(100vw - 580px)); min-width: 210px; }
+  body.phase-surface .banner { max-width: min(440px, calc(100vw - 560px)); min-width: 240px; }
+  #autopilot-hud { max-width: calc(100vw - 440px); }
+}
+@media (max-width: 900px) {
+  #mission-tracker { display: none; }
+  body.phase-roam #mission-tracker { display: flex; width: 212px; top: calc(58px + var(--safe-t)); }
+  #probe-hud { top: auto; bottom: calc(118px + var(--safe-b)); right: 50%; transform: translateX(50%); }
+  #discovery-card, #photo-card { top: auto; }
+}
