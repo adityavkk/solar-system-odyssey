@@ -1,0 +1,172 @@
+// ============================================================================
+// 09-space-gameplay.js — Space mechanics that replace v1's floating
+// number-puzzle rings:
+//   GravityAssists    golden sweet-spot arc near each planet; skim it
+//                     tangentially for a real-physics speed surge.
+//   TelescopeCapture  frame a nearby world through the onboard telescope to
+//                     unlock its real NASA / ESA photograph.
+//   TargetPip         unobtrusive on-screen / edge-of-screen marker for the
+//                     current destination.
+// ============================================================================
+
+// --- Gravity assists -------------------------------------------------------
+const ASSIST_BAND = 2.4;      // half-width of the sweet spot (world units)
+const ASSIST_SHOW = 34;       // arc fades in within this distance of the band
+const ASSIST_COOLDOWN = 25;   // seconds before the same planet can assist again
+
+class GravityAssists {
+  constructor(world, scene) {
+    this.items = [];
+    for (const rec of world.bodies.values()) {
+      if (rec.parentId || rec.def.category !== 'planet') continue;
+      const rs = rec.radius + (rec.def.rings ? 12.5 : 5.5) + 7; // outside the base pad
+      const mat = new THREE.MeshBasicMaterial({
+        color: 0xffc94a, transparent: true, opacity: 0, side: THREE.DoubleSide,
+        depthWrite: false, blending: THREE.AdditiveBlending, fog: false
+      });
+      const arc = new THREE.Mesh(new THREE.RingGeometry(rs - 0.55, rs + 0.55, 56, 1, -0.8, 1.6), mat);
+      arc.rotation.x = -Math.PI / 2;
+      const edgeMat = mat.clone();
+      const edge = new THREE.Mesh(new THREE.RingGeometry(rs - ASSIST_BAND, rs + ASSIST_BAND, 56, 1, -0.8, 1.6), edgeMat);
+      edge.rotation.x = -Math.PI / 2;
+      const pivot = new THREE.Group();
+      pivot.add(arc, edge);
+      pivot.visible = false;
+      scene.add(pivot);
+      this.items.push({ rec, rs, pivot, mat, edgeMat, cd: 0, glow: 0 });
+    }
+    this.hint = null; // planet whose arc is currently shown (for the HUD)
+  }
+
+  // ship: { pos, heading, speed, manual }
+  update(dt, t, ship, onAssist) {
+    this.hint = null;
+    for (const it of this.items) {
+      it.cd = Math.max(0, it.cd - dt);
+      const c = it.rec.worldPos;
+      const dx = ship.pos.x - c.x, dz = ship.pos.z - c.z;
+      const d = Math.hypot(dx, dz);
+      const off = Math.abs(d - it.rs);
+      const show = ship.manual && it.cd === 0 && off < ASSIST_SHOW;
+      const inBand = show && off < ASSIST_BAND;
+      const want = show ? clamp(1 - (off - ASSIST_BAND) / (ASSIST_SHOW - ASSIST_BAND), 0, 1) : 0;
+      it.glow = damp(it.glow, want, 5, dt);
+      it.mat.opacity = it.glow * (0.55 + 0.25 * Math.sin(t * 4)) + (inBand ? 0.3 : 0);
+      it.edgeMat.opacity = it.glow * 0.08 + (inBand ? 0.12 : 0);
+      it.pivot.visible = it.glow > 0.01;
+      if (it.pivot.visible) {
+        it.pivot.position.set(c.x, ship.pos.y - 0.3, c.z);
+        it.pivot.rotation.y = -Math.atan2(dz, dx); // arc always faces the ship
+        if (!this.hint || off < this.hint.off) this.hint = { rec: it.rec, off };
+      }
+      if (inBand && ship.speed > 12) {
+        // Only a tangential skim counts (a real assist bends a passing path).
+        const radial = (Math.sin(ship.heading) * dx + Math.cos(ship.heading) * dz) / Math.max(d, 0.001);
+        if (Math.abs(radial) < 0.55) {
+          it.cd = ASSIST_COOLDOWN;
+          onAssist(it.rec);
+        }
+      }
+    }
+  }
+
+  hideAll() {
+    for (const it of this.items) { it.glow = 0; it.pivot.visible = false; }
+    this.hint = null;
+  }
+}
+
+// --- Telescope capture -------------------------------------------------------
+const SCOPE_FRAME_TIME = 1.1;
+
+class TelescopeCapture {
+  constructor(world) {
+    this.world = world;
+    this.state = 'idle';    // idle | framing
+    this.target = null;     // body record being framed
+    this.t = 0;
+    this.candidate = null;  // nearest photographable world in range
+    this.ids = WORLD_MISSIONS.map(m => m.bodyId);
+  }
+
+  range(rec) { return Math.max(48, rec.radius * 6) * gearTuning().scopeRange; }
+
+  // Prefer worlds not yet photographed: the nearest new world in range wins
+  // over a closer one already in the Space Log (v2 always took the nearest).
+  findCandidate(shipPos) {
+    let best = null, bestScore = Infinity;
+    for (const id of this.ids) {
+      const rec = this.world.bodies.get(id);
+      if (!rec) continue;
+      const d = shipPos.distanceTo(rec.worldPos) - rec.radius;
+      if (d >= this.range(rec)) continue;
+      const score = d + (SAVE.photos && SAVE.photos[id] ? 1e5 : 0);
+      if (score < bestScore) { bestScore = score; best = rec; }
+    }
+    this.candidate = best;
+    return best;
+  }
+
+  begin() {
+    if (this.state !== 'idle' || !this.candidate) return false;
+    this.state = 'framing';
+    this.target = this.candidate;
+    this.t = 0;
+    return true;
+  }
+
+  cancel() { this.state = 'idle'; this.target = null; this.t = 0; }
+
+  // Returns 'captured' on the frame the shutter fires, 'lost' if the target
+  // drifted out of range, otherwise null.
+  update(dt, shipPos) {
+    if (this.state !== 'framing') return null;
+    const rec = this.target;
+    if (shipPos.distanceTo(rec.worldPos) - rec.radius > this.range(rec) * 1.3) { this.cancel(); return 'lost'; }
+    this.t += dt;
+    if (this.t >= SCOPE_FRAME_TIME * gearTuning().scopeHold) { this.state = 'idle'; return 'captured'; }
+    return null;
+  }
+
+  get progress() { return this.state === 'framing' ? clamp(this.t / (SCOPE_FRAME_TIME * gearTuning().scopeHold), 0, 1) : 0; }
+}
+
+// --- Destination pip ---------------------------------------------------------
+class TargetPip {
+  constructor(el) {
+    this.el = el;
+    this.arrow = el.querySelector('.pip-arrow');
+    this.label = el.querySelector('.pip-label');
+    this.v = new THREE.Vector3();
+    this.lastTxt = '';
+    this.visible = false;
+  }
+
+  hide() {
+    if (this.visible) { this.el.classList.add('hidden'); this.visible = false; }
+  }
+
+  update(camera, pos, text) {
+    if (!pos) { this.hide(); return; }
+    const v = this.v.copy(pos).project(camera);
+    const w = window.innerWidth, h = window.innerHeight;
+    const behind = v.z > 1;
+    let x = v.x, y = v.y;
+    if (behind) { x = -x; y = -y; }
+    const onScreen = !behind && Math.abs(x) < 0.9 && Math.abs(y) < 0.82;
+    let px, py, ang = 0;
+    if (onScreen) {
+      px = (x * 0.5 + 0.5) * w; py = (-y * 0.5 + 0.5) * h;
+    } else {
+      // Clamp the direction to a screen-edge ellipse and point the arrow out.
+      ang = Math.atan2(-y, x);
+      const ex = w * 0.5 - 70, ey = h * 0.5 - 90;
+      px = w * 0.5 + Math.cos(ang) * ex; py = h * 0.5 + Math.sin(ang) * ey;
+    }
+    if (!this.visible) { this.el.classList.remove('hidden'); this.visible = true; }
+    this.el.classList.toggle('edge', !onScreen);
+    this.el.style.transform = `translate(${px.toFixed(0)}px, ${py.toFixed(0)}px)`;
+    this.arrow.style.transform = onScreen ? '' : `rotate(${ang.toFixed(2)}rad)`;
+    if (text !== this.lastTxt) { this.lastTxt = text; this.label.textContent = text; }
+  }
+}
