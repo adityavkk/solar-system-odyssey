@@ -114,8 +114,9 @@ class PlanetSurfaceWorld {
         const trench = Math.exp(-Math.pow((x - f.x) / 9, 2)) * Math.exp(-Math.pow((z - f.z) / 22, 2)) * f.h;
         h += trench;
       } else if (f.kind === 'spire' || f.kind === 'icedome') {
-        const peak = Math.pow(Math.max(0, 1 - u), 1.6) * f.h;
-        h += peak;
+        // Rounded summit (v2's cusp read as a pyramid from the landing zone).
+        const peak = Math.pow(Math.cos(Math.min(u, 1) * Math.PI * 0.5), f.kind === 'icedome' ? 1.2 : 1.7) * f.h;
+        h += peak * (0.85 + 0.15 * fbm2(x * 0.15, z * 0.15, 2));
       }
     }
     return h;

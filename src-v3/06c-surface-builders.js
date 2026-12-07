@@ -109,7 +109,8 @@ Object.assign(PlanetSurfaceWorld.prototype, {
           float spec = pow(max(dot(Np, H), 0.0), icyPow()) * uSpec * diff;
           // Backlit rim: grazing ridges facing away from the camera catch the sky glow.
           float rim = pow(1.0 - max(dot(N, V), 0.0), 3.0) * pow(max(dot(-V, L), 0.0), 2.0);
-          vec3 col = albedo * (hemi + diff * uSunCol * 1.05) + vec3(spec) + mix(uGlowCol, uSunCol, 0.5) * albedo * rim * 0.9;
+          float fill = 0.1 + 0.06 * Np.y; // soft bounce so airless night sides never crush to black
+          vec3 col = albedo * (hemi + fill + diff * uSunCol * 1.05) + vec3(spec) + mix(uGlowCol, uSunCol, 0.5) * albedo * rim * 0.9;
           float fogF = smoothstep(uFogNear, uFogFar, dist);
           float sunHaze = pow(max(dot(-V, L), 0.0), 6.0);
           col = mix(col, uFogColor + uGlowCol * sunHaze * 0.25, fogF);

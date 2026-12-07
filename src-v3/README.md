@@ -1,40 +1,60 @@
-# Solar System Odyssey v2
+# Solar System Odyssey v3
 
-v2 is an upgrade of v1. `src/` and `CosmicSpellExplorer.html` are unchanged. All content carries over: 18 worlds, 54 landmarks, 3 ranks and the 6-voice Kokoro narration. v2 adds real NASA/ESA photographs of all 18 worlds, a more spacious solar system and new space gameplay (telescope capture and gravity assists) in place of the number-puzzle rings. See `../AUDIT-v1.md` for the findings this version addresses.
+v3 builds on v2 (commit 3b49b71) with two goals: make it look breathtaking and make it more fun. v1 (`src/`, `CosmicSpellExplorer.html`) and v2 (`src-v2/`, `CosmicSpellExplorer-v2*.html`) are unchanged. Everything from v2 carries over: 18 worlds, 54 landmarks, 3 ranks, 18 real photos with the lightbox, the 267 Kokoro narration clips, iPad touch controls and the 3 quality tiers.
 
 ## Build
 
 ```sh
-node src-v2/build.js                     # CosmicSpellExplorer-v2.html (about 2.1 MB)
-node src-v2/build.js --embed-audio       # CosmicSpellExplorer-v2-portable.html (about 9.6 MB)
-node src-v2/build.js --embed-audio=20    # smaller portable build (about 8.4 MB)
-node src-v2/build.js --embed-audio=16 --codec=aach   # HE-AAC, about 7.3 MB (see trade-offs)
+node src-v3/build.js                  # CosmicSpellExplorer-v3.html
+node src-v3/build.js --embed-audio    # CosmicSpellExplorer-v3-portable.html
 ```
 
-The build uses only `vendor/` and Node. `--embed-audio` uses macOS `afconvert`. If `afconvert` is missing, it embeds the original clips without re-encoding them. Re-encoded clips are cached in `.cache/narration-<codec>-<kbps>/`. Both builds embed the 18 photos from `real-images/optimized/` as base64 (872 KB of JPEG, 1163 KB as base64).
+The build flags (`--embed-audio=N`, `--codec=aach`) and the audio size trade-offs are the same as in v2. See `../src-v2/README.md`.
 
 ## Outputs and sizes (measured)
 
 | File | Bytes | Narration |
 |---|---|---|
-| `CosmicSpellExplorer.html` (v1, unchanged) | 955,681 | sibling folder only |
-| `CosmicSpellExplorer-v2.html` | 2,243,272 | sibling `narration-audio/`, else the device voice |
-| `CosmicSpellExplorer-v2-portable.html` | 10,041,727 | all 267 clips embedded |
+| `CosmicSpellExplorer-v3.html` | 2,357,930 | sibling `narration-audio/`, else the device voice |
+| `CosmicSpellExplorer-v3-portable.html` | 10,156,385 | all 267 clips embedded |
 
-Both v2 files include the 18 photos (1.16 MB of base64). The audio settings table below lists the portable size without the photos; add about 1.2 MB.
+Both files embed the 18 photos. The game code is 477 KB across 35 modules, up from 349 KB in v2.
 
-Size of the portable build at each setting (267 clips, 1783 s of speech, 15.23 MB of source m4a at about 67 kbps):
+## Controls added in v3
 
-| Setting | Audio bytes | HTML total | Notes |
-|---|---|---|---|
-| AAC-LC 24 kbps CBR (default) | 5.57 MB | 8.41 MB | Clean speech. Decodes everywhere. |
-| AAC-LC 20 kbps CBR | 4.71 MB | 7.27 MB | Slightly duller sibilants. Still clear for narration. |
-| HE-AAC 16 kbps CBR | 3.84 MB | 6.10 MB | Smallest. HE-AAC decode in `decodeAudioData` is less certain on older WebKit, so it is not the default. |
+| Action | Keyboard | Touch |
+|---|---|---|
+| Hover-rover on or off (rocky surfaces) | V | ROVER button |
+| Rover boost | jetpack key (Shift) | JET button |
+| Drop probe (Jupiter, Saturn, Uranus, Neptune, Sun) | P | PROBE button |
+| Telescope photo | T | PHOTO button |
+| Go to the active mission | tap the mission card | tap the mission card |
 
-How the size is reduced:
-- The clips are mono 24 kHz. Re-encoding at 24 kbps CBR (`afconvert -f m4af -d aac@24000 -b 24000 -s 0`) cuts them to about 37% of the source size. `-s 3` (VBR) ignores `-b`, so the build uses CBR.
-- `afconvert` writes a 2.6 KB `free` atom and a 250 B `udta` atom into every file. The build removes both and rewrites the `stco` chunk offsets so the files stay valid. This saves about 0.77 MB before base64. All 267 slimmed clips decode in Chrome, and `afinfo` reads them correctly.
-- Base64 adds 33%. Three.js (522 KB), the font (39 KB), CSS (37 KB) and game code (349 KB) add about 0.95 MB.
+## What is new in v3
+
+### Must-fix bugs
+- `isPhotoUnlocked()` also checks `SAVE.friends`, so photos of friend worlds (Halley, Ceres and others) unlock.
+- The Space Log and the codex show "Halley's Comet" through a new `displayName` field. `worldName` is unchanged, so the narration keys still match.
+- The telescope prefers worlds that have not been photographed yet.
+- The quick-nav bar has left and right arrows and edge fades that show when more items can scroll into view.
+- Mars touchdown framing: landing now plays a 3.6 s establishing shot from behind and above the astronaut toward the hero landmark (Olympus Mons), then hands over to the normal camera.
+
+### Visuals
+- **Procedural planet shaders** (`02c`, `02d`): every planet and moon uses a GPU shader with fbm terrain, bands, storms, ice caps, city lights, clouds, Fresnel atmosphere shells and Saturn's ring shadow. Ring materials have dust gaps and planet shadow.
+- **Sun:** animated granulation, corona sprite, and a screen-space lens flare in the post pass (streak, starburst, halo, 5 ghosts). The flare fades when the Sun is behind a planet in space, or behind terrain on a surface (heightfield march).
+- **Cones and pyramids removed:** no `ConeGeometry` remains in space or on surfaces. Spike landmarks are rounded peaks, and crystal landmarks are clusters of shards.
+- **New hero ship and EVA astronaut** (`02b`): layered hull, canopy, engine glow, suit with helmet visor and backpack, walk, jump and drive poses.
+- **Hero vistas** (`06f`): each world has its own sun angle, sky colors and sky props. Phobos crosses the sky over Olympus Mons, Saturn and its rings hang over Titan, Jupiter and Io fill the sky on Europa, auroras ripple over Earth, prominences arc from the Sun's surface, and Charon, Earthrise and other companions appear where they belong. Venus has lightning in its clouds.
+- **Lighting:** terrain has baked contact shadows and ambient occlusion (`aShade`, raymarched once at load), rim light, sky and ground fill, and sun haze in the fog. Rocks are instanced with the same lighting.
+- **Space bases** have docking rings and blinking approach lights.
+
+### Fun
+- **Hover-rover** (`06d`): drift grip, boost, jumps and crest launches, pitch and roll on slopes, dust trails, a chase camera and a ground light pool. A mission event fires every 60 m driven.
+- **Surface toys** (`06e`): geysers on Europa, Pluto, Ceres, Eris, the comet and Earth lift you high into the air. Mars has 3 roaming dust devils and Venus has vents.
+- **Drop probe** on the gas giants and the Sun: the probe falls from the cloud deck with drag, and a telemetry HUD shows depth, pressure, temperature, speed and the current cloud layer. A complete run gives +12 crystals.
+- **Halley tail surfing:** flying inside the comet's tail gives speed and streaks. Ice shards in the tail can be scooped up in combos for bonus crystals.
+- **Active Missions** (`05i`): a tracker card always shows one of 16 short missions (land on Mars, drive 300 m, ride a geyser, drop a probe, photograph a world and others). Missions pay crystals, rotate automatically and can be skipped. Tapping the card sets the autopilot.
+- **Hangar Gear** (`04d`): 5 low-cost items bought with crystals: Turbo (rover), Telephoto (longer telescope range and faster framing), Afterburner (longer boost), Geyser Jets (stronger lift) and Sweeper (bigger crystal magnet).
 
 ## Getting it onto an iPad
 
@@ -42,10 +62,10 @@ How the size is reduced:
 |---|---|---|
 | Static HTTPS host (GitHub Pages, Netlify, any web server) with `narration-audio/` next to the HTML | Kokoro clips | Best option. Add to Home Screen for full screen. |
 | Portable HTML opened from the Files app in a browser or file-manager app that runs JavaScript | Kokoro clips (embedded) | One file. Works offline. |
-| `CosmicSpellExplorer-v2.html` alone | Device voice | Detects the missing folder once, then uses Web Speech. |
+| `CosmicSpellExplorer-v3.html` alone | Device voice | Detects the missing folder once, then uses Web Speech. |
 | Quick Look preview (tapping the file in Files or Mail) | Not reliable | Quick Look does not reliably run scripts or WebGL. Use a browser instead. |
 
-## What changed
+## Carried over from v2
 
 ### iPad and touch
 - **Controls:**
@@ -158,8 +178,8 @@ How the size is reduced:
 
 ## Module order
 
-`01-data`, `01b-platform`, `02-materials-textures`, `02b-models`, `03-solar-world`, `04-audio-save`, `04b-narration`, `04c-hangar-codex`, `07-postfx`, `06-surface-specs`, `06b-surface-world`, `06c-surface-builders`, `08-touch-controls`, `09-space-gameplay`, `05b-hud-ui`, `05e-challenge`, `05f-progress`, `05g-photo-ui`, `05-game`, `05d-flight`, `05h-space-events`, `05c-input-boot`. `01c-world-photos` comes after `01b-platform`.
+See `JS_FILES` in `build.js`. New in v3: `02c-planet-shaders`, `02d-planet-materials`, `02e-models-props`, `03b-space-fx`, `03c-comet-radar`, `04d-gear`, `06d-rover`, `06e-surface-toys`, `06f-surface-vista`, `06g-surface-camera`, `05i-missions`, `05j-v3-hooks`, and `styles-v3.css`. The rover, toys, vista, camera and comet modules are mixins added to their classes with `Object.assign(X.prototype, {...})`. Mixins use methods instead of getters, because `Object.assign` copies a getter's value.
 
 The modules are joined into one function scope, so a module's top-level `const` values are not available until that module has run. Modules that use another module's values at load time must come after it.
 
-Known limits: `01-data.js`, `02-materials-textures.js`, `03-solar-world.js` and `05-game.js` are still over 500 lines. They are mostly v1 data tables and procedural textures, and splitting them was not worth the risk in this pass.
+Known limits: `01-data.js` and `05-game.js` are still over 500 lines. They are mostly v1 data tables and game flow, and splitting them was not worth the risk in this pass.

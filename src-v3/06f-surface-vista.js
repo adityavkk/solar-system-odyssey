@@ -211,13 +211,13 @@ Object.assign(PlanetSurfaceWorld.prototype, {
     };
     this.phobos = null;
     if (p === 'earthRise') {
-      this._skyPlanet('earth', at(-38, 24, 230), 26, { clouds: true, atmo: 0x5aa8ff, spin: 0.03 });
+      this._skyPlanet('earth', at(-26, 13, 230), 24, { clouds: true, atmo: 0x5aa8ff, spin: 0.03 });
     } else if (p === 'jupiterBig') {
       // Jupiter fills half of Europa's horizon
       this._skyPlanet('jupiter', at(14, 9, 300), 112, { atmo: 0xf0c08a, spin: 0.02 });
       this._skyPlanet('io', at(-40, 34, 240), 7, { spin: 0.05 });
     } else if (p === 'charonBig') {
-      this._skyPlanet('charon', at(-34, 28, 230), 30, { spin: 0.01 });
+      this._skyPlanet('charon', at(-28, 14, 230), 28, { spin: 0.01 });
     } else if (p === 'saturnHaze') {
       const tex = skyRingTex(false);
       const sat = this._skyPlanet('saturn', at(-20, 15, 260), 38, { atmo: 0xf2d9a0, rings: { tex, inner: 1.55, outer: 2.75, tiltX: 0.42, tiltZ: -0.35 }, spin: 0.02 });
@@ -244,7 +244,7 @@ Object.assign(PlanetSurfaceWorld.prototype, {
       this._buildAurora();
       this._skyPlanet('moon', at(-50, 32, 240), 9, { spin: 0.0 });
     } else if (p === 'dysnomiaSky' || p === 'mk2Sky') {
-      this._skyPlanet(p === 'mk2Sky' ? 'mk2' : 'dysnomia', at(-36, 30, 240), 12, { spin: 0.02 });
+      this._skyPlanet(p === 'mk2Sky' ? 'mk2' : 'dysnomia', at(-30, 15, 240), 12, { spin: 0.02 });
     } else if (p === 'martianMoons') {
       const mk = (sc, col) => {
         const m = new THREE.Mesh(GEO.dodeca, sciFiMat(col, { roughness: 0.9, metalness: 0.02, rimStrength: 0.1 }));
