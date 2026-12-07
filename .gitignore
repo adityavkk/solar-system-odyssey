@@ -11,3 +11,7 @@ narration-cache/
 node_modules/
 *.tmp
 *.tmp.wav
+
+# Agent scratch & build caches
+.tmp/
+.cache/
