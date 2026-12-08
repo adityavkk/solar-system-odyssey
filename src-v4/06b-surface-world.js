@@ -6,7 +6,9 @@
 // fall off, and full GPU disposal between worlds.
 // ============================================================================
 const SCAN_RANGE = 9.5;
-const SCAN_TIME = 1.15;
+const SCAN_TIME = 1.15; // legacy constant (scan is now the Resonance Lock below)
+// Ring scales (feature ring radius units): contracts outer -> inner each cycle.
+const SCAN_LOCK = { outer: 9.5, inner: 1.2, target: 3.6, good: 0.75, perfect: 0.3, cycle: 1.55, need: 3 };
 
 class PlanetSurfaceWorld {
   constructor() {
@@ -178,6 +180,8 @@ class PlanetSurfaceWorld {
 
   exit() {
     if (this.scan) this.cancelScan();
+    this.cancelRoute();
+    this.scanTarget = null; // disposed with worldGroup below
     this._exitToys();
     audio.jet(false);
     this.active = false;
@@ -194,29 +198,90 @@ class PlanetSurfaceWorld {
     GLOBAL_LIGHT_DIR.value.set(0.55, 0.72, 0.42).normalize();
   }
 
-  // --- Landmark scanning (charged, cancellable) ---------------------------
+  // --- Landmark scanning: "Resonance Lock" timing mini-game ----------------
+  // A pulse ring contracts around the landmark; fire SCAN (E / tap) as it
+  // crosses the green target band. 3 locks complete the scan; perfect locks
+  // pay bonus crystals; a miss only costs time. Cycle speeds up per lock.
   beginScan(onScanned) {
     const f = this.nearFeature;
     if (!f || this.scan) return false;
-    this.scan = { f, t: 0, onDone: onScanned };
+    this.scan = { f, t: 0, u: 0, locks: 0, perfects: 0, misses: 0, flash: 0, flashCol: 0x4ce3a0, onDone: onScanned };
     this.scanBeam.visible = true;
+    if (!this.scanTarget) {
+      this.scanTarget = new THREE.Mesh(new THREE.RingGeometry(0.93, 1.07, 72), new THREE.MeshBasicMaterial({
+        color: 0x4ce3a0, transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending, fog: false
+      }));
+      this.scanTarget.rotation.x = -Math.PI / 2;
+      this.worldGroup.add(this.scanTarget);
+    }
+    this.scanTarget.visible = true;
+    this.scanTarget.position.set(f.pos.x, f.ring.position.y + 0.05, f.pos.z);
+    this.scanTarget.scale.setScalar(SCAN_LOCK.target);
     return true;
   }
 
   cancelScan() {
     this.scan = null;
     if (this.scanBeam) this.scanBeam.visible = false;
+    if (this.scanTarget) this.scanTarget.visible = false;
     audio.scanSweep(null);
+  }
+
+  // Player fires a resonance pulse. Returns 'perfect' | 'good' | 'miss' | null.
+  scanPulse() {
+    const s = this.scan;
+    if (!s || s.cool > 0) return null;
+    const r = this._scanRingScale();
+    const err = Math.abs(r - SCAN_LOCK.target);
+    const grade = err <= SCAN_LOCK.perfect ? 'perfect' : err <= SCAN_LOCK.good ? 'good' : 'miss';
+    const at = s.f.pos.clone().add(new THREE.Vector3(0, 1.2, 0));
+    if (grade === 'miss') {
+      s.misses++;
+      s.flash = 1; s.flashCol = 0xff5b6e;
+      s.cool = 0.25;
+      audio.boop();
+    } else {
+      s.locks++;
+      if (grade === 'perfect') s.perfects++;
+      s.flash = 1; s.flashCol = grade === 'perfect' ? 0xffd24a : 0x4ce3a0;
+      s.u = 0; // restart the contraction from the outside
+      audio.tone(grade === 'perfect' ? 1046.5 : 784, { type: 'triangle', dur: 0.2, vol: 0.12, slide: grade === 'perfect' ? 1568 : 988, echo: true });
+      this.fx.burst(at, { count: grade === 'perfect' ? 30 : 16, speed: 6, size: 0.4, life: 0.7, colors: [s.flashCol, 0xffffff] });
+      if (s.locks >= SCAN_LOCK.need) this._finishScan();
+    }
+    return grade;
+  }
+
+  _scanRingScale() {
+    return lerp(SCAN_LOCK.outer, SCAN_LOCK.inner, this.scan.u);
+  }
+
+  _finishScan() {
+    const s = this.scan;
+    const f = s.f, done = s.onDone;
+    const to = f.pos.clone().add(new THREE.Vector3(0, 1.2, 0));
+    const result = { perfects: s.perfects, misses: s.misses };
+    this.scan = null;
+    if (this.scanTarget) this.scanTarget.visible = false;
+    audio.scanSweep(null);
+    this.scanBeamT = 0.6;
+    this.fx.burst(to, { count: 44, speed: 7.5, size: 0.5, life: 1.0, colors: [f.def.glow, 0xffffff, 0x55e2ff] });
+    this.fx.burst(f.pos.clone().add(new THREE.Vector3(0, 0.5, 0)), { count: 26, speed: 9, size: 0.35, life: 0.7, colors: [0x4ce3a0, 0xffffff] });
+    audio.fanfare();
+    f.scanned = true;
+    f.ring.material.color.setHex(0x4ce3a0);
+    f.ring.scale.setScalar(5.0);
+    done?.(f.def, result);
   }
 
   // Instant scan kept for tooling / tests (v1 API).
   scanActiveFeature(onScanned) {
     if (!this.beginScan(onScanned)) return;
-    this.scan.t = SCAN_TIME;
-    this._updateScan(0, 0);
+    this.scan.locks = SCAN_LOCK.need;
+    this._finishScan();
   }
 
-  get scanProgress() { return this.scan ? clamp(this.scan.t / SCAN_TIME, 0, 1) : 0; }
+  get scanProgress() { return this.scan ? clamp(this.scan.locks / SCAN_LOCK.need, 0, 1) : 0; }
 
   _aimBeam(f, widen = 1) {
     const from = this.pos.clone().add(new THREE.Vector3(0, 1.3, 0));
@@ -233,28 +298,26 @@ class PlanetSurfaceWorld {
     const d = Math.hypot(this.pos.x - s.f.pos.x, this.pos.z - s.f.pos.z);
     if (d > SCAN_RANGE + 2) { this.cancelScan(); return; }
     s.t += dt;
-    const p = clamp(s.t / SCAN_TIME, 0, 1);
-    audio.scanSweep(p);
-    const to = this._aimBeam(s.f, 0.4 + p * 0.9);
-    this.scanBeam.material.opacity = 0.35 + 0.45 * Math.abs(Math.sin(t * 22));
-    s.f.ring.scale.setScalar(5.2 - p * 1.6);
-    if (Math.random() < 0.6) {
+    s.cool = Math.max(0, (s.cool || 0) - dt);
+    const cycle = SCAN_LOCK.cycle * Math.pow(0.82, s.locks);
+    s.u += dt / cycle;
+    if (s.u > 1) s.u -= 1; // wrapped past the inner edge: comes round again
+    const r = this._scanRingScale();
+    s.f.ring.scale.setScalar(r);
+    const near = 1 - clamp(Math.abs(r - SCAN_LOCK.target) / (SCAN_LOCK.good * 2.2), 0, 1);
+    s.flash = Math.max(0, s.flash - dt * 3.5);
+    const col = s.flash > 0 ? s.flashCol : near > 0.55 ? 0xb8ffd9 : 0x6ee7ff;
+    s.f.ring.material.color.setHex(col);
+    this.scanTarget.material.opacity = 0.45 + near * 0.5;
+    this.scanTarget.scale.setScalar(SCAN_LOCK.target * (1 + s.flash * 0.12));
+    audio.scanSweep(this.scanProgress);
+    const to = this._aimBeam(s.f, 0.35 + this.scanProgress * 0.8);
+    this.scanBeam.material.opacity = 0.25 + 0.35 * near + 0.2 * Math.abs(Math.sin(t * 22));
+    if (Math.random() < 0.35) {
       const a = t * 9 + Math.random();
-      this.fx.spawn(to.clone().add(new THREE.Vector3(Math.cos(a) * 2.4 * (1 - p), Math.random() * 2, Math.sin(a) * 2.4 * (1 - p))), {
-        color: s.f.def.glow, size: 0.3, life: 0.4, vel: new THREE.Vector3(0, 2.5, 0)
+      this.fx.spawn(to.clone().add(new THREE.Vector3(Math.cos(a) * r * 0.5, Math.random() * 1.5, Math.sin(a) * r * 0.5)), {
+        color: s.f.def.glow, size: 0.28, life: 0.4, vel: new THREE.Vector3(0, 2.2, 0)
       });
-    }
-    if (p >= 1) {
-      const f = s.f, done = s.onDone;
-      this.scan = null;
-      audio.scanSweep(null);
-      this.scanBeamT = 0.6;
-      this.fx.burst(to, { count: 44, speed: 7.5, size: 0.5, life: 1.0, colors: [f.def.glow, 0xffffff, 0x55e2ff] });
-      this.fx.burst(f.pos.clone().add(new THREE.Vector3(0, 0.5, 0)), { count: 26, speed: 9, size: 0.35, life: 0.7, colors: [0x4ce3a0, 0xffffff] });
-      audio.fanfare();
-      f.scanned = true;
-      f.ring.material.color.setHex(0x4ce3a0);
-      done?.(f.def);
     }
   }
 
@@ -352,6 +415,11 @@ class PlanetSurfaceWorld {
     if (this.updraft > 0) { this.velY = Math.max(this.velY, this.updraft); this.grounded = false; }
     const impactV = this.velY;
     this.pos.y += this.velY * dt;
+    // Stick to the ground when walking down slopes (no grounded/airborne flicker)
+    if (wasGrounded && !deckless && !input.jetpack && !(this.updraft > 0) && this.velY <= 0.01 &&
+        this.pos.y > groundY && this.pos.y - groundY < 0.35 + planar * dt * 1.6) {
+      this.pos.y = groundY;
+    }
     if (this.pos.y <= groundY) {
       this.pos.y = groundY;
       if (!wasGrounded && impactV < -5) this._land(-impactV);
@@ -385,13 +453,29 @@ class PlanetSurfaceWorld {
       }
     }
 
-    // 4. Astronaut mesh, squash & animation
+    // 4. Lazy chase camera: when the pilot isn't dragging, swing in behind the
+    //    direction of travel (weaker while strafing so it never spirals).
+    this.lookIdle = this.lookHeld ? 0 : (this.lookIdle || 0) + dt;
+    if (this.lookIdle > 0.7 && planar > 2 && this.introT <= 0 && !this.probeCamW) {
+      const behind = this.yaw + Math.PI;
+      let d = behind - this.camYaw;
+      while (d > Math.PI) d -= Math.PI * 2;
+      while (d < -Math.PI) d += Math.PI * 2;
+      const away = -(this.vel.x * Math.sin(this.camYaw) + this.vel.z * Math.cos(this.camYaw)) / planar;
+      const rate = 1.7 * clamp(planar / topSpeed, 0, 1) * (0.3 + 0.7 * Math.max(0, away)) * clamp((this.lookIdle - 0.7) * 2, 0, 1);
+      this.camYaw += d * clamp(dt * rate, 0, 1);
+    }
+
+    // 5. Astronaut mesh, squash & animation (phase-continuous gait, blended poses)
     this.squash = damp(this.squash, 0, 9, dt);
     this.astronaut.root.position.copy(this.pos);
     this.astronaut.root.rotation.set(0, this.yaw, 0);
     this.astronaut.root.scale.set(1 + this.squash * 0.25, 1 - this.squash * 0.35, 1 + this.squash * 0.25);
-    const animMode = input.jetpack || !this.grounded ? 'jet' : planar > 1.2 ? 'walk' : 'idle';
-    this.astronaut.update(t * (animMode === 'walk' ? clamp(planar / 11.2, 0.55, 1.25) : 1), animMode);
+    const airborne = input.jetpack || (!this.grounded && this.airT > 0.12);
+    const animMode = airborne ? 'jet' : planar > 1.2 ? 'walk' : 'idle';
+    const spdK = clamp(planar / 11.2, 0, 1.3);
+    this.gait = ((this.gait || 0) + dt * (5.5 + 5.5 * spdK)) % (Math.PI * 200);
+    this.astronaut.update(t, animMode, { gait: this.gait, dt, lean: spdK * 0.16, stride: clamp(0.45 + spdK * 0.6, 0.45, 1.1) });
 
     // Contact shadow: shrinks & fades with height
     if (this.shadow) {
@@ -464,6 +548,7 @@ class PlanetSurfaceWorld {
 
     this._updateSky(dt, t);
     this._updateToys(dt, t, callbacks);
+    this._updateRoute(dt, t, callbacks);
     this.fx.update(dt);
   }
 

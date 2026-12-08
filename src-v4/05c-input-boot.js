@@ -113,7 +113,7 @@ window.addEventListener('keydown', e => {
     else if (k === 'p') { e.preventDefault(); if (!e.repeat) triggerProbe(); }
     else if (k === 'e') {
       e.preventDefault();
-      if (!e.repeat && (surface.nearFeature || surface.nearBase || surface.nearShip)) triggerSurfaceInteract();
+      if (!e.repeat && (surface.scan || surface.nearFeature || surface.nearBase || surface.nearShip)) triggerSurfaceInteract();
       else keysDown.add('e');
     }
     return;
@@ -157,7 +157,7 @@ function toggleMute() {
 function cycleHudDiff() {
   G.diff = G.diff === 'easy' ? 'medium' : G.diff === 'medium' ? 'hard' : 'easy';
   SAVE.diff = G.diff; persistSave(); updateHudReadouts();
-  if (G.challengeOpen) { G.challengeIdx = 0; renderChallengeModal(); }
+  if (G.challengeOpen) { CH.intro = true; renderChallengeModal(); }
   showBanner(`Explorer rank: <b>${DIFF_CONFIG[G.diff].label}</b>`, 2.0);
 }
 
@@ -384,5 +384,6 @@ window.__cosmicGame = {
   COSMIC_SIGNATURES, signatures, warpTunnel, warpDrive, orbitPilot, tacticalOverlay, eveHud,
   selectTarget, beginWarpTo, cancelWarpDrive, beginOrbit, stopOrbit, toggleOrbitTarget,
   triggerDScan, toggleTacticalOverlay, frameSpaceCameraOn, showSignatureCard, hideSignatureCard,
-  computeArrivalPose, fmtSpaceDist
+  computeArrivalPose, fmtSpaceDist,
+  opsState: () => CH
 };

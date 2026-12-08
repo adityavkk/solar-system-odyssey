@@ -46,18 +46,26 @@ const JS_FILES = [
   '06g-surface-camera.js',
   '06d-rover.js',
   '06e-surface-toys.js',
+  '06h-survey-route.js',
   '08-touch-controls.js',
   '09-space-gameplay.js',
   '10a-eve-units.js',
   '10-eve-signatures.js',
+  '10d-eve-sig-models.js',
+  '10e-eve-sig-scanner.js',
   '10b-eve-warp-tactical.js',
+  '10g-eve-orbit-tactical.js',
   '10c-eve-hud.js',
+  '10f-eve-hud-flight.js',
   '05b-hud-ui.js',
+  '05k-ops-puzzles.js',
   '05e-challenge.js',
   '05f-progress.js',
   '05g-photo-ui.js',
   '05-game.js',
+  '05l-game-flow.js',
   '05d-flight.js',
+  '05m-flight-roam.js',
   '05h-space-events.js',
   '05i-missions.js',
   '05j-v3-hooks.js',
@@ -247,7 +255,7 @@ function photoCode() {
 async function main() {
   const fontCss = fs.readFileSync(path.join(vendorDir, 'fredoka-font.css'), 'utf8');
   const threePart = fs.readFileSync(path.join(vendorDir, 'three-r170-part.js'), 'utf8');
-  const css = ['styles.css', 'styles-v2.css', 'styles-v3.css', 'styles-v4.css'].map(f => fs.readFileSync(path.join(srcDir, f), 'utf8')).join('\n');
+  const css = ['styles.css', 'styles-v2.css', 'styles-v3.css', 'styles-v4.css', 'styles-v4-hud.css', 'styles-v4-ops.css'].map(f => fs.readFileSync(path.join(srcDir, f), 'utf8')).join('\n');
   const template = fs.readFileSync(path.join(srcDir, 'template.html'), 'utf8');
 
   const modules = JS_FILES.map(f => fs.readFileSync(path.join(srcDir, f), 'utf8'));

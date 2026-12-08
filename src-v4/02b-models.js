@@ -175,10 +175,15 @@ class AstronautModel {
     this.look = look;
   }
 
-  update(t, mode = 'idle') {
+  // Pose targets per mode are blended (dt-damped) so walk <-> idle <-> jet never
+  // snap. `gait` is a phase accumulated by the caller (continuous when speed
+  // changes); `lean` tilts the torso into motion; `stride` scales leg swing.
+  update(t, mode = 'idle', { gait = null, dt = null, lean = 0, stride = 1 } = {}) {
     if (this.isPrism && this.visorMat) {
       this.visorMat.uniforms.uColor.value.setHSL((t * 0.22) % 1, 0.82, 0.62);
     }
+    const step = dt ?? clamp(t - (this._lastT ?? t), 0, 0.05);
+    this._lastT = t;
     const jet = mode === 'jet' || mode === 'happy';
     if (this.parts.jetFlameL) {
       this.parts.jetFlameL.visible = jet;
@@ -190,36 +195,29 @@ class AstronautModel {
       }
     }
     const P = this.parts;
+    const g = gait ?? t * 9.5;
+    // [legLx, legRx, armLx, armRx, armLz, armRz, bobY, headY, leanX]
+    let T;
     if (mode === 'walk') {
-      const f = t * 9.5;
-      P.legL.rotation.x = Math.sin(f) * 0.62;
-      P.legR.rotation.x = -Math.sin(f) * 0.62;
-      P.armL.rotation.x = -Math.sin(f) * 0.5;
-      P.armR.rotation.x = Math.sin(f) * 0.5;
-      P.armL.rotation.z = -0.1; P.armR.rotation.z = 0.1;
-      this.bodyPivot.position.y = Math.abs(Math.sin(f)) * 0.14;
+      const sw = Math.sin(g) * stride;
+      T = [sw * 0.62, -sw * 0.62, -sw * 0.5, sw * 0.5, -0.1, 0.1, Math.abs(Math.sin(g)) * 0.12 * stride, 0, lean];
     } else if (mode === 'jet') {
-      P.legL.rotation.x = 0.25 + Math.sin(t * 4) * 0.08;
-      P.legR.rotation.x = -0.18 + Math.sin(t * 4) * 0.08;
-      P.armL.rotation.z = -0.45; P.armR.rotation.z = 0.45;
-      P.armL.rotation.x = 0; P.armR.rotation.x = 0;
-      this.bodyPivot.position.y = Math.sin(t * 4) * 0.08;
+      T = [0.25 + Math.sin(t * 4) * 0.08, -0.18 + Math.sin(t * 4) * 0.08, 0.15, 0.15, -0.45, 0.45, Math.sin(t * 4) * 0.08, 0, lean * 0.6];
     } else if (mode === 'drive') {
-      P.legL.rotation.x = -1.35; P.legR.rotation.x = -1.35;
-      P.armL.rotation.x = -1.1; P.armR.rotation.x = -1.1;
-      P.armL.rotation.z = -0.15; P.armR.rotation.z = 0.15;
-      this.bodyPivot.position.y = 0;
+      T = [-1.35, -1.35, -1.1, -1.1, -0.15, 0.15, 0, 0, 0];
     } else if (mode === 'happy') {
-      this.bodyPivot.position.y = Math.abs(Math.sin(t * 7)) * 0.42;
-      P.armL.rotation.z = -2.3 + Math.sin(t * 14) * 0.25;
-      P.armR.rotation.z = 2.3 - Math.sin(t * 14) * 0.25;
+      T = [0, 0, 0, 0, -2.3 + Math.sin(t * 14) * 0.25, 2.3 - Math.sin(t * 14) * 0.25, Math.abs(Math.sin(t * 7)) * 0.42, 0, 0];
     } else {
-      this.bodyPivot.position.y = Math.sin(t * 2.2) * 0.04;
-      P.legL.rotation.x = 0; P.legR.rotation.x = 0;
-      P.armL.rotation.x = 0; P.armR.rotation.x = 0;
-      P.armL.rotation.z = -0.12; P.armR.rotation.z = 0.12;
-      P.head.rotation.y = Math.sin(t * 0.9) * 0.14;
+      T = [0, 0, 0, 0, -0.12, 0.12, Math.sin(t * 2.2) * 0.04, Math.sin(t * 0.9) * 0.14, 0];
     }
+    // Drive/happy snap harder; locomotion blends softly
+    const k = mode === 'drive' ? 30 : mode === 'walk' ? 18 : 10;
+    const a = step > 0 ? 1 - Math.exp(-k * step) : 1;
+    const J = [[P.legL.rotation, 'x'], [P.legR.rotation, 'x'], [P.armL.rotation, 'x'], [P.armR.rotation, 'x'], [P.armL.rotation, 'z'], [P.armR.rotation, 'z']];
+    for (let i = 0; i < J.length; i++) J[i][0][J[i][1]] += (T[i] - J[i][0][J[i][1]]) * a;
+    this.bodyPivot.position.y += (T[6] - this.bodyPivot.position.y) * a;
+    if (P.head) P.head.rotation.y += (T[7] - P.head.rotation.y) * a;
+    this.bodyPivot.rotation.x += (T[8] - this.bodyPivot.rotation.x) * a;
   }
 }
 

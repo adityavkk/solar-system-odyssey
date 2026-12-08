@@ -270,7 +270,9 @@ function updateSurfaceFrameHud() {
   const promptEl = $('surf-prompt');
   let key = '';
   if (G.phase === 'surface' && !G.challengeOpen) {
+    const rs = surface.getRouteStatus();
     if (surface.scan) key = 'scan:' + surface.scan.f.def.id;
+    else if (rs) key = 'route:' + rs.idx;
     else if (surface.nearFeature) key = 'feat:' + surface.nearFeature.def.id + ':' + (surface.nearFeature.scanned ? 1 : 0);
     else if (surface.nearBase) key = 'base';
     else if (surface.nearShip) key = 'ship';
@@ -282,14 +284,24 @@ function updateSurfaceFrameHud() {
     } else {
       const meta = getBodyMeta(surface.bodyId);
       let label = '', cls = '';
-      if (key.startsWith('scan:')) { label = `Scanning ${surface.scan.f.def.name}…`; cls = 'scanning'; }
+      if (key.startsWith('scan:')) { label = `Resonance lock · ${surface.scan.f.def.name}`; cls = 'scanning'; }
       else if (key.startsWith('feat:')) label = `${surface.nearFeature.scanned ? 'Re-scan' : 'Scan'} ${surface.nearFeature.def.name}`;
       else if (key === 'base') { label = `Open ${meta.name} Challenges`; cls = 'accent'; }
       else label = 'Board ship & launch';
-      promptEl.innerHTML = `<button class="ctx-btn ${cls}" id="btn-ctx-act"><span class="ctx-ring"></span><b class="kbd">E</b><span>${label}</span></button>`;
+      if (key.startsWith('route:')) {
+        const r = surface.getRouteStatus();
+        promptEl.innerHTML = `<div class="ctx-btn route-chip"><span class="rt-k">SURVEY ROUTE</span><b>${r.idx}/${r.total}</b><span class="rt-t" id="route-time">${r.started ? r.t.toFixed(1) : '--.-'}s</span><span class="rt-par">par ${r.par}s</span><button class="rt-x" id="btn-route-x" aria-label="Abandon route">✕</button></div>`;
+        $('btn-route-x').addEventListener('click', e => { e.stopPropagation(); surface.cancelRoute(); });
+      } else {
+        promptEl.innerHTML = `<button class="ctx-btn ${cls}" id="btn-ctx-act"><span class="ctx-ring"></span><b class="kbd">E</b><span>${label}</span></button>`;
+        $('btn-ctx-act').addEventListener('click', e => { e.stopPropagation(); triggerSurfaceInteract(); });
+      }
       promptEl.classList.remove('hidden');
-      $('btn-ctx-act').addEventListener('click', e => { e.stopPropagation(); triggerSurfaceInteract(); });
     }
+  }
+  if (key.startsWith('route:')) {
+    const r = surface.getRouteStatus(), te = $('route-time');
+    if (r && te && r.started) te.textContent = r.t.toFixed(1) + 's';
   }
   if (surface.scan) {
     const ring = promptEl.querySelector('.ctx-ring');

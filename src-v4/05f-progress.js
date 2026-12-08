@@ -44,8 +44,14 @@ function checkWorldComplete(bodyId) {
 // --- Surface interaction (E key / context button) ---------------------------
 function triggerSurfaceInteract() {
   if (G.phase !== 'surface' || G.challengeOpen) return;
-  if (surface.nearFeature) {
-    if (!surface.scan) surface.beginScan(onLandmarkScanned);
+  if (surface.scan) {
+    const g = surface.scanPulse();
+    if (g === 'miss') showBanner('Off-resonance · wait for the ring to cross the <b>green band</b>', 1.4);
+    else if (g === 'perfect') showBanner('<b>PERFECT LOCK</b> +3 bonus crystals', 1.2);
+  } else if (surface.nearFeature) {
+    if (surface.beginScan(onLandmarkScanned)) {
+      showBanner(`<b>Resonance scan</b> · ${pointer.touchUI ? 'Tap SCAN' : 'Press E'} as the ring crosses the green band (3 locks)`, 3.2);
+    }
   } else if (surface.nearBase) {
     openChallengeModal('quiz');
   } else if (surface.nearShip) {
@@ -53,7 +59,7 @@ function triggerSurfaceInteract() {
   }
 }
 
-function onLandmarkScanned(def) {
+function onLandmarkScanned(def, result = { perfects: 0, misses: 0 }) {
   const id = surface.bodyId;
   SAVE.scannedLandmarks = SAVE.scannedLandmarks || {};
   const log = SAVE.scannedLandmarks[id] = SAVE.scannedLandmarks[id] || {};
@@ -61,10 +67,12 @@ function onLandmarkScanned(def) {
   log[def.id] = true;
   stampWorld(id, 'mini');
   missionEvent('scan', { bodyId: id });
+  const bonus = (result.perfects || 0) * 3;
   if (wasNew) {
     SAVE.crystals = (SAVE.crystals || 0) + 12;
     SAVE.stars = (SAVE.stars || 0) + 1;
   }
+  SAVE.crystals = (SAVE.crystals || 0) + bonus;
   persistSave();
   updateHudReadouts();
   renderSurfaceHud();
@@ -78,12 +86,41 @@ function onLandmarkScanned(def) {
       <button class="dc-close" id="btn-dc-close" aria-label="Close">✕</button>
     </div>
     <div class="dc-body">${def.fact}</div>
-    ${wasNew ? '<div class="dc-reward">+12 Star Crystals · Landmark Logged</div>' : ''}
+    <div class="dc-reward">${wasNew ? '+12 Star Crystals · Landmark Logged' : 'Landmark re-scanned'}${bonus ? ` · +${bonus} perfect-lock bonus` : ''}</div>
+    <div class="dc-next">Survey route unlocked · fly the beacon gates around ${def.name} for a medal</div>
     ${p.scans >= p.total && !p.quiz ? '<div class="dc-next">All landmarks scanned · Visit the base for the challenge</div>' : ''}
   `;
   show('discovery-card', true);
   $('btn-dc-close').onclick = () => show('discovery-card', false);
   G.discoveryTimer = 9.0;
   speech.say([def.name, def.fact], { pitch: 1.12 });
+  surface.startRoute(def.id);
   checkWorldComplete(id);
+}
+
+// --- Survey routes (06h): medals per landmark, best kept in SAVE.routeMedals ---
+const MEDAL_PAY = { gold: 15, silver: 10, bronze: 6 };
+const MEDAL_RANK = { bronze: 1, silver: 2, gold: 3 };
+function onSurveyRoute(kind, info) {
+  if (kind === 'gate') return;
+  if (kind === 'fail') {
+    showBanner(`Survey route around <b>${esc(info.name)}</b> lost · re-scan the landmark to retry`, 2.6);
+    return;
+  }
+  const id = surface.bodyId;
+  SAVE.routeMedals = SAVE.routeMedals || {};
+  const log = SAVE.routeMedals[id] = SAVE.routeMedals[id] || {};
+  const prev = log[info.featId];
+  const better = !prev || MEDAL_RANK[info.medal] > MEDAL_RANK[prev.medal] || (info.medal === prev.medal && info.time < prev.time);
+  if (better) log[info.featId] = { medal: info.medal, time: Math.round(info.time * 10) / 10 };
+  const pay = !prev ? MEDAL_PAY[info.medal] : (MEDAL_RANK[info.medal] > MEDAL_RANK[prev.medal] ? MEDAL_PAY[info.medal] - MEDAL_PAY[prev.medal] : 0);
+  SAVE.crystals = (SAVE.crystals || 0) + pay;
+  persistSave();
+  updateHudReadouts();
+  if (info.medal === 'gold') audio.triumph(); else audio.fanfare();
+  const at = surface.astronaut?.root.position.clone().add(new THREE.Vector3(0, 2, 0));
+  if (at) surface.fx.burst(at, { count: 40, speed: 8, size: 0.5, life: 1.1, colors: [info.medal === 'gold' ? 0xffd24a : info.medal === 'silver' ? 0xdfe8f2 : 0xd08a4a, 0xffffff] });
+  const best = better && prev ? ' · new best!' : '';
+  showBanner(`<b>${info.medal.toUpperCase()} MEDAL</b> · ${esc(info.name)} survey in ${info.time.toFixed(1)}s (par ${info.par}s)${pay ? ` · +${pay} crystals` : ''}${best}`, 4.2);
+  missionEvent('route', { bodyId: id, medal: info.medal });
 }

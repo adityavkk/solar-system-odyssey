@@ -17,6 +17,8 @@ const MISSION_POOL = [
   { id: 'devil', text: 'Get lifted by a Martian dust devil', ev: 'devil', body: 'mars', n: 1, reward: 12 },
   { id: 'sig_scan3', text: 'Archive 3 Cosmic Signatures (JWST / Voyager)', ev: 'signature', n: 3, reward: 22 },
   { id: 'scan3', text: 'Scan 3 planetary surface landmarks', ev: 'scan', n: 3, reward: 12 },
+  { id: 'route1', text: 'Fly a landmark Survey Route (scan, then chase the gates)', ev: 'route', n: 1, reward: 14 },
+  { id: 'quiz_streak', text: 'Hit a x3 streak in a Mission Control challenge', ev: 'streak3', n: 1, reward: 14 },
   { id: 'probe_saturn', text: 'Drop an atmospheric probe into Saturn', ev: 'probe', body: 'saturn', n: 1, reward: 14 },
   { id: 'vent', text: 'Float on a Venus thermal vent', ev: 'vent', body: 'venus', n: 1, reward: 12 },
   { id: 'land_titan', text: 'Land on Titan under Saturn’s rings', ev: 'land', body: 'titan', n: 1, reward: 12 },

@@ -1,0 +1,406 @@
+// ============================================================================
+// 05l-game-flow.js — voyage launch, EVE target actions, warp/autopilot, descent + surface entry/exit
+// (split from its predecessor in JS_FILES; shares the same global scope)
+// ============================================================================
+
+// ============================================================================
+// Launch Open Solar System (EVE Undock into serene Earth Terminator Orbit)
+// ============================================================================
+function startVoyage(diff) {
+  G.diff = DIFF_CONFIG[diff] ? diff : 'medium';
+  SAVE.diff = G.diff;
+  persistSave();
+
+  audio.unlock();
+  audio.startMusic();
+  speech.stop();
+  resetTransient();
+  surface.exit();
+  clearMissionBases();
+
+  show('title', false);
+  show('diffpick', false);
+  show('starchart', false);
+  show('hud', true);
+
+  // Build sleek, scale-appropriate minimalist EVE orbital beacon rings
+  WORLD_MISSIONS.forEach(mission => {
+    const rec = world.bodies.get(mission.bodyId);
+    const base = new SpaceBaseEncounter(mission, rec?.radius || 3);
+    const pos = world.getBasePositionForBody(mission.bodyId, 0);
+    base.root.position.copy(pos);
+    base.bodyId = mission.bodyId;
+    base.mission = mission;
+    const bodyCenter = world.getBodyWorldPos(mission.bodyId);
+    const outDir = pos.clone().sub(bodyCenter).setY(0).normalize();
+    base.root.rotation.y = Math.atan2(outDir.x, outDir.z);
+    if (worldProgress(mission.bodyId).complete) base.reveal();
+    scene.add(base.root);
+    G.bases.push(base);
+  });
+
+  // Dramatic launch position beside Earth's sunlit/city-lit terminator!
+  const arr = computeArrivalPose(world, signatures, { kind: 'world', id: 'earth' });
+  G.pos.copy(arr.pos);
+  G.alt = arr.pos.y;
+  G.highAlt = false;
+  G.speed = 6;
+  G.capacitor = 1.0;
+  G.boostT = 0;
+  G.boostCD = 0;
+  G.inTail = false;
+  G.curBase = null;
+  G.heading = arr.heading + 0.95; // sleek 3/4 tangential orbital flyby profile
+  ship.root.position.copy(G.pos);
+  ship.root.rotation.set(0, G.heading, 0);
+  ship.setPilotVisible(true);
+  astronaut.root.visible = false;
+
+  world.populateMissionSpace(); // clutter-free deep space!
+  G.seenInRange.clear();
+  G.assistHinted.clear();
+
+  // Tactical overlay starts OFF for pure cinematic beauty (toggle anytime with O)
+  tacticalOverlay.setEnabled(false, world);
+
+  G.state = 'run';
+  G.phase = 'roam';
+  G.phaseT = 0;
+  G.nextBase = findNextUnexploredBase();
+
+  selectTarget('world', 'earth', true);
+  orbitPilot.engage({ kind: 'world', id: 'earth' }, G.pos, world, signatures);
+  frameSpaceCameraOn(arr.center, CAM_DIST.world, 0.22);
+  G.camReady = false;
+
+  // On very narrow viewports start Overview collapsed so space shines
+  if (window.innerWidth < 820) eveHud?.setCollapsed(true, false);
+
+  updateHudReadouts();
+  renderNavigators();
+  Missions.ensure();
+  updateControlVisibility();
+
+  audio.liftoff();
+  const how = pointer?.touchUI
+    ? 'Drag anywhere for 360° orbit camera · Tap <b>D-SCAN</b> for hidden signatures · Pick any world in Overview'
+    : 'Drag for <b>360° orbit camera</b> · <b>X</b> D-Scan hidden signatures · <b>Q</b> Warp · <b>O</b> Tactical rings';
+  showBanner(how, 5.2);
+}
+
+// ============================================================================
+// EVE Selection, Warp Drive, Orbit, D-Scan, Tactical Overlay & Landing
+// ============================================================================
+function selectTarget(kind, id, silent = false) {
+  if (!eveHud) return;
+  eveHud.setSelected(kind, id);
+  if (!silent) audio.tick();
+}
+
+function beginWarpTo(ref, { autoLand = false, autoOrbit = true } = {}) {
+  if (G.state !== 'run' || !ref) return;
+  if (G.phase === 'surface') leaveSurfaceToSpace(true);
+  if (G.phase !== 'roam') { G.phase = 'roam'; G.phaseT = 0; }
+  if (G.starChartOpen) toggleStarChart(false);
+  if (scope.state !== 'idle') { scope.cancel(); showViewfinder(false); }
+  if (signatures.scanState) { signatures.cancelScan(); showViewfinder(false); }
+  clearAutopilot();
+  orbitPilot.stop();
+  ship.setPilotVisible(true);
+  astronaut.root.visible = false;
+
+  selectTarget(ref.kind, ref.id, true);
+  const res = warpDrive.begin(ref, G.pos, G.heading, world, signatures, { autoLand, autoOrbit });
+  if (!res) return;
+  if (res === 'short') {
+    if (autoLand && ref.kind === 'world') {
+      const base = findBaseByBody(ref.id);
+      if (base) { warpDrive.cancel(); beginAtmosphericDescent(base); return; }
+    }
+    audio.orbitEngage();
+  } else {
+    audio.tone(220, { type: 'sine', dur: 0.22, vol: 0.08, slide: 330, echo: true });
+    G.camFollowSoft = true;
+    const nm = warpDrive.arrival?.name || ref.id;
+    showBanner(`Aligning warp vector → <b>${esc(nm)}</b>`, 2.4);
+  }
+  updateControlVisibility();
+}
+
+function cancelWarpDrive() {
+  if (!warpDrive.active) return;
+  warpDrive.cancel();
+  warpTunnel.root.visible = false;
+  G.speed = Math.min(G.speed, 38);
+  G.fovTarget = 50;
+  show('autopilot-hud', false);
+  audio.tick();
+  showBanner('Warp drive disengaged · Manual control.', 2.0);
+}
+
+function beginOrbit(ref) {
+  if (G.state !== 'run' || G.phase !== 'roam' || !ref) return;
+  const wp = ref.kind === 'sig'
+    ? signatures.get(ref.id)?.worldPos
+    : world.bodies.get(ref.id)?.worldPos;
+  if (!wp) return;
+  const arr = computeArrivalPose(world, signatures, ref);
+  if (!arr) return;
+  // If target is far away, seamlessly warp straight into orbit!
+  if (G.pos.distanceTo(arr.center) > arr.orbitR * 3.4) {
+    beginWarpTo(ref, { autoLand: false, autoOrbit: true });
+    return;
+  }
+  clearAutopilot();
+  warpDrive.cancel();
+  orbitPilot.engage(ref, G.pos, world, signatures);
+  selectTarget(ref.kind, ref.id, true);
+  audio.orbitEngage();
+  if (ref.kind === 'world') missionEvent('orbit', { bodyId: ref.id });
+  showBanner(`Orbital flyby locked → <b>${esc(arr.name)}</b> · Drag to orbit camera · <b>T</b> capture`, 3.2);
+  eveHud?.renderSelected(true);
+}
+
+function stopOrbit() {
+  if (!orbitPilot.active) return;
+  orbitPilot.stop();
+  show('autopilot-hud', false);
+  eveHud?.renderSelected(true);
+}
+
+function toggleOrbitTarget(ref) {
+  const tg = ref || eveHud?.selected;
+  if (!tg) return;
+  if (orbitPilot.active && orbitPilot.target?.kind === tg.kind && orbitPilot.target?.id === tg.id) {
+    stopOrbit();
+    audio.tick();
+    showBanner('Orbit disengaged · Manual flight.', 1.8);
+  } else {
+    beginOrbit(tg);
+  }
+}
+
+function triggerDScan() {
+  if (G.state !== 'run' || G.phase !== 'roam') return;
+  if (signatures.cooldown > 0) return;
+  G.capacitor = Math.max(0.05, G.capacitor - 0.16);
+  ship.triggerDScanFlash();
+  audio.dscanPing();
+  const res = signatures.triggerDScan(G.pos);
+  missionEvent('dscan', {});
+  if (res.newly.length) {
+    audio.sigLock(res.newly.length);
+    const names = res.newly.slice(0, 3).map(s => s.def.shortName).join(', ');
+    const more = res.newly.length > 3 ? ` +${res.newly.length - 3} more` : '';
+    showBanner(`<b>D-Scan: ${res.newly.length} Cosmic Signature${res.newly.length > 1 ? 's' : ''} resolved!</b> ${esc(names)}${more} · Check Overview → Sigs`, 4.6);
+    eveHud?.setFilter('signatures');
+    selectTarget('sig', res.newly[0].id, true);
+  } else {
+    const sc = signatures.scannedCount(), tot = signatures.items.length;
+    showBanner(`D-Scan sweep complete · All <b>${tot}</b> system signatures tracked (${sc}/${tot} archived).`, 2.6);
+  }
+  eveHud?.renderOverview(true);
+}
+
+function toggleTacticalOverlay(force) {
+  const on = force !== undefined ? !!force : !tacticalOverlay.enabled;
+  tacticalOverlay.setEnabled(on, world);
+  SAVE.tacticalOn = on;
+  $('btn-tactical')?.classList.toggle('on', on);
+  audio.tick();
+  if (G.state === 'run' && G.phase === 'roam') {
+    showBanner(on ? '<b>Tactical Overlay online</b> · Concentric range rings &amp; orbital vectors' : 'Tactical Overlay off · Cinematic view', 2.0);
+  }
+}
+
+function triggerLandTarget(bodyId) {
+  const base = findBaseByBody(bodyId);
+  if (!base) return;
+  const rec = world.bodies.get(bodyId);
+  const d = rec ? G.pos.distanceTo(rec.worldPos) - rec.radius : Infinity;
+  if (d < 34 || G.pos.distanceTo(base.root.position) < 28) {
+    beginAtmosphericDescent(base);
+  } else {
+    beginWarpTo({ kind: 'world', id: bodyId }, { autoLand: true, autoOrbit: false });
+  }
+}
+
+// ============================================================================
+// Legacy-compatible Autopilot, Warp, Landing & Surface Transitions
+// ============================================================================
+function findBaseByBody(bodyId) {
+  return G.bases.find(b => b.bodyId === bodyId) || null;
+}
+
+function findNextUnexploredBase() {
+  const open = G.bases.filter(b => !worldProgress(b.bodyId).complete);
+  const list = open.length ? open : G.bases;
+  let best = list[0] || null, bestD = Infinity;
+  for (const b of list) {
+    const d = b.root.position.distanceTo(G.pos);
+    if (d < bestD && d > 8) { bestD = d; best = b; }
+  }
+  return best;
+}
+
+function clearAutopilot() {
+  G.targetPos = null;
+  G.targetBase = null;
+  waypointRing.visible = false;
+  if (!warpDrive.active && !orbitPilot.active) show('autopilot-hud', false);
+}
+
+function setAutopilotTo(pos, base = null) {
+  orbitPilot.stop();
+  warpDrive.cancel();
+  G.targetPos = pos.clone();
+  G.targetBase = base;
+  waypointRing.position.set(pos.x, pos.y + 0.1, pos.z);
+  waypointRing.visible = true;
+  audio.tone(587.33, { type: 'sine', dur: 0.14, vol: 0.08, slide: 820, echo: true });
+}
+
+function flyAutopilotToWorld(bodyId) {
+  if (G.state !== 'run') return;
+  selectTarget('world', bodyId, true);
+  beginWarpTo({ kind: 'world', id: bodyId }, { autoLand: false, autoOrbit: true });
+  const meta = getBodyMeta(bodyId);
+  speech.say(`Autopilot engaged. Setting course for ${meta.name}.`, { pitch: 1.1 });
+}
+
+// Instant jump helper (Star Chart "Land & Explore", Surface "Next World", QA harness)
+function warpToWorld(bodyId, autoLand = true) {
+  if (G.state !== 'run') return;
+  const base = findBaseByBody(bodyId);
+  if (!base) return;
+  if (G.phase === 'surface') surface.exit();
+  resetTransient();
+
+  const arr = computeArrivalPose(world, signatures, { kind: 'world', id: bodyId });
+  const targetBasePos = world.getBasePositionForBody(base.bodyId, 0);
+  base.root.position.copy(targetBasePos);
+  const bodyCenter = world.getBodyWorldPos(base.bodyId);
+  const outDir = targetBasePos.clone().sub(bodyCenter).setY(0).normalize();
+  base.root.rotation.y = Math.atan2(outDir.x, outDir.z);
+
+  G.pos.copy(arr ? arr.pos : targetBasePos.clone().addScaledVector(outDir, 10));
+  G.alt = G.pos.y;
+  G.heading = arr ? arr.heading + 0.85 : Math.atan2(-outDir.x, -outDir.z);
+  G.speed = 8;
+  ship.root.position.copy(G.pos);
+  ship.root.rotation.set(0, G.heading, 0);
+  ship.setPilotVisible(true);
+  astronaut.root.visible = false;
+  selectTarget('world', bodyId, true);
+  frameSpaceCameraOn(bodyCenter, camDistFor({ kind: 'world', id: bodyId }), bodyId === 'saturn' ? 0.30 : 0.22);
+  G.camReady = false;
+
+  audio.warp();
+  if (autoLand) {
+    enterPlanetSurface(base);
+  } else {
+    G.phase = 'roam';
+    orbitPilot.engage({ kind: 'world', id: bodyId }, G.pos, world, signatures);
+    updateControlVisibility();
+  }
+}
+
+// Instant jump to a Cosmic Signature (helpful helper & harness verification)
+function warpToSignature(sigId) {
+  if (G.state !== 'run') return;
+  const it = signatures.get(sigId);
+  if (!it) return;
+  if (G.phase === 'surface') surface.exit();
+  resetTransient();
+  SAVE.discoveredSigs = SAVE.discoveredSigs || {};
+  SAVE.discoveredSigs[sigId] = SAVE.discoveredSigs[sigId] || Date.now();
+  const arr = computeArrivalPose(world, signatures, { kind: 'sig', id: sigId });
+  G.pos.copy(arr.pos);
+  G.alt = G.pos.y;
+  G.heading = arr.heading + 0.72;
+  G.speed = 4;
+  ship.root.position.copy(G.pos);
+  ship.root.rotation.set(0, G.heading, 0);
+  ship.setPilotVisible(true);
+  astronaut.root.visible = false;
+  selectTarget('sig', sigId, true);
+  orbitPilot.engage({ kind: 'sig', id: sigId }, G.pos, world, signatures);
+  frameSpaceCameraOn(it.worldPos, CAM_DIST.sig, 0.22);
+  G.camReady = false;
+  G.phase = 'roam';
+  updateControlVisibility();
+}
+
+const DESCENT_TIME = 1.35;
+function beginAtmosphericDescent(base) {
+  resetTransient();
+  G.curBase = base;
+  G.phase = 'descent';
+  G.phaseT = 0;
+  G.descentFrom.copy(G.pos);
+  G.descentTo.copy(world.getBodyWorldPos(base.bodyId));
+  updateControlVisibility();
+  audio.entry();
+  const meta = getBodyMeta(base.bodyId);
+  showBanner(`Entering <b>${meta.name}</b> atmosphere…`, DESCENT_TIME + 0.35);
+}
+
+function enterPlanetSurface(base) {
+  if (!base) return;
+  resetTransient();
+  G.curBase = base;
+  G.phase = 'surface';
+  G.phaseT = 0;
+  composer.flash = Math.max(composer.flash, 0.55);
+
+  const fade = $('entry-flash');
+  fade.classList.remove('go'); void fade.offsetWidth; fade.classList.add('go');
+
+  surface.enter(base.bodyId, base.mission, SAVE.look);
+  recordFriendMet(base.mission.word);
+  persistSave();
+  missionEvent('land', { bodyId: base.bodyId });
+
+  renderSurfaceHud();
+  updateControlVisibility();
+  updateHudReadouts();
+  audio.land();
+
+  const meta = getBodyMeta(base.bodyId);
+  const how = pointer?.touchUI
+    ? 'Left thumb walks · drag to look · tap ground to walk'
+    : 'WASD walk · Space jump · Shift jetpack · drag to look';
+  const extra = surface.canRover() ? (pointer?.touchUI ? ' · ROVER drives' : ' · V Hover-Rover') : (PROBE_PROFILES[base.bodyId] ? (pointer?.touchUI ? ' · PROBE dives' : ' · P Drop-Probe') : '');
+  showBanner(`Touchdown on <b>${meta.name}</b> · ${how}${extra}`, 4.8);
+  speech.say(`Touchdown on ${meta.name}. Explore ${meta.landmark} and scan the surface features!`, { pitch: 1.12 });
+}
+
+function leaveSurfaceToSpace(instant = false) {
+  resetTransient();
+  surface.exit();
+
+  const fade = $('entry-flash');
+  fade.classList.remove('go'); void fade.offsetWidth; fade.classList.add('go');
+
+  if (G.curBase) {
+    const arr = computeArrivalPose(world, signatures, { kind: 'world', id: G.curBase.bodyId });
+    if (arr) {
+      G.pos.copy(arr.pos);
+      G.alt = arr.pos.y;
+      G.heading = arr.heading + 0.9;
+      frameSpaceCameraOn(arr.center, CAM_DIST.world, 0.22);
+    }
+    ship.root.position.copy(G.pos);
+    ship.root.rotation.set(0, G.heading, 0);
+    selectTarget('world', G.curBase.bodyId, true);
+  }
+  ship.setPilotVisible(true);
+  astronaut.root.visible = false;
+  G.camReady = false;
+  G.phase = instant ? 'roam' : 'liftoff';
+  G.phaseT = 0;
+  G.nextBase = findNextUnexploredBase();
+  updateControlVisibility();
+  renderNavigators();
+  audio.liftoff();
+}
