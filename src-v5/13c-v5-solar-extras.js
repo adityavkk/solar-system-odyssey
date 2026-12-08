@@ -33,7 +33,7 @@ class SolarExtras {
     this.world = world;
     this.scene = scene;
     this.era = 'live';
-    this.scienceOn = !!SAVE.scienceOverlay;
+    this.scienceOn = SAVE.scienceOverlay === true;
     this.ringIce = null;
     this.ringData = [];
     this.ringMat = null;
@@ -180,6 +180,7 @@ class SolarExtras {
       const shell = new THREE.Mesh(new THREE.SphereGeometry(R * 0.96, 24, 18), mat);
       shell.scale.set(1.06, 0.88, 1.06);
       g.add(shell);
+      g.visible = false;
       rec.tiltPivot.add(g);
       this.magMeshes.push(g);
     }
@@ -224,17 +225,23 @@ class SolarExtras {
       spr.position.y = 2.4;
       grp.add(ring, core, spr);
       this.lagGroup.add(grp);
-      this.lagMarkers.push({ ...d, grp, core });
+      this.lagMarkers.push({ ...d, grp, core, ring, spr });
     }
     this.scene.add(this.lagGroup);
   }
 
+  syncScienceVisibility() {
+    const showSci = this.scienceOn && typeof G !== 'undefined' && G.state === 'run' && G.phase === 'roam';
+    for (const g of this.magMeshes) g.visible = showSci;
+    this.lagGroup.visible = showSci;
+    return showSci;
+  }
+
   setScienceOverlay(on, silent = false) {
-    this.scienceOn = !!on;
+    this.scienceOn = on === true;
     SAVE.scienceOverlay = this.scienceOn;
     if (!silent) persistSave();
-    for (const g of this.magMeshes) g.visible = this.scienceOn;
-    this.lagGroup.visible = this.scienceOn;
+    this.syncScienceVisibility();
     $('btn-science')?.classList.toggle('on', this.scienceOn);
     if (!silent) {
       audio?.tick();
@@ -319,8 +326,13 @@ class SolarExtras {
       }
     }
 
-    // Update Sun-Earth Lagrange L1–L5 positions live along Earth's orbit
-    if (this.scienceOn) {
+    // Suppress science overlays outside active spaceflight (keeps Title Screen & Hangar spotless)
+    const showSci = this.scienceOn && typeof G !== 'undefined' && G.state === 'run' && G.phase === 'roam';
+    for (const g of this.magMeshes) g.visible = showSci;
+    this.lagGroup.visible = showSci;
+
+    // Update Sun-Earth Lagrange L1–L5 positions live along Earth's orbit with proximity fade & scale cap
+    if (showSci) {
       const earth = this.world.bodies.get('earth');
       if (earth) {
         const R = earth.orbitR, a = earth.angle;
@@ -336,6 +348,22 @@ class SolarExtras {
           const [x, y, z] = coords[m.id];
           m.grp.position.set(x, y, z);
           m.core.rotation.y = t * 1.6;
+          if (camPos) {
+            const d = camPos.distanceTo(m.grp.position);
+            const sc = clamp(d * 0.085, 1.4, 7.2);
+            const op = clamp((d - 8) / 14, 0.0, 0.92);
+            if (m.spr) {
+              m.spr.scale.set(sc, sc * 0.28, 1);
+              m.spr.position.y = Math.max(1.5, sc * 0.34);
+              m.spr.material.opacity = op;
+              m.spr.visible = op > 0.01;
+            }
+            if (m.ring) {
+              const rOp = clamp((d - 6) / 12, 0.0, 0.78);
+              m.ring.material.opacity = rOp;
+              m.ring.visible = rOp > 0.01;
+            }
+          }
         }
       }
     }

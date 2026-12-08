@@ -8,6 +8,8 @@
 // --- Surface: rover + probe ---------------------------------------------------
 function triggerRover() {
   if (G.state !== 'run' || G.phase !== 'surface' || G.challengeOpen) return;
+  if (surface.scan) surface.cancelScan();
+  if (surface.drone?.active) surface.setEvaTool?.(1);
   const r = surface.toggleRover();
   if (r === null) {
     showBanner(surface.spec?.mode === 'clouddeck' ? 'No ground to drive on here. Try the drop-probe at the deck edge.' : 'Finish the scan first.', 2.2);

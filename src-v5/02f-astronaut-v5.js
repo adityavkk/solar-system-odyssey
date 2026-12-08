@@ -34,13 +34,14 @@ const TEX_MISSION_PATCH = markShared(makeCanvasTex(64, 64, (c, w, h) => {
 }));
 const TEX_BOOT_TREAD = markShared(makeCanvasTex(64, 96, (c, w, h) => {
   const sole = () => { c.beginPath(); c.moveTo(15, 16); c.quadraticCurveTo(32, 4, 49, 16); c.lineTo(54, 66); c.quadraticCurveTo(54, 90, 32, 91); c.quadraticCurveTo(10, 90, 10, 66); c.closePath(); };
-  c.clearRect(0, 0, w, h); c.save(); sole(); c.clip(); c.fillStyle = 'rgba(255,255,255,0.42)'; c.fillRect(0, 0, w, h);
-  for (let y = 10; y < 86; y += 9) { c.fillStyle = 'rgba(28,28,28,0.92)'; c.fillRect(8, y, w - 16, 5); c.fillStyle = 'rgba(220,220,220,0.45)'; c.fillRect(8, y + 5, w - 16, 1.5); }
-  c.fillStyle = 'rgba(190,190,190,0.5)'; c.fillRect(29, 28, 6, 42); c.restore();
-  c.strokeStyle = 'rgba(180,180,180,0.6)'; c.lineWidth = 3; sole(); c.stroke();
+  c.clearRect(0, 0, w, h); c.save(); sole(); c.clip(); c.fillStyle = 'rgba(255,255,255,0.72)'; c.fillRect(0, 0, w, h);
+  for (let y = 10; y < 86; y += 9) { c.fillStyle = 'rgba(16,16,16,0.98)'; c.fillRect(7, y, w - 14, 5.5); c.fillStyle = 'rgba(238,238,238,0.68)'; c.fillRect(7, y + 5.5, w - 14, 1.8); }
+  c.fillStyle = 'rgba(210,210,210,0.68)'; c.fillRect(28, 26, 8, 44); c.restore();
+  c.strokeStyle = 'rgba(235,235,235,0.82)'; c.lineWidth = 3.5; sole(); c.stroke();
 }));
 
 const GEO_VOL_BEAM = (() => { const g = new THREE.CylinderGeometry(0.46, 0.032, 1, 16, 1, true); g.translate(0, 0.5, 0); g.rotateX(Math.PI / 2); return markShared(g); })();
+const GEO_HEADLAMP_POOL = (() => { const g = new THREE.PlaneGeometry(3.6, 4.6); g.rotateX(-Math.PI / 2); return markShared(g); })();
 const GEO_DRILL_BIT = (() => { const g = new THREE.CylinderGeometry(0.008, 0.032, 0.2, 8); g.rotateX(Math.PI / 2); return markShared(g); })();
 const GEO_HOSE_ARC = markShared(new THREE.TorusGeometry(0.185, 0.017, 8, 18, Math.PI * 0.92));
 const GEO_BROW_SHIELD = markShared(new THREE.SphereGeometry(1, 20, 12, 0, Math.PI * 2, 0, Math.PI * 0.42));
@@ -109,13 +110,45 @@ function volBeamMat(color, intensity = 0.4) {
   });
 }
 
+function headlampPoolMat(color, intensity = 0.28) {
+  return new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+    polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
+    uniforms: { uColor: { value: new THREE.Color(color) }, uHeadlamp: { value: intensity }, uAirFade: { value: 1.0 } },
+    vertexShader: `varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+    fragmentShader: `uniform vec3 uColor; uniform float uHeadlamp, uAirFade; varying vec2 vUv;
+      void main() {
+        // After rotateX(-PI/2), vUv.y = 1 near boots (-Z) and 0 far ahead (+Z); remap f in [0..1] forward.
+        float f = 1.0 - vUv.y;
+        float halfW = mix(0.24, 0.50, smoothstep(0.0, 0.9, f));
+        float dx = (vUv.x - 0.5) / halfW;
+        float tL = (vUv.x - 0.42) / (halfW * 0.52);
+        float tR = (vUv.x - 0.58) / (halfW * 0.52);
+        float twin = 0.55 * exp(-tL * tL) + 0.55 * exp(-tR * tR);
+        float wide = exp(-dx * dx * 2.25);
+        float edgeX = 1.0 - smoothstep(0.62, 1.0, abs(dx));
+        float along = smoothstep(0.0, 0.24, f) * pow(clamp(1.0 - f, 0.0, 1.0), 1.35);
+        float boost = uHeadlamp > 0.6 ? 1.0 + (uHeadlamp - 0.6) * 0.85 : 1.0;
+        float k = smoothstep(0.18, 1.25, uHeadlamp) * 0.34 * boost * uAirFade;
+        float a = clamp((wide * 0.65 + twin * 0.55) * edgeX * along * k, 0.0, 0.68);
+        if (a < 0.004) discard;
+        vec3 col = mix(uColor, vec3(1.0, 0.99, 0.94), clamp(twin * along * 0.6, 0.0, 0.5));
+        gl_FragColor = vec4(col * a * 1.45, a);
+      }`
+  });
+}
+
 // Multi-Joint Articulated EVA Astronaut (~1.85 units tall, soles at y = 0.000)
 class AstronautModel {
   constructor(look) {
     this.root = new THREE.Group(); this.bodyPivot = new THREE.Group(); this.root.add(this.bodyPivot);
     this.parts = {}; this._tools = {}; this._beams = []; this._lamps = []; this._rcsPuffs = [];
+    this._groundPool = null; this._groundPoolMat = null; this._airFade = 1;
     this._dustCol = { value: new THREE.Color(0x8d7b6b) }; this._dustAmt = { value: 0 }; this._baseY = { value: 0 };
-    this._headlamp = 0.28; this._toolId = 'scan'; this._clearVisor = !!(look && look.clearVisor);
+    this._headlamp = 0.28; this._toolId = 'scan';
+    this._lastSaveClear = (typeof SAVE !== 'undefined' && SAVE) ? SAVE.clearVisor : undefined;
+    this._clearVisorExplicit = false;
+    this._clearVisor = (look && look.clearVisor !== undefined) ? !!look.clearVisor : !!this._lastSaveClear;
     this._footDeltaY = 0; this._gaitStyle = 'medG'; this._blinkT = 3.2;
     this._ikL = { hip: 0, knee: 0.06 }; this._ikR = { hip: 0, knee: 0.06 };
     this.build(look);
@@ -124,6 +157,7 @@ class AstronautModel {
   build(look) {
     disposeChildren(this.bodyPivot);
     this.parts = {}; this._tools = {}; this._beams = []; this._lamps = []; this._rcsPuffs = [];
+    this._groundPool = null; this._groundPoolMat = null;
     const L = resolveLook(look), dRef = { dustColRef: this._dustCol, dustAmtRef: this._dustAmt, baseYRef: this._baseY };
     const sM = suitFabricMat(L.suit.color, { ...dRef, roughness: 0.56, texScale: 2.5 });
     const shM = suitFabricMat(L.suit.color, { ...dRef, roughness: 0.34, metalness: 0.12, texScale: 1.6, rimStrength: 0.34 });
@@ -136,7 +170,15 @@ class AstronautModel {
     const mtM = sciFiMat(0xc8d2de, { roughness: 0.22, metalness: 0.88, env: 0.65 });
     const flM = sciFiMat(0xf5bf42, { roughness: 0.18, metalness: 0.94, emissive: 0x5c3e08, emissiveIntensity: 0.18, env: 0.88 });
     const cyG = new THREE.MeshBasicMaterial({ color: 0x55eeff }), mnG = new THREE.MeshBasicMaterial({ color: 0x5dffb0 }), amG = new THREE.MeshBasicMaterial({ color: 0xffb84a });
-    if (look && look.clearVisor !== undefined) this._clearVisor = !!look.clearVisor;
+    const saveClear = (typeof SAVE !== 'undefined' && SAVE) ? SAVE.clearVisor : undefined;
+    if (look && look.clearVisor !== undefined) {
+      this._clearVisor = !!look.clearVisor;
+      this._clearVisorExplicit = false;
+    } else if (saveClear !== undefined && (!this._clearVisorExplicit || saveClear !== this._lastSaveClear)) {
+      this._clearVisor = !!saveClear;
+      this._lastSaveClear = saveClear;
+      this._clearVisorExplicit = false;
+    }
     this.visorMat = visorShaderMat(L.visor.color, { clearVisor: this._clearVisor }); this.isPrism = !!L.visor.prism;
     const mkG = (p, x, y, z, k) => { const g = new THREE.Group(); g.position.set(x, y, z); p.add(g); if (k) this.parts[k] = g; return g; };
     const ap = (p, g, m, pos, sc, rot) => addPart(p, g, m, pos, rot ? { scale: sc, rot } : { scale: sc });
@@ -212,6 +254,13 @@ class AstronautModel {
       ap(bt, G.box, trM, [0, -0.008, 0.035], [0.162, 0.02, 0.23]); ap(bt, G.box, dkM, [0, -0.074, 0.045], [0.168, 0.034, 0.285]);
       for (let i = -2; i <= 2; i++) ap(bt, G.box, btM, [0, -0.094, 0.045 + i * 0.056], [0.17, 0.012, 0.026]);
     }
+    // Forward radial headlamp ground light-pool disc (projects ~1.8-4.8m ahead, slope-hugs in update)
+    this._groundPoolMat = headlampPoolMat(0xdbf4ff, this._headlamp);
+    this._groundPool = new THREE.Mesh(GEO_HEADLAMP_POOL, this._groundPoolMat);
+    this._groundPool.rotation.order = 'YXZ';
+    this._groundPool.position.set(0, 0.045, 3.3);
+    this._groundPool.visible = this._headlamp > 0.32;
+    this.bodyPivot.add(this._groundPool);
     this.setHeadlamp(this._headlamp); this.setTool(this._toolId); this.look = look;
   }
 
@@ -254,12 +303,27 @@ class AstronautModel {
   setDust(hexColor, amount = 0) { if (hexColor != null) this._dustCol.value.set(hexColor); this._dustAmt.value = clamp(amount, 0, 1); }
   setHeadlamp(intensity = 0.28) {
     this._headlamp = clamp(intensity, 0, 2); const on = this._headlamp > 0.02;
-    for (const b of this._beams) { b.visible = on; b.material.uniforms.uIntensity.value = this._headlamp * 0.30; }
-    for (const l of this._lamps) { l.visible = on; l.scale.setScalar(0.08 + this._headlamp * 0.11); }
+    const boost = this._headlamp > 0.6 ? 1 + (this._headlamp - 0.6) * 0.68 : 1;
+    const beamLen = 3.1 + Math.max(0, this._headlamp - 0.6) * 2.2;
+    const beamW = 1.0 + Math.max(0, this._headlamp - 0.6) * 0.32;
+    for (const b of this._beams) {
+      b.visible = on;
+      b.scale.set(beamW, beamW * 0.85, beamLen);
+      b.material.uniforms.uIntensity.value = this._headlamp * 0.36 * boost;
+    }
+    for (const l of this._lamps) { l.visible = on; l.scale.setScalar(0.08 + this._headlamp * 0.125); }
+    if (this._groundPoolMat && this._groundPool) {
+      this._groundPoolMat.uniforms.uHeadlamp.value = this._headlamp;
+      const poolScale = 0.92 + Math.max(0, this._headlamp - 0.5) * 0.30;
+      this._groundPool.scale.set(poolScale, 1, poolScale);
+      this._groundPool.visible = this._headlamp > 0.30 && this._airFade > 0.01;
+    }
   }
   setTool(toolId = 'scan') { this._toolId = toolId; for (const [k, g] of Object.entries(this._tools)) g.visible = k === toolId; }
   setClearVisor(enabled) {
-    this._clearVisor = !!enabled; if (this.parts.face) this.parts.face.visible = this._clearVisor;
+    this._clearVisor = !!enabled; this._clearVisorExplicit = true;
+    this._lastSaveClear = (typeof SAVE !== 'undefined' && SAVE) ? SAVE.clearVisor : undefined;
+    if (this.parts.face) this.parts.face.visible = this._clearVisor;
     if (this.visorMat) { this.visorMat.uniforms.uClear.value = this._clearVisor ? 1 : 0; this.visorMat.depthWrite = !this._clearVisor; }
   }
   _solveLegIK(tz, ty, out) {
@@ -367,6 +431,38 @@ class AstronautModel {
       P.eyeL.scale.y = P.eyeR.scale.y = this._blinkT < 0 ? 0.12 : 1;
       const bw = eff === 'happy' ? 0.24 : opts.scanning ? -0.14 : 0.06; P.browL.rotation.z = bw; P.browR.rotation.z = -bw;
     }
+    if (this._groundPool && this._groundPoolMat) {
+      const noSurfacePreview = opts.groundY === undefined && opts.grounded === undefined && this._headlamp <= 0.32;
+      if (eff === 'drive' || noSurfacePreview || this._headlamp <= 0.20) {
+        this._airFade = 0;
+        this._groundPool.visible = false;
+      } else {
+        const airH = Number.isFinite(opts.groundY) ? Math.max(0, this.root.position.y - opts.groundY) : (opts.grounded === false ? 3.5 : 0);
+        this._airFade = clamp(1 - (airH - 0.7) / 3.8, 0, 1);
+        this._groundPoolMat.uniforms.uAirFade.value = this._airFade;
+        this._groundPool.visible = this._airFade > 0.01;
+        if (this._groundPool.visible) {
+          const aimLocalY = P.head.rotation.y * 0.65;
+          const distAhead = 3.25 + clamp(-P.head.rotation.x * 1.4, -0.55, 0.85);
+          const lx = Math.sin(aimLocalY) * distAhead, lz = Math.cos(aimLocalY) * distAhead;
+          let ly = 0.045 - airH, rx = 0, rz = 0;
+          if (getH) {
+            const aimW = this.root.rotation.y + aimLocalY, sy = Math.sin(aimW), cy = Math.cos(aimW);
+            const wx = this.root.position.x, wz = this.root.position.z;
+            const hNear = getH(wx + sy * 1.8, wz + cy * 1.8);
+            const hMid = getH(wx + sy * distAhead, wz + cy * distAhead);
+            const hFar = getH(wx + sy * 4.8, wz + cy * 4.8);
+            const hL = getH(wx + sy * distAhead + cy * 1.15, wz + cy * distAhead - sy * 1.15);
+            const hR = getH(wx + sy * distAhead - cy * 1.15, wz + cy * distAhead + sy * 1.15);
+            ly = Math.max(hMid, (hNear + hFar) * 0.5) - this.root.position.y + 0.065;
+            rx = clamp(-Math.atan2(hFar - hNear, 3.0), -0.45, 0.45);
+            rz = clamp(Math.atan2(hL - hR, 2.3), -0.35, 0.35);
+          }
+          this._groundPool.position.set(lx, ly, lz);
+          this._groundPool.rotation.set(rx, aimLocalY, rz);
+        }
+      }
+    }
   }
 
   getJointSnapshot() {
@@ -399,15 +495,22 @@ class CompanionDrone {
   update(dt, t, anchorPos, anchorYaw = 0, interestPos = null, scanning = false) {
     if (!anchorPos) return;
     const step = clamp(dt || 0.016, 0, 0.08), sy = Math.sin(anchorYaw), cy = Math.cos(anchorYaw);
-    let tx = anchorPos.x - cy * 0.72 - sy * 0.22 + Math.sin(t * 1.15) * 0.09, ty = anchorPos.y + 1.94 + Math.sin(t * 2.4) * 0.085, tz = anchorPos.z + sy * 0.72 - cy * 0.22 + Math.cos(t * 1.5) * 0.07;
+    let tx = anchorPos.x - cy * 1.08 - sy * 0.28 + Math.sin(t * 1.15) * 0.08, ty = anchorPos.y + 2.20 + Math.sin(t * 2.4) * 0.075, tz = anchorPos.z + sy * 1.08 - cy * 0.28 + Math.cos(t * 1.5) * 0.06;
     let lookYaw = anchorYaw + Math.sin(t * 0.9) * 0.18, lookPitch = 0.05;
     if (interestPos) {
       const ix = interestPos.x - tx, iy = interestPos.y - ty, iz = interestPos.z - tz, dist = Math.hypot(ix, iz);
       if (dist > 0.2 && dist < 28) {
-        const pull = scanning ? Math.min(1.15, dist * 0.28) : (dist < 10 ? Math.min(0.42, (10 - dist) * 0.06) : 0);
-        if (pull > 0) { tx += (ix / dist) * pull; tz += (iz / dist) * pull; ty += clamp(iy / Math.max(dist, 1), -0.35, 0.35) * pull; }
+        const pull = scanning ? Math.min(1.05, dist * 0.25) : (dist < 10 ? Math.min(0.36, (10 - dist) * 0.055) : 0);
+        if (pull > 0) { tx += (ix / dist) * pull; tz += (iz / dist) * pull; ty += clamp(iy / Math.max(dist, 1), -0.25, 0.35) * pull; }
         lookYaw = Math.atan2(ix, iz); lookPitch = clamp(-Math.atan2(iy, dist), -0.55, 0.55);
       }
+    }
+    // Enforce radial helmet clearance so gaze-pull never sweeps the probe across the visor in tight 3/4 framing
+    const hx = tx - anchorPos.x, hz = tz - anchorPos.z, hd = Math.hypot(hx, hz);
+    if (hd < 0.92 && ty < anchorPos.y + 2.22) {
+      const push = 0.92 / Math.max(hd, 0.01);
+      tx = anchorPos.x + (hd > 0.01 ? hx * push : -cy * 0.92);
+      tz = anchorPos.z + (hd > 0.01 ? hz * push : sy * 0.92);
     }
     if (!this._ready) { this.root.position.set(tx, ty, tz); this._ready = true; }
     const px = this.root.position.x, py = this.root.position.y, pz = this.root.position.z;
@@ -425,21 +528,25 @@ class CompanionDrone {
 
 // FootprintTrail — Pool of 64 instanced fading boot-tread decals on terrain
 class FootprintTrail {
-  constructor({ max = 64, lifetime = 28, color = 0x161210, opacity = 0.56 } = {}) {
+  constructor(opts = {}, legacyColor = null) {
+    const parent = (opts && opts.isObject3D && typeof opts.add === 'function') ? opts : null;
+    const cfg = parent ? { color: legacyColor ?? 0x161210 } : (opts || {});
+    const { max = 64, lifetime = 32, color = 0x161210, opacity = 0.74 } = cfg;
     this.max = max; this.lifetime = lifetime; this._cursor = 0; this._side = 1; this._hasLast = false; this._lastX = 0; this._lastZ = 0;
     this._born = new Float32Array(max).fill(-1e5); this._alphas = new Float32Array(max);
     this._vN = new THREE.Vector3(); this._vF = new THREE.Vector3(); this._vX = new THREE.Vector3(); this._mat = new THREE.Matrix4();
-    const geo = new THREE.PlaneGeometry(0.22, 0.34); geo.rotateX(-Math.PI / 2);
+    const geo = new THREE.PlaneGeometry(0.28, 0.42); geo.rotateX(-Math.PI / 2);
     this._alphaAttr = new THREE.InstancedBufferAttribute(this._alphas, 1); geo.setAttribute('aAlpha', this._alphaAttr);
     this._shader = new THREE.ShaderMaterial({
-      transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
+      transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3,
       uniforms: { uTex: { value: TEX_BOOT_TREAD }, uColor: { value: new THREE.Color(color) }, uOpacity: { value: opacity } },
       vertexShader: `attribute float aAlpha; varying vec2 vUv; varying float vAlpha; void main() { vUv = uv; vAlpha = aAlpha; gl_Position = projectionMatrix * viewMatrix * modelMatrix * instanceMatrix * vec4(position, 1.0); }`,
-      fragmentShader: `uniform sampler2D uTex; uniform vec3 uColor; uniform float uOpacity; varying vec2 vUv; varying float vAlpha; void main() { if (vAlpha < 0.006) discard; vec4 t = texture2D(uTex, vUv); float a = t.a * vAlpha * uOpacity; if (a < 0.008) discard; gl_FragColor = vec4(uColor * (0.45 + 0.55 * t.r), a); }`
+      fragmentShader: `uniform sampler2D uTex; uniform vec3 uColor; uniform float uOpacity; varying vec2 vUv; varying float vAlpha; void main() { if (vAlpha < 0.006) discard; vec4 t = texture2D(uTex, vUv); float a = t.a * vAlpha * uOpacity; if (a < 0.008) discard; gl_FragColor = vec4(uColor * (0.42 + 0.58 * t.r), a); }`
     });
     this.mesh = new THREE.InstancedMesh(geo, this._shader, max); this.mesh.frustumCulled = false;
     this._mat.makeScale(0, 0, 0); for (let i = 0; i < max; i++) this.mesh.setMatrixAt(i, this._mat);
     this.mesh.instanceMatrix.needsUpdate = true; this.root = this.mesh;
+    if (parent) parent.add(this.root);
   }
   setColor(hexColor, opacity) { if (hexColor != null) this._shader.uniforms.uColor.value.set(hexColor); if (opacity !== undefined) this._shader.uniforms.uOpacity.value = opacity; }
   stamp(x, z, yaw, getHeight, t, side = null) {
@@ -448,7 +555,7 @@ class FootprintTrail {
     this._vN.set(hC - hX, 0.16, hC - hZ).normalize();
     this._vF.set(sy, 0, cy).addScaledVector(this._vN, -(sy * this._vN.x + cy * this._vN.z)).normalize();
     this._vX.crossVectors(this._vN, this._vF).normalize();
-    this._mat.makeBasis(this._vX, this._vN, this._vF).setPosition(fx, hC + 0.035, fz);
+    this._mat.makeBasis(this._vX, this._vN, this._vF).setPosition(fx, hC + 0.045, fz);
     const idx = this._cursor; this._cursor = (this._cursor + 1) % this.max; this._born[idx] = t; this._alphas[idx] = 1;
     this.mesh.setMatrixAt(idx, this._mat); this.mesh.instanceMatrix.needsUpdate = true; this._alphaAttr.needsUpdate = true;
   }

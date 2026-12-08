@@ -7,6 +7,43 @@
 // Tapered keel under each floating deck (wide at the top).
 const GEO_DECK_KEEL = markShared(new THREE.CylinderGeometry(1, 0.12, 1, 24, 1));
 
+// Auto-sized world-space landmark/pad badge pill with generous horizontal padding (>= 36px/side)
+// and smooth font shrinking so no label on any of the 18 worlds clips.
+function makeSurfaceBadgeSprite(text, bg = 'rgba(10,16,38,0.84)', accent = '#55d8ff', worldH = 1.38) {
+  const h = 80;
+  const outerPad = 10;
+  const padX = 36;
+  const minW = 320, maxW = 640;
+  let fontPx = 27;
+  const probe = document.createElement('canvas').getContext('2d');
+  const setFont = (c, px) => { c.font = `600 ${px}px Fredoka, system-ui, sans-serif`; };
+  setFont(probe, fontPx);
+  let tw = probe.measureText(text).width;
+  const w = clamp(Math.ceil(tw + (padX + outerPad) * 2), minW, maxW);
+  const maxTextW = w - (padX + outerPad) * 2;
+  while (tw > maxTextW && fontPx > 16) {
+    fontPx = Math.max(16, Math.min(fontPx - 1, Math.floor(fontPx * (maxTextW / tw))));
+    setFont(probe, fontPx);
+    tw = probe.measureText(text).width;
+  }
+  const tex = makeCanvasTex(w, h, (ctx, cw, ch) => {
+    ctx.clearRect(0, 0, cw, ch);
+    ctx.fillStyle = bg;
+    ctx.beginPath(); ctx.roundRect(outerPad, 11, cw - outerPad * 2, ch - 22, 29); ctx.fill();
+    ctx.strokeStyle = accent; ctx.lineWidth = 2.5; ctx.stroke();
+    ctx.fillStyle = '#f2f7ff';
+    ctx.shadowColor = 'rgba(0, 0, 0, 0.65)';
+    ctx.shadowBlur = 4;
+    setFont(ctx, fontPx);
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(text, cw / 2, ch / 2 + 1, maxTextW);
+    ctx.shadowBlur = 0;
+  });
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, fog: false }));
+  sp.scale.set(worldH * (w / h), worldH, 1);
+  return sp;
+}
+
 function surfaceTerrainSegs() {
   const forced = PLATFORM.params.get('q') || (SAVE.quality && SAVE.quality !== 'auto' ? SAVE.quality : null);
   const id = forced || (PLATFORM.touchPrimary || PLATFORM.iOS ? 'medium' : 'high');
@@ -47,6 +84,8 @@ Object.assign(PlanetSurfaceWorld.prototype, {
     this._bakeTerrainLight(geo, size, segs);
 
     const icyWorld = ['europa', 'pluto', 'haumea', 'eris', 'ceres', 'comet'].includes(this.bodyId);
+    const isEuropa = this.bodyId === 'europa';
+    const isMars = this.bodyId === 'mars';
     const mat = new THREE.ShaderMaterial({
       uniforms: {
         uLightDir: GLOBAL_LIGHT_DIR,
@@ -58,7 +97,9 @@ Object.assign(PlanetSurfaceWorld.prototype, {
         uFogNear: { value: this.spec.fogNear },
         uFogFar: { value: this.spec.fogFar },
         uCliffCol: { value: new THREE.Color(this.spec.rockCol) },
-        uSpec: { value: icyWorld ? 0.55 : 0.14 }
+        uSpec: { value: icyWorld ? 0.55 : 0.14 },
+        uEuropa: { value: isEuropa ? 1.0 : 0.0 },
+        uMars: { value: isMars ? 1.0 : 0.0 }
       },
       vertexShader: `
         attribute vec3 color;
@@ -78,7 +119,7 @@ Object.assign(PlanetSurfaceWorld.prototype, {
       `,
       fragmentShader: `
         uniform vec3 uLightDir, uSkyCol, uGroundCol, uFogColor, uCliffCol, uSunCol, uGlowCol;
-        uniform float uFogNear, uFogFar, uSpec;
+        uniform float uFogNear, uFogFar, uSpec, uEuropa, uMars;
         varying vec3 vColor, vNormalW, vWorldPos;
         varying float vShade;
         float h2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123); }
@@ -86,6 +127,10 @@ Object.assign(PlanetSurfaceWorld.prototype, {
           vec2 i = floor(p), f = fract(p);
           f = f * f * (3.0 - 2.0 * f);
           return mix(mix(h2(i), h2(i + vec2(1.0, 0.0)), f.x), mix(h2(i + vec2(0.0, 1.0)), h2(i + vec2(1.0, 1.0)), f.x), f.y);
+        }
+        float europaBand(vec2 p, vec2 dir, float freq, float phase, float warp) {
+          float w = (n2(p * 0.055 + phase) - 0.5) * warp + (n2(p * 0.19 - phase) - 0.5) * (warp * 0.28);
+          return abs(sin(dot(p, dir) * freq + phase + w));
         }
         void main() {
           vec3 N = normalize(vNormalW);
@@ -102,15 +147,48 @@ Object.assign(PlanetSurfaceWorld.prototype, {
           vec3 Np = normalize(N + vec3(micro * 0.34, 0.0, (g2 - 0.5) * 0.3 * detailK));
           float slope = 1.0 - smoothstep(0.62, 0.90, N.y);
           vec3 albedo = mix(vColor * (0.88 + micro * 0.34), uCliffCol * (0.72 + strata * 0.38), slope * 0.75);
+          float specK = uSpec;
+          if (uEuropa > 0.5) {
+            // Crisp crisscrossing reddish-ochre salt double-ridges & fresh icy-cyan tectonic lineae cracks
+            vec2 ep = vWorldPos.xz;
+            float farFade = 1.0 - smoothstep(65.0, 175.0, dist);
+            float fineFade = 1.0 - smoothstep(38.0, 120.0, dist);
+            float b1 = europaBand(ep, vec2(0.92, 0.39), 0.145, 0.7, 1.55);
+            float b2 = europaBand(ep, vec2(0.36, -0.93), 0.132, 2.4, 1.45);
+            float b3 = europaBand(ep, vec2(-0.74, 0.67), 0.195, 4.1, 1.25);
+            float b4 = europaBand(ep, vec2(-0.88, -0.47), 0.245, 1.3, 1.10);
+            float major = max(
+              1.0 - smoothstep(0.015, 0.155, b1),
+              max(1.0 - smoothstep(0.015, 0.145, b2), (1.0 - smoothstep(0.012, 0.115, b3)) * 0.85)
+            );
+            float coreOchre = max(1.0 - smoothstep(0.0, 0.048, b1), 1.0 - smoothstep(0.0, 0.045, b2));
+            float f1 = europaBand(ep, vec2(0.62, 0.78), 0.38, 3.2, 1.35);
+            float f2 = europaBand(ep, vec2(0.98, -0.19), 0.44, 5.5, 1.25);
+            float cyanCrack = max(
+              1.0 - smoothstep(0.004, 0.052, b4),
+              max(1.0 - smoothstep(0.003, 0.042, f1), 1.0 - smoothstep(0.003, 0.038, f2)) * fineFade
+            );
+            vec3 ochreCol = mix(vec3(0.54, 0.24, 0.15), vec3(0.32, 0.12, 0.08), coreOchre);
+            vec3 cyanCol = vec3(0.22, 0.74, 0.96);
+            albedo = mix(albedo, ochreCol, clamp(major * (0.72 + 0.2 * farFade), 0.0, 0.88));
+            albedo = mix(albedo, cyanCol, clamp(cyanCrack * 0.78, 0.0, 0.85));
+            // Subtle sunlit edge relief along fracture lips & wet-ice glint inside cyan crevasses
+            float ridgeN = (coreOchre - cyanCrack) * 0.28 * farFade;
+            Np = normalize(Np + vec3(ridgeN, 0.0, -ridgeN * 0.7));
+            specK = uSpec + cyanCrack * 0.55 - major * 0.22;
+          }
           float diff = max(dot(Np, L), 0.0) * vShade;
-          float ao = clamp(vShade * 1.4, 0.45, 1.0);
-          vec3 hemi = mix(uGroundCol, uSkyCol, Np.y * 0.5 + 0.5) * 0.5 * ao;
+          float aoFloor = mix(0.45, 0.65, uMars);
+          float ao = clamp(vShade * 1.4, aoFloor, 1.0);
+          float hemiGain = mix(0.5, 0.78, uMars);
+          vec3 hemi = mix(uGroundCol, uSkyCol, Np.y * 0.5 + 0.5) * hemiGain * ao;
           vec3 H = normalize(L + V);
-          float spec = pow(max(dot(Np, H), 0.0), icyPow()) * uSpec * diff;
+          float spec = pow(max(dot(Np, H), 0.0), icyPow()) * max(specK, 0.05) * diff;
           // Backlit rim: grazing ridges facing away from the camera catch the sky glow.
           float rim = pow(1.0 - max(dot(N, V), 0.0), 3.0) * pow(max(dot(-V, L), 0.0), 2.0);
-          float fill = 0.1 + 0.06 * Np.y; // soft bounce so airless night sides never crush to black
-          vec3 col = albedo * (hemi + fill + diff * uSunCol * 1.05) + vec3(spec) + mix(uGlowCol, uSunCol, 0.5) * albedo * rim * 0.9;
+          float fill = mix(0.1 + 0.06 * Np.y, 0.23 + 0.08 * Np.y, uMars); // soft bounce so airless & Mars shadows stay rich
+          vec3 marsBounce = vec3(0.058, 0.024, 0.014) * uMars * (1.0 - clamp(diff, 0.0, 1.0)) * (0.65 + 0.35 * slope);
+          vec3 col = albedo * (hemi + fill + diff * uSunCol * 1.05) + marsBounce + vec3(spec) + mix(uGlowCol, uSunCol, 0.5) * albedo * rim * 0.9;
           float fogF = smoothstep(uFogNear, uFogFar, dist);
           float sunHaze = pow(max(dot(-V, L), 0.0), 6.0);
           col = mix(col, uFogColor + uGlowCol * sunHaze * 0.25, fogF);
@@ -121,6 +199,93 @@ Object.assign(PlanetSurfaceWorld.prototype, {
     const terrain = new THREE.Mesh(geo, mat);
     terrain.name = 'surface_ground';
     this.worldGroup.add(terrain);
+
+    // Wide tapered outer horizon skirt beyond the 320x320 terrain so high jetpack views near +-118
+    // never reveal a floating dark cliff over an empty void (disposed automatically via worldGroup).
+    const skirtGeo = new THREE.RingGeometry(152, 460, 48, 8);
+    skirtGeo.rotateX(-Math.PI / 2);
+    const sPos = skirtGeo.attributes.position;
+    for (let i = 0; i < sPos.count; i++) {
+      const ox = sPos.getX(i), oz = sPos.getZ(i);
+      const r0 = Math.hypot(ox, oz) || 152;
+      const u = clamp((r0 - 152) / (460 - 152), 0, 1);
+      const tOut = Math.pow(u, 1.55);
+      const nr = 152 + tOut * (460 - 152);
+      const sx = (ox / r0) * nr, sz = (oz / r0) * nr;
+      sPos.setX(i, sx); sPos.setZ(i, sz);
+      const edgeH = this.getHeight(clamp(sx, -158, 158), clamp(sz, -158, 158));
+      const inSquare = Math.max(Math.abs(sx), Math.abs(sz)) < 159.5;
+      const basin = fbm2(sx * 0.011 + 5.2, sz * 0.011 - 3.7, 3) * 4.2 * Math.sin(tOut * Math.PI);
+      const sy = inSquare
+        ? Math.min(edgeH - 1.2, -2.4)
+        : lerp(edgeH - 0.55, -4.4, Math.pow(tOut, 0.72)) + basin;
+      sPos.setY(i, sy);
+    }
+    skirtGeo.computeVertexNormals();
+    const skirtMat = new THREE.ShaderMaterial({
+      uniforms: {
+        uLightDir: GLOBAL_LIGHT_DIR,
+        uSkyCol: GLOBAL_SKY_COL,
+        uGroundCol: GLOBAL_GROUND_COL,
+        uGroundA: { value: new THREE.Color(this.spec.groundA) },
+        uGroundB: { value: new THREE.Color(this.spec.groundB) },
+        uSunCol: { value: new THREE.Color(this.vista.sunCol) },
+        uGlowCol: { value: new THREE.Color(this.vista.glowCol) },
+        uFogColor: { value: new THREE.Color(this.spec.fogColor) },
+        uSkyHoriz: { value: new THREE.Color(this.spec.skyHoriz) },
+        uFogNear: { value: this.spec.fogNear },
+        uFogFar: { value: this.spec.fogFar },
+        uEuropa: { value: isEuropa ? 1.0 : 0.0 },
+        uMars: { value: isMars ? 1.0 : 0.0 }
+      },
+      vertexShader: `
+        varying vec3 vWorldPos;
+        varying vec3 vNormalW;
+        void main() {
+          vec4 wp = modelMatrix * vec4(position, 1.0);
+          vWorldPos = wp.xyz;
+          vNormalW = normalize(mat3(modelMatrix) * normal);
+          gl_Position = projectionMatrix * viewMatrix * wp;
+        }
+      `,
+      fragmentShader: `
+        uniform vec3 uLightDir, uSkyCol, uGroundCol, uGroundA, uGroundB, uSunCol, uGlowCol, uFogColor, uSkyHoriz;
+        uniform float uFogNear, uFogFar, uEuropa, uMars;
+        varying vec3 vWorldPos, vNormalW;
+        float h2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123); }
+        float n2(vec2 p) {
+          vec2 i = floor(p), f = fract(p);
+          f = f * f * (3.0 - 2.0 * f);
+          return mix(mix(h2(i), h2(i + vec2(1.0, 0.0)), f.x), mix(h2(i + vec2(0.0, 1.0)), h2(i + vec2(1.0, 1.0)), f.x), f.y);
+        }
+        void main() {
+          vec3 N = normalize(vNormalW);
+          vec3 V = normalize(cameraPosition - vWorldPos);
+          vec3 L = normalize(uLightDir);
+          float patchN = n2(vWorldPos.xz * 0.014 + 3.1) * 0.65 + n2(vWorldPos.xz * 0.042 - 1.7) * 0.35;
+          vec3 albedo = mix(uGroundB, uGroundA, clamp(patchN, 0.0, 1.0)) * (0.86 + 0.24 * patchN);
+          if (uEuropa > 0.5) {
+            float l1 = 1.0 - smoothstep(0.02, 0.16, abs(sin(dot(vWorldPos.xz, vec2(0.92, 0.39)) * 0.145 + 0.7)));
+            float l2 = 1.0 - smoothstep(0.02, 0.15, abs(sin(dot(vWorldPos.xz, vec2(0.36, -0.93)) * 0.132 + 2.4)));
+            albedo = mix(albedo, vec3(0.48, 0.22, 0.14), max(l1, l2) * 0.42);
+          }
+          float diff = max(dot(N, L), 0.0);
+          vec3 hemi = mix(uGroundCol, uSkyCol, N.y * 0.5 + 0.5) * mix(0.5, 0.78, uMars);
+          float fill = mix(0.16, 0.28, uMars);
+          vec3 col = albedo * (hemi + fill + diff * uSunCol * 0.95);
+          float rad = length(vWorldPos.xz);
+          float dist = length(cameraPosition - vWorldPos);
+          float radFade = smoothstep(168.0, 385.0, rad);
+          float fogF = clamp(max(smoothstep(uFogNear, uFogFar, dist), radFade), 0.0, 1.0);
+          float sunHaze = pow(max(dot(-V, L), 0.0), 6.0);
+          vec3 horizCol = mix(uFogColor, uSkyHoriz * 0.92, smoothstep(240.0, 440.0, rad)) + uGlowCol * sunHaze * 0.22;
+          gl_FragColor = vec4(mix(col, horizCol, fogF), 1.0);
+        }
+      `
+    });
+    const skirt = new THREE.Mesh(skirtGeo, skirtMat);
+    skirt.name = 'surface_horizon_skirt';
+    this.worldGroup.add(skirt);
 
     // Instanced boulders: lit by the sun, colour-jittered, sunk into the
     // regolith, denser near landmarks. Landing zone stays clear.
@@ -272,8 +437,8 @@ Object.assign(PlanetSurfaceWorld.prototype, {
 
       if (f.kind === 'volcano') {
         // Glowing lava/plasma summit caldera + rising glow ring
-        addPart(g, GEO.sphere, glowM, [0, -0.6, 0], { scale: [3.2, 0.8, 3.2] });
-        addPart(g, GEO.torusThin, glowM, [0, 0.4, 0], { scale: 4.5, rot: [Math.PI / 2, 0, 0] });
+        addPart(g, GEO.sphere, glowM, [0, -0.6, 0], { scale: [2.8, 0.75, 2.8] });
+        addPart(g, GEO.torusThin, glowM, [0, 0.38, 0], { scale: 3.0, rot: [Math.PI / 2, 0, 0] });
       } else if (f.kind === 'saltcrater') {
         // Glittering salt / ice crystal clusters on the crater floor.
         this._crystalCluster(g, f.col, f.glow, [0, 0.2, 0], 1.7, 9, f.x + 3);
@@ -337,13 +502,14 @@ Object.assign(PlanetSurfaceWorld.prototype, {
         this.skyAnims.push({ obj: r1, spinZ: 1.2 }, { obj: r2, spinY: -1.6 });
       }
 
-      // Sleek Pulsing Ground Scan Ring & Floating Distance Marker
+      // Sleek Pulsing Ground Scan Ring & Auto-Sized Floating Label Pill
       const scanned = !!(SAVE.scannedLandmarks?.[this.bodyId]?.[f.id]);
+      const steepPeak = f.kind === 'volcano' || f.kind === 'spire' || f.kind === 'icedome' || f.kind === 'craterpeak';
       const ringM = new THREE.MeshBasicMaterial({ color: scanned ? 0x4ce3a0 : f.glow, transparent: true, opacity: 0.85 });
-      const ring = addPart(g, GEO.torusThin, ringM, [0, 0.35, 0], { scale: 5.2, rot: [Math.PI / 2, 0, 0] });
-      const tag = makeBadgeSprite(f.name, 'rgba(10,16,38,0.82)', '#' + f.glow.toString(16).padStart(6, '0'));
+      const ringScale = scanned ? (steepPeak ? 1.85 : 2.05) : (steepPeak ? 2.45 : 2.9);
+      const ring = addPart(g, GEO.torusThin, ringM, [0, f.kind === 'volcano' ? 0.52 : 0.35, 0], { scale: ringScale, rot: [Math.PI / 2, 0, 0] });
+      const tag = makeSurfaceBadgeSprite(f.name, 'rgba(10,16,38,0.84)', '#' + f.glow.toString(16).padStart(6, '0'), 1.38);
       tag.position.set(0, f.kind === 'volcano' ? 5.2 : 6.2, 0);
-      tag.scale.set(7.2, 1.45, 1);
       g.add(tag);
 
       this.worldGroup.add(g);
@@ -362,9 +528,8 @@ Object.assign(PlanetSurfaceWorld.prototype, {
     this.ship.update(0, { landed: true });
     this.worldGroup.add(this.ship.root);
 
-    const shipTag = makeBadgeSprite('Starship — Launch to Space', 'rgba(10,20,46,0.82)', '#55e2ff');
+    const shipTag = makeSurfaceBadgeSprite('Starship — Launch to Space', 'rgba(10,20,46,0.84)', '#55e2ff', 1.18);
     shipTag.position.set(this.shipPos.x, shipY + 3.4, this.shipPos.z);
-    shipTag.scale.set(6.0, 1.2, 1);
     this.worldGroup.add(shipTag);
 
     // Local Space Base & Research Companion Droid!
@@ -380,8 +545,8 @@ Object.assign(PlanetSurfaceWorld.prototype, {
     this.companion.position.set(3.2, 0.15, 2.2);
     this.companion.lookAt(0, 0.15, 14);
     baseGroup.add(this.companion);
-    const bTag = makeBadgeSprite(`${this.mission.friendName} • Challenges`, 'rgba(18,16,48,0.84)', '#ffd24a');
-    bTag.position.set(0, 4.2, 0); bTag.scale.set(6.4, 1.3, 1);
+    const bTag = makeSurfaceBadgeSprite(`${this.mission.friendName} • Challenges`, 'rgba(18,16,48,0.86)', '#ffd24a', 1.24);
+    bTag.position.set(0, 4.2, 0);
     baseGroup.add(bTag);
     this.worldGroup.add(baseGroup);
 

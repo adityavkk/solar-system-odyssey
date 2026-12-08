@@ -8,7 +8,7 @@
 const SCAN_RANGE = 9.5;
 const SCAN_TIME = 1.15; // legacy constant (scan is now the Resonance Lock below)
 // Ring scales (feature ring radius units): contracts outer -> inner each cycle.
-const SCAN_LOCK = { outer: 9.5, inner: 1.2, target: 3.6, good: 0.75, perfect: 0.3, cycle: 1.55, need: 3 };
+const SCAN_LOCK = { outer: 7.8, inner: 1.15, target: 2.9, good: 0.75, perfect: 0.3, cycle: 1.55, need: 3 };
 
 class PlanetSurfaceWorld {
   constructor() {
@@ -143,11 +143,12 @@ class PlanetSurfaceWorld {
     this.scene.background = new THREE.Color(this.spec.skyTop);
     this.scene.fog = new THREE.Fog(this.spec.fogColor, this.spec.fogNear, this.spec.fogFar);
     GLOBAL_SKY_COL.value.setHex(this.spec.skyHoriz);
-    GLOBAL_GROUND_COL.value.setHex(this.spec.groundB || this.spec.deckB || 0x22263d);
+    GLOBAL_GROUND_COL.value.setHex(bodyId === 'mars' ? 0x8c3f28 : (this.spec.groundB || this.spec.deckB || 0x22263d));
     this.sunL.position.copy(this.sunDir).multiplyScalar(100);
     this.sunL.color.setHex(this.vista.sunCol);
     this.hemi.color.setHex(this.spec.skyHoriz);
-    this.hemi.groundColor.setHex(this.spec.groundB || this.spec.deckB || 0x22263d);
+    this.hemi.groundColor.setHex(bodyId === 'mars' ? 0x5c2b1e : (this.spec.groundB || this.spec.deckB || 0x22263d));
+    this.hemi.intensity = bodyId === 'mars' ? 1.62 : 1.3;
 
     this._buildSkyDome();
     this._buildHorizon();
@@ -163,15 +164,24 @@ class PlanetSurfaceWorld {
 
     // v5: Planet-matched regolith dust on astronaut boots, volumetric headlamps on dim/dark worlds,
     // hovering companion AI shoulder drone, and fading boot footprint trail.
-    const darkWorlds = ['pluto', 'haumea', 'makemake', 'eris', 'moon', 'ceres', 'comet', 'mercury', 'europa'];
+    const deepDimWorlds = ['pluto', 'haumea', 'makemake', 'eris', 'comet'];
+    const dimWorlds = ['neptune', 'uranus', 'moon', 'europa'];
+    const airlessInner = ['ceres', 'mercury'];
+    const lampLvl = deepDimWorlds.includes(bodyId) ? 1.32
+      : dimWorlds.includes(bodyId) ? 1.20
+      : airlessInner.includes(bodyId) ? 1.05
+      : (bodyId === 'mars' || bodyId === 'titan') ? 0.52 : 0.16;
     if (this.astronaut) {
       this.astronaut.setDust?.(this._dustColor(), this.spec.mode === 'clouddeck' ? 0.05 : 0.72);
-      this.astronaut.setHeadlamp?.(darkWorlds.includes(bodyId) ? 0.95 : (bodyId === 'mars' || bodyId === 'titan' ? 0.42 : 0.14));
+      this.astronaut.setHeadlamp?.(lampLvl);
       this.astronaut.setTool?.(this.activeTool || 'scan');
     }
     this.shoulderDrone = typeof CompanionDrone !== 'undefined' ? new CompanionDrone(this.mission?.color || 0x6ee7ff) : null;
     if (this.shoulderDrone) this.worldGroup.add(this.shoulderDrone.root);
-    this.footprints = (this.spec.mode !== 'clouddeck' && typeof FootprintTrail !== 'undefined') ? new FootprintTrail(this.worldGroup, this._dustColor()) : null;
+    this.footprints = (this.spec.mode !== 'clouddeck' && typeof FootprintTrail !== 'undefined')
+      ? new FootprintTrail({ max: 64, lifetime: 34, color: this._footprintColor(), opacity: 0.76 })
+      : null;
+    if (this.footprints) this.worldGroup.add(this.footprints.root);
     this._stepSide = 1;
     this._prevYaw = Math.PI;
     this._buildV5Tools?.();
@@ -221,8 +231,10 @@ class PlanetSurfaceWorld {
   // crosses the green target band. 3 locks complete the scan; perfect locks
   // pay bonus crystals; a miss only costs time. Cycle speeds up per lock.
   beginScan(onScanned) {
+    if (this.drone?.active) return false;
     const f = this.nearFeature;
     if (!f || this.scan) return false;
+    if (this.toolMode && this.toolMode !== 1) this.setEvaTool?.(1);
     this.scan = { f, t: 0, u: 0, locks: 0, perfects: 0, misses: 0, flash: 0, flashCol: 0x4ce3a0, onDone: onScanned };
     this.scanBeam.visible = true;
     if (!this.scanTarget) {
@@ -233,12 +245,15 @@ class PlanetSurfaceWorld {
       this.worldGroup.add(this.scanTarget);
     }
     this.scanTarget.visible = true;
-    this.scanTarget.position.set(f.pos.x, f.ring.position.y + 0.05, f.pos.z);
+    this.scanTarget.position.set(f.pos.x, f.pos.y + f.ring.position.y + 0.06, f.pos.z);
     this.scanTarget.scale.setScalar(SCAN_LOCK.target);
     return true;
   }
 
   cancelScan() {
+    if (this.scan?.f?.ring?.material) {
+      this.scan.f.ring.material.color.setHex(this.scan.f.scanned ? 0x4ce3a0 : this.scan.f.def.glow);
+    }
     this.scan = null;
     if (this.scanBeam) this.scanBeam.visible = false;
     if (this.scanTarget) this.scanTarget.visible = false;
@@ -288,7 +303,7 @@ class PlanetSurfaceWorld {
     audio.fanfare();
     f.scanned = true;
     f.ring.material.color.setHex(0x4ce3a0);
-    f.ring.scale.setScalar(5.0);
+    f.ring.scale.setScalar(3.1);
     done?.(f.def, result);
   }
 
@@ -312,6 +327,7 @@ class PlanetSurfaceWorld {
   }
 
   _updateScan(dt, t) {
+    if (this.drone?.active || (this.toolMode && this.toolMode !== 1)) { this.cancelScan(); return; }
     const s = this.scan;
     const d = Math.hypot(this.pos.x - s.f.pos.x, this.pos.z - s.f.pos.z);
     if (d > SCAN_RANGE + 2) { this.cancelScan(); return; }
@@ -595,19 +611,23 @@ class PlanetSurfaceWorld {
       }
     }
 
-    // 7. Proximity
+    // 7. Proximity (cleared while piloting the aerial scout drone so E prompts never stick)
+    const inDrone = !!this.drone?.active;
     let bestF = null, bestFD = SCAN_RANGE;
     for (const f of this.features) {
       if (!this.scan || this.scan.f !== f) {
-        const baseR = f.scanned ? 2.4 : 4.4; // subtle sleek marker once scanned
-        f.ring.scale.setScalar(baseR + Math.sin(t * 2.6) * (f.scanned ? 0.08 : 0.2));
+        const steep = f.def.kind === 'volcano' || f.def.kind === 'spire' || f.def.kind === 'icedome' || f.def.kind === 'craterpeak';
+        const baseR = f.scanned ? (steep ? 1.85 : 2.05) : (steep ? 2.45 : 2.9);
+        f.ring.scale.setScalar(baseR + Math.sin(t * 2.6) * (f.scanned ? 0.06 : 0.14));
       }
-      const d = Math.hypot(this.pos.x - f.pos.x, this.pos.z - f.pos.z);
-      if (d < bestFD) { bestFD = d; bestF = f; }
+      if (!inDrone) {
+        const d = Math.hypot(this.pos.x - f.pos.x, this.pos.z - f.pos.z);
+        if (d < bestFD) { bestFD = d; bestF = f; }
+      }
     }
-    this.nearFeature = bestF;
-    this.nearBase = Math.hypot(this.pos.x - this.basePos.x, this.pos.z - this.basePos.z) < 7.0;
-    this.nearShip = Math.hypot(this.pos.x - this.shipPos.x, this.pos.z - this.shipPos.z) < 6.5;
+    this.nearFeature = inDrone ? null : bestF;
+    this.nearBase = !inDrone && Math.hypot(this.pos.x - this.basePos.x, this.pos.z - this.basePos.z) < 7.0;
+    this.nearShip = !inDrone && Math.hypot(this.pos.x - this.shipPos.x, this.pos.z - this.shipPos.z) < 6.5;
 
     this._updateSky(dt, t);
     this._updateToys(dt, t, callbacks);
@@ -618,6 +638,17 @@ class PlanetSurfaceWorld {
 
   _dustColor() {
     return this.spec.groundA ?? this.spec.deckB ?? 0xb0b5bf;
+  }
+
+  // High-contrast tint relative to local ground albedo so fading bootprints read crisply from 3rd-person.
+  _footprintColor() {
+    if (this.bodyId === 'comet') return 0x8fbcd9; // disturbing dark comet dust exposes bright subsurface ice
+    if (this.bodyId === 'europa' || this.bodyId === 'haumea' || this.bodyId === 'eris') return 0x264766;
+    const hex = this._dustColor();
+    const r = (hex >> 16) & 255, g = (hex >> 8) & 255, b = hex & 255;
+    const lum = (r * 0.299 + g * 0.587 + b * 0.114) / 255;
+    const k = lum > 0.5 ? 0.20 : 0.24;
+    return ((Math.round(r * k) & 255) << 16) | ((Math.round(g * k) & 255) << 8) | (Math.round(b * k) & 255);
   }
 
   _land(speed) {

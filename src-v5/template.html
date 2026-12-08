@@ -9,6 +9,7 @@
 <meta name="theme-color" content="#02040a" />
 <meta name="format-detection" content="telephone=no" />
 <title>Solar System Odyssey v5</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23050a18'/%3E%3Cellipse cx='32' cy='32' rx='26' ry='10' fill='none' stroke='%236ee7ff' stroke-width='3' transform='rotate(-22 32 32)'/%3E%3Ccircle cx='32' cy='32' r='13' fill='%23f5c451'/%3E%3Ccircle cx='28' cy='27' r='4' fill='%23fff6d6' opacity='0.75'/%3E%3C/svg%3E" />
 <style>{{FONT_CSS}}
 {{CSS}}</style>
 </head>
@@ -65,8 +66,9 @@
     <button class="pill-btn chart-btn" id="btn-starchart" title="Solar System Star Chart & Era Scrubber (M)">Map</button>
     <button class="pill-btn" id="btn-galaxy" title="Milky Way, 3D Constellations, Exoplanets & Deep-Sky Wonders (G)">Galaxy</button>
     <button class="pill-btn" id="btn-launch" title="Earth Spaceports & Historical Rocket Launches (N)">Launch</button>
+    <button class="pill-btn" id="btn-ride" title="Sit inside the 3D Cockpit for a guided Grand Tour ride (Y)">Ride</button>
     <button class="pill-btn" id="btn-tactical" title="Toggle Tactical Overlay — concentric AU rings & vectors (O)">Tactical</button>
-    <button class="pill-btn" id="btn-cammode" title="Cycle Camera Mode: Chase / Cursor-Steer / Bridge / Orbit (V)">Chase</button>
+    <button class="pill-btn" id="btn-cammode" title="Cycle Camera Mode: Chase / Cursor-Steer / 3D Cockpit / Orbit (V)">Chase</button>
     <button class="pill-btn kb-only" id="btn-fa" title="Toggle Flight Assist / Newtonian Drift (H)">Drift</button>
   </div>
   <div class="hud-right">
@@ -263,8 +265,9 @@
 <div id="launch-hud" class="hidden" aria-label="Rocket Launch Telemetry"></div>
 <div id="station-modal" class="hidden" role="dialog" aria-modal="true" aria-label="Odyssey Orbital Station"></div>
 
-<!-- v5 Galaxy & Deep-Sky Explorer HUD + Surface 4-Tool EVA Wheel & Lab -->
+<!-- v5 Galaxy & Deep-Sky Explorer HUD + Surface 4-Tool EVA Wheel & Lab + Cockpit Ride HUD -->
 <div id="galaxy-hud" class="hidden" aria-label="Galaxy Explorer"></div>
+<div id="cockpit-tour-hud" class="hidden" aria-label="Cockpit Grand Tour Controls"></div>
 <div id="eva-tools" class="hidden" aria-label="EVA Science Tools"></div>
 <div id="eva-lab-card" class="hidden" role="status"></div>
 
@@ -319,6 +322,10 @@
       <button id="btn-play" class="big-btn">Undock &amp; Launch</button>
       <button id="btn-codex" class="side-btn"><span class="si">✦</span><span>Space Log</span></button>
     </div>
+    <div class="home-sub-row">
+      <button id="btn-title-ride" type="button" class="sub-cta">🪟 Ride in 3D Cockpit Tour</button>
+      <button id="btn-title-launch" type="button" class="sub-cta">🚀 Earth Rocket Launchpad</button>
+    </div>
     <details class="grownups">
       <summary>Controls, Settings &amp; Voice</summary>
       <div class="set-label kb-only">Space: WASD fly · Space/F climb-dive · ,/. strafe · V camera (Chase/Cursor/Bridge/Orbit) · H drift · G Galaxy · N Rocket Launch · K Constellations · J Magnetospheres · Q Warp · C Orbit · X D-Scan · T Photo · E Land · O Tactical · M Map</div>
@@ -341,6 +348,7 @@
           </select>
         </label>
         <button id="btn-mute-home" type="button" class="ap-btn">Sound: On</button>
+        <label class="set-chk"><input type="checkbox" id="set-descent-quiz" checked /> Descent Clearance radio</label>
       </div>
       <div class="set-label" id="set-voice-info"></div>
       <div class="el-box">
@@ -368,21 +376,27 @@
   <div class="title-card">
     <div class="title-eyebrow">EXPLORER CLEARANCE</div>
     <h2>Select Explorer Rank</h2>
+    <div class="set-label" style="margin-bottom:4px">1. Mix &amp; match Knowledge Tracks (optional):</div>
+    <div class="v5-tracks-wrap" id="diff-tracks"></div>
+    <div class="set-label" style="margin:10px 0 6px">2. Choose Explorer Rank to launch:</div>
     <div class="diffpick-row" id="diff">
       <button data-diff="easy"><span class="dp-i">I</span><b>Space Cadet</b><small>Accessible trivia &amp; space math</small></button>
       <button data-diff="medium" class="dp-default"><span class="dp-i">II</span><b>Star Pilot</b><small>Field reading logs, trivia &amp; math</small></button>
       <button data-diff="hard"><span class="dp-i">III</span><b>Commander</b><small>Deep planetary science &amp; orbital math</small></button>
       <button data-diff="adult"><span class="dp-i">IV</span><b>Deep Dive</b><small>Adult Fermi physics, culture &amp; history</small></button>
     </div>
-    <div class="set-label" style="margin-top:12px">Knowledge Tracks (mix &amp; match anytime):</div>
-    <div class="v5-tracks-wrap" id="diff-tracks"></div>
   </div>
 </div>
 
 <!-- Hangar -->
 <div id="hangar" class="panel hidden">
-  <div class="sc-eyebrow">FRIGATE FITTING &amp; EVA BAY</div>
-  <h2 class="hangar-title">Starship &amp; Suit Hangar</h2>
+  <div class="hangar-head-row">
+    <div>
+      <div class="sc-eyebrow">FRIGATE FITTING &amp; EVA BAY · DRAG TO SPIN</div>
+      <h2 class="hangar-title">Starship &amp; Suit Hangar</h2>
+    </div>
+    <div class="pill hangar-cr-pill" title="Available Star Crystals"><span class="crystal-icon"></span><b id="hangar-crystals">0</b></div>
+  </div>
   <div class="hangar-name-row">
     <span class="name-label">Captain</span>
     <input class="hangar-name-input" type="text" maxlength="14" placeholder="Enter callsign" autocomplete="off" autocapitalize="words" spellcheck="false" />

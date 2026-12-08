@@ -350,6 +350,9 @@ function beginAtmosphericDescent(base) {
 
 function enterPlanetSurface(base) {
   if (!base) return;
+  if (typeof launchSim !== 'undefined') launchSim.closePicker();
+  show('station-modal', false);
+  if (typeof CockpitRide !== 'undefined' && CockpitRide.active) CockpitRide.stop(false);
   resetTransient();
   G.curBase = base;
   G.phase = 'surface';

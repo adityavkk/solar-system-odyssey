@@ -74,9 +74,27 @@ class HangarUI {
 
   render() {
     for (const b of this.tabsEl.children) b.classList.toggle('on', b.dataset.tab === this.tab);
+    const crEl = this.el.querySelector('#hangar-crystals');
+    if (crEl) crEl.textContent = String(SAVE.crystals || 0);
     const cat = this.tab;
     if (cat === 'gear') { renderGearTab(this.itemsEl, (g, r) => { this.onGear?.(g, r); this.render(); }); return; }
     this.itemsEl.innerHTML = '';
+    if (cat === 'visor') {
+      const clr = document.createElement('button');
+      clr.type = 'button';
+      clr.className = 'item' + (SAVE.clearVisor ? ' on' : '');
+      clr.innerHTML = `<span class="sw" style="background:radial-gradient(circle at 35% 35%, rgba(255,255,255,0.85), rgba(110,231,255,0.28) 65%, rgba(16,28,48,0.55));border:1px solid rgba(110,231,255,0.65)"></span><span class="il">${SAVE.clearVisor ? 'Clear Glass: ON' : 'Clear Glass: OFF'}</span>`;
+      clr.title = 'Toggle transparent visor glass to reveal your astronaut’s animated eyes';
+      clr.addEventListener('click', () => {
+        SAVE.clearVisor = !SAVE.clearVisor;
+        astronaut?.setClearVisor?.(SAVE.clearVisor);
+        surface?.astronaut?.setClearVisor?.(SAVE.clearVisor);
+        persistSave();
+        audio?.tick();
+        this.render();
+      });
+      this.itemsEl.appendChild(clr);
+    }
     for (const item of CATALOG[cat].items) {
       const locked = !isOwned(cat, item.id);
       const btn = document.createElement('button');

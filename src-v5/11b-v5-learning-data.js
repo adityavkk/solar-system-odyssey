@@ -77,7 +77,7 @@ const SCALE_DUELS = [
     explain: 'Made mostly of hydrogen and helium, Saturn averages just 0.69 g/cm³ — the only planet in our system less dense than water!' },
   { id: 'duel_saturnv', track: 'culture', diff: 'easy', prompt: 'Which monument or rocket stands taller?', metric: 'Height', winner: 'R',
     left: { name: 'Statue of Liberty', val: 93, disp: '93 m', col: '#34d399', radiusK: 0.84 }, right: { name: 'Saturn V Rocket', val: 111, disp: '111 m', col: '#e2e8f0', radiusK: 1.00 },
-    explain: 'At 110.6 m tall, Apollo’s Saturn V towered 18 m above Lady Liberty’s torch and burned ~20 tonnes of propellant per second at liftoff.' },
+    explain: 'At 110.6 m tall, Apollo’s Saturn V towered 18 m above Lady Liberty’s torch and burned ~12.9 metric tons of propellant per second at liftoff.' },
   { id: 'duel_whale_shuttle', track: 'nature', diff: 'easy', prompt: 'Which measures longer nose-to-tail?', metric: 'Length', winner: 'R',
     left: { name: 'Blue Whale', val: 30, disp: '~30 m', col: '#3b82f6', radiusK: 0.81 }, right: { name: 'Shuttle Orbiter', val: 37, disp: '37 m', col: '#cbd5e1', radiusK: 1.00 },
     explain: 'A Space Shuttle orbiter is 7 m longer (37.2 m), yet a large blue whale (~150+ tonnes) weighs nearly double an empty orbiter!' },
@@ -314,7 +314,7 @@ const MISSION_DILEMMAS = [
     ] },
 ];
 
-// ── 7. Descent Micro-Bank (28 brisk 3-choice radio clearance prompts) ──────
+// ── 7. Descent Micro-Bank (29 brisk 3-choice radio clearance prompts) ──────
 const DESCENT_MICRO_BANK = [
   // Astronomy
   { id: 'dm_ast_1', track: 'astronomy', diff: 'easy', body: 'sun', q: 'Which force keeps every planet locked in orbit around the Sun?',
@@ -330,8 +330,10 @@ const DESCENT_MICRO_BANK = [
     options: ['Antarctica', 'Australia', 'South America'], ans: 0, explain: 'The 1959 Antarctic Treaty sets aside the entire continent for peaceful scientific research.' },
   { id: 'dm_geo_2', track: 'geography', diff: 'medium', body: 'earth', q: 'Why do most equatorial rockets launch toward the east?',
     options: ['To dodge the Moon', 'Air is thinner east', 'To ride Earth’s spin boost'], ans: 2, explain: 'Earth rotates west-to-east at ~1,670 km/h at the Equator, handing eastward rockets free speed!' },
-  { id: 'dm_geo_3', track: 'geography', diff: 'hard', body: 'earth', q: 'Which line at 0° latitude divides Earth into Northern and Southern Hemispheres?',
+  { id: 'dm_geo_3', track: 'geography', diff: 'easy', body: 'earth', q: 'Which line at 0° latitude divides Earth into Northern and Southern Hemispheres?',
     options: ['Equator', 'Prime Meridian', 'Tropic of Cancer'], ans: 0, explain: 'The Equator circles 0° latitude; the Prime Meridian (0° longitude) splits East from West.' },
+  { id: 'dm_geo_5', track: 'geography', diff: 'hard', body: 'earth', q: 'Why do hurricanes spin counterclockwise in the Northern Hemisphere and clockwise in the South?',
+    options: ['The Coriolis effect', 'Ocean salinity differences', 'Lunar tidal drag'], ans: 0, explain: 'Earth’s rotation deflects moving air right in the North and left in the South — the Coriolis effect that also shapes Jupiter’s swirling bands!' },
   { id: 'dm_geo_4', track: 'geography', diff: 'adult', body: 'earth', q: 'Why is Mt. Chimborazo’s peak farther from Earth’s center than Mt. Everest?',
     options: ['Everest is sinking fast', 'Earth bulges at the Equator', 'Andes rock is denser'], ans: 1, explain: 'Earth’s spin creates a ~21 km equatorial bulge, lifting Ecuador’s Chimborazo ~2.1 km farther into space!' },
   // Physics & Chemistry

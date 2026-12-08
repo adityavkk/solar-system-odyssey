@@ -65,6 +65,14 @@ class SpaceportLaunchSim {
     this.bVel = 0;   // m/s downward negative
     this.bFuel = 1;
     this.bLegs = 0;
+    this.bargeBeacons = [];
+
+    // Rocket cockpit camera & transient HUD hint state
+    this.cockpitView = false;
+    this._hintText = '';
+    this._hintTimer = 0;
+    this._tmpCamP = new THREE.Vector3();
+    this._tmpCamL = new THREE.Vector3();
   }
 
   // --- Spaceport & Mission Picker Modal ------------------------------------
@@ -95,6 +103,11 @@ class SpaceportLaunchSim {
     const port = getSpaceportById(this.selPortId);
     const ms = getMissionById(this.selMissionId);
     const done = SAVE.launchedMissions || {};
+    const fmtCoord = p => `${Math.abs(p.lat).toFixed(1)}° ${p.lat >= 0 ? 'N' : 'S'}, ${Math.abs(p.lon).toFixed(1)}° ${p.lon >= 0 ? 'E' : 'W'}`;
+    const pinCoord = p => ({
+      lon: p.id === 'canaveral' ? p.lon + 2.4 : p.lon,
+      lat: p.id === 'canaveral' ? p.lat - 2.0 : p.lat
+    });
     el.innerHTML = `<div class="lp-card">
       <div class="v5-mh">
         <div><div class="sc-eyebrow">EARTH SPACEPORT NETWORK · 6 REAL SITES · 8 HISTORICAL ROCKETS</div><h2>Orbital Launch Control</h2></div>
@@ -104,7 +117,7 @@ class SpaceportLaunchSim {
         <div class="lp-left">
           <div class="lp-map-box"><canvas id="lp-map-cv" width="600" height="250"></canvas></div>
           <div class="lp-port-info">
-            <div class="lp-pi-top"><b>${esc(port.name)}</b><span>${port.lat.toFixed(1)}° N, ${port.lon.toFixed(1)}° E · <em>+${port.rotBoostKmh} km/h Earth spin boost!</em></span></div>
+            <div class="lp-pi-top"><b>${esc(port.name)}</b><span>${fmtCoord(port)} · <em>+${port.rotBoostKmh} km/h Earth spin boost!</em></span></div>
             <small>${esc(port.pad)} · ${esc(port.location)} (${esc(port.agency)}) — ${esc(port.fact)}</small>
           </div>
           <div class="lp-ports-row">
@@ -137,7 +150,16 @@ class SpaceportLaunchSim {
 
     const cv = $('lp-map-cv');
     drawEarthMapCanvas(cv, {
-      pins: EARTH_SPACEPORTS.map(p => ({ lon: p.lon, lat: p.lat, label: p.shortName, selected: p.id === port.id, dy: p.id === 'canaveral' ? 12 : -5 }))
+      pins: EARTH_SPACEPORTS.map(p => {
+        const pc = pinCoord(p);
+        return {
+          lon: pc.lon,
+          lat: pc.lat,
+          label: p.shortName,
+          selected: p.id === port.id,
+          dy: p.id === 'ksc' ? -8 : p.id === 'canaveral' ? 14 : -5
+        };
+      })
     });
     cv.addEventListener('click', ev => {
       const r = cv.getBoundingClientRect();
@@ -145,7 +167,8 @@ class SpaceportLaunchSim {
       const lat = 90 - ((ev.clientY - r.top) / r.height) * 180;
       let best = EARTH_SPACEPORTS[0], bd = Infinity;
       for (const p of EARTH_SPACEPORTS) {
-        const d = Math.hypot(p.lon - lon, p.lat - lat);
+        const pc = pinCoord(p);
+        const d = Math.hypot(pc.lon - lon, pc.lat - lat);
         if (d < bd) { bd = d; best = p; }
       }
       this.selPortId = best.id;
@@ -203,6 +226,10 @@ class SpaceportLaunchSim {
     this.camEl = 0.14;
     this.camDist = 25;
     this.detached = [];
+    this.cockpitView = false;
+    this._hideCockpitRig();
+    this._hintText = '';
+    this._hintTimer = 0;
 
     this._buildLaunchEnvironment();
     this.pad = buildLaunchPadScene(this.port);
@@ -307,14 +334,71 @@ class SpaceportLaunchSim {
       disposeTree(c);
     }
     this.detached = [];
+    this.bargeBeacons = [];
     this.rkt = null;
     this.pad = null;
     this.droneShip = null;
   }
 
+  _hideCockpitRig() {
+    if (typeof CockpitRide !== 'undefined' && CockpitRide?.rig?.hide) {
+      CockpitRide.rig.hide();
+    }
+  }
+
+  toggleCockpit(force = null) {
+    const canUse = this.active && (this.mode === 'pad' || this.mode === 'countdown' || this.mode === 'ascent' || this.mode === 'orbit');
+    this.cockpitView = canUse ? (force === null ? !this.cockpitView : !!force) : false;
+    if (!this.cockpitView) this._hideCockpitRig();
+    else if (typeof CockpitRide !== 'undefined' && CockpitRide?.rig?.centerLook) CockpitRide.rig.centerLook();
+    this._renderHud();
+    audio?.tick?.();
+    return this.cockpitView;
+  }
+
+  _flashHint(msg, dur = 2.4) {
+    this._hintText = msg;
+    this._hintTimer = dur;
+    const h = $('lh-hint');
+    if (h) {
+      h.textContent = msg;
+      h.classList.remove('hidden');
+    } else if (typeof showBanner === 'function') {
+      showBanner(msg, dur);
+    }
+  }
+
+  _computeApPe() {
+    const ms = this.mission;
+    const tAlt = ms?.targetAlt || 190;
+    const tVel = ms?.targetVel || 7.8;
+    if (this.mode === 'orbit') {
+      const ap = Math.round(Math.max(this.altKm, tAlt));
+      const pe = Math.round(Math.max(150, tAlt - 4));
+      return { ap, pe };
+    }
+    if (this.mode !== 'ascent') return { ap: 0, pe: -6371 };
+    const velFrac = clamp(this.velKms / tVel, 0, 1.05);
+    const pr = THREE.MathUtils.degToRad(this.pitchDeg);
+    const ap = Math.round(clamp(
+      this.altKm + Math.pow(velFrac, 1.35) * Math.max(0, tAlt - this.altKm * 0.72) * 0.68,
+      this.altKm,
+      tAlt + 18
+    ));
+    const circ = clamp(velFrac * 0.72 + (velFrac * Math.sin(pr)) * 0.42, 0, 1.04);
+    const pe = circ < 0.82
+      ? Math.round(lerp(-6371, 0, Math.pow(circ / 0.82, 1.55)))
+      : Math.round(lerp(0, Math.max(120, Math.min(ap - 2, tAlt - 4)), clamp((circ - 0.82) / 0.16, 0, 1)));
+    return { ap, pe };
+  }
+
   exit(silent = false) {
     if (!this.active) return;
     this.active = false;
+    this.cockpitView = false;
+    this._hideCockpitRig();
+    this._hintText = '';
+    this._hintTimer = 0;
     this._clearScene();
     show('launch-hud', false);
     if (!silent) {
@@ -333,8 +417,13 @@ class SpaceportLaunchSim {
     this._renderHud();
   }
 
-  separateStage() {
+  separateStage(force = false) {
     if (this.mode !== 'ascent' || this.stageNum !== 1 || !this.rkt) return false;
+    if (!force && this.fuel1 > 0.14) {
+      this._flashHint('Stage 1 burning — sep armed near MECO');
+      audio?.tick?.();
+      return false;
+    }
     this.stageNum = 2;
     this.fuel1 = 0;
     // Detach Stage 1 cleanly into world space so it tumbles back toward Earth!
@@ -353,8 +442,13 @@ class SpaceportLaunchSim {
     return true;
   }
 
-  jettisonFairing() {
+  jettisonFairing(force = false) {
     if (this.fairingGone || !this.rkt) return false;
+    if (!force && this.altKm < 45) {
+      this._flashHint('Fairing locked below 45 km — wait past Max-Q atmosphere');
+      audio?.tick?.();
+      return false;
+    }
     this.fairingGone = true;
     for (const [half, dir] of [[this.rkt.fairingL, -1], [this.rkt.fairingR, 1]]) {
       if (!half) continue;
@@ -375,20 +469,141 @@ class SpaceportLaunchSim {
   startBoosterLanding() {
     this._clearScene();
     this._buildLaunchEnvironment();
+    this.cockpitView = false;
+    this._hideCockpitRig();
+    this._hintText = '';
+    this._hintTimer = 0;
+    // Zero ascent state so booster phase & post-touchdown never inherit orbital altitude/pitch
+    this.altKm = 0;
+    this.pitchDeg = 0;
+    this.velKms = 0;
+    this.gLoad = 1.0;
     this.skyMat.uniforms.uSpace.value = 0.08;
-    // Ocean plane + autonomous spaceport drone ship ("OF COURSE I STILL LOVE YOU")
-    const ocean = new THREE.Mesh(
-      new THREE.CircleGeometry(420, 48),
-      new THREE.MeshBasicMaterial({ color: 0x0b355c })
-    );
+    if (this.starsPts) this.starsPts.material.opacity = 0;
+    if (this.cloudGrp) this.cloudGrp.visible = false;
+    if (this.earthBall) this.earthBall.visible = false;
+
+    // Lit gradient-horizon procedural ocean w/ shimmering animated waves & sky haze blend
+    const oceanMat = new THREE.ShaderMaterial({
+      uniforms: { uTime: GLOBAL_TIME },
+      vertexShader: `
+        varying vec3 vWPos;
+        void main() {
+          vec4 wp = modelMatrix * vec4(position, 1.0);
+          vWPos = wp.xyz;
+          gl_Position = projectionMatrix * viewMatrix * wp;
+        }`,
+      fragmentShader: `
+        uniform float uTime;
+        varying vec3 vWPos;
+        float wave(vec2 p, float t) {
+          float w = sin(p.x * 0.24 + t * 1.35 + sin(p.y * 0.14 - t * 0.6)) * 0.45;
+          w += sin(p.y * 0.36 - t * 1.65 + p.x * 0.18) * 0.32;
+          w += cos((p.x - p.y) * 0.58 + t * 2.15) * 0.16;
+          w += sin((p.x * 0.92 + p.y * 0.76) - t * 2.8) * 0.07;
+          return w;
+        }
+        void main() {
+          vec2 p = vWPos.xz;
+          float dist = length(p);
+          float e = 0.42;
+          float w0 = wave(p, uTime);
+          float wx = wave(p + vec2(e, 0.0), uTime) - w0;
+          float wz = wave(p + vec2(0.0, e), uTime) - w0;
+          float calm = 1.0 - smoothstep(45.0, 340.0, dist) * 0.65;
+          vec3 N = normalize(vec3(-wx * 0.55 * calm, 1.0, -wz * 0.55 * calm));
+          vec3 V = normalize(cameraPosition - vWPos);
+          vec3 L = normalize(vec3(0.5, 0.45, 0.55));
+          float fres = pow(1.0 - max(dot(N, V), 0.0), 3.4);
+          vec3 deepCol = vec3(0.03, 0.15, 0.30);
+          vec3 crestCol = vec3(0.07, 0.30, 0.49);
+          vec3 skyRefl = vec3(0.46, 0.72, 0.94);
+          vec3 base = mix(deepCol, crestCol, clamp(w0 * 0.5 + 0.5, 0.0, 1.0));
+          // Subtle foamy wake ring right around drone ship hull
+          float wd = (length(p * vec2(1.15, 0.72)) - 10.6) * 0.42;
+          float wake = exp(-wd * wd) * (0.45 + 0.55 * sin(uTime * 2.4 - dist * 1.4));
+          base = mix(base, vec3(0.68, 0.86, 0.96), clamp(wake * 0.36, 0.0, 0.4));
+          vec3 col = mix(base, skyRefl, clamp(fres * 0.72, 0.0, 0.78));
+          // Shimmering warm solar specular glint across wave facets
+          vec3 H = normalize(L + V);
+          float spec = pow(max(dot(N, H), 0.0), 68.0) * 1.15 + pow(max(dot(N, H), 0.0), 16.0) * 0.18;
+          col += vec3(1.0, 0.93, 0.76) * spec * (1.0 - smoothstep(260.0, 560.0, dist) * 0.5);
+          // Smooth atmospheric horizon haze matching daylight sky dome
+          float haze = smoothstep(85.0, 480.0, dist);
+          vec3 horizCol = vec3(0.54, 0.76, 0.95);
+          col = mix(col, horizCol, haze * 0.92);
+          gl_FragColor = vec4(col, 1.0);
+        }`
+    });
+    const ocean = new THREE.Mesh(new THREE.CircleGeometry(620, 64), oceanMat);
     ocean.rotation.x = -Math.PI / 2;
     this.stageGrp.add(ocean);
+
+    // Autonomous spaceport drone ship ("OF COURSE I STILL LOVE YOU")
     const barge = new THREE.Group();
-    const deck = new THREE.Mesh(new THREE.BoxGeometry(14, 0.7, 22), sciFiMat(0x28313e, { roughness: 0.7 }));
+    const deck = new THREE.Mesh(new THREE.BoxGeometry(14, 0.7, 22), sciFiMat(0x283240, { roughness: 0.74, metalness: 0.32 }));
     deck.position.y = 0.35;
-    const xRing = new THREE.Mesh(new THREE.RingGeometry(3.4, 4.1, 32), new THREE.MeshBasicMaterial({ color: 0xffd166, side: THREE.DoubleSide }));
-    xRing.rotation.x = -Math.PI / 2; xRing.position.y = 0.72;
-    barge.add(deck, xRing);
+    const hullBase = new THREE.Mesh(new THREE.BoxGeometry(14.6, 0.55, 22.6), sciFiMat(0x1b222c, { roughness: 0.68, metalness: 0.45 }));
+    hullBase.position.y = 0.05;
+    barge.add(hullBase, deck);
+
+    // Perimeter yellow/amber hazard trim rails & thruster corner pods
+    const hazMat = new THREE.MeshBasicMaterial({ color: 0xf4c44e });
+    const whiteMat = new THREE.MeshBasicMaterial({ color: 0xf2f7ff, side: THREE.DoubleSide });
+    const goldMat = new THREE.MeshBasicMaterial({ color: 0xffd166, side: THREE.DoubleSide });
+    for (const sx of [-6.82, 6.82]) {
+      const curb = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.14, 21.4), hazMat);
+      curb.position.set(sx, 0.74, 0);
+      barge.add(curb);
+    }
+    for (const sz of [-10.82, 10.82]) {
+      const curb = new THREE.Mesh(new THREE.BoxGeometry(13.8, 0.14, 0.24), hazMat);
+      curb.position.set(0, 0.74, sz);
+      barge.add(curb);
+    }
+    // Crisp outer gold landing circle + inner white ring + crisp white/yellow "X" target
+    const xRing = new THREE.Mesh(new THREE.RingGeometry(3.45, 4.18, 48), goldMat);
+    xRing.rotation.x = -Math.PI / 2; xRing.position.y = 0.716;
+    const innerRing = new THREE.Mesh(new THREE.RingGeometry(2.85, 3.04, 48), whiteMat);
+    innerRing.rotation.x = -Math.PI / 2; innerRing.position.y = 0.718;
+    const xBar1 = new THREE.Mesh(new THREE.BoxGeometry(5.2, 0.025, 0.58), goldMat);
+    xBar1.position.y = 0.722; xBar1.rotation.y = Math.PI / 4;
+    const xBar2 = new THREE.Mesh(new THREE.BoxGeometry(5.2, 0.025, 0.58), goldMat);
+    xBar2.position.y = 0.726; xBar2.rotation.y = -Math.PI / 4;
+    const xCore1 = new THREE.Mesh(new THREE.BoxGeometry(4.6, 0.02, 0.26), whiteMat);
+    xCore1.position.y = 0.734; xCore1.rotation.y = Math.PI / 4;
+    const xCore2 = new THREE.Mesh(new THREE.BoxGeometry(4.6, 0.02, 0.26), whiteMat);
+    xCore2.position.y = 0.737; xCore2.rotation.y = -Math.PI / 4;
+    barge.add(xRing, innerRing, xBar1, xBar2, xCore1, xCore2);
+
+    // 4 illuminated corner beacon posts + soft glowing lamp halos
+    const postMat = sciFiMat(0x4b5868, { roughness: 0.42, metalness: 0.72 });
+    const glowCv = document.createElement('canvas');
+    glowCv.width = 64; glowCv.height = 64;
+    const gctx = glowCv.getContext('2d');
+    const gg = gctx.createRadialGradient(32, 32, 0, 32, 32, 32);
+    gg.addColorStop(0, 'rgba(255,235,160,0.95)');
+    gg.addColorStop(0.35, 'rgba(255,190,72,0.45)');
+    gg.addColorStop(1, 'rgba(255,160,40,0)');
+    gctx.fillStyle = gg; gctx.fillRect(0, 0, 64, 64);
+    const glowTex = new THREE.CanvasTexture(glowCv);
+    this.bargeBeacons = [];
+    for (const [bx, bz, idx] of [[-6.15, -9.85, 0], [6.15, -9.85, 1], [-6.15, 9.85, 2], [6.15, 9.85, 3]]) {
+      const pod = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.55, 1.4), postMat);
+      pod.position.set(bx, 0.72, bz);
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.16, 1.85, 10), postMat);
+      post.position.set(bx, 1.62, bz);
+      const bulbMat = new THREE.MeshBasicMaterial({ color: 0xffe48a });
+      const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.24, 12, 10), bulbMat);
+      bulb.position.set(bx, 2.62, bz);
+      const halo = new THREE.Sprite(new THREE.SpriteMaterial({
+        map: glowTex, transparent: true, opacity: 0.78, blending: THREE.AdditiveBlending, depthWrite: false
+      }));
+      halo.position.set(bx, 2.62, bz);
+      halo.scale.set(2.4, 2.4, 1);
+      barge.add(pod, post, bulb, halo);
+      this.bargeBeacons.push({ halo, phase: idx * 0.8 });
+    }
     this.stageGrp.add(barge);
     this.droneShip = barge;
 
@@ -398,6 +613,7 @@ class SpaceportLaunchSim {
     if (this.rkt.fairingL) this.rkt.fairingL.visible = false;
     if (this.rkt.fairingR) this.rkt.fairingR.visible = false;
     if (this.rkt.payload) this.rkt.payload.visible = false;
+    this.rkt.root.rotation.set(0, 0, 0);
     this.stageGrp.add(this.rkt.root);
 
     this.mode = 'booster';
@@ -408,12 +624,15 @@ class SpaceportLaunchSim {
     this.throttle = 0.0;
     this.camAz = 0.55; this.camEl = 0.22; this.camDist = 28;
     this._renderHud();
+    const thr = $('lh-thr');
+    if (thr) thr.value = '0';
   }
 
   _completeOrbit() {
     this.mode = 'orbit';
     this.throttle = 0;
-    if (!this.fairingGone) this.jettisonFairing();
+    this.gLoad = 0.0;
+    if (!this.fairingGone) this.jettisonFairing(true);
     SAVE.launchedMissions = SAVE.launchedMissions || {};
     const first = !SAVE.launchedMissions[this.mission.id];
     SAVE.launchedMissions[this.mission.id] = { at: Date.now(), port: this.port.id, maxQBonus: this.maxQBonus };
@@ -438,19 +657,29 @@ class SpaceportLaunchSim {
     this.velKms = velKms;
     this.pitchDeg = pitchDeg;
     this.throttle = 0.85;
-    if (stage === 2 && this.stageNum === 1) this.separateStage();
+    if (stage === 2 && this.stageNum === 1) this.separateStage(true);
     this._updateVisuals(0.016, performance.now() * 0.001);
   }
 
   update(dt, t, camera) {
     if (!this.active) return;
+    const isBooster = this.mode === 'booster' || this.mode === 'landed' || this.mode === 'crash';
     const look = pointer.consumeLook();
     const zoom = pointer.consumeZoom();
     if (Math.abs(look.dx) > 0.01 || Math.abs(look.dy) > 0.01) {
-      this.camAz -= look.dx * 0.006;
-      this.camEl = clamp(this.camEl + look.dy * 0.005, -0.35, 1.15);
+      if (this.cockpitView && !isBooster && typeof CockpitRide !== 'undefined' && CockpitRide?.rig?.addLook) {
+        CockpitRide.rig.addLook(look.dx, look.dy);
+      } else {
+        this.camAz -= look.dx * 0.006;
+        this.camEl = clamp(this.camEl + look.dy * 0.005, -0.35, 1.15);
+      }
     }
-    if (zoom !== 1) this.camDist = clamp(this.camDist * zoom, 10, 68);
+    if (zoom !== 1 && !this.cockpitView) this.camDist = clamp(this.camDist * zoom, 10, 68);
+
+    if (this._hintTimer > 0) {
+      this._hintTimer = Math.max(0, this._hintTimer - dt);
+      if (this._hintTimer <= 0) $('lh-hint')?.classList.add('hidden');
+    }
 
     // Keyboard flight controls
     if (this.mode === 'ascent') {
@@ -536,12 +765,19 @@ class SpaceportLaunchSim {
         this.bAlt = 0;
         const safe = Math.abs(this.bVel) <= 9.5;
         this.mode = safe ? 'landed' : 'crash';
+        this.throttle = 0.0;
         this._scaleFlames(this.rkt.flames1, false, 0, 0);
         if (safe) {
+          this.bLegs = 1.0;
+          this.rkt?.legs?.forEach(l => { l.rotation.x = l.userData.deployed || 2.08; });
+          this.rkt?.root.position.set(0, 0.75, 0);
+          this.rkt?.root.rotation.set(0, 0, 0);
           SAVE.crystals = (SAVE.crystals || 0) + 25;
           persistSave(); updateHudReadouts();
           audio?.triumph();
         } else {
+          this.rkt?.root.position.set(0, 0.75, 0);
+          this.rkt?.root.rotation.set(0, 0, 0.18);
           this.fx.burst(new THREE.Vector3(0, 1.5, 0), { count: 48, speed: 12, size: 1.2, life: 1.1, colors: [0xff6a00, 0xffd166, 0xffffff] });
           audio?.boop();
         }
@@ -550,16 +786,103 @@ class SpaceportLaunchSim {
     }
 
     this._updateVisuals(dt, t);
-    // Camera frames rocket smoothly
-    const focusY = this.mode === 'booster' ? (this.rkt?.root.position.y || 2) + 3.5 : (this.rkt?.root.position.y || 0) + 5.0;
-    const ce = Math.cos(this.camEl);
-    camera.position.set(Math.sin(this.camAz) * ce * this.camDist, focusY + Math.sin(this.camEl) * this.camDist, Math.cos(this.camAz) * ce * this.camDist);
-    camera.lookAt(0, focusY, 0);
+    const nowBooster = this.mode === 'booster' || this.mode === 'landed' || this.mode === 'crash';
+    if (this.cockpitView && !nowBooster && this.rkt) {
+      // Rocket Cockpit Camera: mounted alongside upper fuselage looking out across glowing curved Earth limb & deep sky
+      this.rkt.root.updateMatrixWorld(true);
+      const h = this.rkt.root.userData?.height || 13.0;
+      const horBlend = clamp((this.altKm - 14) / 55, 0, 1);
+      this._tmpCamP.set(1.35, h * 0.68, 2.25).applyMatrix4(this.rkt.root.matrixWorld);
+      if (this.earthBall?.visible && horBlend > 0.02) {
+        // Aim slightly above the luminous curved blue Earth horizon so both Earth & stars fill the windshield
+        const ep = this.earthBall.position;
+        const limbY = ep.y + 260;
+        const skyY = this._tmpCamP.y + 6.5;
+        this._tmpCamL.set(
+          lerp(this._tmpCamP.x - 1.5, ep.x * 0.45, horBlend),
+          lerp(skyY, limbY - 12.0, horBlend * 0.88),
+          this._tmpCamP.z - 68.0
+        );
+      } else {
+        this._tmpCamL.set(0.25, h + 16.0, -14.0).applyMatrix4(this.rkt.root.matrixWorld);
+      }
+
+      const firing = (this.mode === 'ascent' && this.throttle > 0.02 && (this.stageNum === 1 ? this.fuel1 > 0 : this.fuel2 > 0))
+        || (this.mode === 'countdown' && this.tCount <= 0.7);
+      if (firing && (typeof PLATFORM === 'undefined' || !PLATFORM.reducedMotion)) {
+        const qDist = Math.abs(this.altKm - (this.mission?.maxQAlt || 14));
+        const maxQMul = this.mode === 'ascent' && qDist < 6 ? 1.0 + (1 - qDist / 6) * 0.85 : 1.0;
+        const amp = (this.mode === 'countdown' ? 0.028 : (0.016 + this.throttle * 0.042)) * maxQMul;
+        this._tmpCamP.x += (Math.sin(t * 73.1) * 0.6 + Math.sin(t * 131.7) * 0.4) * amp;
+        this._tmpCamP.y += (Math.cos(t * 89.3) * 0.6 + Math.sin(t * 149.2) * 0.4) * amp;
+        this._tmpCamP.z += (Math.sin(t * 61.9) * 0.6 + Math.cos(t * 113.5) * 0.4) * amp;
+      }
+      camera.position.copy(this._tmpCamP);
+      camera.lookAt(this._tmpCamL);
+      if (typeof CockpitRide !== 'undefined' && CockpitRide.rig) {
+        CockpitRide.rig.attachToScene?.(this.scene);
+        const { ap, pe } = this._computeApPe();
+        CockpitRide.rig.syncCamera?.(camera, dt, t, {
+          pos: this.rkt.root.position,
+          heading: 0,
+          pitch: THREE.MathUtils.degToRad(90 - this.pitchDeg),
+          bank: 0,
+          speed: this.velKms,
+          thrust: firing ? clamp(this.throttle * 1.25, 0, 1.4) : 0,
+          boost: firing && this.stageNum === 1 && this.throttle > 0.85,
+          warpStage: null,
+          faOn: this.autoGuide,
+          alt: this.altKm,
+          capacitor: this.stageNum === 1 ? this.fuel1 : this.fuel2,
+          world: null,
+          selId: null,
+          targetName: this.mission?.mission || 'LEO Orbit',
+          targetKind: `${this.mission?.rocket || 'Rocket'} · STG ${this.stageNum}`,
+          targetDist: `ALT ${this.altKm.toFixed(1)} km`,
+          targetSub: `AP ${ap} / PE ${pe} km · ${this.gLoad.toFixed(1)} g`,
+          tourStatus: null,
+          isLaunch: true
+        });
+      }
+    } else {
+      this._hideCockpitRig();
+      // External camera frames rocket / booster smoothly
+      const focusY = nowBooster ? (this.rkt?.root.position.y || 0.75) + 3.5 : (this.rkt?.root.position.y || 0) + 5.0;
+      const ce = Math.cos(this.camEl);
+      camera.position.set(Math.sin(this.camAz) * ce * this.camDist, focusY + Math.sin(this.camEl) * this.camDist, Math.cos(this.camAz) * ce * this.camDist);
+      camera.lookAt(0, focusY, 0);
+    }
     this._updateTelemetryText();
   }
 
   _updateVisuals(dt, t) {
-    if (this.mode !== 'booster' && this.rkt) {
+    const isBooster = this.mode === 'booster' || this.mode === 'landed' || this.mode === 'crash';
+    if (isBooster && this.rkt) {
+      // Lock daylight ocean atmosphere across booster descent, landed, and crash states
+      if (this.skyMat) this.skyMat.uniforms.uSpace.value = 0.08;
+      if (this.starsPts) this.starsPts.material.opacity = 0;
+      if (this.earthBall) this.earthBall.visible = false;
+      if (this.cloudGrp) this.cloudGrp.visible = false;
+      if (this.mode === 'landed') {
+        this.bLegs = 1.0;
+        this.rkt.legs?.forEach(l => { l.rotation.x = l.userData.deployed || 2.08; });
+        this.rkt.root.position.set(0, 0.75, 0);
+        this.rkt.root.rotation.set(0, 0, 0);
+        this._scaleFlames(this.rkt.flames1, false, 0, 0);
+      } else if (this.mode === 'crash') {
+        this.rkt.root.position.set(0, 0.75, 0);
+        this.rkt.root.rotation.set(0, 0, 0.18);
+        this._scaleFlames(this.rkt.flames1, false, 0, 0);
+      } else {
+        this.rkt.root.rotation.set(0, 0, 0);
+      }
+      for (const b of this.bargeBeacons) {
+        const pulse = 0.62 + 0.38 * Math.sin(t * 4.2 + b.phase);
+        b.halo.material.opacity = pulse * 0.85;
+        const sc = 2.0 + pulse * 0.75;
+        b.halo.scale.set(sc, sc, 1);
+      }
+    } else if (!isBooster && this.rkt) {
       const spaceK = clamp((this.altKm - 12) / 58, 0, 1);
       if (this.skyMat) this.skyMat.uniforms.uSpace.value = spaceK;
       if (this.starsPts) this.starsPts.material.opacity = clamp((spaceK - 0.18) * 1.35, 0, 0.95);
@@ -630,17 +953,27 @@ class SpaceportLaunchSim {
 
   _updateTelemetryText() {
     const a = $('lh-alt'), v = $('lh-vel'), g = $('lh-g'), p = $('lh-pitch'), mq = $('lh-maxq');
-    if (this.mode === 'booster') {
-      if (a) a.textContent = `${Math.round(this.bAlt)} m`;
-      if (v) v.textContent = `${Math.abs(this.bVel).toFixed(1)} m/s`;
+    const isBooster = this.mode === 'booster' || this.mode === 'landed' || this.mode === 'crash';
+    const thr = $('lh-thr');
+    if (thr && document.activeElement !== thr) thr.value = String(this.throttle);
+    if (isBooster) {
+      if (a) a.textContent = this.mode === 'booster' ? `${Math.round(this.bAlt)} m` : '0 m';
+      if (v) v.textContent = this.mode === 'landed' ? '0.0 m/s' : `${Math.abs(this.bVel).toFixed(1)} m/s`;
       if (g) g.textContent = `${Math.round(this.bFuel * 100)}%`;
-      if (p) p.textContent = `${Math.round(this.bLegs * 100)}%`;
+      if (p) p.textContent = `${Math.round((this.mode === 'landed' ? 1 : this.bLegs) * 100)}%`;
+      const fl = $('lh-fuel');
+      if (fl) fl.style.width = `${Math.round(this.bFuel * 100)}%`;
       return;
     }
     if (a) a.textContent = `${this.altKm.toFixed(1)} km`;
     if (v) v.textContent = `${this.velKms.toFixed(2)} km/s`;
     if (g) g.textContent = `${this.gLoad.toFixed(1)} g`;
     if (p) p.textContent = `${Math.round(this.pitchDeg)}°`;
+    const appe = $('lh-appe');
+    if (appe && (this.mode === 'ascent' || this.mode === 'orbit')) {
+      const { ap, pe } = this._computeApPe();
+      appe.textContent = `${ap} / ${pe} km`;
+    }
     if (mq && this.mission) {
       const inQ = this.mode === 'ascent' && Math.abs(this.altKm - (this.mission.maxQAlt || 14)) < 4.5;
       mq.classList.toggle('hidden', !inQ);
@@ -649,7 +982,23 @@ class SpaceportLaunchSim {
     const cd = $('lh-count');
     if (cd && this.mode === 'countdown') cd.textContent = `T - ${Math.max(0, this.tCount).toFixed(1)}s`;
     const sepBtn = $('lh-sep');
-    if (sepBtn) sepBtn.classList.toggle('pulse', this.mode === 'ascent' && this.stageNum === 1 && this.fuel1 < 0.12);
+    if (sepBtn) {
+      const sepArmed = this.mode === 'ascent' && this.stageNum === 1 && this.fuel1 <= 0.14;
+      sepBtn.disabled = !sepArmed;
+      sepBtn.classList.toggle('pulse', sepArmed);
+      sepBtn.title = sepArmed
+        ? 'Stage 1 near MECO — press Space or click to separate!'
+        : 'Stage 1 burning — sep armed when fuel ≤ 14% (near MECO)';
+    }
+    const fairBtn = $('lh-fair');
+    if (fairBtn) {
+      const fairArmed = this.mode === 'ascent' && !this.fairingGone && this.altKm >= 45;
+      fairBtn.disabled = !fairArmed;
+      fairBtn.classList.toggle('pulse', fairArmed && this.altKm >= (this.mission?.fairingAlt || 58));
+      fairBtn.title = fairArmed
+        ? 'Past dense atmosphere — click to jettison fairing!'
+        : 'Locked below 45 km (wait past Max-Q atmosphere)';
+    }
     const fl = $('lh-fuel');
     if (fl) fl.style.width = `${Math.round((this.stageNum === 1 ? this.fuel1 : this.fuel2) * 100)}%`;
   }
@@ -686,41 +1035,61 @@ class SpaceportLaunchSim {
       </div>`;
     }
 
+    const sepArmed = this.mode === 'ascent' && this.stageNum === 1 && this.fuel1 <= 0.14;
+    const fairArmed = this.mode === 'ascent' && !this.fairingGone && this.altKm >= 45;
+    const showApPe = this.mode === 'ascent' || this.mode === 'orbit';
     el.innerHTML = `
       <div class="lh-top">
         <div class="lh-title"><b>${esc(ms.rocket)}</b><span>${esc(ms.mission)} · ${esc(this.port.shortName)}</span></div>
         <div class="lh-maxq hidden" id="lh-maxq">⚠ MAX-Q!</div>
+        <div class="lh-maxq ${this._hintTimer > 0 ? '' : 'hidden'}" id="lh-hint" style="background:rgba(12,32,62,0.9);border-color:#6ee7ff;color:#e6f6ff;">${esc(this._hintText)}</div>
         <div class="lh-acts">
+          ${!isB ? `<button type="button" class="ap-btn ${this.cockpitView ? 'on' : ''}" id="lh-cockpit" title="Toggle rocket cockpit camera [V]"${this.cockpitView ? ' style="border-color:#6ee7ff;background:rgba(24,62,108,0.92);color:#fff;"' : ''}>${this.cockpitView ? 'Cockpit: ON [V]' : 'Cockpit [V]'}</button>` : ''}
           <button type="button" class="ap-btn" id="lh-pick">Spaceports</button>
           <button type="button" class="ap-btn land" id="lh-exit">← Sol System</button>
         </div>
       </div>
-      <div class="lh-center">${centerHtml}</div>
+      <div class="lh-center${this.mode === 'pad' ? ' pad-low' : (this.mode === 'landed' || this.mode === 'crash') ? ' land-top' : ''}">${centerHtml}</div>
       <div class="lh-bot">
         <div class="lh-tel">
-          <div><span>${isB ? 'ALTITUDE' : 'ALT'}</span><b id="lh-alt">0 km</b></div>
-          <div><span>${isB ? 'SINK RATE' : 'VELOCITY'}</span><b id="lh-vel">0 km/s</b></div>
-          <div><span>${isB ? 'PROP' : 'LOAD'}</span><b id="lh-g">1.0 g</b></div>
-          <div><span>${isB ? 'LEGS' : 'PITCH'}</span><b id="lh-pitch">0°</b></div>
+          <div><span>${isB ? 'ALTITUDE' : 'ALT'}</span><b id="lh-alt">${isB ? '0 m' : '0.0 km'}</b></div>
+          <div><span>${isB ? 'SINK RATE' : 'VELOCITY'}</span><b id="lh-vel">${isB ? '0.0 m/s' : '0.00 km/s'}</b></div>
+          <div><span>${isB ? 'PROP' : 'LOAD'}</span><b id="lh-g">${isB ? '100%' : '1.0 g'}</b></div>
+          <div><span>${isB ? 'LEGS' : 'PITCH'}</span><b id="lh-pitch">${isB ? '0%' : '0°'}</b></div>
+          ${showApPe ? `<div><span>AP / PE</span><b id="lh-appe">0 / -6371 km</b></div>` : ''}
         </div>
         ${this.mode === 'ascent' || this.mode === 'booster' ? `<div class="lh-ctrl">
           <label>THR <input type="range" id="lh-thr" min="0" max="1" step="0.02" value="${this.throttle}"/></label>
           ${this.mode === 'ascent' ? `<button type="button" class="ap-btn" id="lh-auto">${this.autoGuide ? 'Auto-Pitch: ON' : 'Manual Pitch'}</button>
-          ${this.stageNum === 1 ? `<button type="button" class="ap-btn land" id="lh-sep">Stage Sep [Space]</button>` : ''}
-          ${!this.fairingGone ? `<button type="button" class="ap-btn" id="lh-fair">Jettison Fairing</button>` : ''}` : `<button type="button" class="ap-btn" id="lh-auto">${this.autoGuide ? 'Hover Assist: ON' : 'Manual Burn'}</button>`}
+          ${this.stageNum === 1 ? `<button type="button" class="ap-btn land ${sepArmed ? 'pulse' : ''}" id="lh-sep" ${sepArmed ? '' : 'disabled'} title="${sepArmed ? 'Stage 1 near MECO — press Space or click to separate!' : 'Stage 1 burning — sep armed when fuel ≤ 14% (near MECO)'}">Stage Sep [Space]</button>` : ''}
+          ${!this.fairingGone ? `<button type="button" class="ap-btn" id="lh-fair" ${fairArmed ? '' : 'disabled'} title="${fairArmed ? 'Past dense atmosphere — click to jettison fairing!' : 'Locked below 45 km (wait past Max-Q atmosphere)'}">Jettison Fairing</button>` : ''}` : `<button type="button" class="ap-btn" id="lh-auto">${this.autoGuide ? 'Hover Assist: ON' : 'Manual Burn'}</button>`}
           <div class="lh-fbar"><i id="lh-fuel" style="width:100%"></i></div>
         </div>` : ''}
       </div>`;
 
     $('lh-exit').onclick = () => this.exit();
     $('lh-pick').onclick = () => { this.exit(true); this.openPicker(ms.id); };
+    if ($('lh-cockpit')) $('lh-cockpit').onclick = () => this.toggleCockpit();
     if ($('lh-ignite')) $('lh-ignite').onclick = () => this.ignite();
     if ($('lh-thr')) $('lh-thr').oninput = e => { this.throttle = parseFloat(e.target.value); };
-    if ($('lh-auto')) $('lh-auto').onclick = () => { this.autoGuide = !this.autoGuide; this._renderHud(); };
+    if ($('lh-auto')) $('lh-auto').onclick = () => {
+      this.autoGuide = !this.autoGuide;
+      if (this.mode === 'booster' && !this.autoGuide) this.throttle = 0.0;
+      this._renderHud();
+      const thr = $('lh-thr');
+      if (thr) thr.value = String(this.throttle);
+    };
     if ($('lh-sep')) $('lh-sep').onclick = () => this.separateStage();
     if ($('lh-fair')) $('lh-fair').onclick = () => this.jettisonFairing();
     if ($('lh-b-land')) $('lh-b-land').onclick = () => this.startBoosterLanding();
-    if ($('lh-b-retry')) $('lh-b-retry').onclick = () => this.startBoosterLanding();
+    if ($('lh-b-retry')) $('lh-b-retry').onclick = () => {
+      this.startBoosterLanding();
+      if (!this.autoGuide) {
+        this.throttle = 0.0;
+        const thr = $('lh-thr');
+        if (thr) thr.value = '0';
+      }
+    };
     if ($('lh-another')) $('lh-another').onclick = () => { this.exit(true); this.openPicker(); };
     if ($('lh-exit2')) $('lh-exit2').onclick = () => this.exit();
     if ($('lh-visit')) $('lh-visit').onclick = () => {
@@ -728,5 +1097,6 @@ class SpaceportLaunchSim {
       if (ms.targetSig) warpToSignature(ms.targetSig);
       else warpToWorld(ms.targetWorld || 'earth', false);
     };
+    this._updateTelemetryText();
   }
 }

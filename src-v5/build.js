@@ -68,6 +68,7 @@ const JS_FILES = [
   '13b-v5-constellations.js',
   '13-v5-galaxy.js',
   '13c-v5-solar-extras.js',
+  '15-v5-cockpit-ride.js',
   '05b-hud-ui.js',
   '05k-ops-puzzles.js',
   '05e-challenge.js',

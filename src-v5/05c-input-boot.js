@@ -108,10 +108,17 @@ window.addEventListener('keydown', e => {
   if (G.starChartOpen && (k === 'Escape' || k === 'm')) { e.preventDefault(); toggleStarChart(false); return; }
   if (k === 'm' && !e.repeat) { e.preventDefault(); toggleStarChart(); return; }
   if (k === 'l' && !e.repeat) { e.preventDefault(); openCodex(); return; }
-  if (launchSim.pickerOpen) { if (k === 'Escape') { e.preventDefault(); launchSim.closePicker(); } return; }
-  if (!$('station-modal')?.classList.contains('hidden')) { if (k === 'Escape') { e.preventDefault(); V5Learning?.stopGoldenAudio(); show('station-modal', false); } return; }
+  if (launchSim.pickerOpen || !$('launch-picker')?.classList.contains('hidden')) {
+    if (k === 'Escape') { e.preventDefault(); launchSim.closePicker(); }
+    return;
+  }
+  if (!$('station-modal')?.classList.contains('hidden')) {
+    if (k === 'Escape') { e.preventDefault(); V5Learning?.stopGoldenAudio(); show('station-modal', false); }
+    return;
+  }
   if (G.phase === 'launch') {
     if (MOVE_KEYS.includes(k)) { e.preventDefault(); keysDown.add(k); }
+    else if (k === 'v' && !e.repeat) { e.preventDefault(); launchSim.toggleCockpit?.(); }
     else if (k === ' ') {
       e.preventDefault();
       if (launchSim.mode === 'booster') keysDown.add(' ');
@@ -144,7 +151,8 @@ window.addEventListener('keydown', e => {
     else if (k === 'p') { e.preventDefault(); if (!e.repeat) triggerProbe(); }
     else if (k === 'e') {
       e.preventDefault();
-      if (!e.repeat && (surface.scan || surface.nearFeature || surface.nearBase || surface.nearShip)) triggerSurfaceInteract();
+      if (!e.repeat && (surface.toolMode === 2 || surface.toolMode === 3)) surface.useEvaTool?.();
+      else if (!e.repeat && !surface.drone?.active && (surface.scan || surface.nearFeature || surface.nearBase || surface.nearShip)) triggerSurfaceInteract();
       else keysDown.add('e');
     }
     return;
@@ -155,8 +163,9 @@ window.addEventListener('keydown', e => {
     else if (e.repeat) return;
     else if (k === 'Shift') { e.preventDefault(); triggerBoost(); }
     else if (k === 'v') { e.preventDefault(); V5Flight.cycleCamMode(); }
+    else if (k === 'y') { e.preventDefault(); CockpitRide?.toggle?.(); }
     else if (k === 'h') { e.preventDefault(); V5Flight.toggleFlightAssist(); }
-    else if (k === 'b') { e.preventDefault(); V5Flight.snapBehindShip(false); audio.tick(); }
+    else if (k === 'b') { e.preventDefault(); V5Flight.snapBehindShip(false); CockpitRide?.rig?.centerLook?.(); audio.tick(); }
     else if (k === 'q' || k === 'Enter') {
       e.preventDefault();
       if (warpDrive.active) cancelWarpDrive();
@@ -216,6 +225,9 @@ bindBtn('btn-mute-home', toggleMute);
 bindBtn('btn-starchart', () => toggleStarChart());
 bindBtn('btn-galaxy', () => galaxyExplorer.open('milkyway'));
 bindBtn('btn-launch', () => launchSim.openPicker());
+bindBtn('btn-ride', () => CockpitRide?.toggle?.());
+bindBtn('btn-title-ride', () => CockpitRide?.start?.({ fromTitle: true }));
+bindBtn('btn-title-launch', () => launchSim.openPicker('apollo11'));
 bindBtn('btn-station', () => orbitalStation.openMuseum());
 bindBtn('btn-tactical', () => toggleTacticalOverlay());
 bindBtn('btn-cammode', () => V5Flight.cycleCamMode());
@@ -289,9 +301,10 @@ function applyTouchMode() {
 }
 
 function syncSettingsUI() {
-  const t = $('set-touch'), q = $('set-quality');
+  const t = $('set-touch'), q = $('set-quality'), dq = $('set-descent-quiz');
   if (t) t.value = SAVE.touchMode || 'auto';
   if (q) q.value = SAVE.quality || 'auto';
+  if (dq) dq.checked = SAVE.descentQuizOn !== false;
   const info = $('set-voice-info');
   if (info) {
     const src = { embedded: 'embedded in this file', sibling: 'narration-audio/ folder', speech: 'device voice' }[speech.mode];
@@ -302,6 +315,12 @@ function syncSettingsUI() {
 
 $('set-touch')?.addEventListener('change', e => {
   SAVE.touchMode = e.target.value; persistSave(); applyTouchMode();
+});
+$('set-descent-quiz')?.addEventListener('change', e => {
+  SAVE.descentQuizOn = !!e.target.checked; persistSave();
+});
+renderer.domElement.addEventListener('dblclick', () => {
+  if (G.phase === 'roam' && V5Flight.camMode === 'cockpit') CockpitRide?.rig?.centerLook?.();
 });
 $('set-quality')?.addEventListener('change', e => {
   SAVE.quality = e.target.value; persistSave();
@@ -429,6 +448,7 @@ function tick() {
 
 applyTouchMode();
 initLightbox();
+astronaut.setClearVisor?.(!!SAVE.clearVisor);
 goHome();
 show('loading', false);
 tick();
@@ -450,5 +470,6 @@ window.__cosmicGame = {
   opsState: () => CH,
   // v5 systems
   V5Flight, V5Learning, launchSim, orbitalStation, EARTH_SPACEPORTS, HISTORICAL_MISSIONS,
-  constellationSky, galaxyExplorer, solarExtras, CONSTELLATIONS, EXOPLANET_SYSTEMS, DEEP_SKY_WONDERS, SOLAR_ERAS
+  constellationSky, galaxyExplorer, solarExtras, CONSTELLATIONS, EXOPLANET_SYSTEMS, DEEP_SKY_WONDERS, SOLAR_ERAS,
+  CockpitRide
 };

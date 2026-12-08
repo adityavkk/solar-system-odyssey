@@ -59,12 +59,18 @@ body.ptr-lock #hud::after {
   border-radius: 3px; padding: 3px 9px; pointer-events: none;
 }
 
-/* Keep top HUD slim & non-wrapping at 1024px */
+/* Keep top HUD slim & non-wrapping on desktop/tablet, safe right padding */
+#hud { padding-right: max(14px, var(--safe-r)); padding-left: max(14px, var(--safe-l)); box-sizing: border-box; }
 #hud .pill, #hud .pill-btn { white-space: nowrap; }
-body.phase-roam #banner { max-width: min(460px, calc(100vw - 560px)); left: 46%; }
+@media (min-width: 980px) {
+  body.phase-roam #banner { max-width: min(460px, calc(100vw - 560px)); left: 46%; }
+}
+@media (max-width: 979px) {
+  body.phase-roam #banner { max-width: min(92vw, 420px); width: max-content; left: 50%; }
+}
 body.phase-launch #mission-tracker, body.phase-galaxy #mission-tracker { display: none !important; }
-@media (max-width: 1120px) {
-  #hud .pill, #hud .pill-btn { padding: 3px 6px; font-size: 10px; letter-spacing: 0.35px; }
+@media (max-width: 1160px) {
+  #hud .pill, #hud .pill-btn { padding: 3px 6px; font-size: 9.8px; letter-spacing: 0.25px; }
   .hud-left, .hud-right { gap: 3px; }
 }
 
@@ -342,3 +348,138 @@ body.phase-launch #mission-tracker, body.phase-galaxy #mission-tracker { display
 .sc-era-bar > span { font-family: var(--font-mono); font-size: 10px; color: #ffd166; letter-spacing: 0.8px; margin-right: 4px; }
 .era-chip { padding: 4px 9px; border-radius: 99px; background: rgba(255,255,255,0.07); border: 1px solid rgba(140,185,230,0.25); color: #cde2f7; font-size: 11px; cursor: pointer; }
 .era-chip.on { border-color: #6ee7ff; background: rgba(26,68,114,0.9); color: #fff; }
+
+
+/* --- v5.1 Polish: 3D Cockpit Overlay Trim & Guided Ride Tour Bar --------- */
+body.cam-cockpit .cp-frame { opacity: 0.22; } /* Real 3D cockpit rig carries canopy & dashboard! */
+body.cam-cockpit #ship-hud { transform: translateX(-50%) scale(0.76); transform-origin: bottom center; bottom: calc(6px + var(--safe-b)); opacity: 0.90; }
+#cockpit-tour-hud {
+  position: fixed; left: 50%; top: calc(52px + var(--safe-t)); transform: translateX(-50%);
+  z-index: 18; max-width: min(680px, calc(100vw - 320px));
+  background: rgba(5, 11, 24, 0.84); backdrop-filter: blur(10px);
+  border: 1px solid rgba(110, 231, 255, 0.38); border-radius: 10px;
+  padding: 7px 12px; color: #eef6ff; box-shadow: 0 12px 32px rgba(0,0,0,0.52);
+}
+.ct-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: center; }
+.ct-title { font-family: var(--font-mono); font-size: 11px; font-weight: 700; color: #6ee7ff; letter-spacing: 0.6px; white-space: nowrap; }
+.ct-phase { font-size: 10.5px; color: #ffd166; font-family: var(--font-mono); white-space: nowrap; }
+.ct-btns { display: flex; gap: 4px; flex-wrap: wrap; align-items: center; }
+.ct-btn {
+  padding: 3px 8px; border-radius: 5px; font-size: 10.5px; font-weight: 600; cursor: pointer;
+  background: rgba(18, 36, 66, 0.85); border: 1px solid rgba(130, 190, 240, 0.3); color: #e8f4ff; white-space: nowrap;
+}
+.ct-btn:hover { border-color: #6ee7ff; background: rgba(32, 68, 118, 0.92); }
+.ct-btn.accent { border-color: rgba(255, 209, 102, 0.6); color: #ffe7a0; }
+.ct-bar { height: 2.5px; background: rgba(255,255,255,0.12); border-radius: 2px; margin-top: 5px; overflow: hidden; }
+.ct-bar i { display: block; height: 100%; background: linear-gradient(90deg, #6ee7ff, #ffd166); transition: width 0.15s linear; }
+.ct-hint { font-size: 9.5px; color: #8eb4d6; text-align: center; margin-top: 3px; letter-spacing: 0.3px; }
+body.cam-cockpit.phase-roam #mission-tracker { opacity: 0.72; }
+
+/* Title screen secondary quick-launch CTA row & icon micro-labels */
+.home-sub-row { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin: 10px 0 4px; }
+.sub-cta {
+  padding: 6px 13px; border-radius: 7px; font-size: 11.5px; font-weight: 600; cursor: pointer;
+  background: rgba(12, 26, 48, 0.78); border: 1px solid rgba(110, 231, 255, 0.34); color: #dff3ff;
+  transition: all .15s;
+}
+.sub-cta:hover { border-color: #6ee7ff; background: rgba(24, 56, 98, 0.9); transform: translateY(-1px); }
+.powers-row .pw {
+  display: inline-flex !important; flex-direction: column; align-items: center; justify-content: center;
+  width: auto !important; height: auto !important; min-width: 50px; padding: 5px 7px !important; gap: 2px;
+}
+.powers-row .pw i { font-style: normal; font-size: 14px; line-height: 1; }
+.powers-row .pw em { font-style: normal; font-size: 8.5px; letter-spacing: 0.4px; color: #a7c8e6; text-transform: uppercase; font-family: var(--font-mono); }
+.set-chk { display: flex; align-items: center; gap: 6px; font-size: 11px; color: #d0e4f7; cursor: pointer; }
+
+/* Hangar header crystal pill & sticky bottom Confirm Loadout footer */
+#hangar { display: flex; flex-direction: column; max-height: calc(100vh - 28px); }
+#hangar.hidden { display: none !important; }
+.hangar-head-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.hangar-cr-pill { flex-shrink: 0; margin-top: 2px; }
+#hangar .hangar-items { flex: 1 1 auto; overflow-y: auto; min-height: 0; padding-bottom: 6px; }
+#hangar .hangar-done { flex-shrink: 0; margin-top: 10px; position: sticky; bottom: 0; }
+
+/* Prevent probe header & Halley autopilot pill truncation */
+#probe-hud { width: min(318px, calc(100vw - 24px)) !important; }
+#probe-hud .ph-title { white-space: nowrap; overflow: visible !important; text-overflow: clip !important; font-size: 10px; }
+#autopilot-hud { max-width: min(520px, calc(100vw - 28px)) !important; }
+#ap-label { max-width: none !important; }
+
+/* Lower Launchpad IGNITE CTA below rocket; raise touchdown card above landed Falcon 9 */
+.lh-center.pad-low { margin-top: auto; margin-bottom: 18px; }
+.lh-center.land-top { margin-bottom: auto; margin-top: 12px; }
+.ap-btn:disabled, .lh-ctrl button:disabled { opacity: 0.42; cursor: not-allowed; filter: grayscale(0.4); }
+
+/* Knowledge track mastery pills in Station Museum */
+.v5-mast-row { display: flex; flex-wrap: wrap; gap: 5px; }
+.v5-mast { padding: 4px 8px; border-radius: 99px; font-size: 10.5px; background: rgba(14,26,46,0.78); border: 1px solid rgba(130,170,210,0.22); color: #9db8d4; }
+.v5-mast.gold { color: #fff; border-color: var(--tc, #ffd166); background: rgba(34,62,84,0.68); box-shadow: 0 0 8px rgba(255,209,102,0.28); }
+
+/* --- Touch / iPad Surface Thumbstick Clearance (P1 Fix) ------------------ */
+body.touch-ui #eva-tools {
+  left: 50%; transform: translateX(-50%);
+  bottom: calc(14px + var(--safe-b));
+  max-width: calc(100vw - 250px);
+  overflow-x: auto;
+}
+body.touch-ui #eva-lab-card {
+  left: 50%; transform: translateX(-50%);
+  bottom: calc(64px + var(--safe-b));
+}
+
+/* --- Phone & Small Tablet Responsive Polish (< 680px, P0 Fix) ------------ */
+@media (max-width: 680px) {
+  #hud {
+    padding: 6px 8px !important;
+    gap: 4px !important;
+    overflow-x: auto;
+    flex-wrap: nowrap !important;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+  #hud::-webkit-scrollbar { display: none; }
+  .hud-left, .hud-right { flex-wrap: nowrap !important; flex-shrink: 0; gap: 3px !important; }
+  #hud .pill, #hud .pill-btn { padding: 3px 6px !important; font-size: 9.5px !important; }
+  #hud .round-btn { width: 26px !important; height: 26px !important; font-size: 12px !important; flex-shrink: 0; }
+  #banner, body.phase-roam #banner {
+    left: 50% !important; transform: translateX(-50%) !important;
+    width: min(92vw, 360px) !important; max-width: 92vw !important; min-width: 220px !important;
+    font-size: 11px !important; padding: 6px 10px !important; line-height: 1.3 !important;
+    white-space: normal !important; text-align: center !important;
+    top: calc(52px + var(--safe-t)) !important;
+  }
+  #autopilot-hud { top: calc(48px + var(--safe-t)) !important; font-size: 10px !important; padding: 4px 8px !important; }
+  #mission-tracker { display: none !important; }
+  #ship-hud {
+    transform: translateX(-50%) scale(0.70) !important;
+    transform-origin: center bottom !important;
+    bottom: calc(4px + var(--safe-b)) !important;
+  }
+  #cockpit-tour-hud {
+    max-width: calc(100vw - 16px) !important; width: calc(100vw - 16px);
+    padding: 6px 8px; top: calc(46px + var(--safe-t));
+  }
+  #galaxy-hud { padding: calc(48px + var(--safe-t)) 8px calc(10px + var(--safe-b)); }
+  .gx-tab { padding: 4px 7px; font-size: 10px; }
+  .gx-chip { padding: 3px 7px; font-size: 10px; }
+  #eva-tools, body.touch-ui #eva-tools {
+    left: 6px !important; right: 6px !important; transform: none !important;
+    max-width: none !important; justify-content: space-between;
+    bottom: calc(78px + var(--safe-b)) !important; padding: 3px !important; gap: 3px !important;
+  }
+  .eva-tb { padding: 4px 5px !important; font-size: 9.5px !important; }
+  .eva-tb i { display: none; }
+  #eva-lab-card, body.touch-ui #eva-lab-card {
+    left: 8px !important; right: 8px !important; transform: none !important;
+    width: auto !important; bottom: calc(122px + var(--safe-b)) !important;
+  }
+  #surface-controls { right: 8px !important; bottom: calc(10px + var(--safe-b)) !important; gap: 5px !important; }
+  .sc-hint { display: none !important; }
+  .lh-tel { gap: 10px; flex-wrap: wrap; }
+  .lh-tel b { font-size: 13px; }
+}
+@media (max-width: 860px) {
+  #compass { width: min(320px, calc(100vw - 40px)) !important; }
+  .cmp-mark span { max-width: 72px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #cockpit-tour-hud { max-width: calc(100vw - 24px); }
+}

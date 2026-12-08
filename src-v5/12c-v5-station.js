@@ -29,6 +29,8 @@ class OrbitalStation {
     this.orbitDist = 5.95;
     this.orbitElev = 1.35;
     this.worldPos = new THREE.Vector3();
+    this.inspectMode = false;
+    this._exitBtn = null;
     this._build();
     scene.add(this.root);
     this.syncProgress();
@@ -160,9 +162,15 @@ class OrbitalStation {
   }
 
   update(dt, t) {
+    // Keep science overlays hidden while on Title Screen / Hangar (where solarExtras.update isn't ticked)
+    if (typeof G !== 'undefined' && (G.state !== 'run' || G.phase !== 'roam')) {
+      if (typeof solarExtras !== 'undefined') solarExtras?.syncScienceVisibility?.();
+      if (this.inspectMode) this.inspectMode = false;
+    }
     const earth = this.world.bodies.get('earth');
-    if (!earth) return;
-    this.orbitAngle += dt * 0.16;
+    if (!earth) { this._syncFlybyBtn(); return; }
+    const dAng = dt * 0.16;
+    this.orbitAngle += dAng;
     const x = earth.worldPos.x + Math.cos(this.orbitAngle) * this.orbitDist;
     const y = earth.worldPos.y + Math.sin(this.orbitAngle * 1.0) * this.orbitElev;
     const z = earth.worldPos.z + Math.sin(this.orbitAngle) * this.orbitDist;
@@ -171,6 +179,55 @@ class OrbitalStation {
     this.root.lookAt(earth.worldPos);
     if (this.ringMesh?.visible) this.ringMesh.rotation.x = t * 0.55;
     if (this.dishMesh?.visible) this.dishMesh.rotation.z = Math.sin(t * 0.4) * 0.25;
+    // Co-rotate flyby camera azimuth gently with station orbit so Earth stays cleanly framed behind it
+    if (this.inspectMode && typeof G !== 'undefined' && G.state === 'run' && G.phase === 'roam') {
+      if (typeof pointer === 'undefined' || !pointer.dragging) G.camAz -= dAng;
+    }
+    this._syncFlybyBtn();
+  }
+
+  _syncFlybyBtn() {
+    const showBtn = !!(this.inspectMode && typeof G !== 'undefined' && G.state === 'run' && G.phase === 'roam');
+    if (showBtn && !this._exitBtn && typeof document !== 'undefined') {
+      const btn = document.createElement('button');
+      btn.id = 'stm-exit-flyby';
+      btn.type = 'button';
+      btn.className = 'ap-btn land';
+      btn.textContent = '✕ Exit Station Flyby';
+      btn.style.cssText = 'position:fixed;left:16px;bottom:calc(18px + var(--safe-b, 0px));z-index:16;box-shadow:0 8px 24px rgba(0,0,0,0.45);';
+      btn.onclick = () => this.exitFlyby();
+      document.body.appendChild(btn);
+      this._exitBtn = btn;
+    }
+    if (this._exitBtn) this._exitBtn.style.display = showBtn ? '' : 'none';
+  }
+
+  exitFlyby(silent = false) {
+    const was = this.inspectMode;
+    this.inspectMode = false;
+    this._syncFlybyBtn();
+    if (!was) return;
+    if (typeof G !== 'undefined') G.camReady = false;
+    if (!silent) audio?.tick?.();
+  }
+
+  frameOnStation(camera) {
+    const earth = this.world.bodies.get('earth');
+    if (!earth || !camera) return;
+    const wp = this.worldPos;
+    const ep = earth.worldPos;
+    const cosEl = Math.cos(G.camEl), sinEl = Math.sin(G.camEl);
+    const d = clamp(G.camDist || 9.4, 6.2, 18);
+    camera.position.set(
+      wp.x + Math.sin(G.camAz) * cosEl * d,
+      wp.y + sinEl * d,
+      wp.z + Math.cos(G.camAz) * cosEl * d
+    );
+    camera.lookAt(
+      lerp(wp.x, ep.x, 0.14),
+      lerp(wp.y, ep.y, 0.14),
+      lerp(wp.z, ep.z, 0.14)
+    );
   }
 
   flyCameraClose() {
@@ -178,21 +235,42 @@ class OrbitalStation {
     if (!earth) return;
     this.syncProgress();
     if (G.phase === 'surface') leaveSurfaceToSpace(true);
+    if (typeof launchSim !== 'undefined' && launchSim.active) launchSim.exit(true);
+    if (typeof galaxyExplorer !== 'undefined' && galaxyExplorer.active) galaxyExplorer.exit(true);
+    if (typeof CockpitRide !== 'undefined' && CockpitRide.active) CockpitRide.stop?.(false);
     resetTransient();
+    if (this.worldPos.lengthSq() < 0.01) this.update(0, GLOBAL_TIME.value);
     G.phase = 'roam';
+    G.speed = 0;
+    G.bank = 0;
+    G.pitch = 0;
+    G.landCandidate = null;
+    show('land-prompt', false);
+    if (typeof selectTarget === 'function') selectTarget('world', 'earth', true);
+
     const wp = this.worldPos.clone();
     const out = wp.clone().sub(earth.worldPos).normalize();
-    const tang = new THREE.Vector3(-out.z, 0.15, out.x).normalize();
-    // Place ship calmly to the lower-left side so the full 6-module station shines unobstructed against Earth!
-    G.pos.copy(wp).addScaledVector(out, 4.2).addScaledVector(tang, -4.6);
+    const tang = new THREE.Vector3(-out.z, 0, out.x).normalize();
+    // Park frigate well below-left & rotated obliquely outside the camera-to-station sightline
+    // so the 6-module Orbital Station sits dead-center in front of Blue Marble Earth unobstructed!
+    G.pos.copy(wp).addScaledVector(out, 7.6).addScaledVector(tang, -9.2);
+    G.pos.y = wp.y - 4.4;
     G.alt = G.pos.y;
-    G.heading = Math.atan2(wp.x - G.pos.x, wp.z - G.pos.z) + 0.35;
+    G.heading = Math.atan2(wp.x - G.pos.x, wp.z - G.pos.z) + 0.42;
     ship.root.position.copy(G.pos);
     ship.root.rotation.set(0, G.heading, 0);
-    frameSpaceCameraOn(wp, 10.5, 0.22, -0.35);
+
+    // Enter dedicated station-centered orbit framing (honored by updateSpaceCamera across frames; WASD exits)
+    this.inspectMode = true;
+    G.camAz = Math.atan2(out.x, out.z) + 0.32;
+    G.camEl = 0.24;
+    G.camDist = 9.4;
+    G.camAzVel = 0;
+    G.camElVel = 0;
     G.camReady = false;
+    this._syncFlybyBtn();
     updateControlVisibility();
-    showBanner(`<b>Earth Orbital Station</b> · ${this.getUnlockedCount()}/${STATION_MODULES.length} modules online`, 3.5);
+    showBanner(`<b>Earth Orbital Station</b> · ${this.getUnlockedCount()}/${STATION_MODULES.length} modules online · Drag to orbit · WASD to exit`, 3.6);
   }
 
   openMuseum() {
@@ -204,6 +282,9 @@ class OrbitalStation {
     const launched = SAVE.launchedMissions || {};
     const cores = Object.keys(SAVE.coresDrilled || {});
     const clips = typeof GOLDEN_RECORD_CLIPS !== 'undefined' ? GOLDEN_RECORD_CLIPS : [];
+    const mastery = SAVE.trackMastery || {};
+    const tracks = typeof KNOWLEDGE_TRACKS !== 'undefined' ? KNOWLEDGE_TRACKS : [];
+    const masteredCnt = tracks.filter(tr => Number(mastery[tr.id] || 0) >= 3).length;
     el.innerHTML = `<div class="v5-modal-card">
       <div class="v5-mh">
         <div><div class="sc-eyebrow">LOW EARTH ORBIT · ALT 408 KM</div><h2>Odyssey Orbital Station (${unlocked}/${STATION_MODULES.length} Modules)</h2></div>
@@ -226,6 +307,14 @@ class OrbitalStation {
           return `<div class="v5-mod-item ${on ? 'on' : ''}"><b>${on ? '✓' : '🔒'} ${m.name}</b><small>${m.desc}</small><em>${on ? 'ONLINE' : `Requires ${m.req} pts`}</em></div>`;
         }).join('')}
       </div>
+      ${tracks.length ? `<div class="v5-sec-h">Knowledge Track Mastery (${masteredCnt}/${tracks.length} Mastered · First-Try Solves)</div>
+      <div class="v5-mast-row">
+        ${tracks.map(tr => {
+          const cnt = Number(mastery[tr.id] || 0);
+          const isGold = cnt >= 3;
+          return `<span class="v5-mast ${isGold ? 'gold' : ''}" style="--tc:${tr.color}" title="${esc(tr.label)} — ${cnt} first-try solve${cnt === 1 ? '' : 's'}${isGold ? ' (Mastered!)' : ` (${3 - cnt} more for mastery)`}">${tr.icon} ${esc(tr.short)} <b>${cnt}</b>${isGold ? ' ★' : ''}</span>`;
+        }).join('')}
+      </div>` : ''}
       <div class="v5-sec-h">Mission Launch Patches (${Object.keys(launched).length}/${missions.length})</div>
       <div class="v5-patch-row">
         ${missions.map(ms => `<span class="v5-patch ${launched[ms.id] ? 'on' : ''}" title="${ms.rocket} (${ms.year})">${launched[ms.id] ? '🚀' : '○'} ${ms.shortName || ms.name}</span>`).join('')}

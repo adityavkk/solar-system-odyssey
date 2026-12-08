@@ -92,7 +92,18 @@ function triggerLandOrWarp() {
 function applyLookInput(dt) {
   const look = pointer.consumeLook();
   const zoom = pointer.consumeZoom();
+  if (G.state === 'hangar') {
+    if (Math.abs(look.dx) > 0.01) G.hangarSpin = (G.hangarSpin || 0) + look.dx * 0.009;
+    return;
+  }
   if (G.state !== 'run') return;
+
+  if (G.phase === 'roam' && typeof V5Flight !== 'undefined' && V5Flight.camMode === 'cockpit' && typeof CockpitRide !== 'undefined' && CockpitRide.rig) {
+    if (Math.abs(look.dx) > 0.01 || Math.abs(look.dy) > 0.01) {
+      CockpitRide.rig.addLook(look.dx, look.dy);
+    }
+    return;
+  }
 
   if (G.phase === 'surface') {
     if (G.challengeOpen) return;
@@ -176,6 +187,11 @@ function updateRun(dt, t) {
     base.update(dt, t);
   }
 
+  if (G.phase === 'roam' && typeof CockpitRide !== 'undefined') CockpitRide.update(dt, t);
+  if (G.phase === 'roam' && orbitalStation?.inspectMode) {
+    const mv = readMove();
+    if (mv.mag > 0.1 || warpDrive.active) orbitalStation.exitFlyby?.(true);
+  }
   if (G.phase === 'roam') updateRoam(dt, t);
   else if (G.phase === 'descent') updateDescent(dt, t);
   else if (G.phase === 'liftoff') updateLiftoff(dt, t);
@@ -200,8 +216,8 @@ function updateRun(dt, t) {
     GLOBAL_LIGHT_DIR.value.y += 0.24;
     GLOBAL_LIGHT_DIR.value.normalize();
   }
-  GLOBAL_SKY_COL.value.setHex(0x6d98c4);
-  GLOBAL_GROUND_COL.value.setHex(0x101826);
+  GLOBAL_SKY_COL.value.setHex(0x7ca8d6);
+  GLOBAL_GROUND_COL.value.setHex(0x223452);
 }
 
 function updateSurfacePhase(dt, t) {

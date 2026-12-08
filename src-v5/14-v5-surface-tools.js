@@ -79,6 +79,7 @@ Object.assign(PlanetSurfaceWorld.prototype, {
     if (!this.active) return;
     const prev = this.toolMode;
     this.toolMode = clamp(idx, 1, 4);
+    if (this.toolMode !== 1 && this.scan) this.cancelScan();
     const map = { 1: 'scan', 2: 'drill', 3: 'seismic', 4: 'drone' };
     this.astronaut?.setTool?.(map[this.toolMode]);
     if (this.toolMode === 4) {
@@ -132,6 +133,8 @@ Object.assign(PlanetSurfaceWorld.prototype, {
   // --- Tool 2: Stratigraphy Core Drill -------------------------------------
   triggerCoreDrill() {
     if (!this.active) return;
+    if (this.scan) this.cancelScan();
+    if (this.drone?.active) this.recallScoutDrone();
     this.toolMode = 2;
     this.astronaut?.setTool?.('drill');
     this.drillT = 0.9;
@@ -167,6 +170,8 @@ Object.assign(PlanetSurfaceWorld.prototype, {
   // --- Tool 3: Seismic Thumper & Interior Cutaway --------------------------
   triggerSeismicThump() {
     if (!this.active) return;
+    if (this.scan) this.cancelScan();
+    if (this.drone?.active) this.recallScoutDrone();
     this.toolMode = 3;
     this.astronaut?.setTool?.('seismic');
     this.camShakeY = 0.55;
@@ -203,53 +208,167 @@ Object.assign(PlanetSurfaceWorld.prototype, {
 
   // --- Tool 4: Aerial Scout Drone (Ingenuity / Dragonfly / Hover Drone) ----
   _launchScoutDrone() {
+    if (this.scan) this.cancelScan();
     const isMars = this.bodyId === 'mars';
     const isTitan = this.bodyId === 'titan';
     if (!this.drone) {
       const grp = new THREE.Group();
-      const bodyMat = sciFiMat(isMars ? 0xe5b74a : isTitan ? 0xe8edf5 : 0x6ee7ff, { roughness: 0.3, metalness: 0.6 });
-      const dark = sciFiMat(0x1f2937, { roughness: 0.4, metalness: 0.7 });
-      const hull = new THREE.Mesh(isTitan ? new THREE.BoxGeometry(0.9, 0.34, 1.35) : new THREE.BoxGeometry(0.46, 0.36, 0.46), bodyMat);
-      grp.add(hull);
+      const dark = sciFiMat(0x1f2937, { roughness: 0.36, metalness: 0.72, env: 0.4 });
+      const titanMat = sciFiMat(0xdbe4f0, { roughness: 0.18, metalness: 0.9, emissive: 0x334155, emissiveIntensity: 0.24, env: 0.75 });
+      const goldFoil = sciFiMat(0xffcf4a, { roughness: 0.16, metalness: 0.92, emissive: 0x9c640c, emissiveIntensity: 0.42, env: 0.88, rimColor: 0xffeaa0, rimStrength: 0.55 });
+      const tipWhite = new THREE.MeshBasicMaterial({ color: 0xf8fafc });
+      const tipAmber = new THREE.MeshBasicMaterial({ color: 0xffd166 });
+      const tipCyan = new THREE.MeshBasicMaterial({ color: 0x7ef6ff });
       const rotors = [];
+      const strobes = [];
+      const makeBlade = (span, chord, tipMat) => {
+        const bg = new THREE.Group();
+        bg.add(new THREE.Mesh(new THREE.BoxGeometry(span, 0.026, chord), dark));
+        for (const s of [-1, 1]) {
+          const stripe = new THREE.Mesh(new THREE.BoxGeometry(span * 0.11, 0.032, chord * 1.06), tipMat);
+          stripe.position.x = s * (span * 0.42);
+          bg.add(stripe);
+          const inner = new THREE.Mesh(new THREE.BoxGeometry(span * 0.045, 0.031, chord * 1.04), tipWhite);
+          inner.position.x = s * (span * 0.31);
+          bg.add(inner);
+        }
+        return bg;
+      };
       if (isTitan) {
-        // Dragonfly quad-boom dual coaxial octocopter
-        for (const [sx, sz] of [[-0.78,-0.55],[0.78,-0.55],[-0.78,0.55],[0.78,0.55]]) {
-          const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.9, 6), dark);
-          arm.rotation.z = Math.PI / 2; arm.position.set(sx * 0.5, 0.08, sz); grp.add(arm);
-          const bl = new THREE.Mesh(new THREE.BoxGeometry(0.88, 0.02, 0.09), dark);
-          bl.position.set(sx, 0.22, sz); grp.add(bl); rotors.push(bl);
+        // Dragonfly: pearl-white + gold-foil thermal bus, angled aft RTG fin radiator block,
+        // bright cyan nav LEDs & dual counter-rotating coaxial rotor rings
+        const pearl = sciFiMat(0xf4f8ff, { roughness: 0.2, metalness: 0.28, emissive: 0x475569, emissiveIntensity: 0.24, env: 0.58, rimColor: 0x8ef3ff, rimStrength: 0.5 });
+        const rtgWarm = sciFiMat(0x2d3748, { roughness: 0.34, metalness: 0.82, emissive: 0x7c2d12, emissiveIntensity: 0.28 });
+        const finGlow = sciFiMat(0xf59e0b, { roughness: 0.28, metalness: 0.7, emissive: 0xd97706, emissiveIntensity: 0.45 });
+        const upperShell = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.24, 1.38), pearl);
+        upperShell.position.set(0, 0.09, 0.04); grp.add(upperShell);
+        const foilBand = new THREE.Mesh(new THREE.BoxGeometry(0.86, 0.16, 1.24), goldFoil);
+        foilBand.position.set(0, -0.09, 0.02); grp.add(foilBand);
+        const nose = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.22, 0.36), pearl);
+        nose.position.set(0, 0.03, 0.78); nose.rotation.x = 0.24; grp.add(nose);
+        const visorBar = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.09, 0.06), dark);
+        visorBar.position.set(0, 0.05, 0.94); grp.add(visorBar);
+        // Dorsal high-gain dish antenna (stowed forward angle)
+        const dishMast = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.035, 0.18, 8), titanMat);
+        dishMast.position.set(0, 0.26, 0.12); grp.add(dishMast);
+        const dish = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.06, 0.06, 16), pearl);
+        dish.position.set(0, 0.34, 0.12); dish.rotation.x = 0.22; grp.add(dish);
+        // Angled aft MMRTG nuclear thermal fin radiator block
+        const rtg = new THREE.Group();
+        rtg.position.set(0, 0.06, -0.82); rtg.rotation.x = -0.46;
+        rtg.add(new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.17, 0.62, 12), rtgWarm));
+        for (let fi = 0; fi < 6; fi++) {
+          const fa = (fi / 6) * Math.PI * 2;
+          const fin = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.56, 0.14), finGlow);
+          fin.position.set(Math.sin(fa) * 0.2, 0, Math.cos(fa) * 0.2);
+          fin.rotation.y = fa;
+          rtg.add(fin);
+        }
+        const rtgCap = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.15, 0.08, 12), goldFoil);
+        rtgCap.position.y = 0.34; rtg.add(rtgCap);
+        grp.add(rtg);
+        // Quad booms with dual counter-rotating coaxial rotors + sleek cyan shroud/blur rings
+        const ringMat = new THREE.MeshBasicMaterial({ color: 0x6ee7ff, transparent: true, opacity: 0.52, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
+        const ringSolidMat = sciFiMat(0xe2e8f0, { roughness: 0.22, metalness: 0.78, emissive: 0x0e7490, emissiveIntensity: 0.22 });
+        for (const [sx, sz] of [[-0.86, -0.54], [0.86, -0.54], [-0.86, 0.56], [0.86, 0.56]]) {
+          const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.042, 0.86, 8), titanMat);
+          arm.rotation.z = Math.PI / 2; arm.position.set(sx * 0.52, 0.06, sz); grp.add(arm);
+          const pod = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.075, 0.26, 10), goldFoil);
+          pod.position.set(sx, 0.12, sz); grp.add(pod);
+          const blTop = makeBlade(0.92, 0.085, tipCyan);
+          blTop.position.set(sx, 0.27, sz); grp.add(blTop); rotors.push(blTop);
+          const blBot = makeBlade(0.88, 0.08, tipAmber);
+          blBot.position.set(sx, -0.02, sz); blBot.rotation.y = Math.PI / 2; grp.add(blBot); rotors.push(blBot);
+          // Protective / glowing dual rotor rings
+          const shroud = new THREE.Mesh(new THREE.TorusGeometry(0.49, 0.018, 8, 28), ringSolidMat);
+          shroud.rotation.x = Math.PI / 2; shroud.position.set(sx, 0.12, sz); grp.add(shroud);
+          const blurTop = new THREE.Mesh(new THREE.RingGeometry(0.32, 0.47, 24), ringMat);
+          blurTop.rotation.x = -Math.PI / 2; blurTop.position.set(sx, 0.27, sz); grp.add(blurTop);
+          const blurBot = new THREE.Mesh(new THREE.RingGeometry(0.30, 0.45, 24), ringMat);
+          blurBot.rotation.x = -Math.PI / 2; blurBot.position.set(sx, -0.02, sz); grp.add(blurBot);
+        }
+        // Twin landing skids
+        for (const sx of [-0.46, 0.46]) {
+          const skid = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.05, 1.52), titanMat);
+          skid.position.set(sx, -0.34, 0.04); grp.add(skid);
+          for (const sz of [-0.42, 0.42]) {
+            const strut = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.30, 6), titanMat);
+            strut.position.set(sx * 0.85, -0.21, sz); strut.rotation.z = sx > 0 ? 0.38 : -0.38; grp.add(strut);
+          }
+        }
+        // Bright cyan nose & tail nav LEDs with additive halos
+        for (const [lx, ly, lz, sc] of [[0, 0.06, 0.99, 0.095], [-0.26, 0.06, 0.94, 0.05], [0.26, 0.06, 0.94, 0.05], [0, 0.24, -0.64, 0.06]]) {
+          const led = new THREE.Mesh(new THREE.SphereGeometry(sc, 10, 8), new THREE.MeshBasicMaterial({ color: 0x4ef6ff }));
+          led.position.set(lx, ly, lz); grp.add(led);
+          const halo = new THREE.Mesh(new THREE.SphereGeometry(sc * 2.3, 10, 8), new THREE.MeshBasicMaterial({ color: 0x4ef6ff, transparent: true, opacity: 0.45, blending: THREE.AdditiveBlending, depthWrite: false }));
+          halo.position.set(lx, ly, lz); grp.add(halo); strobes.push(halo);
         }
       } else {
-        // Ingenuity coaxial twin-rotor helicopter + solar cap
-        const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.05, 0.52, 8), dark);
-        mast.position.y = 0.38; grp.add(mast);
-        for (const ry of [0.36, 0.52]) {
-          const bl = new THREE.Mesh(new THREE.BoxGeometry(1.85, 0.025, 0.11), dark);
-          bl.position.y = ry; grp.add(bl); rotors.push(bl);
+        // Ingenuity (Mars): bright warm gold Kapton foil body + metallic titanium mast +
+        // glowing emerald strobe beacon + high-contrast rotor tip stripes
+        const bodyMat = isMars ? goldFoil : sciFiMat(0x6ee7ff, { roughness: 0.24, metalness: 0.62, emissive: 0x0e7490, emissiveIntensity: 0.32, rimColor: 0xcffafe, rimStrength: 0.5 });
+        const hull = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.40, 0.54), bodyMat);
+        grp.add(hull);
+        const topCollar = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.06, 0.58), titanMat);
+        topCollar.position.y = 0.19; grp.add(topCollar);
+        const botPlate = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.08, 0.42), dark);
+        botPlate.position.y = -0.22; grp.add(botPlate);
+        // Side thermal foil radiator panels & forward navcam ring
+        for (const s of [-1, 1]) {
+          const sideTrim = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.24, 0.38), isMars ? titanMat : goldFoil);
+          sideTrim.position.set(s * 0.275, 0, 0); grp.add(sideTrim);
         }
-        const solar = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.03, 0.42), sciFiMat(0x1e40af, { roughness: 0.2, metalness: 0.8 }));
-        solar.position.y = 0.66; grp.add(solar);
+        const lens = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.08, 0.08, 12), titanMat);
+        lens.rotation.x = Math.PI / 2; lens.position.set(0, -0.06, 0.28); grp.add(lens);
+        // Metallic titanium coaxial mast + swashplate hubs
+        const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.055, 0.62, 10), titanMat);
+        mast.position.y = 0.44; grp.add(mast);
+        const blurMat = new THREE.MeshBasicMaterial({ color: isMars ? 0xffe49e : 0x7ef6ff, transparent: true, opacity: 0.18, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
+        for (const [ri, ry] of [[0, 0.40], [1, 0.58]]) {
+          const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.10, 0.10, 0.05, 10), titanMat);
+          hub.position.y = ry; grp.add(hub);
+          const bl = makeBlade(2.05, 0.12, isMars ? tipAmber : tipCyan);
+          bl.position.y = ry; bl.rotation.y = ri * (Math.PI / 2); grp.add(bl); rotors.push(bl);
+          const disc = new THREE.Mesh(new THREE.RingGeometry(0.72, 1.02, 28), blurMat);
+          disc.rotation.x = -Math.PI / 2; disc.position.y = ry; grp.add(disc);
+        }
+        // Gold-framed blue photovoltaic solar cap above upper rotor
+        const solarFrame = new THREE.Mesh(new THREE.BoxGeometry(0.82, 0.04, 0.50), isMars ? goldFoil : titanMat);
+        solarFrame.position.y = 0.74; grp.add(solarFrame);
+        const solar = new THREE.Mesh(new THREE.BoxGeometry(0.74, 0.046, 0.42), sciFiMat(0x2563eb, { roughness: 0.16, metalness: 0.85, emissive: 0x1d4ed8, emissiveIntensity: 0.34 }));
+        solar.position.y = 0.745; grp.add(solar);
+        // 4 spider carbon landing legs + bright titanium foot pads
+        for (let k = 0; k < 4; k++) {
+          const a = (k * Math.PI) / 2 + Math.PI / 4;
+          const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.022, 0.72, 6), dark);
+          leg.position.set(Math.cos(a) * 0.40, -0.32, Math.sin(a) * 0.40);
+          leg.rotation.set(Math.sin(a) * 0.58, 0, -Math.cos(a) * 0.58);
+          grp.add(leg);
+          const foot = new THREE.Mesh(new THREE.SphereGeometry(0.048, 8, 6), titanMat);
+          foot.position.set(Math.cos(a) * 0.59, -0.60, Math.sin(a) * 0.59);
+          grp.add(foot);
+        }
+        // Glowing emerald strobe beacon (front + dorsal top cap + aft) with pulsing halo
+        const strobeCol = isMars ? 0x34f5a4 : 0x55f0ff;
+        for (const [lx, ly, lz, sc] of [[0, 0.07, 0.31, 0.095], [0, 0.80, 0, 0.07], [0, 0.07, -0.31, 0.065]]) {
+          const led = new THREE.Mesh(new THREE.SphereGeometry(sc, 10, 8), new THREE.MeshBasicMaterial({ color: strobeCol }));
+          led.position.set(lx, ly, lz); grp.add(led);
+          const halo = new THREE.Mesh(new THREE.SphereGeometry(sc * 2.5, 10, 8), new THREE.MeshBasicMaterial({ color: strobeCol, transparent: true, opacity: 0.48, blending: THREE.AdditiveBlending, depthWrite: false }));
+          halo.position.set(lx, ly, lz); grp.add(halo); strobes.push(halo);
+        }
       }
-      // 4 carbon landing legs
-      for (let k = 0; k < 4; k++) {
-        const a = (k * Math.PI) / 2 + Math.PI / 4;
-        const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.02, 0.62, 6), dark);
-        leg.position.set(Math.cos(a) * 0.34, -0.28, Math.sin(a) * 0.34);
-        leg.rotation.set(Math.sin(a) * 0.55, 0, -Math.cos(a) * 0.55);
-        grp.add(leg);
-      }
-      const led = new THREE.Mesh(new THREE.SphereGeometry(0.08, 8, 6), new THREE.MeshBasicMaterial({ color: 0x4ad69a }));
-      led.position.set(0, -0.02, 0.32); grp.add(led);
       this.toolFxGroup.add(grp);
       this.drone = {
-        active: false, grp, rotors,
+        active: false, grp, rotors, strobes,
         name: isMars ? 'Ingenuity Helicopter' : isTitan ? 'Dragonfly Rotorcraft' : 'EVA Scout Drone',
         pos: new THREE.Vector3(), vel: new THREE.Vector3(), yaw: this.yaw
       };
     }
     this.drone.active = true;
     this.drone.grp.visible = true;
+    this.nearFeature = null;
+    this.nearBase = false;
+    this.nearShip = false;
     this.drone.pos.set(this.pos.x, this.pos.y + 4.2, this.pos.z);
     this.drone.vel.set(0, 0, 0);
     this.drone.yaw = this.yaw;
@@ -283,7 +402,14 @@ Object.assign(PlanetSurfaceWorld.prototype, {
     dr.grp.position.set(dr.pos.x, dr.pos.y + Math.sin(t * 4.2) * 0.14, dr.pos.z);
     dr.grp.rotation.set(clamp(hSpd * 0.015, 0, 0.28), dr.yaw, clamp(-input.mx * 0.18, -0.25, 0.25));
     dr.rotors.forEach((r, i) => { r.rotation.y += (i % 2 ? -1 : 1) * dt * 36; });
-    this.astronaut?.update(t, 'idle', { dt, grounded: true, speed: 0, lookTarget: dr.pos });
+    if (dr.strobes) {
+      const pulse = 0.65 + 0.55 * Math.pow(Math.max(0, Math.sin(t * 7.5)), 2);
+      for (const h of dr.strobes) {
+        h.scale.setScalar(pulse);
+        h.material.opacity = 0.25 + 0.45 * (pulse - 0.65);
+      }
+    }
+    this.astronaut?.update(t, 'idle', { dt, grounded: true, groundY: this.getHeight(this.pos.x, this.pos.z), speed: 0, lookTarget: dr.pos });
   },
 
   _updateDroneCamera(camera, dt) {
@@ -322,24 +448,141 @@ Object.assign(PlanetSurfaceWorld.prototype, {
     $('btn-hear-world').onclick = () => this.playWorldSoundDemo(cfg);
   },
 
+  _makeDropBadge(emoji, label, borderHex) {
+    const tex = makeCanvasTex(168, 108, (ctx, w, h) => {
+      ctx.clearRect(0, 0, w, h);
+      ctx.fillStyle = 'rgba(7, 14, 32, 0.88)';
+      ctx.beginPath(); ctx.roundRect(8, 8, w - 16, h - 16, 22); ctx.fill();
+      ctx.strokeStyle = borderHex; ctx.lineWidth = 4; ctx.stroke();
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.font = '600 44px system-ui, Apple Color Emoji, Segoe UI Emoji, sans-serif';
+      ctx.fillStyle = '#ffffff';
+      ctx.fillText(emoji, w / 2, h * 0.42);
+      ctx.font = '700 18px Fredoka, system-ui, sans-serif';
+      ctx.fillStyle = borderHex;
+      ctx.fillText(label, w / 2, h * 0.78);
+    });
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, fog: false }));
+    sp.scale.set(1.48, 0.95, 1);
+    return sp;
+  },
+
   startHammerFeatherDrop(cfg) {
     if (this.dropExp) { this.toolFxGroup.remove(this.dropExp.grp); disposeTree(this.dropExp.grp); }
     const grp = new THREE.Group();
-    const ox = this.pos.x + Math.sin(this.yaw) * 2.8, oz = this.pos.z + Math.cos(this.yaw) * 2.8;
+    // Spawn ~3.4 units ahead & slightly right of camera/astronaut facing so both objects sit in clear 3rd-person view
+    const viewYaw = Number.isFinite(this.camYaw) ? this.camYaw : (this.yaw + Math.PI);
+    const fwdX = -Math.sin(viewYaw), fwdZ = -Math.cos(viewYaw);
+    const rgtX = Math.cos(viewYaw), rgtZ = -Math.sin(viewYaw);
+    const ox = this.pos.x + fwdX * 3.45 + rgtX * 1.15;
+    const oz = this.pos.z + fwdZ * 3.45 + rgtZ * 1.15;
     const gy = this.getHeight(ox, oz);
-    // 3D Hammer (handle + metallic head)
+    const laneX = 0.96;
+    const dropH = 5.2;
+    const hPadY = this.getHeight(ox - rgtX * laneX, oz - rgtZ * laneX) - gy + 0.08;
+    const fPadY = this.getHeight(ox + rgtX * laneX, oz + rgtZ * laneX) - gy + 0.08;
+
+    // Two thin translucent gold/cyan vertical drop-height guide poles + release-height rings + ground landing pad rings
+    const poleGeo = new THREE.CylinderGeometry(0.018, 0.018, 6.2, 6);
+    const poleMatH = new THREE.MeshBasicMaterial({ color: 0xffcf54, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
+    const poleMatF = new THREE.MeshBasicMaterial({ color: 0x6ee7ff, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
+    const poleH = new THREE.Mesh(poleGeo, poleMatH); poleH.position.set(-laneX, hPadY + 3.1, 0);
+    const poleF = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 6.2, 6), poleMatF); poleF.position.set(laneX, fPadY + 3.1, 0);
+    grp.add(poleH, poleF);
+
+    const makePad = (px, py, col) => {
+      const pg = new THREE.Group();
+      pg.position.set(px, py, 0);
+      const ring = new THREE.Mesh(
+        new THREE.RingGeometry(0.42, 0.64, 32),
+        new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.88, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })
+      );
+      ring.rotation.x = -Math.PI / 2;
+      const fill = new THREE.Mesh(
+        new THREE.CircleGeometry(0.42, 24),
+        new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.22, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })
+      );
+      fill.rotation.x = -Math.PI / 2;
+      const topMark = new THREE.Mesh(
+        new THREE.RingGeometry(0.18, 0.27, 20),
+        new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.55, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })
+      );
+      topMark.rotation.x = -Math.PI / 2;
+      topMark.position.y = dropH + 0.35;
+      pg.add(ring, fill, topMark);
+      return { pg, ring };
+    };
+    const padH = makePad(-laneX, hPadY, 0xffcf54);
+    const padF = makePad(laneX, fPadY, 0x6ee7ff);
+    grp.add(padH.pg, padF.pg);
+
+    // 3D Hammer (~1.9x scale, high-contrast bright metallic head + warm-amber handle + additive rim aura ring)
     const ham = new THREE.Group();
-    ham.add(new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.65, 8), sciFiMat(0xb45309)));
-    const head = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.16, 0.16), sciFiMat(0xd1d5db, { metalness: 0.85, roughness: 0.25 }));
-    head.position.y = 0.28; ham.add(head);
-    ham.position.set(-0.6, 5.2, 0);
-    // 3D Feather (glowing white aerodynamic vane)
-    const fea = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.03, 0.56), new THREE.MeshBasicMaterial({ color: 0xfef9c3 }));
-    fea.position.set(0.6, 5.2, 0);
-    grp.add(ham, fea);
+    const handleMat = sciFiMat(0xffa933, { roughness: 0.28, metalness: 0.22, emissive: 0x8a4200, emissiveIntensity: 0.48, rimColor: 0xffe08a, rimStrength: 0.55 });
+    const gripMat = sciFiMat(0x273244, { roughness: 0.55, metalness: 0.3 });
+    const headMat = sciFiMat(0xf4f7fc, { metalness: 0.88, roughness: 0.14, emissive: 0x38bdf8, emissiveIntensity: 0.34, env: 0.9, rimColor: 0xffffff, rimStrength: 0.65 });
+    const brassMat = sciFiMat(0xffd166, { metalness: 0.9, roughness: 0.18, emissive: 0x996008, emissiveIntensity: 0.35 });
+    const hMesh = new THREE.Group();
+    hMesh.add(new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.044, 0.68, 10), handleMat));
+    const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.056, 0.056, 0.22, 8), gripMat);
+    grip.position.y = -0.22; hMesh.add(grip);
+    const head = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.19, 0.19), headMat);
+    head.position.y = 0.28; hMesh.add(head);
+    for (const s of [-1, 1]) {
+      const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.095, 0.05, 10), brassMat);
+      cap.rotation.z = Math.PI / 2; cap.position.set(s * 0.22, 0.28, 0); hMesh.add(cap);
+    }
+    hMesh.rotation.z = -0.35;
+    ham.add(hMesh);
+    const hamAuraMat = new THREE.MeshBasicMaterial({ color: 0xffcf54, transparent: true, opacity: 0.82, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
+    const hamAura = new THREE.Mesh(new THREE.TorusGeometry(0.46, 0.028, 8, 28), hamAuraMat);
+    ham.add(hamAura);
+    const hamAura2 = new THREE.Mesh(new THREE.TorusGeometry(0.46, 0.02, 8, 28), hamAuraMat);
+    hamAura2.rotation.y = Math.PI / 2; ham.add(hamAura2);
+    ham.scale.setScalar(1.9);
+    const hamBaseY = hPadY + 0.56;
+    ham.position.set(-laneX, hamBaseY + dropH, 0);
+
+    // 3D Feather (~1.9x scale, high-contrast ivory-gold sculpted vane + additive cyan rim aura ring)
+    const fea = new THREE.Group();
+    const fMesh = new THREE.Group();
+    const quill = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.009, 0.72, 8), new THREE.MeshBasicMaterial({ color: 0xffd166 }));
+    quill.rotation.z = Math.PI / 2; fMesh.add(quill);
+    const vaneMat = new THREE.MeshBasicMaterial({ color: 0xfffde4 });
+    const vaneHiMat = new THREE.MeshBasicMaterial({ color: 0xdff9ff });
+    const vaneL = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.028, 0.16), vaneMat);
+    vaneL.position.set(0.06, 0.012, 0.085); vaneL.rotation.x = 0.14; fMesh.add(vaneL);
+    const vaneR = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.028, 0.16), vaneHiMat);
+    vaneR.position.set(0.06, 0.012, -0.085); vaneR.rotation.x = -0.14; fMesh.add(vaneR);
+    const vaneTip = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.026, 0.18), vaneMat);
+    vaneTip.position.set(0.32, 0.015, 0); vaneTip.rotation.y = Math.PI / 4; fMesh.add(vaneTip);
+    fMesh.rotation.x = 0.42; // tilted slightly toward camera for instant silhouette readability
+    fea.add(fMesh);
+    const feaAuraMat = new THREE.MeshBasicMaterial({ color: 0x6ee7ff, transparent: true, opacity: 0.82, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
+    const feaAura = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.026, 8, 28), feaAuraMat);
+    fea.add(feaAura);
+    const feaAura2 = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.018, 8, 28), feaAuraMat);
+    feaAura2.rotation.y = Math.PI / 2; fea.add(feaAura2);
+    fea.scale.setScalar(1.9);
+    const feaBaseY = fPadY + 0.34;
+    fea.position.set(laneX, feaBaseY + dropH, 0);
+
+    // Floating tracking badge sprites (offset slightly outward & above each mesh so nothing is occluded)
+    const hamBadge = this._makeDropBadge('🔨', 'HAMMER', '#ffcf54');
+    hamBadge.position.set(-laneX - 0.58, hamBaseY + dropH + 0.95, 0);
+    const feaBadge = this._makeDropBadge('🪶', 'FEATHER', '#6ee7ff');
+    feaBadge.position.set(laneX + 0.58, feaBaseY + dropH + 0.95, 0);
+
+    grp.add(ham, fea, hamBadge, feaBadge);
     grp.position.set(ox, gy, oz);
+    grp.rotation.y = viewYaw;
     this.toolFxGroup.add(grp);
-    this.dropExp = { grp, ham, fea, hy: 5.2, fy: 5.2, hv: 0, fv: 0, ht: null, ft: null, t: 0, cfg, life: 6.5 };
+    this.dropExp = {
+      grp, ham, fea, hamBadge, feaBadge, padH: padH.ring, padF: padF.ring,
+      hamAura, feaAura, laneX, hamBaseY, feaBaseY, hPadY, fPadY,
+      hy: dropH, fy: dropH, hv: 0, fv: 0, ht: null, ft: null, hFlash: 0, fFlash: 0,
+      t: 0, cfg, life: 6.5
+    };
     const r = $('elc-drop-res');
     if (r) r.textContent = 'Dropping from 5.2 m…';
   },
@@ -384,21 +627,50 @@ Object.assign(PlanetSurfaceWorld.prototype, {
     }
     if (this.dropExp) {
       const ex = this.dropExp;
-      ex.t += dt;
+      const sdt = Math.min(dt, 0.05);
+      ex.t += sdt;
       const g = ex.cfg.g;
+      const spin = 1 + Math.sin(t * 7) * 0.08;
+      if (ex.hamAura) ex.hamAura.scale.setScalar(spin);
+      if (ex.feaAura) ex.feaAura.scale.setScalar(spin);
       if (ex.ht === null) {
-        ex.hv += g * dt;
-        ex.hy -= ex.hv * dt;
-        if (ex.hy <= 0.15) { ex.hy = 0.15; ex.ht = ex.t; audio?.tick(); }
-        ex.ham.position.y = ex.hy;
+        ex.hv += g * sdt;
+        ex.hy -= ex.hv * sdt;
+        if (ex.hy <= 0) {
+          ex.hy = 0; ex.ht = ex.t; ex.hFlash = 1;
+          audio?.tone(185, { type: 'triangle', dur: 0.18, vol: 0.14, slide: 85 });
+          ex.grp.updateMatrixWorld();
+          const wPos = ex.grp.localToWorld(new THREE.Vector3(-ex.laneX, ex.hPadY + 0.18, 0));
+          this.fx?.burst(wPos, { count: 34, speed: 6.4, size: 0.44, life: 0.9, colors: [0xffcf54, 0xff9f43, 0xffffff] });
+        }
+        ex.ham.position.y = ex.hamBaseY + ex.hy;
+        ex.hamBadge.position.set(-ex.laneX - 0.58, ex.hamBaseY + ex.hy + 0.95, 0);
       }
       if (ex.ft === null) {
         const drag = ex.cfg.drag;
-        ex.fv += (g - drag * ex.fv * 2.2) * dt;
-        ex.fy -= ex.fv * dt;
-        if (ex.fy <= 0.08) { ex.fy = 0.08; ex.ft = ex.t; }
-        ex.fea.position.set(0.6 + (drag > 0.02 ? Math.sin(ex.t * 4.5) * 0.28 : 0), ex.fy, 0);
-        ex.fea.rotation.z = drag > 0.02 ? Math.sin(ex.t * 4.5) * 0.45 : 0;
+        ex.fv += (g - drag * ex.fv * 2.2) * sdt;
+        ex.fy -= ex.fv * sdt;
+        const sway = drag > 0.02 ? Math.sin(ex.t * 4.5) * 0.34 : 0;
+        if (ex.fy <= 0) {
+          ex.fy = 0; ex.ft = ex.t; ex.fFlash = 1;
+          audio?.tone(740, { type: 'sine', dur: 0.16, vol: 0.11, slide: 960 });
+          ex.grp.updateMatrixWorld();
+          const wPos = ex.grp.localToWorld(new THREE.Vector3(ex.laneX + sway, ex.fPadY + 0.18, 0));
+          this.fx?.burst(wPos, { count: 30, speed: 5.4, size: 0.40, life: 0.9, colors: [0x6ee7ff, 0xfef9c3, 0xffffff] });
+        }
+        ex.fea.position.set(ex.laneX + sway, ex.feaBaseY + ex.fy, 0);
+        ex.fea.rotation.z = drag > 0.02 && ex.ft === null ? Math.sin(ex.t * 4.5) * 0.45 : 0;
+        ex.feaBadge.position.set(ex.laneX + sway + 0.58, ex.feaBaseY + ex.fy + 0.95, 0);
+      }
+      if (ex.hFlash > 0) {
+        ex.hFlash = Math.max(0, ex.hFlash - dt * 2.4);
+        ex.padH.scale.setScalar(1 + (1 - ex.hFlash) * 0.95);
+        ex.padH.material.opacity = 0.55 + ex.hFlash * 0.45;
+      }
+      if (ex.fFlash > 0) {
+        ex.fFlash = Math.max(0, ex.fFlash - dt * 2.4);
+        ex.padF.scale.setScalar(1 + (1 - ex.fFlash) * 0.95);
+        ex.padF.material.opacity = 0.55 + ex.fFlash * 0.45;
       }
       if (ex.ht !== null && ex.ft !== null) {
         const res = $('elc-drop-res');
@@ -415,3 +687,19 @@ Object.assign(PlanetSurfaceWorld.prototype, {
     }
   }
 });
+
+// Keep Hover-Rover (V) cleanly isolated from active Aerial Scout Drone flight & Resonance Lock.
+(() => {
+  const baseToggle = PlanetSurfaceWorld.prototype.toggleRover;
+  if (typeof baseToggle !== 'function') return;
+  PlanetSurfaceWorld.prototype.toggleRover = function() {
+    if (this.scan) return null;
+    if (this.drone?.active) {
+      this.recallScoutDrone();
+      this.toolMode = 1;
+      this.astronaut?.setTool?.('scan');
+      this._renderToolBar();
+    }
+    return baseToggle.call(this);
+  };
+})();

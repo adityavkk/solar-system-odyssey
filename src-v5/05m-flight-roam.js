@@ -95,7 +95,8 @@ function updateRoam(dt, t) {
         if (it) showBanner(`Arrived at <b>${esc(it.def.name)}</b> (${it.def.code}) · Press <b>T / E</b> to deep-scan telemetry`, 4.2);
       } else if (arrivedRef?.kind === 'world') {
         const meta = getBodyMeta(arrivedRef.id);
-        showBanner(`Entered <b>${meta.name}</b> terminator orbit · <b>T</b> Telescope photo · <b>E</b> Land`, 3.6);
+        const orbKind = meta.id === 'sun' ? 'solar orbit' : 'terminator orbit';
+        showBanner(`Entered <b>${meta.name}</b> ${orbKind} · <b>T</b> Telescope photo · <b>E</b> Land`, 3.6);
       }
     }
   } else if (orbitPilot.active) {
@@ -308,13 +309,14 @@ function updateRoam(dt, t) {
       if (d < candD) { candD = d; candidate = base; }
     }
   }
+  const suppressLand = orbitPilot.active || !!(typeof orbitalStation !== 'undefined' && orbitalStation.inspectMode);
   if (candidate !== G.landCandidate) {
     G.landCandidate = candidate;
     if (candidate) setText($('land-label'), `Land on ${getBodyMeta(candidate.bodyId).name}`);
-    show('land-prompt', !!candidate && !orbitPilot.active);
-    if (candidate && !orbitPilot.active) audio.tick();
+    show('land-prompt', !!candidate && !suppressLand);
+    if (candidate && !suppressLand) audio.tick();
   }
-  if (candidate && orbitPilot.active) show('land-prompt', false);
+  if (candidate && suppressLand) show('land-prompt', false);
 
   // Update optional 3D Tactical Overlay (only drawn when O toggle is ON)
   if (tacticalOverlay.enabled) {
@@ -405,9 +407,19 @@ function updateSpaceCamera(dt, t) {
     camGoalPos.copy(sp).addScaledVector(tmpVec, -9).y += 4.2;
     camGoalLook.copy(sp).lerp(G.descentTo, 0.38);
   } else if (G.state === 'run') {
-    const isCockpit = typeof V5Flight !== 'undefined' && V5Flight.camMode === 'cockpit' && scope.state === 'idle' && !signatures.scanState;
+    const isInspectSt = G.phase === 'roam' && typeof orbitalStation !== 'undefined' && orbitalStation.inspectMode && !warpDrive.active;
+    const isCockpit = !isInspectSt && typeof V5Flight !== 'undefined' && V5Flight.camMode === 'cockpit' && scope.state === 'idle' && !signatures.scanState;
     if (ship?.root) ship.root.visible = !isCockpit;
-    if (isCockpit) {
+    if (isInspectSt) {
+      const wp = orbitalStation.worldPos;
+      const ep = world.getBodyWorldPos('earth');
+      const out = tmpVec.copy(wp).sub(ep).normalize();
+      const cosEl = Math.cos(G.camEl), sinEl = Math.sin(G.camEl);
+      const d = clamp(G.camDist, 6.2, 18);
+      camGoalPos.set(wp.x + Math.sin(G.camAz) * cosEl * d, wp.y + sinEl * d, wp.z + Math.cos(G.camAz) * cosEl * d);
+      camGoalLook.copy(wp).lerp(ep, 0.14);
+      G.fovTarget = 46;
+    } else if (isCockpit) {
       const fx_ = Math.sin(G.heading), fz = Math.cos(G.heading);
       const climbTilt = -G.pitch * 0.85;
       camGoalPos.set(G.pos.x + fx_ * 1.4, G.pos.y + 0.94, G.pos.z + fz * 1.4);
@@ -486,9 +498,32 @@ function updateSpaceCamera(dt, t) {
     camera.position.y += (Math.random() - 0.5) * s;
   }
   camera.lookAt(G.camLook);
-  // Subtle camera roll inside armored cockpit bridge during high-G turns
-  if (G.state === 'run' && G.phase === 'roam' && typeof V5Flight !== 'undefined' && V5Flight.camMode === 'cockpit') {
+  // Subtle camera roll + true 3D interactive Cockpit interior inside bridge/ride mode!
+  const activeCockpit = G.state === 'run' && G.phase === 'roam' && typeof V5Flight !== 'undefined' && V5Flight.camMode === 'cockpit' && scope.state === 'idle' && !signatures.scanState && !(typeof orbitalStation !== 'undefined' && orbitalStation.inspectMode);
+  if (activeCockpit) {
     camera.rotation.z += clamp(G.bank * 0.42, -0.26, 0.26);
+    if (typeof CockpitRide !== 'undefined' && CockpitRide.rig) {
+      CockpitRide.rig.attachToScene(scene);
+      const sel = eveHud?.selected;
+      const selWp = eveHud?.getSelectedWorldPos(tmpVec);
+      const meta = sel?.kind === 'world' ? getBodyMeta(sel.id) : null;
+      const sigDef = sel?.kind === 'sig' ? signatures.get(sel.id)?.def : null;
+      CockpitRide.rig.syncCamera(camera, dt, t, {
+        pos: G.pos, heading: G.heading, pitch: G.pitch, bank: G.bank,
+        speed: G.speed, thrust: clamp(Math.abs(G.speed) / 48, 0, 1.4),
+        boost: G.boostT > 0, warpStage: warpDrive.active ? warpDrive.stage : null,
+        faOn: V5Flight.flightAssist, alt: G.pos.y, capacitor: G.capacitor,
+        world, selId: sel?.id || null,
+        targetName: meta?.name || sigDef?.shortName || 'Open Space',
+        targetKind: meta?.kind || sigDef?.code || 'Sol System',
+        targetDist: selWp ? fmtSpaceGap(G.pos, selWp, sel?.kind === 'world' ? (world.bodies.get(sel.id)?.radius || 0) : 0) : '--',
+        targetSub: meta ? `${meta.gravity} · ${meta.temp}` : (sigDef?.au || ''),
+        tourStatus: CockpitRide.getStatus ? CockpitRide.getStatus() : null,
+        isLaunch: false
+      });
+    }
+  } else if (typeof CockpitRide !== 'undefined' && CockpitRide.rig && G.phase !== 'launch') {
+    CockpitRide.rig.hide();
   }
 }
 

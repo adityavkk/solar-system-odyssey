@@ -198,6 +198,8 @@ const hangar = new HangarUI({
   onChange: (cat, item) => {
     ship.build(SAVE.look);
     astronaut.build(SAVE.look);
+    astronaut.setClearVisor?.(!!SAVE.clearVisor);
+    if (typeof CockpitRide !== 'undefined') CockpitRide.rig?.updateSuitColor?.(SAVE.look);
     persistSave();
     G.cheerT = 1.0;
     audio.laserLetter(Math.floor(Math.random() * 6));
@@ -262,7 +264,7 @@ function pauseRunForOverlay() {
     'hud', 'eve-overview', 'btn-ov-open', 'ship-hud', 'tactical-brackets',
     'surface-hud', 'surface-controls', 'compass', 'mission-tracker',
     'probe-hud', 'land-prompt', 'discovery-card', 'photo-card', 'sig-card',
-    'surf-prompt', 'autopilot-hud', 'target-pip', 'descent-quiz', 'launch-picker', 'launch-hud', 'station-modal', 'galaxy-hud', 'eva-tools', 'eva-lab-card'
+    'surf-prompt', 'autopilot-hud', 'target-pip', 'descent-quiz', 'launch-picker', 'launch-hud', 'station-modal', 'galaxy-hud', 'eva-tools', 'eva-lab-card', 'cockpit-tour-hud'
   ]) show(id, false);
 }
 
@@ -322,6 +324,9 @@ function resetTransient() {
   show('surf-prompt', false);
   show('land-prompt', false);
   show('autopilot-hud', false);
+  if (typeof launchSim !== 'undefined') launchSim.closePicker();
+  show('station-modal', false);
+  if (typeof orbitalStation !== 'undefined') orbitalStation.exitFlyby?.(true);
   if (typeof V5Learning !== 'undefined') V5Learning.clearDescentQuiz();
   hideBanner();
 }
@@ -345,7 +350,10 @@ function placeHomeShowcase() {
   astronaut.root.visible = inHangar;
   if (inHangar) {
     astronaut.root.position.copy(dockPos).add(new THREE.Vector3(2.9, 0.05, 1.4));
-    astronaut.root.rotation.set(0, toEarthH + 2.4, 0);
+    // Face directly toward the Hangar camera (+4.8, +2.2, +6.8) with subtle turntable drag support!
+    const baseFace = Math.atan2(4.8 - 1.68, 6.8 - 0.81);
+    astronaut.root.rotation.set(0, baseFace + (G.hangarSpin || 0), 0);
+    astronaut.setClearVisor?.(!!SAVE.clearVisor);
   }
 }
 
@@ -367,6 +375,7 @@ function goHome() {
   launchSim.exit(true);
   launchSim.closePicker();
   galaxyExplorer.exit(true);
+  if (typeof CockpitRide !== 'undefined') { CockpitRide.stop(false); CockpitRide.rig?.hide?.(); }
   show('station-modal', false);
   show('eva-tools', false);
   show('eva-lab-card', false);

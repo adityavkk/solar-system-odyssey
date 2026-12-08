@@ -25,10 +25,11 @@ function updateHomeStats() {
 
   const row = $('powers-row');
   if (row && !row.childElementCount) {
+    const shortLabels = { warp: 'Warp', dscan: 'D-Scan', orbit: 'Orbit', scope: 'Photos', boost: 'Boost', tactical: 'Tactical' };
     for (const p of COSMIC_POWERS) {
       const el = document.createElement('span');
       el.className = 'pw';
-      el.textContent = p.icon;
+      el.innerHTML = `<i>${p.icon}</i><em>${shortLabels[p.id] || p.name}</em>`;
       el.title = `ACTIVE: ${p.name}: ${p.how}`;
       row.appendChild(el);
     }
@@ -72,10 +73,15 @@ function updateControlVisibility() {
   show('btn-tactical', inSpace);
   show('btn-galaxy', inSpace || onSurface);
   show('btn-launch', inSpace);
+  show('btn-ride', inSpace);
   show('btn-station', inSpace);
   show('btn-cammode', inSpace);
   show('btn-fa', inSpace);
   if (typeof V5Flight !== 'undefined') V5Flight.syncHud();
+  if (typeof CockpitRide !== 'undefined') {
+    $('btn-ride')?.classList.toggle('on', !!CockpitRide.active);
+    show('cockpit-tour-hud', inSpace && !!CockpitRide.active);
+  }
   show('launch-hud', G.state === 'run' && G.phase === 'launch');
   show('galaxy-hud', G.state === 'run' && G.phase === 'galaxy');
   show('eva-tools', onSurface);
@@ -285,7 +291,8 @@ function updateCompass() {
     const tg = targets[i], m = compassMarks[i];
     const vis = Math.abs(tg.bearing) < COMPASS_FOV;
     const b = clamp(tg.bearing, -COMPASS_FOV, COMPASS_FOV);
-    const x = Math.round((0.5 + (b / COMPASS_FOV) * 0.5) * w);
+    const pad = 34;
+    const x = Math.round(clamp((0.5 + (b / COMPASS_FOV) * 0.5) * w, pad, Math.max(pad, w - pad)));
     if (x !== m.x) { m.x = x; m.el.style.transform = `translateX(${x}px)`; }
     m.el.classList.toggle('edge', !vis);
     if (tg.done !== m.done) { m.done = tg.done; m.el.classList.toggle('done', !!tg.done); }
@@ -301,7 +308,7 @@ function updateSurfaceFrameHud() {
   updateCompass();
   const promptEl = $('surf-prompt');
   let key = '';
-  if (G.phase === 'surface' && !G.challengeOpen) {
+  if (G.phase === 'surface' && !G.challengeOpen && !surface.drone?.active) {
     const rs = surface.getRouteStatus();
     if (surface.scan) key = 'scan:' + surface.scan.f.def.id;
     else if (rs) key = 'route:' + rs.idx;

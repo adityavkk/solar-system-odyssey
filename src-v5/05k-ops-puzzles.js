@@ -45,7 +45,7 @@ function genGravityCard(meta) {
   const where = meta.id === 'sun' ? 'if you could stand on the Sun’s glowing surface' : gas ? `at ${meta.name}’s cloud tops` : `on ${meta.name}`;
   const c = numericChoice(ans, [kg / g, ans * 2, ans / 2, kg], 'kg');
   return {
-    kind: 'choice', badge: 'GRAVITY SCALE', ...c,
+    kind: 'choice', badge: 'GRAVITY SCALE', track: 'math', ...c,
     q: `A space scale reads <b>${kg} kg</b> for you on Earth. What does it read ${where}? (gravity ${meta.gravity})`,
     explain: `${kg} × ${g} = ${fmtNum(ans)} kg. Your mass never changes, but ${meta.name}’s pull is ${meta.gravity} of Earth’s.`
   };
@@ -57,7 +57,7 @@ function genLagCard(meta) {
   if (meta.id === 'earth') return null;
   if (meta.id === 'moon') {
     const c = numericChoice(1.3, [8.3, 0.4, 13], 'seconds');
-    return { kind: 'choice', badge: 'RADIO LIGHT-LAG', ...c,
+    return { kind: 'choice', badge: 'RADIO LIGHT-LAG', track: 'math', ...c,
       q: 'Radio travels at the speed of light. How long does a “hello” take to reach the Moon (384,400 km away)?',
       explain: '384,400 km ÷ 300,000 km/s ≈ 1.3 seconds. Apollo crews heard Houston with a tiny delay.' };
   }
@@ -68,7 +68,7 @@ function genLagCard(meta) {
   const unit = useHours ? 'hours' : 'minutes';
   const c = numericChoice(val, [val * 2, val / 2, (au * LIGHT_MIN_PER_AU) / (useHours ? 60 : 1), val * 3.5], unit);
   const target = meta.id === 'sun' ? 'from the Sun to Earth' : `from Earth to ${meta.name} at its closest (about ${fmtNum(dAU)} AU)`;
-  return { kind: 'choice', badge: 'RADIO LIGHT-LAG', ...c,
+  return { kind: 'choice', badge: 'RADIO LIGHT-LAG', track: 'math', ...c,
     q: `Light covers 1 AU in about 8.3 minutes. How long does a signal take to travel ${target}?`,
     explain: `${fmtNum(dAU)} AU × 8.3 min ≈ ${fmtNum(val)} ${unit}. Mission control can never “joystick” a probe that far away in real time.` };
 }
@@ -86,7 +86,7 @@ function genRankCard(meta) {
   if (picks.length < 4 || !picks.every(p => isFinite(key(p)))) return null;
   const order = [...picks].sort((a, b) => byDist ? key(a) - key(b) : key(b) - key(a));
   return {
-    kind: 'rank', badge: byDist ? 'ORBIT ORDER' : 'SIZE RANKING',
+    kind: 'rank', badge: byDist ? 'ORBIT ORDER' : 'SIZE RANKING', track: 'astronomy',
     q: byDist ? 'Tap these worlds from <b>closest to farthest</b> from the Sun.' : 'Tap these worlds from <b>largest to smallest</b> diameter.',
     items: shuffled(picks).map(p => ({ id: p.id, name: p.name, val: byDist ? p.au : p.diameter })),
     order: order.map(p => p.id),
@@ -113,7 +113,7 @@ function genSpellCard(bodyId, diff) {
   const letters = word.split('');
   if (diff === 'hard') for (const ch of shuffled('AEIOURSTLN'.split('').filter(c => !letters.includes(c))).slice(0, 2)) letters.push(ch);
   return {
-    kind: 'spell', badge: 'DECODE THE SIGNAL', word, reveal: diff === 'easy' ? 1 : 0,
+    kind: 'spell', badge: 'DECODE THE SIGNAL', track: 'words', word, reveal: diff === 'easy' ? 1 : 0,
     q: `Garbled field log from ${getBodyMeta(bodyId).name}. Rebuild the missing name:`,
     clue, tiles: shuffled(letters.map((ch, i) => ({ ch, i }))),
     explain: `${f.name}: ${f.fact}`
@@ -122,7 +122,8 @@ function genSpellCard(bodyId, diff) {
 
 function bankCard(q, idx) {
   const badge = { trivia: 'ASTRONOMY TRIVIA', reading: 'FIELD LOG', math: 'NAV MATH' }[q.type] || 'MISSION BRIEF';
-  return { kind: 'choice', badge, q: q.q, passage: q.passage, options: q.options, ans: q.ans, explain: q.explain, bankIdx: idx };
+  const track = q.type === 'math' ? 'math' : 'astronomy';
+  return { kind: 'choice', badge, track, q: q.q, passage: q.passage, options: q.options, ans: q.ans, explain: q.explain, bankIdx: idx };
 }
 
 // Six cards: weaves narrated bank questions, v4 live puzzles, AND v5 tactile
@@ -133,12 +134,45 @@ function buildOpsRun(mission, diff) {
   const list = mission.challenges[bankDiff] || mission.challenges.medium || [];
   const log = SAVE.quizDone?.[mission.bodyId] || {};
   const idxs = list.map((_, i) => i);
-  const fresh = shuffled(idxs.filter(i => !log[`${diff}:${i}`]));
-  const bank = [...fresh, ...shuffled(idxs.filter(i => log[`${diff}:${i}`]))].slice(0, 2).map(i => bankCard(list[i], i));
-  const v5Cards = typeof V5Learning !== 'undefined' ? V5Learning.buildV5OpsCards(mission.bodyId, diff, 3) : [];
-  const tail = Math.random() < 0.5 ? [genLagCard(meta), genRankCard(meta)] : [genRankCard(meta), genLagCard(meta)];
-  const classic = [genGravityCard(meta), genSpellCard(mission.bodyId, bankDiff), ...tail].filter(Boolean);
+  const orderedBank = [...shuffled(idxs.filter(i => !log[`${diff}:${i}`])), ...shuffled(idxs.filter(i => log[`${diff}:${i}`]))]
+    .map(i => bankCard(list[i], i));
+  const classicAll = shuffled([
+    genGravityCard(meta),
+    genSpellCard(mission.bodyId, bankDiff),
+    genLagCard(meta),
+    genRankCard(meta),
+  ].filter(Boolean));
+
+  const hasV5 = typeof V5Learning !== 'undefined';
+  const activeTracks = hasV5 ? V5Learning.getTracks?.() : null;
+  const trSet = Array.isArray(activeTracks) && activeTracks.length ? new Set(activeTracks) : null;
+  const hasAll = !trSet || (typeof KNOWLEDGE_TRACKS !== 'undefined' && trSet.size >= KNOWLEDGE_TRACKS.length);
+
+  let bank = [];
+  let classic = [];
+  let v5Cards = [];
+  if (hasV5) {
+    const bankMatch = trSet ? orderedBank.filter(c => trSet.has(c.track)) : orderedBank;
+    const classicMatch = trSet ? classicAll.filter(c => trSet.has(c.track)) : classicAll;
+    const hasNonBankTrack = trSet && !hasAll && [...trSet].some(t => t !== 'astronomy' && t !== 'math');
+    const maxBank = hasNonBankTrack ? 1 : 2;
+    bank = bankMatch.slice(0, maxBank);
+    const maxClassic = !hasAll && trSet && [...trSet].every(t => t === 'math') ? 2 : 1;
+    classic = classicMatch.slice(0, Math.min(maxClassic, Math.max(0, 6 - bank.length)));
+    const needed = Math.max(0, 6 - bank.length - classic.length);
+    v5Cards = needed > 0 ? V5Learning.buildV5OpsCards(mission.bodyId, diff, needed) : [];
+  } else {
+    bank = orderedBank.slice(0, 2);
+    classic = classicAll.slice(0, Math.max(0, 6 - bank.length));
+  }
+
   const live = [...v5Cards, ...classic];
+  if (bank.length + live.length < 6) {
+    for (const c of classicAll) {
+      if (bank.length + live.length >= 6) break;
+      if (!live.includes(c)) live.push(c);
+    }
+  }
   if (bank.length + live.length > 6) live.length = Math.max(0, 6 - bank.length);
   const out = [];
   while (bank.length || live.length) {

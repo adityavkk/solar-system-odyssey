@@ -437,8 +437,9 @@ function defaultSave() {
     camMode: 'chase',     // chase | cursor | cockpit | orbit
     clearVisor: false,    // toggleable translucent visor showing expressive EVA eyes
     constellationsOn: false,
-    scienceOverlay: 'none', // none | mag | lagrange
+    scienceOverlay: false,  // boolean: toggle dipole magnetospheres & Lagrange L1–L5
     tracks: { astronomy: true, geography: true, physics: true, math: true, words: true, nature: true, culture: true },
+    trackMastery: {},       // trackId -> first-try solve count
     descentQuizOn: true,
     launchedMissions: {}, // missionId -> { ts, maxG, apKm, boosterLanded }
     coresDrilled: {},     // bodyId -> true
@@ -465,7 +466,9 @@ function loadSave() {
         gear: parsed.gear || {},
         discoveredSigs: parsed.discoveredSigs || {},
         scannedSigs: parsed.scannedSigs || {},
-        tracks: { ...defaultSave().tracks, ...(parsed.tracks || {}) },
+        scienceOverlay: parsed.scienceOverlay === true,
+        tracks: Array.isArray(parsed.tracks) ? parsed.tracks : { ...defaultSave().tracks, ...(parsed.tracks || {}) },
+        trackMastery: parsed.trackMastery || {},
         launchedMissions: parsed.launchedMissions || {},
         coresDrilled: parsed.coresDrilled || {},
         seismicDone: parsed.seismicDone || {},

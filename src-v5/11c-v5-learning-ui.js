@@ -249,6 +249,14 @@ const V5Learning = {
     return KNOWLEDGE_TRACKS.find(t => t.id === id) || KNOWLEDGE_TRACKS[0];
   },
 
+  recordMastery(trackId) {
+    if (!trackId) return 0;
+    SAVE.trackMastery = SAVE.trackMastery || {};
+    SAVE.trackMastery[trackId] = (SAVE.trackMastery[trackId] || 0) + 1;
+    persistSave();
+    return SAVE.trackMastery[trackId];
+  },
+
   renderTrackChips(container, onChange) {
     if (!container) return;
     const active = new Set(this.getTracks());
@@ -263,18 +271,25 @@ const V5Learning = {
     }));
   },
 
-  _pickFrom(pool, { bodyId = null, diff = 'medium', tracks = null } = {}) {
+  _pickFrom(pool, { bodyId = null, diff = 'medium', tracks = null, excludeIds = null } = {}) {
     const trSet = new Set(tracks || this.getTracks());
     const recent = new Set(this.recentIds.slice(-14));
     let cands = pool.filter(x => !x.track || trSet.has(x.track));
     if (!cands.length) cands = pool.slice();
+    if (excludeIds && excludeIds.size) {
+      const unused = cands.filter(x => !excludeIds.has(x.id));
+      if (unused.length) cands = unused;
+    }
     const diffRank = { easy: 0, medium: 1, hard: 2, adult: 3 };
     const want = diffRank[diff] ?? 1;
     const scored = cands.map(item => {
-      let s = Math.random() * 2;
+      let s = Math.random() * 1.2;
       if (!recent.has(item.id)) s += 5;
-      if (bodyId && item.body === bodyId) s += 4.5;
-      if (item.diff) s += Math.max(0, 3 - Math.abs((diffRank[item.diff] ?? 1) - want) * 1.4);
+      if (bodyId && item.body === bodyId) s += 3.0;
+      if (item.diff) {
+        const gap = Math.abs((diffRank[item.diff] ?? 1) - want);
+        s += gap === 0 ? 6 : gap === 1 ? 1.5 : -4;
+      }
       return { item, s };
     });
     scored.sort((a, b) => b.s - a.s);
@@ -327,14 +342,15 @@ const V5Learning = {
     if (!el || !item) return false;
     const tr = this.trackMeta(item.track);
     const meta = getBodyMeta(base.bodyId);
-    const dur = 6.5;
+    const dur = { easy: 12.0, medium: 9.0, hard: 7.5, adult: 7.5 }[G.diff] || 9.0;
+    const autoOn = SAVE.descentQuizOn !== false;
     this.descent = { base, item, onFinish, tLeft: dur, dur, answered: false, autoEnd: 0 };
 
     el.innerHTML = `
       <div class="dq-top">
         <span class="dq-tag" style="--tc:${tr.color}"><i>◉</i> DESCENT CLEARANCE · ${esc(meta.name.toUpperCase())}</span>
         <span class="dq-track" style="--tc:${tr.color}">${tr.icon} ${tr.short}</span>
-        <button type="button" class="dq-auto" id="dq-toggle" title="Toggle pre-landing radio prompt">Auto: ON</button>
+        <button type="button" class="dq-auto" id="dq-toggle" title="Toggle pre-landing radio prompt">Auto: ${autoOn ? 'ON' : 'OFF'}</button>
         <button type="button" class="dq-skip" id="dq-skip">Land Now ▸</button>
       </div>
       <div class="dq-bar"><i id="dq-fill" style="width:100%"></i></div>
@@ -348,9 +364,12 @@ const V5Learning = {
     el.querySelectorAll('.dq-opt').forEach(b => b.addEventListener('click', () => this.answerDescent(Number(b.dataset.i))));
     $('dq-skip').onclick = () => this.finishDescent();
     $('dq-toggle').onclick = () => {
-      SAVE.descentQuizOn = SAVE.descentQuizOn === false ? true : false;
+      const on = SAVE.descentQuizOn === false;
+      SAVE.descentQuizOn = on;
       persistSave();
-      $('dq-toggle').textContent = `Auto: ${SAVE.descentQuizOn === false ? 'OFF' : 'ON'}`;
+      $('dq-toggle').textContent = `Auto: ${on ? 'ON' : 'OFF'}`;
+      const setCb = $('set-descent-quiz');
+      if (setCb) setCb.checked = on;
     };
     return true;
   },
@@ -367,19 +386,21 @@ const V5Learning = {
       else if (i === idx && !ok) b.classList.add('bad');
     });
     const fb = $('dq-fb');
+    const skipHint = ' <span style="opacity:.72;font-size:10.5px;white-space:nowrap">· Press Enter or Land Now ▸</span>';
     if (ok) {
       SAVE.crystals = (SAVE.crystals || 0) + 12;
-      persistSave();
+      if (d.item.track) this.recordMastery(d.item.track);
+      else persistSave();
       updateHudReadouts();
       audio?.fanfare();
       fb.className = 'dq-fb ok';
-      fb.innerHTML = `<b>Pinpoint Clearance · +12 ◆</b> ${d.item.explain}`;
+      fb.innerHTML = `<b>Pinpoint Clearance · +12 ◆</b> ${d.item.explain}${skipHint}`;
     } else {
       audio?.tick();
       fb.className = 'dq-fb note';
-      fb.innerHTML = `<b>Safe Landing Cleared ·</b> ${d.item.explain}`;
+      fb.innerHTML = `<b>Safe Landing Cleared ·</b> ${d.item.explain}${skipHint}`;
     }
-    d.autoEnd = 1.9;
+    d.autoEnd = { easy: 4.4, medium: 3.6, hard: 3.2, adult: 3.2 }[G.diff] || 3.6;
   },
 
   updateDescent(dt) {
@@ -417,46 +438,59 @@ const V5Learning = {
   },
 
   // --- Build interactive tactile card objects for Mission Control Ops ------
-  makeCard(kind, bodyId, diff) {
+  makeCard(kind, bodyId, diff, excludeIds = null) {
     if (kind === 'estimate') {
-      const it = this._pickFrom(ESTIMATION_PROMPTS, { bodyId, diff });
+      const it = this._pickFrom(ESTIMATION_PROMPTS, { bodyId, diff, excludeIds });
       return { kind: 'estimate', badge: 'ESTIMATION SLIDER', track: it.track, data: it, explain: it.explain };
     }
     if (kind === 'duel') {
-      const it = this._pickFrom(SCALE_DUELS, { bodyId, diff });
+      const it = this._pickFrom(SCALE_DUELS, { bodyId, diff, excludeIds });
       return { kind: 'duel', badge: 'SCALE DUEL', track: it.track, data: it, explain: it.explain };
     }
     if (kind === 'earthmap') {
-      const it = this._pickFrom(EARTH_PINPOINTS, { bodyId: 'earth', diff });
+      const it = this._pickFrom(EARTH_PINPOINTS, { bodyId: 'earth', diff, excludeIds });
       return { kind: 'earthmap', badge: 'ORBITAL PINPOINT', track: 'geography', data: it, explain: it.explain };
     }
     if (kind === 'spectral') {
-      const it = this._pickFrom(SPECTRAL_SIGNALS, { bodyId, diff });
+      const it = this._pickFrom(SPECTRAL_SIGNALS, { bodyId, diff, excludeIds });
       const others = shuffled(SPECTRAL_SIGNALS.filter(s => s.id !== it.id)).slice(0, 3);
       return { kind: 'spectral', badge: 'SPECTRAL BARCODE', track: it.track, data: it, choices: shuffled([it, ...others]), explain: it.explain };
     }
     if (kind === 'golden') {
-      const it = this._pickFrom(GOLDEN_RECORD_CLIPS, { diff });
+      const it = this._pickFrom(GOLDEN_RECORD_CLIPS, { diff, excludeIds });
       return { kind: 'golden', badge: 'GOLDEN RECORD AUDIO', track: 'culture', data: it, explain: it.explain };
     }
-    const it = this._pickFrom(MISSION_DILEMMAS, { bodyId, diff });
+    const it = this._pickFrom(MISSION_DILEMMAS, { bodyId, diff, excludeIds });
     return { kind: 'dilemma', badge: `DILEMMA · ${it.tag}`, track: it.track, data: it, explain: it.choices.find(c => c.score === 100)?.explain || '' };
   },
 
   buildV5OpsCards(bodyId, diff, count = 4) {
     const tr = new Set(this.getTracks());
     const pool = ['estimate', 'duel', 'dilemma'];
-    if (tr.has('geography') || bodyId === 'earth') pool.push('earthmap');
-    if (tr.has('physics') || tr.has('astronomy') || tr.has('nature') || tr.has('words')) pool.push('spectral');
+    if (tr.has('geography')) pool.push('earthmap');
+    if (tr.has('physics') || tr.has('astronomy') || tr.has('nature') || tr.has('words') || tr.has('geography')) pool.push('spectral');
     if (tr.has('culture')) pool.push('golden');
+    const poolBank = {
+      estimate: ESTIMATION_PROMPTS, duel: SCALE_DUELS, earthmap: EARTH_PINPOINTS,
+      spectral: SPECTRAL_SIGNALS, golden: GOLDEN_RECORD_CLIPS, dilemma: MISSION_DILEMMAS,
+    };
     const order = shuffled(pool);
-    // Guarantee iconic diversity: pick unique kinds first
+    // Guarantee iconic diversity: pick unique kinds first, avoid duplicate items in one run
     const out = [];
+    const usedIds = new Set();
+    const pushKind = k => {
+      const card = this.makeCard(k, bodyId, diff, usedIds);
+      out.push(card);
+      if (card?.data?.id) usedIds.add(card.data.id);
+    };
     for (const k of order) {
       if (out.length >= count) break;
-      out.push(this.makeCard(k, bodyId, diff));
+      pushKind(k);
     }
-    while (out.length < count) out.push(this.makeCard(pickOne(['estimate', 'duel', 'dilemma']), bodyId, diff));
+    while (out.length < count) {
+      const avail = pool.filter(k => (poolBank[k] || []).some(it => (!it.track || tr.has(it.track)) && !usedIds.has(it.id)));
+      pushKind(pickOne(avail.length ? avail : pool));
+    }
     return out;
   },
 
@@ -486,9 +520,13 @@ const V5Learning = {
           </div>
           <div class="v5-est-ends"><span>${d.min}${u}</span><span>${d.max}${u}</span></div>
           <button type="button" class="ch-next-btn primary" id="v5-est-lock">Lock Estimate</button>
-        </div>`);
+        </div>
+        <div class="ch-keys">Drag slider · press Enter to lock estimate</div>`);
       const rng = $('v5-est-rng'), valEl = $('v5-est-val'), btn = $('v5-est-lock');
       rng.addEventListener('input', () => { valEl.textContent = `${rng.value}${u}`; });
+      rng.addEventListener('keydown', e => {
+        if (e.key === 'Enter' && !CH.answered) { e.preventDefault(); btn.click(); }
+      });
       btn.onclick = () => {
         if (CH.answered) return;
         const guess = parseFloat(rng.value);
@@ -504,7 +542,7 @@ const V5Learning = {
         const tier = err <= d.tolGreat ? 'GREAT' : err <= d.tolGood ? 'CLOSE' : 'MISS';
         valEl.innerHTML = `You: <b>${guess}${u}</b> · Exact: <em class="v5-ans">${d.answer}${u}</em> (${tier})`;
         if (tier === 'MISS') CH.misses = 1;
-        resolveCb(tier === 'MISS' ? 'timeout' : 'solved', tier === 'GREAT' ? 0 : 1);
+        resolveCb(tier === 'MISS' ? 'wrong' : 'solved', tier === 'GREAT' ? 0 : 1);
       };
       return;
     }
@@ -542,7 +580,7 @@ const V5Learning = {
           else if (s === pick && !ok) el.classList.add('lose');
         });
         if (!ok) CH.misses = 1;
-        resolveCb(ok ? 'solved' : 'timeout', ok ? 0 : 1);
+        resolveCb(ok ? 'solved' : 'wrong', ok ? 0 : 1);
       }));
       return;
     }
@@ -569,22 +607,28 @@ const V5Learning = {
         const near = dist.deg <= d.radiusDeg * 1.95;
         $('v5-map-stat').innerHTML = `Pin distance: <b>${dist.km.toLocaleString()} km</b> (${dist.deg.toFixed(1)}°) — ${exact ? 'BULLSEYE!' : near ? 'CLOSE ORBIT!' : 'TARGET LOCKED'}`;
         if (!exact) CH.misses = 1;
-        resolveCb(near ? 'solved' : 'timeout', exact ? 0 : 1);
+        resolveCb(near ? 'solved' : 'wrong', exact ? 0 : 1);
       });
       return;
     }
 
     if (c.kind === 'spectral') {
       const d = c.data;
+      const blindSpec = G.diff === 'hard' || G.diff === 'adult';
       slot.insertAdjacentHTML('beforeend', `
         <div class="ch-question">${d.prompt}</div>
         <div class="v5-spec-mystery"><canvas id="v5-spec-main" width="560" height="58"></canvas></div>
         <div class="v5-spec-grid">
-          ${c.choices.map((ch, i) => `<button type="button" class="v5-spec-opt" data-id="${ch.id}" data-i="${i}">
+          ${c.choices.map((ch, i) => {
+            const clsTag = /[₂₃₄]/.test(ch.formula) ? 'Molecular band' : 'Atomic lines';
+            return `<button type="button" class="v5-spec-opt" data-id="${ch.id}" data-i="${i}">
             <div class="v5-spec-head"><span class="ch-let">${'ABCD'[i]}</span><b>${ch.name}</b><em>${ch.formula}</em></div>
-            <canvas class="v5-spec-mini" data-ci="${i}" width="240" height="22"></canvas>
-          </button>`).join('')}
-        </div>`);
+            ${blindSpec ? `<div class="v5-spec-clue" style="height:22px;display:flex;align-items:center;justify-content:center;font-family:var(--font-mono);font-size:10px;letter-spacing:.35px;color:#9cc2e4;background:rgba(6,14,28,0.85);border:1px dashed rgba(110,231,255,0.28);border-radius:4px">${ch.lines.length} lines · ${clsTag}</div>` : ''}
+            <canvas class="v5-spec-mini${blindSpec ? ' hidden' : ''}" data-ci="${i}" width="240" height="22"></canvas>
+          </button>`;
+          }).join('')}
+        </div>
+        <div class="ch-keys">Keys 1-4 or A-D</div>`);
       drawSpectralCanvas($('v5-spec-main'), d.lines, false);
       slot.querySelectorAll('.v5-spec-mini').forEach(cv => {
         drawSpectralCanvas(cv, c.choices[Number(cv.dataset.ci)].lines, true);
@@ -592,13 +636,15 @@ const V5Learning = {
       slot.querySelectorAll('.v5-spec-opt').forEach(btn => btn.addEventListener('click', () => {
         if (CH.answered) return;
         const ok = btn.dataset.id === d.id;
+        slot.querySelectorAll('.v5-spec-clue').forEach(el => el.classList.add('hidden'));
+        slot.querySelectorAll('.v5-spec-mini').forEach(cv => cv.classList.remove('hidden'));
         slot.querySelectorAll('.v5-spec-opt').forEach(b => {
           b.disabled = true;
           if (b.dataset.id === d.id) b.classList.add('correct');
           else if (b === btn && !ok) b.classList.add('wrong');
         });
         if (!ok) CH.misses = 1;
-        resolveCb(ok ? 'solved' : 'timeout', ok ? 0 : 1);
+        resolveCb(ok ? 'solved' : 'wrong', ok ? 0 : 1);
       }));
       return;
     }
@@ -614,7 +660,8 @@ const V5Learning = {
         </div>
         <div class="ch-options">
           ${d.options.map((o, i) => `<button type="button" class="ch-opt" data-gi="${i}"><span class="ch-let">${'ABCD'[i]}</span><span>${o}</span></button>`).join('')}
-        </div>`);
+        </div>
+        <div class="ch-keys">Press P to replay · keys 1-4 or A-D</div>`);
       const play = () => {
         this.playGoldenClip(d);
         const disc = $('v5-gr-disc');
@@ -632,7 +679,7 @@ const V5Learning = {
           else if (k === i && !ok) b.classList.add('wrong');
         });
         if (!ok) CH.misses = 1;
-        resolveCb(ok ? 'solved' : 'timeout', ok ? 0 : 1);
+        resolveCb(ok ? 'solved' : 'wrong', ok ? 0 : 1);
       }));
       return;
     }
@@ -648,7 +695,8 @@ const V5Learning = {
           <span class="v5-dil-lbl">${ch.label}</span>
           <em class="v5-dil-tag hidden">${ch.tag} · ${ch.score}</em>
         </button>`).join('')}
-      </div>`);
+      </div>
+      <div class="ch-keys">Choose strategy · keys 1-3</div>`);
     slot.querySelectorAll('.v5-dil-opt').forEach(btn => btn.addEventListener('click', () => {
       if (CH.answered) return;
       const i = Number(btn.dataset.di);
@@ -664,7 +712,7 @@ const V5Learning = {
         else if (k === i) b.classList.add(ch.score >= 50 ? 'partial' : 'wrong');
       });
       if (picked.score < 100) CH.misses = 1;
-      resolveCb(picked.score >= 50 ? 'solved' : 'timeout', picked.score === 100 ? 0 : 1);
+      resolveCb(picked.score >= 50 ? 'solved' : 'wrong', picked.score === 100 ? 0 : 1);
     }));
   },
 
