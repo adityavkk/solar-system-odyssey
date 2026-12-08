@@ -1,0 +1,685 @@
+// ============================================================================
+// 11c-v5-learning-ui.js — v5 Cross-Disciplinary Learning Engine UI
+//   - Knowledge Tracks selector (7 mix-and-match domains) + Adult Deep Dive
+//   - Pre-landing non-blocking "Descent Clearance" radio micro-card
+//   - 6 tactile interactive Ops formats: Estimation Slider, Visual Scale Duel,
+//     Orbital Earth Pinpoint map, Spectral Barcode matcher, Voyager Golden
+//     Record playable Web Audio tuner, and Branching Mission Dilemmas.
+//   - Also exports drawEarthMapCanvas() reused by the Spaceport Picker.
+// ============================================================================
+
+// Shared simplified continental silhouettes in [lon, lat] degrees (equirectangular)
+const EARTH_POLYS = [
+  // North & Central America
+  [[-166,60],[-160,70],[-136,69],[-112,68],[-94,63],[-82,63],[-78,52],[-64,60],[-56,51],[-66,44],[-75,36],[-81,25],[-83,30],[-97,26],[-96,19],[-87,21],[-84,10],[-78,8],[-84,11],[-94,16],[-105,20],[-112,31],[-117,33],[-124,41],[-125,49],[-137,59],[-151,60],[-162,55]],
+  // Greenland
+  [[-52,60],[-43,60],[-20,71],[-18,81],[-46,83],[-68,76],[-55,68]],
+  // South America
+  [[-78,9],[-70,12],[-60,8],[-50,1],[-35,-6],[-38,-14],[-42,-23],[-52,-33],[-65,-41],[-68,-54],[-74,-52],[-72,-35],[-70,-18],[-81,-5],[-79,2]],
+  // Europe (mainland)
+  [[-9,37],[-9,43],[-2,43],[-4,48],[2,51],[8,54],[10,57],[5,61],[16,69],[28,71],[42,67],[58,69],[58,50],[42,46],[30,46],[28,41],[23,37],[18,40],[14,45],[12,42],[5,43],[0,38],[-5,36]],
+  // UK & Ireland
+  [[-6,50],[2,51],[-1,55],[-3,58],[-6,57],[-5,53]],
+  // Africa
+  [[-17,15],[-13,28],[-6,36],[10,37],[12,33],[24,32],[33,31],[43,12],[51,11],[41,-2],[40,-15],[35,-25],[28,-33],[18,-34],[14,-22],[12,-6],[9,4],[2,6],[-8,5],[-16,11]],
+  // Madagascar
+  [[44,-25],[47,-25],[50,-14],[48,-13],[44,-20]],
+  // Asia & Arabia
+  [[28,41],[36,36],[35,31],[43,13],[53,16],[59,22],[50,29],[57,26],[67,25],[73,19],[77,8],[80,14],[88,22],[94,18],[98,16],[102,8],[105,10],[109,13],[108,21],[116,23],[121,29],[121,39],[126,38],[129,35],[131,42],[140,48],[141,56],[158,53],[163,60],[178,66],[168,70],[135,72],[104,77],[74,73],[58,69],[58,50],[46,43],[38,45]],
+  // Japan
+  [[130,31],[133,34],[140,36],[141,41],[145,44],[141,45],[139,38],[135,35],[130,33]],
+  // Sumatra / Java / Borneo / Philippines
+  [[95,5],[105,-6],[104,-1],[98,3]],
+  [[106,-6],[115,-8],[114,-7],[106,-5]],
+  [[109,1],[116,-3],[119,1],[117,6],[112,3]],
+  [[120,18],[124,12],[126,7],[122,8],[120,14]],
+  // New Guinea
+  [[132,-2],[141,-3],[150,-10],[146,-9],[136,-5]],
+  // Australia
+  [[114,-22],[122,-17],[131,-12],[136,-12],[141,-17],[143,-11],[147,-19],[153,-28],[150,-37],[140,-38],[131,-32],[122,-34],[115,-34],[113,-26]],
+  // New Zealand
+  [[167,-46],[172,-43],[178,-37],[174,-36],[172,-41],[166,-45]],
+  // Antarctica
+  [[-180,-72],[-130,-74],[-70,-68],[-58,-64],[-40,-75],[0,-70],[60,-68],[110,-66],[160,-71],[180,-72],[180,-90],[-180,-90]],
+];
+
+const EARTH_CITY_GLOWS = [
+  [-74,40.7],[-87.6,41.8],[-118.2,34],[-122.4,37.7],[-80.2,25.8],[-99.1,19.4],[-46.6,-23.5],[-58.4,-34.6],
+  [-0.1,51.5],[2.3,48.9],[13.4,52.5],[12.5,41.9],[-3.7,40.4],[37.6,55.7],[29.0,41.0],[31.2,30.0],
+  [3.4,6.5],[28.0,-26.2],[55.3,25.2],[72.8,19.1],[77.2,28.6],[80.2,13.1],[88.3,22.5],[100.5,13.7],
+  [103.8,1.3],[106.8,-6.2],[114.2,22.3],[121.5,31.2],[116.4,39.9],[127.0,37.5],[139.7,35.7],[151.2,-33.9]
+];
+
+function drawEarthMapCanvas(canvas, opts = {}) {
+  const ctx = canvas.getContext('2d');
+  const w = canvas.width, h = canvas.height;
+  const px = lon => ((lon + 180) / 360) * w;
+  const py = lat => ((90 - lat) / 180) * h;
+
+  // Deep orbital ocean gradient
+  const bg = ctx.createLinearGradient(0, 0, 0, h);
+  bg.addColorStop(0, '#071426');
+  bg.addColorStop(0.5, '#09203d');
+  bg.addColorStop(1, '#061224');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, w, h);
+
+  // Subtle lat/lon graticule
+  ctx.strokeStyle = 'rgba(110, 231, 255, 0.09)';
+  ctx.lineWidth = 1;
+  for (let lon = -150; lon <= 150; lon += 30) {
+    ctx.beginPath(); ctx.moveTo(px(lon), 0); ctx.lineTo(px(lon), h); ctx.stroke();
+  }
+  for (let lat = -60; lat <= 60; lat += 30) {
+    ctx.beginPath(); ctx.moveTo(0, py(lat)); ctx.lineTo(w, py(lat)); ctx.stroke();
+  }
+  // Highlight Equator (0° spin-boost band)
+  ctx.strokeStyle = 'rgba(255, 208, 102, 0.28)';
+  ctx.setLineDash([5, 5]);
+  ctx.beginPath(); ctx.moveTo(0, py(0)); ctx.lineTo(w, py(0)); ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Continents
+  for (let i = 0; i < EARTH_POLYS.length; i++) {
+    const poly = EARTH_POLYS[i];
+    const isIce = i === EARTH_POLYS.length - 1 || i === 1;
+    ctx.beginPath();
+    poly.forEach(([lon, lat], k) => (k ? ctx.lineTo(px(lon), py(lat)) : ctx.moveTo(px(lon), py(lat))));
+    ctx.closePath();
+    ctx.fillStyle = isIce ? 'rgba(195, 222, 244, 0.28)' : 'rgba(54, 128, 110, 0.48)';
+    ctx.fill();
+    ctx.strokeStyle = isIce ? 'rgba(205, 232, 255, 0.5)' : 'rgba(105, 224, 198, 0.62)';
+    ctx.lineWidth = 1.1;
+    ctx.stroke();
+  }
+
+  // Warm orbital city-light specks
+  ctx.fillStyle = 'rgba(255, 214, 122, 0.55)';
+  for (const [lon, lat] of EARTH_CITY_GLOWS) {
+    ctx.beginPath(); ctx.arc(px(lon), py(lat), 1.6, 0, Math.PI * 2); ctx.fill();
+  }
+
+  // Optional geodesic line between guess and target
+  if (opts.guess && opts.target) {
+    const gx = px(opts.guess.lon), gy = py(opts.guess.lat);
+    const tx = px(opts.target.lon), ty = py(opts.target.lat);
+    ctx.strokeStyle = 'rgba(255, 220, 120, 0.85)';
+    ctx.lineWidth = 1.8;
+    ctx.setLineDash([4, 4]);
+    ctx.beginPath(); ctx.moveTo(gx, gy); ctx.lineTo(tx, ty); ctx.stroke();
+    ctx.setLineDash([]);
+  }
+
+  // Optional target bullseye zone
+  if (opts.target) {
+    const tx = px(opts.target.lon), ty = py(opts.target.lat);
+    const radPx = ((opts.target.radiusDeg || 14) / 360) * w;
+    ctx.fillStyle = 'rgba(74, 214, 154, 0.18)';
+    ctx.strokeStyle = 'rgba(74, 214, 154, 0.85)';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.arc(tx, ty, radPx, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#ffd666';
+    ctx.beginPath(); ctx.arc(tx, ty, 5, 0, Math.PI * 2); ctx.fill();
+    if (opts.target.name) {
+      ctx.font = '600 11px system-ui, sans-serif';
+      ctx.fillStyle = '#fff5d6';
+      const lx = tx > w * 0.68 ? tx - 8 : tx + 8;
+      ctx.textAlign = tx > w * 0.68 ? 'right' : 'left';
+      ctx.fillText(opts.target.name, lx, Math.max(14, ty - 7));
+      ctx.textAlign = 'left';
+    }
+  }
+
+  // Optional player guess pin
+  if (opts.guess) {
+    const gx = px(opts.guess.lon), gy = py(opts.guess.lat);
+    ctx.strokeStyle = '#6ee7ff'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(gx, gy, 7, 0, Math.PI * 2); ctx.stroke();
+    ctx.fillStyle = '#6ee7ff';
+    ctx.beginPath(); ctx.arc(gx, gy, 3, 0, Math.PI * 2); ctx.fill();
+  }
+
+  // Optional labeled pins (used by Spaceport Picker)
+  if (Array.isArray(opts.pins)) {
+    for (const p of opts.pins) {
+      const x = px(p.lon), y = py(p.lat);
+      const sel = !!p.selected;
+      ctx.fillStyle = sel ? 'rgba(110, 231, 255, 0.24)' : 'rgba(255, 208, 102, 0.14)';
+      ctx.beginPath(); ctx.arc(x, y, sel ? 12 : 7, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = sel ? '#6ee7ff' : '#ffd166';
+      ctx.strokeStyle = '#04101f'; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.arc(x, y, sel ? 5.2 : 3.8, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.font = sel ? '700 11px system-ui, sans-serif' : '500 10px system-ui, sans-serif';
+      ctx.fillStyle = sel ? '#ffffff' : 'rgba(225,240,255,0.88)';
+      const right = x > w * 0.72;
+      ctx.textAlign = right ? 'right' : 'left';
+      ctx.fillText(p.label, right ? x - 9 : x + 9, y + (p.dy || 3));
+    }
+    ctx.textAlign = 'left';
+  }
+}
+
+// Convert normalized t (0..1 across 380..750 nm) to visible RGB color
+function nmToRgb(t) {
+  const wl = 380 + clamp(t, 0, 1) * 370;
+  let r = 0, g = 0, b = 0;
+  if (wl < 440) { r = -(wl - 440) / 60; b = 1; }
+  else if (wl < 490) { g = (wl - 440) / 50; b = 1; }
+  else if (wl < 510) { g = 1; b = -(wl - 510) / 20; }
+  else if (wl < 580) { r = (wl - 510) / 70; g = 1; }
+  else if (wl < 645) { r = 1; g = -(wl - 645) / 65; }
+  else { r = 1; }
+  let f = 1;
+  if (wl < 420) f = 0.35 + 0.65 * (wl - 380) / 40;
+  else if (wl > 700) f = 0.3 + 0.7 * (750 - wl) / 50;
+  return `rgb(${Math.round(r * f * 245)},${Math.round(g * f * 245)},${Math.round(b * f * 245)})`;
+}
+
+function drawSpectralCanvas(canvas, lines, mini = false) {
+  const ctx = canvas.getContext('2d');
+  const w = canvas.width, h = canvas.height;
+  const g = ctx.createLinearGradient(0, 0, w, 0);
+  for (let i = 0; i <= 24; i++) g.addColorStop(i / 24, nmToRgb(i / 24));
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, w, h);
+  // Subtle glass sheen
+  const sh = ctx.createLinearGradient(0, 0, 0, h);
+  sh.addColorStop(0, 'rgba(255,255,255,0.22)');
+  sh.addColorStop(0.5, 'rgba(0,0,0,0)');
+  sh.addColorStop(1, 'rgba(0,0,0,0.34)');
+  ctx.fillStyle = sh;
+  ctx.fillRect(0, 0, w, h);
+  // Crisp Fraunhofer dark absorption bands
+  const lw = mini ? 2.1 : 3.4;
+  for (const pos of lines) {
+    const x = pos * w;
+    ctx.fillStyle = 'rgba(2, 4, 12, 0.94)';
+    ctx.fillRect(x - lw * 0.5, 0, lw, h);
+  }
+  if (!mini) {
+    ctx.font = '600 9px monospace';
+    ctx.fillStyle = 'rgba(255,255,255,0.85)';
+    ctx.fillText('380 nm', 4, h - 4);
+    ctx.fillText('565 nm', w * 0.5 - 16, h - 4);
+    ctx.fillText('750 nm', w - 38, h - 4);
+  }
+}
+
+function haversineDegKm(lon1, lat1, lon2, lat2) {
+  const R = Math.PI / 180;
+  const dLat = (lat2 - lat1) * R, dLon = (lon2 - lon1) * R;
+  const a = Math.sin(dLat / 2) ** 2 + Math.cos(lat1 * R) * Math.cos(lat2 * R) * Math.sin(dLon / 2) ** 2;
+  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  return { deg: c / R, km: Math.round(c * 6371) };
+}
+
+const V5Learning = {
+  recentIds: [],
+  descent: null,
+  _audioNodes: [],
+
+  getTracks() {
+    const all = KNOWLEDGE_TRACKS.map(t => t.id);
+    if (Array.isArray(SAVE.tracks) && SAVE.tracks.length) {
+      return SAVE.tracks.filter(id => all.includes(id));
+    }
+    if (SAVE.tracks && typeof SAVE.tracks === 'object') {
+      const enabled = all.filter(id => SAVE.tracks[id] !== false);
+      if (enabled.length) return enabled;
+    }
+    SAVE.tracks = all.slice();
+    return SAVE.tracks;
+  },
+
+  setTrack(id, on) {
+    const cur = new Set(this.getTracks());
+    if (on) cur.add(id);
+    else if (cur.size > 1) cur.delete(id); // always keep >=1 active
+    SAVE.tracks = [...cur];
+    persistSave();
+    return SAVE.tracks;
+  },
+
+  toggleTrack(id) {
+    const cur = this.getTracks();
+    return this.setTrack(id, !cur.includes(id));
+  },
+
+  trackMeta(id) {
+    return KNOWLEDGE_TRACKS.find(t => t.id === id) || KNOWLEDGE_TRACKS[0];
+  },
+
+  renderTrackChips(container, onChange) {
+    if (!container) return;
+    const active = new Set(this.getTracks());
+    container.innerHTML = KNOWLEDGE_TRACKS.map(tr =>
+      `<button type="button" class="v5-tr-chip ${active.has(tr.id) ? 'on' : ''}" data-track="${tr.id}" style="--tc:${tr.color}" title="${tr.label}"><span>${tr.icon}</span><em>${tr.short}</em></button>`
+    ).join('');
+    container.querySelectorAll('.v5-tr-chip').forEach(btn => btn.addEventListener('click', () => {
+      this.toggleTrack(btn.dataset.track);
+      audio?.tick();
+      this.renderTrackChips(container, onChange);
+      if (onChange) onChange(this.getTracks());
+    }));
+  },
+
+  _pickFrom(pool, { bodyId = null, diff = 'medium', tracks = null } = {}) {
+    const trSet = new Set(tracks || this.getTracks());
+    const recent = new Set(this.recentIds.slice(-14));
+    let cands = pool.filter(x => !x.track || trSet.has(x.track));
+    if (!cands.length) cands = pool.slice();
+    const diffRank = { easy: 0, medium: 1, hard: 2, adult: 3 };
+    const want = diffRank[diff] ?? 1;
+    const scored = cands.map(item => {
+      let s = Math.random() * 2;
+      if (!recent.has(item.id)) s += 5;
+      if (bodyId && item.body === bodyId) s += 4.5;
+      if (item.diff) s += Math.max(0, 3 - Math.abs((diffRank[item.diff] ?? 1) - want) * 1.4);
+      return { item, s };
+    });
+    scored.sort((a, b) => b.s - a.s);
+    const chosen = scored[0]?.item || pool[0];
+    if (chosen?.id) {
+      this.recentIds.push(chosen.id);
+      if (this.recentIds.length > 40) this.recentIds.shift();
+    }
+    return chosen;
+  },
+
+  // --- Play Voyager Golden Record Web Audio motif --------------------------
+  stopGoldenAudio() {
+    for (const n of this._audioNodes) { try { n.stop(); } catch {} }
+    this._audioNodes = [];
+  },
+
+  playGoldenClip(clip) {
+    this.stopGoldenAudio();
+    if (!clip || !clip.notes) return false;
+    try {
+      audio.unlock();
+      const ctx = audio.ctx;
+      if (!ctx || audio.muted) return true;
+      const now = ctx.currentTime + 0.04;
+      for (const nt of clip.notes) {
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = nt.type || 'sine';
+        osc.frequency.setValueAtTime(nt.f, now + nt.t);
+        g.gain.setValueAtTime(0.0001, now + nt.t);
+        g.gain.linearRampToValueAtTime(0.11, now + nt.t + 0.015);
+        g.gain.exponentialRampToValueAtTime(0.0001, now + nt.t + nt.d + 0.04);
+        osc.connect(g);
+        g.connect(audio.master || ctx.destination);
+        osc.start(now + nt.t);
+        osc.stop(now + nt.t + nt.d + 0.06);
+        this._audioNodes.push(osc);
+      }
+      return true;
+    } catch { return false; }
+  },
+
+  // --- Pre-landing non-blocking Descent Clearance micro-radio --------------
+  startDescentQuiz(base, onFinish) {
+    this.clearDescentQuiz();
+    if (!base || SAVE.descentQuizOn === false) return false;
+    const item = this._pickFrom(DESCENT_MICRO_BANK, { bodyId: base.bodyId, diff: G.diff });
+    const el = $('descent-quiz');
+    if (!el || !item) return false;
+    const tr = this.trackMeta(item.track);
+    const meta = getBodyMeta(base.bodyId);
+    const dur = 6.5;
+    this.descent = { base, item, onFinish, tLeft: dur, dur, answered: false, autoEnd: 0 };
+
+    el.innerHTML = `
+      <div class="dq-top">
+        <span class="dq-tag" style="--tc:${tr.color}"><i>◉</i> DESCENT CLEARANCE · ${esc(meta.name.toUpperCase())}</span>
+        <span class="dq-track" style="--tc:${tr.color}">${tr.icon} ${tr.short}</span>
+        <button type="button" class="dq-auto" id="dq-toggle" title="Toggle pre-landing radio prompt">Auto: ON</button>
+        <button type="button" class="dq-skip" id="dq-skip">Land Now ▸</button>
+      </div>
+      <div class="dq-bar"><i id="dq-fill" style="width:100%"></i></div>
+      <div class="dq-q">${item.q}</div>
+      <div class="dq-opts">
+        ${item.options.map((o, i) => `<button type="button" class="dq-opt" data-i="${i}"><b>${i + 1}</b><span>${o}</span></button>`).join('')}
+      </div>
+      <div class="dq-fb hidden" id="dq-fb"></div>`;
+    el.classList.remove('hidden');
+
+    el.querySelectorAll('.dq-opt').forEach(b => b.addEventListener('click', () => this.answerDescent(Number(b.dataset.i))));
+    $('dq-skip').onclick = () => this.finishDescent();
+    $('dq-toggle').onclick = () => {
+      SAVE.descentQuizOn = SAVE.descentQuizOn === false ? true : false;
+      persistSave();
+      $('dq-toggle').textContent = `Auto: ${SAVE.descentQuizOn === false ? 'OFF' : 'ON'}`;
+    };
+    return true;
+  },
+
+  answerDescent(idx) {
+    const d = this.descent;
+    if (!d || d.answered) return;
+    d.answered = true;
+    const ok = idx === d.item.ans;
+    const el = $('descent-quiz');
+    el.querySelectorAll('.dq-opt').forEach((b, i) => {
+      b.disabled = true;
+      if (i === d.item.ans) b.classList.add('ok');
+      else if (i === idx && !ok) b.classList.add('bad');
+    });
+    const fb = $('dq-fb');
+    if (ok) {
+      SAVE.crystals = (SAVE.crystals || 0) + 12;
+      persistSave();
+      updateHudReadouts();
+      audio?.fanfare();
+      fb.className = 'dq-fb ok';
+      fb.innerHTML = `<b>Pinpoint Clearance · +12 ◆</b> ${d.item.explain}`;
+    } else {
+      audio?.tick();
+      fb.className = 'dq-fb note';
+      fb.innerHTML = `<b>Safe Landing Cleared ·</b> ${d.item.explain}`;
+    }
+    d.autoEnd = 1.9;
+  },
+
+  updateDescent(dt) {
+    const d = this.descent;
+    if (!d) return false;
+    if (d.answered) {
+      d.autoEnd -= dt;
+      if (d.autoEnd <= 0) this.finishDescent();
+      return true;
+    }
+    d.tLeft = Math.max(0, d.tLeft - dt);
+    const fill = $('dq-fill');
+    if (fill) fill.style.width = ((d.tLeft / d.dur) * 100).toFixed(1) + '%';
+    if (d.tLeft <= 0) this.finishDescent();
+    return true;
+  },
+
+  finishDescent() {
+    const d = this.descent;
+    this.clearDescentQuiz();
+    if (d?.onFinish) d.onFinish();
+  },
+
+  clearDescentQuiz() {
+    this.descent = null;
+    $('descent-quiz')?.classList.add('hidden');
+  },
+
+  openDescentQuiz(bodyId = 'mars') {
+    const base = findBaseByBody(bodyId) || G.curBase || G.bases[0];
+    if (!base) return false;
+    return this.startDescentQuiz(base, () => {
+      if (G.phase === 'descent') enterPlanetSurface(base);
+    });
+  },
+
+  // --- Build interactive tactile card objects for Mission Control Ops ------
+  makeCard(kind, bodyId, diff) {
+    if (kind === 'estimate') {
+      const it = this._pickFrom(ESTIMATION_PROMPTS, { bodyId, diff });
+      return { kind: 'estimate', badge: 'ESTIMATION SLIDER', track: it.track, data: it, explain: it.explain };
+    }
+    if (kind === 'duel') {
+      const it = this._pickFrom(SCALE_DUELS, { bodyId, diff });
+      return { kind: 'duel', badge: 'SCALE DUEL', track: it.track, data: it, explain: it.explain };
+    }
+    if (kind === 'earthmap') {
+      const it = this._pickFrom(EARTH_PINPOINTS, { bodyId: 'earth', diff });
+      return { kind: 'earthmap', badge: 'ORBITAL PINPOINT', track: 'geography', data: it, explain: it.explain };
+    }
+    if (kind === 'spectral') {
+      const it = this._pickFrom(SPECTRAL_SIGNALS, { bodyId, diff });
+      const others = shuffled(SPECTRAL_SIGNALS.filter(s => s.id !== it.id)).slice(0, 3);
+      return { kind: 'spectral', badge: 'SPECTRAL BARCODE', track: it.track, data: it, choices: shuffled([it, ...others]), explain: it.explain };
+    }
+    if (kind === 'golden') {
+      const it = this._pickFrom(GOLDEN_RECORD_CLIPS, { diff });
+      return { kind: 'golden', badge: 'GOLDEN RECORD AUDIO', track: 'culture', data: it, explain: it.explain };
+    }
+    const it = this._pickFrom(MISSION_DILEMMAS, { bodyId, diff });
+    return { kind: 'dilemma', badge: `DILEMMA · ${it.tag}`, track: it.track, data: it, explain: it.choices.find(c => c.score === 100)?.explain || '' };
+  },
+
+  buildV5OpsCards(bodyId, diff, count = 4) {
+    const tr = new Set(this.getTracks());
+    const pool = ['estimate', 'duel', 'dilemma'];
+    if (tr.has('geography') || bodyId === 'earth') pool.push('earthmap');
+    if (tr.has('physics') || tr.has('astronomy') || tr.has('nature') || tr.has('words')) pool.push('spectral');
+    if (tr.has('culture')) pool.push('golden');
+    const order = shuffled(pool);
+    // Guarantee iconic diversity: pick unique kinds first
+    const out = [];
+    for (const k of order) {
+      if (out.length >= count) break;
+      out.push(this.makeCard(k, bodyId, diff));
+    }
+    while (out.length < count) out.push(this.makeCard(pickOne(['estimate', 'duel', 'dilemma']), bodyId, diff));
+    return out;
+  },
+
+  isV5Kind(kind) {
+    return kind === 'estimate' || kind === 'duel' || kind === 'earthmap' || kind === 'spectral' || kind === 'golden' || kind === 'dilemma';
+  },
+
+  // --- Render any V5 interactive Ops card inside #cm-quiz-body -------------
+  renderOpsCard(c, root, resolveCb) {
+    const tr = this.trackMeta(c.track);
+    const tagHtml = `<span class="v5-card-tr" style="--tc:${tr.color}">${tr.icon} ${tr.short}</span>`;
+    const slot = root.querySelector('.ops-card');
+    if (!slot) return;
+    slot.querySelector('.ops-badge')?.insertAdjacentHTML('beforeend', tagHtml);
+
+    if (c.kind === 'estimate') {
+      const d = c.data;
+      const start = +((d.min + d.max) * 0.5).toFixed(d.step < 1 ? 1 : 0);
+      const u = d.unit ? ` ${d.unit}` : '';
+      slot.insertAdjacentHTML('beforeend', `
+        <div class="ch-question">${d.q}</div>
+        <div class="v5-est-box">
+          <div class="v5-est-val" id="v5-est-val">${start}${u}</div>
+          <div class="v5-est-track-wrap">
+            <div class="v5-est-bands" id="v5-est-bands"></div>
+            <input type="range" class="v5-slider" id="v5-est-rng" min="${d.min}" max="${d.max}" step="${d.step}" value="${start}" />
+          </div>
+          <div class="v5-est-ends"><span>${d.min}${u}</span><span>${d.max}${u}</span></div>
+          <button type="button" class="ch-next-btn primary" id="v5-est-lock">Lock Estimate</button>
+        </div>`);
+      const rng = $('v5-est-rng'), valEl = $('v5-est-val'), btn = $('v5-est-lock');
+      rng.addEventListener('input', () => { valEl.textContent = `${rng.value}${u}`; });
+      btn.onclick = () => {
+        if (CH.answered) return;
+        const guess = parseFloat(rng.value);
+        rng.disabled = true; btn.disabled = true;
+        const pct = v => clamp(((v - d.min) / (d.max - d.min)) * 100, 0, 100);
+        const gL = pct(d.answer - d.tolGood), gW = Math.max(2, pct(d.answer + d.tolGood) - gL);
+        const rL = pct(d.answer - d.tolGreat), rW = Math.max(1.5, pct(d.answer + d.tolGreat) - rL);
+        $('v5-est-bands').innerHTML = `
+          <i class="band good" style="left:${gL}%;width:${gW}%"></i>
+          <i class="band great" style="left:${rL}%;width:${rW}%"></i>
+          <i class="band pin" style="left:${pct(d.answer)}%" title="Exact: ${d.answer}${u}"></i>`;
+        const err = Math.abs(guess - d.answer);
+        const tier = err <= d.tolGreat ? 'GREAT' : err <= d.tolGood ? 'CLOSE' : 'MISS';
+        valEl.innerHTML = `You: <b>${guess}${u}</b> · Exact: <em class="v5-ans">${d.answer}${u}</em> (${tier})`;
+        if (tier === 'MISS') CH.misses = 1;
+        resolveCb(tier === 'MISS' ? 'timeout' : 'solved', tier === 'GREAT' ? 0 : 1);
+      };
+      return;
+    }
+
+    if (c.kind === 'duel') {
+      const d = c.data;
+      slot.insertAdjacentHTML('beforeend', `
+        <div class="ch-question">${d.prompt}</div>
+        <div class="v5-duel-grid">
+          ${['L', 'R'].map(side => {
+            const it = side === 'L' ? d.left : d.right;
+            return `<button type="button" class="v5-duel-card" data-side="${side}" style="--dc:${it.col}">
+              <div class="v5-duel-stage"><div class="v5-duel-orb" data-rk="${it.radiusK}"></div></div>
+              <b>${it.name}</b>
+              <span class="v5-duel-val hidden">${it.disp}</span>
+              <div class="v5-duel-bar"><i style="width:0%"></i></div>
+            </button>`;
+          }).join('')}
+        </div>
+        <div class="ch-keys">Tap the larger ${d.metric.toLowerCase()} · keys 1 / 2</div>`);
+      slot.querySelectorAll('.v5-duel-card').forEach(card => card.addEventListener('click', () => {
+        if (CH.answered) return;
+        const pick = card.dataset.side;
+        const ok = pick === d.winner;
+        slot.querySelectorAll('.v5-duel-card').forEach(el => {
+          el.disabled = true;
+          const s = el.dataset.side;
+          const it = s === 'L' ? d.left : d.right;
+          const orb = el.querySelector('.v5-duel-orb');
+          const sz = Math.round(28 + it.radiusK * 64);
+          orb.style.width = sz + 'px'; orb.style.height = sz + 'px';
+          el.querySelector('.v5-duel-val').classList.remove('hidden');
+          el.querySelector('.v5-duel-bar i').style.width = Math.round(it.radiusK * 100) + '%';
+          if (s === d.winner) el.classList.add('win');
+          else if (s === pick && !ok) el.classList.add('lose');
+        });
+        if (!ok) CH.misses = 1;
+        resolveCb(ok ? 'solved' : 'timeout', ok ? 0 : 1);
+      }));
+      return;
+    }
+
+    if (c.kind === 'earthmap') {
+      const d = c.data;
+      slot.insertAdjacentHTML('beforeend', `
+        <div class="ch-question">Locate: <b>${d.name}</b></div>
+        <div class="v5-map-clue">${d.clue} <button type="button" class="v5-hint-btn" id="v5-map-hint">Hint</button></div>
+        <div class="v5-map-wrap"><canvas id="v5-earth-cv" width="600" height="270"></canvas></div>
+        <div class="ch-keys" id="v5-map-stat">Click or tap on Earth’s orbital map to drop your pin</div>`);
+      const cv = $('v5-earth-cv');
+      drawEarthMapCanvas(cv);
+      $('v5-map-hint').onclick = () => { $('v5-map-hint').outerHTML = `<em class="v5-hint-txt">(${d.hint})</em>`; };
+      cv.addEventListener('click', ev => {
+        if (CH.answered) return;
+        const r = cv.getBoundingClientRect();
+        const nx = clamp((ev.clientX - r.left) / r.width, 0, 1);
+        const ny = clamp((ev.clientY - r.top) / r.height, 0, 1);
+        const guess = { lon: nx * 360 - 180, lat: 90 - ny * 180 };
+        const dist = haversineDegKm(guess.lon, guess.lat, d.lon, d.lat);
+        drawEarthMapCanvas(cv, { guess, target: d });
+        const exact = dist.deg <= d.radiusDeg;
+        const near = dist.deg <= d.radiusDeg * 1.95;
+        $('v5-map-stat').innerHTML = `Pin distance: <b>${dist.km.toLocaleString()} km</b> (${dist.deg.toFixed(1)}°) — ${exact ? 'BULLSEYE!' : near ? 'CLOSE ORBIT!' : 'TARGET LOCKED'}`;
+        if (!exact) CH.misses = 1;
+        resolveCb(near ? 'solved' : 'timeout', exact ? 0 : 1);
+      });
+      return;
+    }
+
+    if (c.kind === 'spectral') {
+      const d = c.data;
+      slot.insertAdjacentHTML('beforeend', `
+        <div class="ch-question">${d.prompt}</div>
+        <div class="v5-spec-mystery"><canvas id="v5-spec-main" width="560" height="58"></canvas></div>
+        <div class="v5-spec-grid">
+          ${c.choices.map((ch, i) => `<button type="button" class="v5-spec-opt" data-id="${ch.id}" data-i="${i}">
+            <div class="v5-spec-head"><span class="ch-let">${'ABCD'[i]}</span><b>${ch.name}</b><em>${ch.formula}</em></div>
+            <canvas class="v5-spec-mini" data-ci="${i}" width="240" height="22"></canvas>
+          </button>`).join('')}
+        </div>`);
+      drawSpectralCanvas($('v5-spec-main'), d.lines, false);
+      slot.querySelectorAll('.v5-spec-mini').forEach(cv => {
+        drawSpectralCanvas(cv, c.choices[Number(cv.dataset.ci)].lines, true);
+      });
+      slot.querySelectorAll('.v5-spec-opt').forEach(btn => btn.addEventListener('click', () => {
+        if (CH.answered) return;
+        const ok = btn.dataset.id === d.id;
+        slot.querySelectorAll('.v5-spec-opt').forEach(b => {
+          b.disabled = true;
+          if (b.dataset.id === d.id) b.classList.add('correct');
+          else if (b === btn && !ok) b.classList.add('wrong');
+        });
+        if (!ok) CH.misses = 1;
+        resolveCb(ok ? 'solved' : 'timeout', ok ? 0 : 1);
+      }));
+      return;
+    }
+
+    if (c.kind === 'golden') {
+      const d = c.data;
+      slot.insertAdjacentHTML('beforeend', `
+        <div class="ch-question">${d.prompt}</div>
+        <div class="v5-gr-player">
+          <div class="v5-gr-disc" id="v5-gr-disc"><span>◉</span></div>
+          <div class="v5-gr-meta"><b>${d.title}</b><small>Voyager Golden Record · ${d.category}</small></div>
+          <button type="button" class="ch-next-btn primary" id="v5-gr-play">▶ Play Motif</button>
+        </div>
+        <div class="ch-options">
+          ${d.options.map((o, i) => `<button type="button" class="ch-opt" data-gi="${i}"><span class="ch-let">${'ABCD'[i]}</span><span>${o}</span></button>`).join('')}
+        </div>`);
+      const play = () => {
+        this.playGoldenClip(d);
+        const disc = $('v5-gr-disc');
+        if (disc) { disc.classList.add('spin'); setTimeout(() => disc.classList.remove('spin'), 2400); }
+      };
+      $('v5-gr-play').onclick = play;
+      play();
+      slot.querySelectorAll('.ch-opt').forEach(btn => btn.addEventListener('click', () => {
+        if (CH.answered) return;
+        this.stopGoldenAudio();
+        const i = Number(btn.dataset.gi), ok = i === d.ans;
+        slot.querySelectorAll('.ch-opt').forEach((b, k) => {
+          b.disabled = true;
+          if (k === d.ans) b.classList.add('correct');
+          else if (k === i && !ok) b.classList.add('wrong');
+        });
+        if (!ok) CH.misses = 1;
+        resolveCb(ok ? 'solved' : 'timeout', ok ? 0 : 1);
+      }));
+      return;
+    }
+
+    // Branching Mission Control Dilemma
+    const d = c.data;
+    slot.insertAdjacentHTML('beforeend', `
+      <div class="ch-question">${d.title}</div>
+      <div class="ch-passage v5-dil-sit">${d.situation}</div>
+      <div class="v5-dil-list">
+        ${d.choices.map((ch, i) => `<button type="button" class="v5-dil-opt" data-di="${i}">
+          <span class="ch-let">${i + 1}</span>
+          <span class="v5-dil-lbl">${ch.label}</span>
+          <em class="v5-dil-tag hidden">${ch.tag} · ${ch.score}</em>
+        </button>`).join('')}
+      </div>`);
+    slot.querySelectorAll('.v5-dil-opt').forEach(btn => btn.addEventListener('click', () => {
+      if (CH.answered) return;
+      const i = Number(btn.dataset.di);
+      const picked = d.choices[i];
+      c.explain = `${picked.outcome} ${picked.explain}`;
+      slot.querySelectorAll('.v5-dil-opt').forEach((b, k) => {
+        b.disabled = true;
+        const ch = d.choices[k];
+        const tag = b.querySelector('.v5-dil-tag');
+        tag.classList.remove('hidden');
+        tag.classList.add(ch.score === 100 ? 'opt' : ch.score >= 50 ? 'risk' : 'les');
+        if (ch.score === 100) b.classList.add('correct');
+        else if (k === i) b.classList.add(ch.score >= 50 ? 'partial' : 'wrong');
+      });
+      if (picked.score < 100) CH.misses = 1;
+      resolveCb(picked.score >= 50 ? 'solved' : 'timeout', picked.score === 100 ? 0 : 1);
+    }));
+  },
+
+  // Convenience helper to open Mission Control Ops directly onto a specific v5 format
+  openPracticeCard(kind, bodyId = null) {
+    const b = (bodyId && findBaseByBody(bodyId)) || G.curBase || G.bases[0];
+    if (!b) return false;
+    G.curBase = b;
+    openChallengeModal('quiz');
+    CH.intro = false;
+    CH.run = {
+      cards: [this.makeCard(kind, b.bodyId, G.diff), ...this.buildV5OpsCards(b.bodyId, G.diff, 5)],
+      idx: 0, score: 0, streak: 0, bestStreak: 0, firstTry: 0, solved: 0, results: []
+    };
+    renderChallengeModal();
+    return true;
+  }
+};

@@ -1,0 +1,431 @@
+// ============================================================================
+// 10c-eve-hud.js — EVE Online Obsidian-Glass UI:
+//   - Collapsible Overview Panel (All | Worlds | Signatures | Landmarks)
+//     with integrated Selected Item radial/action bar (Warp | Orbit | Photo | Land)
+//   - Semicircular Ship HUD (velocity km/s or AU/s, 16-segment capacitor arc,
+//     outer warp-spool arc, 6 circular active module slots)
+//   - Minimal Diegetic 2D Hairline Tactical Brackets (pooled GPU transforms)
+//   - Signature Dossier Card (#sig-card) for Voyager 1/2, JWST, Parker, etc.
+// ============================================================================
+
+function bodyTypeGlyph(meta) {
+  if (!meta) return '○';
+  if (meta.id === 'sun') return '☀';
+  if (meta.id === 'comet') return '☄';
+  if (meta.category === 'dwarf') return '◐';
+  if (meta.category === 'moon') return '☾';
+  if (meta.rings) return '◎';
+  return '●';
+}
+
+function sigTypeGlyph(def) {
+  if (!def) return '◇';
+  if (def.sigClass === 'RELIC') return '❖';
+  if (def.sigClass === 'MINERAL') return '◈';
+  if (def.sigClass === 'SPACECRAFT') return '✦';
+  return '◇';
+}
+
+class EveHud {
+  constructor() {
+    this.filter = 'all'; // all | worlds | signatures | landmarks
+    this.collapsed = !!SAVE.overviewCollapsed;
+    this.selected = { kind: 'world', id: 'earth' };
+    this._listKey = '';
+    this._selKey = '';
+    this._distEls = new Map();
+    this._capSegs = [];
+    this._brackets = [];
+    this._tacLabels = [];
+    this._v = new THREE.Vector3();
+    this._buildShipSvg();
+    this._buildBracketPool();
+    this._bind();
+    this.setCollapsed(this.collapsed, false);
+  }
+
+  _buildShipSvg() {
+    const capGroup = $('cap-segs');
+    if (!capGroup) return;
+    capGroup.innerHTML = '';
+    this._capSegs = [];
+    const total = 16;
+    const cx = 110, cy = 104, rIn = 64, rOut = 76;
+    // Sweep across top semicircle from PI + 0.14 to 2*PI - 0.14 (left to right)
+    const a0 = Math.PI + 0.14;
+    const a1 = Math.PI * 2 - 0.14;
+    const step = (a1 - a0) / total;
+    const gap = 0.032;
+    const ns = 'http://www.w3.org/2000/svg';
+    for (let i = 0; i < total; i++) {
+      const s = a0 + i * step + gap * 0.5;
+      const e = a0 + (i + 1) * step - gap * 0.5;
+      const x1 = cx + Math.cos(s) * rOut, y1 = cy + Math.sin(s) * rOut;
+      const x2 = cx + Math.cos(e) * rOut, y2 = cy + Math.sin(e) * rOut;
+      const x3 = cx + Math.cos(e) * rIn, y3 = cy + Math.sin(e) * rIn;
+      const x4 = cx + Math.cos(s) * rIn, y4 = cy + Math.sin(s) * rIn;
+      const p = document.createElementNS(ns, 'path');
+      p.setAttribute('d', `M${x1.toFixed(1)},${y1.toFixed(1)} A${rOut},${rOut} 0 0,1 ${x2.toFixed(1)},${y2.toFixed(1)} L${x3.toFixed(1)},${y3.toFixed(1)} A${rIn},${rIn} 0 0,0 ${x4.toFixed(1)},${y4.toFixed(1)} Z`);
+      p.setAttribute('class', 'cap-seg on');
+      capGroup.appendChild(p);
+      this._capSegs.push(p);
+    }
+  }
+
+  _buildBracketPool() {
+    const host = $('tactical-brackets');
+    if (!host) return;
+    host.innerHTML = '';
+    this._brackets = [];
+    for (let i = 0; i < 10; i++) {
+      const el = document.createElement('button');
+      el.type = 'button';
+      el.className = 'tb-item hidden';
+      el.innerHTML = `<span class="tb-box"><i></i></span><span class="tb-tag"><b class="tb-name"></b><em class="tb-dist"></em></span>`;
+      el.addEventListener('click', e => {
+        e.stopPropagation();
+        const kind = el.dataset.kind, id = el.dataset.id;
+        if (kind && id) selectTarget(kind, id);
+      });
+      el.addEventListener('dblclick', e => {
+        e.stopPropagation();
+        const kind = el.dataset.kind, id = el.dataset.id;
+        if (kind && id) beginWarpTo({ kind, id });
+      });
+      host.appendChild(el);
+      this._brackets.push({
+        el,
+        nameEl: el.querySelector('.tb-name'),
+        distEl: el.querySelector('.tb-dist'),
+        vis: false
+      });
+    }
+    this._tacLabels = [];
+    const ringTags = ['24M km', '55M km', '96M km', '1.14 AU'];
+    for (let i = 0; i < ringTags.length; i++) {
+      const sp = document.createElement('span');
+      sp.className = 'tac-ring-lbl hidden';
+      sp.textContent = ringTags[i];
+      host.appendChild(sp);
+      this._tacLabels.push({ el: sp, r: [19.6, 44.8, 78.4, 114.8][i], vis: false });
+    }
+  }
+
+  _bind() {
+    document.querySelectorAll('#ov-tabs .ov-tab').forEach(btn => {
+      btn.addEventListener('click', e => {
+        e.stopPropagation();
+        this.setFilter(btn.dataset.filter);
+      });
+    });
+    bindBtn('btn-ov-toggle', () => this.setCollapsed(!this.collapsed));
+    bindBtn('btn-ov-open', () => this.setCollapsed(false));
+
+    bindBtn('sel-act-warp', () => {
+      if (this.selected) beginWarpTo(this.selected);
+    });
+    bindBtn('sel-act-orbit', () => {
+      if (this.selected) toggleOrbitTarget(this.selected);
+    });
+    bindBtn('sel-act-photo', () => {
+      if (this.selected?.kind === 'sig') triggerSignatureOrScope(this.selected.id);
+      else triggerTelescope(this.selected?.id);
+    });
+    bindBtn('sel-act-land', () => {
+      if (!this.selected) return;
+      if (this.selected.kind === 'world') triggerLandTarget(this.selected.id);
+      else {
+        const it = signatures.get(this.selected.id);
+        if (it?.def.linkedBody) triggerLandTarget(it.def.linkedBody);
+        else triggerSignatureOrScope(this.selected.id);
+      }
+    });
+
+    bindBtn('ship-vel-btn', toggleSpeedMode);
+    bindBtn('mod-warp', () => {
+      if (warpDrive.active) cancelWarpDrive();
+      else if (this.selected) beginWarpTo(this.selected);
+      else lockOntoNextBase();
+    });
+    bindBtn('mod-orbit', () => toggleOrbitTarget(this.selected));
+    bindBtn('mod-ab', triggerBoost);
+    bindBtn('mod-dscan', triggerDScan);
+    bindBtn('mod-scope', () => triggerSignatureOrScope());
+    bindBtn('mod-land', triggerLandOrWarp);
+  }
+
+  setFilter(f) {
+    if (!['all', 'worlds', 'signatures', 'landmarks'].includes(f)) return;
+    this.filter = f;
+    document.querySelectorAll('#ov-tabs .ov-tab').forEach(b => b.classList.toggle('on', b.dataset.filter === f));
+    this._listKey = '';
+    this.renderOverview(true);
+    audio.tick();
+  }
+
+  setCollapsed(on, persist = true) {
+    this.collapsed = !!on;
+    const el = $('eve-overview');
+    if (el) el.classList.toggle('collapsed', this.collapsed);
+    show('btn-ov-open', this.collapsed && G.state === 'run' && G.phase === 'roam');
+    document.body.classList.toggle('ov-collapsed', this.collapsed);
+    if (persist) {
+      SAVE.overviewCollapsed = this.collapsed;
+      persistSave();
+    }
+  }
+
+  setSelected(kind, id) {
+    if (!kind || !id) return;
+    this.selected = { kind, id };
+    this._selKey = '';
+    this.renderSelected(true);
+    document.querySelectorAll('#ov-list .ov-row').forEach(r => {
+      r.classList.toggle('sel', r.dataset.kind === kind && r.dataset.id === id);
+    });
+  }
+
+  getSelectedWorldPos(out = new THREE.Vector3()) {
+    if (!this.selected) return null;
+    if (this.selected.kind === 'sig') {
+      const it = signatures.get(this.selected.id);
+      return it ? out.copy(it.worldPos) : null;
+    }
+    const rec = world.bodies.get(this.selected.id);
+    return rec ? world.getBodyWorldPos(this.selected.id, out) : null;
+  }
+
+  getSelectedName() {
+    if (!this.selected) return '';
+    if (this.selected.kind === 'sig') return signatures.get(this.selected.id)?.def.name || '';
+    return getBodyMeta(this.selected.id)?.name || '';
+  }
+
+  renderSelected(force = false) {
+    const sel = this.selected;
+    if (!sel) return;
+    let name = '', sub = '', thumbHtml = '', canLand = false, landLbl = 'Land', photoLbl = 'Photo', statusTag = '', isOrbit = false, isWarp = false, inScope = false;
+
+    isOrbit = orbitPilot.active && orbitPilot.target?.kind === sel.kind && orbitPilot.target?.id === sel.id;
+    isWarp = warpDrive.active && warpDrive.target?.kind === sel.kind && warpDrive.target?.id === sel.id;
+
+    if (sel.kind === 'sig') {
+      const it = signatures.get(sel.id);
+      if (!it) return;
+      const scanned = signatures.isScanned(sel.id);
+      const dist = G.pos.distanceTo(it.worldPos);
+      name = it.def.shortName || it.def.name;
+      sub = `${it.def.code} · ${it.def.sigClass} · ${fmtSpaceGap(G.pos, it.worldPos)}`;
+      thumbHtml = `<span class="ov-sel-glyph sig" style="color:#${it.def.color.toString(16).padStart(6, '0')}">${sigTypeGlyph(it.def)}</span>`;
+      photoLbl = scanned ? 'Dossier' : 'Scan';
+      inScope = dist <= it.def.scanRange;
+      canLand = !!it.def.linkedBody;
+      landLbl = canLand ? 'Land' : 'Probe';
+      statusTag = scanned ? 'LOGGED' : (inScope ? 'SCAN READY' : 'SIGNAL');
+    } else {
+      const meta = getBodyMeta(sel.id);
+      const rec = world.bodies.get(sel.id);
+      const prog = worldProgress(sel.id);
+      const dist = rec ? Math.max(0, G.pos.distanceTo(rec.worldPos) - rec.radius) : 0;
+      name = meta.name;
+      sub = `${meta.kind} · ${meta.au.split(' (')[0]} · ${rec ? fmtSpaceGap(G.pos, rec.worldPos, rec.radius) : fmtSpaceDist(dist)}`;
+      const unlocked = isPhotoUnlocked(sel.id);
+      if (WORLD_PHOTOS[sel.id] && unlocked) {
+        thumbHtml = `<button class="ov-sel-thumb photo-open" data-photo="${sel.id}" title="View NASA/ESA photo"><img src="${photoUrl(sel.id)}" alt="" /></button>`;
+      } else {
+        thumbHtml = `<span class="ov-sel-glyph" style="color:#${(meta.color || 0x6ee7ff).toString(16).padStart(6, '0')}">${bodyTypeGlyph(meta)}</span>`;
+      }
+      canLand = true;
+      landLbl = 'Land';
+      inScope = rec ? (dist < scope.range(rec)) : false;
+      photoLbl = SAVE.photos?.[sel.id] ? 'Photo ✓' : 'Photo';
+      statusTag = prog.complete ? 'COMPLETE' : `${prog.scans}/${prog.total} SCANS`;
+    }
+
+    const key = `${sel.kind}|${sel.id}|${statusTag}|${isOrbit}|${isWarp}|${inScope}|${photoLbl}|${canLand}`;
+    setText($('ov-sel-sub'), sub);
+    if (key === this._selKey && !force) return;
+    this._selKey = key;
+
+    setText($('ov-sel-name'), name);
+    const badge = $('ov-sel-badge');
+    if (badge) {
+      badge.textContent = statusTag;
+      badge.className = 'ov-sel-badge' + (statusTag === 'COMPLETE' || statusTag === 'LOGGED' ? ' ok' : statusTag === 'SCAN READY' ? ' ready' : '');
+    }
+    const slot = $('ov-sel-icon');
+    if (slot) {
+      slot.innerHTML = thumbHtml;
+      bindPhotoButtons(slot);
+    }
+    const bw = $('sel-act-warp'), bo = $('sel-act-orbit'), bp = $('sel-act-photo'), bl = $('sel-act-land');
+    bw?.classList.toggle('active', isWarp);
+    bo?.classList.toggle('active', isOrbit);
+    bp?.classList.toggle('ready', inScope);
+    if (bp) setText(bp.querySelector('span'), photoLbl);
+    if (bl) {
+      bl.disabled = !canLand;
+      bl.classList.toggle('disabled', !canLand);
+      setText(bl.querySelector('span'), landLbl);
+    }
+  }
+
+  renderOverview(force = false) {
+    const list = $('ov-list');
+    if (!list) return;
+    const discSigs = signatures.items.filter(it => signatures.isDiscovered(it.id));
+    const scannedCnt = signatures.scannedCount();
+    const totalSigs = signatures.items.length;
+
+    const sigBadge = $('ov-sig-cnt');
+    if (sigBadge) setText(sigBadge, `${discSigs.length}/${totalSigs}`);
+    setText($('ov-hdr-count'), `${countCompletedWorlds()}/18 · ${discSigs.length}/${totalSigs} SIG`);
+
+    const selWorldId = this.selected?.kind === 'world' ? this.selected.id : 'earth';
+    const key = [
+      this.filter,
+      countCompletedWorlds(),
+      discSigs.map(s => s.id + (signatures.isScanned(s.id) ? '1' : '0')).join(','),
+      this.filter === 'landmarks' ? selWorldId + ':' + Object.keys(SAVE.scannedLandmarks?.[selWorldId] || {}).length : ''
+    ].join('|');
+
+    if (key !== this._listKey || force) {
+      this._listKey = key;
+      this._distEls.clear();
+      list.innerHTML = '';
+
+      if (this.filter === 'all' || this.filter === 'signatures') {
+        if (discSigs.length) {
+          if (this.filter === 'all') {
+            const h = document.createElement('div');
+            h.className = 'ov-sec';
+            h.textContent = `COSMIC SIGNATURES (${scannedCnt}/${totalSigs})`;
+            list.appendChild(h);
+          }
+          for (const it of discSigs) {
+            const scanned = signatures.isScanned(it.id);
+            const row = document.createElement('button');
+            row.type = 'button';
+            row.className = 'ov-row sig' + (scanned ? ' done' : '') + (this.selected?.kind === 'sig' && this.selected.id === it.id ? ' sel' : '');
+            row.dataset.kind = 'sig';
+            row.dataset.id = it.id;
+            const col = '#' + it.def.color.toString(16).padStart(6, '0');
+            row.innerHTML = `
+              <span class="ov-ico" style="color:${col}">${sigTypeGlyph(it.def)}</span>
+              <span class="ov-nm">${esc(it.def.shortName)}<small>${esc(it.def.code)}</small></span>
+              <span class="ov-st">${scanned ? '✓' : '●'}</span>
+              <span class="ov-dist"></span>`;
+            row.addEventListener('click', e => { e.stopPropagation(); selectTarget('sig', it.id); });
+            row.addEventListener('dblclick', e => { e.stopPropagation(); beginWarpTo({ kind: 'sig', id: it.id }); });
+            list.appendChild(row);
+            this._distEls.set('sig:' + it.id, row.querySelector('.ov-dist'));
+          }
+        }
+        const rem = totalSigs - discSigs.length;
+        if (this.filter === 'signatures' && rem > 0) {
+          const cta = document.createElement('button');
+          cta.type = 'button';
+          cta.className = 'ov-dscan-cta';
+          cta.innerHTML = `<span>◎ ${rem} UNRESOLVED SIGNAL${rem > 1 ? 'S' : ''}</span><b>D-SCAN [X]</b>`;
+          cta.addEventListener('click', e => { e.stopPropagation(); triggerDScan(); });
+          list.appendChild(cta);
+        } else if (this.filter === 'all' && discSigs.length === 0) {
+          const cta = document.createElement('button');
+          cta.type = 'button';
+          cta.className = 'ov-dscan-cta';
+          cta.innerHTML = `<span>◎ ${totalSigs} HIDDEN SIGNATURES</span><b>D-SCAN [X]</b>`;
+          cta.addEventListener('click', e => { e.stopPropagation(); triggerDScan(); });
+          list.appendChild(cta);
+        }
+      }
+
+      if (this.filter === 'all' || this.filter === 'worlds') {
+        if (this.filter === 'all') {
+          const h = document.createElement('div');
+          h.className = 'ov-sec';
+          h.textContent = 'SOLAR SYSTEM WORLDS (18)';
+          list.appendChild(h);
+        }
+        for (const m of WORLD_MISSIONS) {
+          const meta = getBodyMeta(m.bodyId);
+          const p = worldProgress(m.bodyId);
+          const hasPhoto = !!(SAVE.photos && SAVE.photos[m.bodyId]);
+          const row = document.createElement('button');
+          row.type = 'button';
+          row.className = 'ov-row world' + (p.complete ? ' done' : (p.scans || p.quiz ? ' part' : '')) +
+            (this.selected?.kind === 'world' && this.selected.id === m.bodyId ? ' sel' : '');
+          row.dataset.kind = 'world';
+          row.dataset.id = m.bodyId;
+          const col = '#' + (meta.color || 0x6ee7ff).toString(16).padStart(6, '0');
+          const tag = meta.category === 'dwarf' ? 'DWF' : meta.category === 'moon' ? 'MOON' : meta.id === 'comet' ? 'COM' : meta.id === 'sun' ? 'STAR' : '';
+          row.innerHTML = `
+            <span class="ov-ico" style="color:${col}">${bodyTypeGlyph(meta)}</span>
+            <span class="ov-nm">${esc(meta.name)}${tag ? `<small>${tag}</small>` : ''}</span>
+            <span class="ov-st">${p.complete ? '✓' : hasPhoto ? '⌖' : ''}</span>
+            <span class="ov-dist"></span>`;
+          row.addEventListener('click', e => { e.stopPropagation(); selectTarget('world', m.bodyId); });
+          row.addEventListener('dblclick', e => { e.stopPropagation(); beginWarpTo({ kind: 'world', id: m.bodyId }); });
+          list.appendChild(row);
+          this._distEls.set('world:' + m.bodyId, row.querySelector('.ov-dist'));
+        }
+      }
+
+      if (this.filter === 'landmarks') {
+        const spec = SURFACE_SPECS[selWorldId];
+        const selMeta = getBodyMeta(selWorldId);
+        if (spec?.features?.length) {
+          const h = document.createElement('div');
+          h.className = 'ov-sec';
+          h.textContent = `${selMeta.name.toUpperCase()} SURFACE (${spec.features.length})`;
+          list.appendChild(h);
+          for (const f of spec.features) {
+            const done = !!(SAVE.scannedLandmarks?.[selWorldId]?.[f.id]);
+            const row = document.createElement('button');
+            row.type = 'button';
+            row.className = 'ov-row landmark' + (done ? ' done' : '');
+            row.innerHTML = `
+              <span class="ov-ico" style="color:${done ? '#4ce3a0' : '#e9b44c'}">${done ? '✓' : '◇'}</span>
+              <span class="ov-nm">${esc(f.name)}<small>${esc(selMeta.name)}</small></span>
+              <span class="ov-dist">LAND ▸</span>`;
+            row.addEventListener('click', e => { e.stopPropagation(); triggerLandTarget(selWorldId); });
+            list.appendChild(row);
+          }
+        }
+        const h2 = document.createElement('div');
+        h2.className = 'ov-sec';
+        h2.textContent = 'SYSTEM LANDMARK INDEX';
+        list.appendChild(h2);
+        for (const m of WORLD_MISSIONS) {
+          const meta = getBodyMeta(m.bodyId);
+          const p = worldProgress(m.bodyId);
+          const row = document.createElement('button');
+          row.type = 'button';
+          row.className = 'ov-row landmark' + (p.complete ? ' done' : '');
+          row.dataset.kind = 'world';
+          row.dataset.id = m.bodyId;
+          row.innerHTML = `
+            <span class="ov-ico" style="color:#${(meta.color || 0x6ee7ff).toString(16).padStart(6, '0')}">◇</span>
+            <span class="ov-nm">${esc(meta.landmark || meta.name)}<small>${esc(meta.name)} · ${p.scans}/${p.total}</small></span>
+            <span class="ov-dist"></span>`;
+          row.addEventListener('click', e => { e.stopPropagation(); selectTarget('world', m.bodyId); });
+          row.addEventListener('dblclick', e => { e.stopPropagation(); beginWarpTo({ kind: 'world', id: m.bodyId }); });
+          list.appendChild(row);
+          this._distEls.set('world:' + m.bodyId, row.querySelector('.ov-dist'));
+        }
+      }
+    }
+
+    // Fast live distance update (text-only mutations, zero DOM rebuilds)
+    for (const [k, el] of this._distEls) {
+      if (!el) continue;
+      if (k.startsWith('sig:')) {
+        const it = signatures.get(k.slice(4));
+        if (it) setText(el, fmtSpaceGap(G.pos, it.worldPos));
+      } else {
+        const rec = world.bodies.get(k.slice(6));
+        if (rec) setText(el, fmtSpaceGap(G.pos, rec.worldPos, rec.radius));
+      }
+    }
+    this.renderSelected(false);
+  }
+}

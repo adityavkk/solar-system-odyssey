@@ -1,0 +1,242 @@
+// ============================================================================
+// 05d-flight.js — v4 Per-frame simulation: EVE Warp Drive (Align->Spool->Warp->
+// Terminator Decel), Automated Orbital Flyby, manual flight, capacitor pool,
+// true 360° free-orbit spherical space camera, tactical overlay & overlays.
+// ============================================================================
+const keysDown = new Set();
+const KEY_FWD = ['w', 'ArrowUp'], KEY_BACK = ['s', 'ArrowDown'];
+const KEY_LEFT = ['a', 'ArrowLeft'], KEY_RIGHT = ['d', 'ArrowRight'];
+const anyKey = list => list.some(k => keysDown.has(k));
+
+function readMove() {
+  let x = (anyKey(KEY_RIGHT) ? 1 : 0) - (anyKey(KEY_LEFT) ? 1 : 0);
+  let y = (anyKey(KEY_FWD) ? 1 : 0) - (anyKey(KEY_BACK) ? 1 : 0);
+  const gp = typeof V5Flight !== 'undefined' ? V5Flight.gp : null;
+  if (gp && gp.connected && (Math.abs(gp.lx) > 0 || Math.abs(gp.ly) > 0)) {
+    x += gp.lx; y += gp.ly;
+  }
+  const l = Math.hypot(x, y);
+  if (l > 1) { x /= l; y /= l; }
+  const s = pointer.move;
+  if (s.mag > 0) { x = s.x; y = s.y; }
+  return { x, y, mag: Math.min(1, Math.hypot(x, y)) };
+}
+
+function lockOntoNextBase() {
+  if (G.state !== 'run' || G.phase !== 'roam') return;
+  const next = findNextUnexploredBase();
+  if (next) {
+    selectTarget('world', next.bodyId);
+    showBanner(`Target locked → <b>${getBodyMeta(next.bodyId).name}</b> · Press <b>Q</b> to Warp or <b>E</b> to Land`, 2.6);
+  }
+}
+
+function toggleSpeedMode() {
+  G.speedMode = G.speedMode === 'fast' ? 'cruise' : 'fast';
+  SAVE.speed = G.speedMode; persistSave();
+  audio.tick();
+  showBanner(`Engine throttle profile: <b>${G.speedMode === 'fast' ? 'MAX THRUST' : 'CRUISE'}</b>`, 1.6);
+}
+
+function triggerBoost() {
+  if (G.state !== 'run' || G.phase !== 'roam' || G.boostCD > 0 || warpDrive.active) return;
+  if (G.capacitor < 0.16) {
+    audio.boop();
+    showBanner('Capacitor recharging…', 1.4);
+    return;
+  }
+  const gt = gearTuning();
+  G.capacitor = Math.max(0, G.capacitor - 0.34);
+  G.boostT = gt.boostDur;
+  G.boostCD = gt.boostCD;
+  G.shake = Math.max(G.shake, 0.28);
+  audio.boost();
+  fx.burst(ship.getExhaustWorld(), { count: 20, speed: 6.5, size: 0.36, life: 0.55, colors: resolveLook(SAVE.look).thruster.colors });
+}
+
+function toggleAltitude() {
+  if (G.state !== 'run' || G.phase !== 'roam') return;
+  G.highAlt = !G.highAlt;
+  audio.tone(G.highAlt ? 520 : 340, { type: 'sine', dur: 0.18, vol: 0.08, slide: G.highAlt ? 760 : 250 });
+}
+
+// E / LAND button: land on nearby base, scan nearby non-landable signature, or warp+land on selected world
+function triggerLandOrWarp() {
+  if (G.state !== 'run' || G.phase !== 'roam') return;
+  if (G.landCandidate) { beginAtmosphericDescent(G.landCandidate); return; }
+  const sel = eveHud?.selected;
+  if (sel?.kind === 'sig') {
+    const it = signatures.get(sel.id);
+    if (it && G.pos.distanceTo(it.worldPos) <= it.def.scanRange) {
+      triggerSignatureOrScope(sel.id);
+      return;
+    }
+    if (it?.def.linkedBody) {
+      triggerLandTarget(it.def.linkedBody);
+      return;
+    }
+    if (it) {
+      beginWarpTo(sel, { autoLand: false, autoOrbit: true });
+      return;
+    }
+  }
+  if (sel?.kind === 'world') {
+    triggerLandTarget(sel.id);
+    return;
+  }
+  const next = findNextUnexploredBase();
+  if (next) triggerLandTarget(next.bodyId);
+}
+
+// --- True 360° Free-Orbit Camera Input (Drag + Inertia + Pinch + Wheel) ----
+function applyLookInput(dt) {
+  const look = pointer.consumeLook();
+  const zoom = pointer.consumeZoom();
+  if (G.state !== 'run') return;
+
+  if (G.phase === 'surface') {
+    if (G.challengeOpen) return;
+    surface.camYaw -= look.dx * 0.0065;
+    surface.camPitch = clamp(surface.camPitch + look.dy * 0.005, 0.08, 0.88);
+    surface.camDist = clamp(surface.camDist * zoom, 6, 22);
+    return;
+  }
+
+  // Space: Unlimited 360° azimuth orbit around spacecraft, smooth elevation, wide zoom
+  if (Math.abs(look.dx) > 0.01 || Math.abs(look.dy) > 0.01) {
+    const daz = -look.dx * 0.0058;
+    const del = look.dy * 0.0046;
+    G.camAz += daz;
+    G.camEl = clamp(G.camEl + del, -1.16, 1.18);
+    const invDt = 1 / Math.max(dt, 0.012);
+    G.camAzVel = clamp(lerp(G.camAzVel, daz * invDt, 0.42), -6, 6);
+    G.camElVel = clamp(lerp(G.camElVel, del * invDt, 0.42), -4, 4);
+    G.camFollowSoft = false; // user always wins camera control immediately!
+    G.camIdleT = 0;
+  } else if (!pointer.dragging) {
+    G.camIdleT = (G.camIdleT || 0) + dt;
+    // Silky EVE rotational inertia decay (NO annoying auto-spring snap back!)
+    G.camAz += G.camAzVel * dt;
+    G.camEl = clamp(G.camEl + G.camElVel * dt, -1.16, 1.18);
+    const dragK = Math.exp(-5.8 * dt);
+    G.camAzVel *= dragK;
+    G.camElVel *= dragK;
+    if (Math.abs(G.camAzVel) < 0.002) G.camAzVel = 0;
+    if (Math.abs(G.camElVel) < 0.002) G.camElVel = 0;
+  }
+
+  if (zoom !== 1) {
+    G.camDist = clamp(G.camDist * zoom, 4.8, 46.0);
+  }
+}
+
+// ============================================================================
+// Main run update
+// ============================================================================
+function updateRun(dt, t) {
+  G.frameDt = dt;
+  G.phaseT += dt;
+  G.shake = Math.max(0, G.shake - dt * 1.6);
+
+  // EVE Capacitor passive recharge (classic faster recharge around mid-cap!)
+  const capRate = hasGear('afterburner') ? 0.24 : 0.16;
+  if (G.boostT <= 0 && warpDrive.stage !== 'spool') {
+    G.capacitor = Math.min(1, G.capacitor + capRate * dt);
+  }
+  if (G.boostT > 0) G.boostT = Math.max(0, G.boostT - dt);
+  if (G.boostCD > 0) G.boostCD = Math.max(0, G.boostCD - dt);
+  if (G.bannerTimer > 0) {
+    G.bannerTimer -= dt;
+    if (G.bannerTimer <= 0) hideBanner();
+  }
+  if (G.photoCardT > 0) {
+    G.photoCardT -= dt;
+    if (G.photoCardT <= 0) hidePhotoCard();
+  }
+  if (G.sigCardT > 0) {
+    G.sigCardT -= dt;
+    if (G.sigCardT <= 0) hideSignatureCard();
+  }
+  if (G.discoveryTimer > 0) {
+    G.discoveryTimer -= dt;
+    if (G.discoveryTimer <= 0) show('discovery-card', false);
+  }
+  applyLookInput(dt);
+  if (typeof V5Flight !== 'undefined') V5Flight.pollGamepad(dt);
+
+  if (G.phase === 'launch') { launchSim.update(dt, t, camera); return; }
+  if (G.phase === 'galaxy') { galaxyExplorer.update(dt, t, camera); return; }
+  if (G.phase === 'surface') { updateSurfacePhase(dt, t); return; }
+
+  for (const base of G.bases) {
+    if (G.phase === 'roam') {
+      const targetPos = world.getBasePositionForBody(base.bodyId, 0);
+      base.root.position.lerp(targetPos, clamp(dt * 3, 0, 1));
+    }
+    base.update(dt, t);
+  }
+
+  if (G.phase === 'roam') updateRoam(dt, t);
+  else if (G.phase === 'descent') updateDescent(dt, t);
+  else if (G.phase === 'liftoff') updateLiftoff(dt, t);
+
+  world.update(dt, t, {
+    active: G.phase === 'roam' && !warpDrive.active,
+    freezeOrbits: G.phase !== 'roam' || warpDrive.stage === 'warp',
+    pos: G.pos,
+    magnet: true,
+    magnetR: gearTuning().spaceMagnet,
+    boosting: G.boostT > 0
+  }, worldCallbacks);
+
+  signatures.update(dt, t, G.phase !== 'roam' || warpDrive.stage === 'warp');
+  orbitalStation.update(dt, t);
+  solarExtras.update(dt, t, camera.position);
+
+  // Dynamic authentic Sun lighting on the frigate & orbital probes in space!
+  if (G.pos.lengthSq() > 4) {
+    GLOBAL_LIGHT_DIR.value.copy(G.pos).negate().normalize();
+    // Slight upward fill tilt so top armor plates always read crisply even on equatorial plane
+    GLOBAL_LIGHT_DIR.value.y += 0.24;
+    GLOBAL_LIGHT_DIR.value.normalize();
+  }
+  GLOBAL_SKY_COL.value.setHex(0x6d98c4);
+  GLOBAL_GROUND_COL.value.setHex(0x101826);
+}
+
+function updateSurfacePhase(dt, t) {
+  const canMove = !G.challengeOpen && !G.starChartOpen;
+  if (canMove) {
+    if (keysDown.has('q')) surface.camYaw += 2.0 * dt;
+    if (keysDown.has('e') && !surface.nearFeature && !surface.nearBase && !surface.nearShip) surface.camYaw -= 2.0 * dt;
+  }
+  const mv = readMove();
+  const gpBoost = typeof V5Flight !== 'undefined' && V5Flight.gp.boost;
+  surface.lookHeld = pointer.dragging || (typeof V5Flight !== 'undefined' && V5Flight.pointerLocked);
+  surface.update(dt, t, {
+    mx: canMove ? mv.x : 0,
+    my: canMove ? mv.y : 0,
+    jump: canMove && G.surfJumpQueued,
+    jetpack: canMove && (keysDown.has('Shift') || G.surfJetHeld || gpBoost),
+    climb: canMove ? ((keysDown.has(' ') ? 1 : 0) - (keysDown.has('f') ? 1 : 0)) : 0
+  }, {
+    onSample: (taken, total) => {
+      audio.crystal(true);
+      SAVE.crystals = (SAVE.crystals || 0) + 3;
+      if (taken === total) {
+        SAVE.crystals += 10;
+        showBanner(`All ${total} samples collected · <b>+10 bonus crystals</b>`, 3);
+      }
+      persistSave();
+      updateHudReadouts();
+      renderSurfaceProgress();
+      missionEvent('sample', {});
+    },
+    onToy: onSurfaceToy,
+    onRoute: onSurveyRoute,
+    onFell: () => showBanner('Cloud deck buoyancy exceeded · Returned to orbital platform.', 2.4)
+  });
+  G.surfJumpQueued = false;
+  surface.updateCamera(camera, dt);
+  updateSurfaceFrameHud();
+}

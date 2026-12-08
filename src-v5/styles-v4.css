@@ -1,0 +1,349 @@
+/* ==========================================================================
+   styles-v4.css — EVE Online Obsidian-Glass Visual Language
+   Quiet, monumental, razor-crisp, uncluttered, zero HUD overlap across
+   1440x900, 1280x800, 1024x768, and iPad touch.
+   ========================================================================== */
+
+:root {
+  --space-bg: #02040a;
+  --ink: #e4eef8;
+  --muted: #7f97b4;
+  --glass: rgba(5, 9, 18, 0.72);
+  --glass-strong: rgba(5, 9, 17, 0.88);
+  --glass-hover: rgba(18, 34, 56, 0.78);
+  --hairline: rgba(132, 188, 226, 0.19);
+  --hairline-hi: rgba(110, 231, 255, 0.56);
+  --cyan: #6ee7ff;
+  --gold: #e9b44c;
+  --accent: #5a8ef0;
+  --green: #4ce3a0;
+  --red: #f25c6e;
+  --font: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', 'Fredoka', system-ui, sans-serif;
+  --font-display: 'Fredoka', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+  --font-mono: 'SF Mono', ui-monospace, 'Menlo', 'Consolas', monospace;
+  --rad: 4px;
+}
+
+body { background: var(--space-bg); font-family: var(--font); color: var(--ink); }
+.ov-list, .sc-body, .cm-card, .codex-wrap, .codex-grid, .hangar-items, .hangar-tabs, .title-card, #surface-hud, #sig-card { touch-action: pan-x pan-y; }
+
+/* Subtle crisp entry flash */
+#entry-flash {
+  background: radial-gradient(circle, rgba(165, 232, 255, 0.72), rgba(2, 5, 12, 0.94));
+}
+
+/* ==========================================================================
+   Top Slim EVE Bar
+   ========================================================================== */
+#hud {
+  padding: calc(8px + var(--safe-t)) calc(12px + var(--safe-r)) 8px calc(12px + var(--safe-l));
+  z-index: 10;
+}
+.hud-left, .hud-right { gap: 5px; }
+
+.pill, .pill-btn {
+  background: var(--glass);
+  border: 1px solid var(--hairline);
+  border-radius: var(--rad);
+  padding: 5px 10px;
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.7px;
+  text-transform: uppercase;
+  font-variant-numeric: tabular-nums;
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.42);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  min-height: 29px;
+}
+.pill-btn:hover { border-color: var(--hairline-hi); background: var(--glass-hover); color: #fff; }
+.pill-btn.chart-btn { background: rgba(34, 82, 126, 0.42); border-color: rgba(110, 231, 255, 0.36); color: #dff7ff; }
+.pill-btn.on { background: rgba(110, 231, 255, 0.2); border-color: var(--cyan); color: #fff; box-shadow: 0 0 12px rgba(110, 231, 255, 0.22); }
+.pill-btn.gear-hud-btn {
+  background: rgba(233, 180, 76, 0.10);
+  border-color: rgba(233, 180, 76, 0.32);
+  color: #f4d692;
+  padding: 5px 10px;
+  font-size: 11.5px;
+}
+.pill-btn.gear-hud-btn:hover { background: rgba(233, 180, 76, 0.22); border-color: var(--gold); color: #fff; }
+.crystal-icon {
+  width: 8px; height: 8px; border-radius: 1px;
+  background: linear-gradient(135deg, var(--cyan), #a4f4ff);
+  box-shadow: 0 0 7px rgba(110, 231, 255, 0.65);
+}
+.round-btn {
+  width: 29px; height: 29px; border-radius: var(--rad);
+  border: 1px solid var(--hairline); background: var(--glass);
+  font-size: 13px; color: var(--ink);
+  backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+}
+.round-btn:hover { border-color: var(--hairline-hi); background: var(--glass-hover); }
+
+/* ==========================================================================
+   Center-Top Warp / Orbit Status Strip & Notification Banner
+   Strictly locked inside center lane between left (270px) & right (286px)
+   ========================================================================== */
+#autopilot-hud {
+  position: fixed; left: 50%; top: calc(46px + var(--safe-t));
+  transform: translateX(-50%); z-index: 8;
+  display: inline-flex; align-items: center; gap: 8px;
+  padding: 4px 10px 4px 12px;
+  background: var(--glass-strong);
+  border: 1px solid rgba(110, 231, 255, 0.34);
+  border-radius: var(--rad);
+  font-size: 11px; font-weight: 600; letter-spacing: 0.9px;
+  font-variant-numeric: tabular-nums;
+  max-width: min(460px, calc(100vw - 576px));
+  backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+  box-shadow: 0 6px 22px rgba(0, 0, 0, 0.52);
+}
+#autopilot-hud { flex-wrap: nowrap; white-space: nowrap; }
+#ap-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#autopilot-hud.warp { border-color: rgba(110, 231, 255, 0.65); box-shadow: 0 0 22px rgba(110, 231, 255, 0.22); }
+.ap-dot {
+  width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0;
+  background: var(--cyan); box-shadow: 0 0 8px var(--cyan);
+  animation: pulseLive 1.4s ease-in-out infinite;
+}
+.ap-btn {
+  border: 1px solid var(--hairline); background: rgba(255, 255, 255, 0.05);
+  color: var(--ink); border-radius: 3px; padding: 2px 8px;
+  font-size: 10px; font-weight: 700; letter-spacing: 0.6px; text-transform: uppercase;
+  white-space: nowrap;
+}
+.ap-btn:hover { border-color: var(--cyan); background: rgba(110, 231, 255, 0.16); }
+.ap-btn.land { border-color: rgba(233, 180, 76, 0.5); color: #f6d586; background: rgba(233, 180, 76, 0.12); }
+
+.banner, body.phase-roam .banner, body.phase-surface .banner {
+  top: calc(82px + var(--safe-t));
+  background: rgba(5, 9, 18, 0.84);
+  border: 1px solid rgba(110, 231, 255, 0.28);
+  border-left: 2px solid var(--cyan);
+  border-radius: var(--rad);
+  padding: 6px 14px;
+  font-size: 12px; font-weight: 500; letter-spacing: 0.2px; line-height: 1.38;
+  color: #dce9f6;
+  max-width: min(460px, calc(100vw - 576px));
+  min-width: 0;
+  box-shadow: 0 8px 26px rgba(0, 0, 0, 0.5);
+  backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+}
+body.ov-collapsed.phase-roam .banner { max-width: min(560px, calc(100vw - 340px)); }
+body.ov-collapsed.phase-roam #autopilot-hud { max-width: min(540px, calc(100vw - 340px)); }
+body.phase-surface .banner { top: calc(88px + var(--safe-t)); max-width: min(440px, calc(100vw - 600px)); }
+.banner b { color: #fff; font-weight: 600; }
+
+/* ==========================================================================
+   Active Mission / Contract Card
+   Space: pinned Top-Left (leaves entire Right side clean for EVE Overview!)
+   Surface: pinned Top-Right (head of the non-overlapping right card stack)
+   ========================================================================== */
+#mission-tracker {
+  position: fixed; z-index: 7;
+  top: calc(46px + var(--safe-t));
+  left: calc(12px + var(--safe-l));
+  right: auto;
+  width: min(248px, calc(100vw - 24px));
+  padding: 7px 10px 8px;
+  background: var(--glass);
+  border: 1px solid var(--hairline);
+  border-left: 2px solid var(--gold);
+  border-radius: var(--rad);
+  backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+  box-shadow: 0 6px 22px rgba(0, 0, 0, 0.45);
+}
+body.phase-surface #mission-tracker {
+  left: auto;
+  right: calc(12px + var(--safe-r));
+  width: min(272px, calc(100vw - 24px));
+}
+.mt-label { font-size: 9.5px; letter-spacing: 1.4px; color: var(--gold); font-weight: 700; }
+.mt-reward { font-size: 10px; color: var(--cyan); font-variant-numeric: tabular-nums; }
+.mt-reward::after { content: ' ◆'; color: var(--cyan); font-size: 8.5px; }
+.mt-go {
+  border-radius: 3px; padding: 1px 7px; font-size: 9.5px; letter-spacing: 0.7px;
+  border: 1px solid rgba(110, 231, 255, 0.48); background: rgba(110, 231, 255, 0.14); color: #e2f9ff;
+  animation: none;
+}
+.mt-go:hover { background: rgba(110, 231, 255, 0.28); border-color: var(--cyan); }
+.mt-skip { border-radius: 3px; padding: 1px 6px; font-size: 9.5px; }
+.mt-text { font-size: 11.8px; font-weight: 500; color: #e4eef8; line-height: 1.28; margin: 4px 0 6px; }
+.mt-bar { height: 3px; border-radius: 2px; background: rgba(255, 255, 255, 0.08); }
+.mt-bar i { background: linear-gradient(90deg, var(--gold), #ffe299); }
+.mt-count { font-size: 10px; font-family: var(--font-mono); color: var(--muted); }
+
+/* ==========================================================================
+   EVE-Style Collapsible Overview Panel (Right Side, Space only)
+   ========================================================================== */
+#btn-ov-open {
+  position: fixed; top: calc(46px + var(--safe-t)); right: calc(12px + var(--safe-r)); z-index: 9;
+  background: var(--glass); border: 1px solid var(--hairline); border-right: 2px solid var(--cyan);
+  border-radius: var(--rad); padding: 6px 11px;
+  font-size: 10.5px; font-weight: 700; letter-spacing: 1.2px; color: var(--cyan);
+  backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+}
+#btn-ov-open:hover { background: var(--glass-hover); border-color: var(--cyan); }
+
+#eve-overview {
+  position: fixed;
+  top: calc(46px + var(--safe-t));
+  right: calc(12px + var(--safe-r));
+  width: 262px;
+  max-height: calc(100dvh - 120px - var(--safe-t) - var(--safe-b));
+  z-index: 8;
+  display: flex; flex-direction: column;
+  background: var(--glass);
+  border: 1px solid var(--hairline);
+  border-radius: var(--rad);
+  backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+  box-shadow: 0 12px 34px rgba(0, 0, 0, 0.56);
+  overflow: hidden;
+  transition: transform 0.2s ease, opacity 0.2s ease;
+}
+#eve-overview.collapsed {
+  transform: translateX(calc(100% + 20px));
+  opacity: 0;
+  pointer-events: none;
+}
+
+.ov-hdr {
+  display: flex; align-items: center; gap: 6px;
+  padding: 6px 8px 6px 10px;
+  border-bottom: 1px solid var(--hairline);
+  background: rgba(110, 231, 255, 0.04);
+}
+.ov-title { font-size: 10px; font-weight: 700; letter-spacing: 1.6px; color: var(--cyan); }
+.ov-hdr-cnt { margin-left: auto; font-size: 9.5px; font-family: var(--font-mono); color: var(--muted); }
+.ov-col-btn {
+  width: 20px; height: 20px; border-radius: 3px;
+  border: 1px solid var(--hairline); background: transparent; color: var(--muted);
+  font-size: 11px; display: flex; align-items: center; justify-content: center; padding: 0;
+}
+.ov-col-btn:hover { color: #fff; border-color: var(--cyan); background: rgba(110, 231, 255, 0.14); }
+
+/* Selected Item Bar */
+.ov-sel {
+  padding: 8px 9px 7px;
+  border-bottom: 1px solid var(--hairline);
+  background: rgba(8, 16, 29, 0.55);
+  display: flex; flex-direction: column; gap: 7px;
+}
+.ov-sel-top { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.ov-sel-glyph {
+  width: 30px; height: 30px; border-radius: 3px; flex-shrink: 0;
+  border: 1px solid var(--hairline); background: rgba(255, 255, 255, 0.03);
+  display: flex; align-items: center; justify-content: center; font-size: 15px;
+}
+.ov-sel-glyph.sig { border-color: rgba(233, 180, 76, 0.42); background: rgba(233, 180, 76, 0.08); }
+.ov-sel-thumb {
+  width: 30px; height: 30px; border-radius: 50%; overflow: hidden; padding: 0; flex-shrink: 0;
+  border: 1px solid rgba(110, 231, 255, 0.42); background: #000; cursor: zoom-in;
+}
+.ov-sel-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.ov-sel-meta { flex: 1; min-width: 0; }
+.ov-sel-row { display: flex; align-items: center; gap: 5px; }
+#ov-sel-name { font-size: 12.5px; font-weight: 700; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ov-sel-badge {
+  margin-left: auto; font-size: 8.5px; font-weight: 700; letter-spacing: 0.6px;
+  padding: 1px 5px; border-radius: 2px; border: 1px solid var(--hairline);
+  color: var(--muted); white-space: nowrap; flex-shrink: 0;
+}
+.ov-sel-badge.ok { color: var(--green); border-color: rgba(76, 227, 160, 0.45); background: rgba(76, 227, 160, 0.1); }
+.ov-sel-badge.ready { color: var(--cyan); border-color: rgba(110, 231, 255, 0.55); background: rgba(110, 231, 255, 0.14); }
+#ov-sel-sub { font-size: 10px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; margin-top: 1px; }
+
+.ov-sel-acts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
+.ov-act {
+  border: 1px solid var(--hairline); background: rgba(255, 255, 255, 0.035);
+  border-radius: 3px; padding: 4px 2px;
+  display: flex; flex-direction: column; align-items: center; gap: 1px;
+  color: var(--ink); transition: border-color 0.12s, background 0.12s;
+}
+.ov-act i { font-style: normal; font-size: 12px; line-height: 1.1; color: var(--cyan); }
+.ov-act span { font-size: 9px; font-weight: 600; letter-spacing: 0.45px; text-transform: uppercase; }
+.ov-act:hover:not(:disabled) { border-color: var(--cyan); background: rgba(110, 231, 255, 0.14); color: #fff; }
+.ov-act.active { border-color: var(--cyan); background: rgba(110, 231, 255, 0.22); color: #fff; }
+.ov-act.ready { border-color: rgba(110, 231, 255, 0.65); background: rgba(110, 231, 255, 0.12); }
+.ov-act.accent i { color: var(--gold); }
+.ov-act.accent:hover:not(:disabled) { border-color: var(--gold); background: rgba(233, 180, 76, 0.16); }
+.ov-act.disabled, .ov-act:disabled { opacity: 0.28; cursor: default; }
+
+/* Filter Tabs */
+.ov-tabs { display: grid; grid-template-columns: repeat(4, 1fr); border-bottom: 1px solid var(--hairline); }
+.ov-tab {
+  border: none; border-bottom: 2px solid transparent; background: transparent;
+  padding: 5px 2px; font-size: 10px; font-weight: 600; letter-spacing: 0.4px;
+  color: var(--muted); text-transform: uppercase; transition: color 0.12s, border-color 0.12s;
+}
+.ov-tab em { font-style: normal; font-family: var(--font-mono); font-size: 8.5px; opacity: 0.85; }
+.ov-tab:hover { color: var(--ink); background: rgba(255, 255, 255, 0.025); }
+.ov-tab.on { color: #fff; border-bottom-color: var(--cyan); background: rgba(110, 231, 255, 0.07); }
+
+.ov-cols {
+  display: flex; justify-content: space-between;
+  padding: 3px 10px; font-size: 8.5px; font-weight: 700; letter-spacing: 1.1px;
+  color: rgba(127, 151, 180, 0.68);
+  border-bottom: 1px solid rgba(132, 188, 226, 0.1);
+}
+
+/* Scrollable Contact List */
+.ov-list {
+  flex: 1 1 auto; overflow-y: auto; overflow-x: hidden;
+  scrollbar-width: thin; scrollbar-color: rgba(110, 231, 255, 0.25) transparent;
+}
+.ov-list::-webkit-scrollbar { width: 4px; }
+.ov-list::-webkit-scrollbar-thumb { background: rgba(110, 231, 255, 0.26); border-radius: 2px; }
+
+.ov-sec {
+  padding: 4px 10px 3px; font-size: 8.5px; font-weight: 700; letter-spacing: 1.2px;
+  color: rgba(110, 231, 255, 0.72);
+  background: rgba(110, 231, 255, 0.035);
+  border-bottom: 1px solid rgba(132, 188, 226, 0.09);
+}
+
+.ov-row {
+  width: 100%; border: none; border-left: 2px solid transparent;
+  border-bottom: 1px solid rgba(132, 188, 226, 0.06);
+  background: transparent; color: var(--ink);
+  display: flex; align-items: center; gap: 6px;
+  padding: 5px 9px 5px 8px; text-align: left;
+  font-size: 11.2px; line-height: 1.15;
+  transition: background 0.1s;
+}
+.ov-row:hover { background: rgba(110, 231, 255, 0.08); }
+.ov-row.sel {
+  background: rgba(110, 231, 255, 0.16);
+  border-left-color: var(--cyan);
+  color: #fff;
+}
+.ov-row.sig { border-left-color: rgba(233, 180, 76, 0.45); }
+.ov-row.sig.sel { border-left-color: var(--gold); background: rgba(233, 180, 76, 0.16); }
+.ov-row.done .ov-st { color: var(--green); }
+.ov-ico { width: 14px; text-align: center; font-size: 11px; flex-shrink: 0; }
+.ov-nm {
+  flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  font-weight: 500; display: flex; align-items: baseline; gap: 5px;
+}
+.ov-nm small {
+  font-size: 8.5px; font-family: var(--font-mono); letter-spacing: 0.4px;
+  color: var(--muted); opacity: 0.82; flex-shrink: 0;
+}
+.ov-st { font-size: 9.5px; color: var(--cyan); width: 11px; text-align: center; flex-shrink: 0; }
+.ov-row.sig:not(.done) .ov-st { color: var(--gold); font-size: 7px; }
+.ov-dist {
+  font-size: 10px; font-family: var(--font-mono); font-variant-numeric: tabular-nums;
+  color: var(--muted); white-space: nowrap; flex-shrink: 0; min-width: 54px; text-align: right;
+}
+.ov-row.sel .ov-dist { color: #d8f2ff; }
+
+.ov-dscan-cta {
+  width: calc(100% - 14px); margin: 6px 7px;
+  border: 1px dashed rgba(110, 231, 255, 0.42);
+  background: rgba(110, 231, 255, 0.06);
+  border-radius: 3px; padding: 6px 8px;
+  display: flex; align-items: center; justify-content: space-between;
+  font-size: 9.5px; color: #cbeeff; letter-spacing: 0.5px;
+}
+.ov-dscan-cta b { color: var(--cyan); font-family: var(--font-mono); font-size: 9px; }
+.ov-dscan-cta:hover { background: rgba(110, 231, 255, 0.16); border-style: solid; }

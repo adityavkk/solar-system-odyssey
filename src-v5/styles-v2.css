@@ -1,0 +1,303 @@
+/* ===========================================================================
+   styles-v2.css: v2 layer on top of styles.css. Safe areas, touch UI
+   (virtual stick, right-thumb cluster), compass, scan ring, HUD de-crowding,
+   challenge upgrades, focus and reduced-motion support.
+   =========================================================================== */
+:root {
+  --safe-t: env(safe-area-inset-top, 0px);
+  --safe-r: env(safe-area-inset-right, 0px);
+  --safe-l: env(safe-area-inset-left, 0px);
+  --stick-r: 58px;
+}
+html, body { height: 100%; height: 100dvh; touch-action: none; }
+/* Scrollable panels keep native panning; everything else is game surface. */
+.sc-body, .cm-card, .codex-wrap, .codex-grid, .hangar-items, .hangar-tabs, #quick-nav-list, .title-card, #surface-hud { touch-action: pan-x pan-y; }
+#game { touch-action: none; -webkit-user-select: none; }
+select { font-family: inherit; }
+
+/* --- Safe-area aware anchors ------------------------------------------------ */
+#hud { padding: calc(10px + var(--safe-t)) calc(14px + var(--safe-r)) 10px calc(14px + var(--safe-l)); }
+.home-stats { top: calc(14px + var(--safe-t)); left: calc(16px + var(--safe-l)); }
+#radar-wrap, #surface-hud { top: calc(64px + var(--safe-t)); left: calc(14px + var(--safe-l)); }
+#discovery-card { top: calc(64px + var(--safe-t)); right: calc(14px + var(--safe-r)); }
+#controls { padding: 0 calc(14px + var(--safe-r)) 0 calc(14px + var(--safe-l)); }
+#surface-controls { right: calc(14px + var(--safe-r)); }
+
+/* Autopilot pill owns the top-center slot; the banner sits below it (v1 B12). */
+#autopilot-hud { top: calc(62px + var(--safe-t)); max-width: calc(100vw - 340px); }
+#ap-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.banner { top: calc(112px + var(--safe-t)); max-width: min(720px, calc(100vw - 32px)); display: block; line-height: 1.4; }
+.banner .bn-sub { margin-left: 8px; }
+body.phase-surface .banner { top: calc(112px + var(--safe-t)); max-width: min(560px, calc(100vw - 660px)); min-width: 300px; }
+
+/* --- Manual landing prompt ---------------------------------------------------- */
+#land-prompt {
+  position: fixed; left: 50%; bottom: calc(176px + var(--safe-b));
+  transform: translateX(-50%); z-index: 8;
+}
+#land-prompt .ctx-btn { font-size: 17px; padding: 12px 26px; animation: popIn 0.22s ease-out, landPulse 1.6s ease-in-out 0.3s infinite; }
+@keyframes landPulse { 50% { box-shadow: 0 8px 26px rgba(0, 0, 0, 0.55), 0 0 28px rgba(246, 200, 95, 0.55); } }
+.kbd {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-width: 22px; height: 22px; padding: 0 5px; margin-right: 8px;
+  border-radius: 6px; border: 1px solid currentColor; font-size: 12px;
+}
+.ctx-btn { display: inline-flex; align-items: center; gap: 2px; }
+.ctx-btn.scanning { border-color: var(--green); box-shadow: 0 0 22px rgba(76, 227, 160, 0.45); }
+.ctx-ring { display: none; width: 24px; height: 24px; margin-right: 8px; border-radius: 50%;
+  background: conic-gradient(var(--green) calc(var(--p, 0) * 360deg), rgba(255, 255, 255, 0.14) 0);
+  -webkit-mask: radial-gradient(circle, transparent 7px, #000 8px); mask: radial-gradient(circle, transparent 7px, #000 8px); }
+.ctx-btn.scanning .ctx-ring { display: inline-block; }
+.ctx-btn.scanning .kbd { display: none; }
+
+/* --- Virtual thumbstick ---------------------------------------------------------- */
+#vstick {
+  position: fixed; left: 0; top: 0; z-index: 5; pointer-events: none;
+  width: calc(var(--stick-r) * 2); height: calc(var(--stick-r) * 2);
+  margin: calc(var(--stick-r) * -1) 0 0 calc(var(--stick-r) * -1);
+  border-radius: 50%; border: 2px solid rgba(140, 220, 255, 0.55);
+  background: radial-gradient(circle, rgba(88, 220, 255, 0.08), rgba(8, 16, 40, 0.35));
+  opacity: 0; transition: opacity 0.12s;
+}
+#vstick.active { opacity: 1; }
+#vstick-knob {
+  position: absolute; left: 50%; top: 50%; width: 52px; height: 52px; margin: -26px 0 0 -26px;
+  border-radius: 50%; background: radial-gradient(circle at 35% 30%, #c8f4ff, #4fb8e8 60%, #2a6fa8);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.5), 0 0 18px rgba(88, 220, 255, 0.45);
+}
+#stick-hint {
+  display: none; position: fixed; z-index: 4; pointer-events: none;
+  left: calc(40px + var(--safe-l)); bottom: calc(40px + var(--safe-b));
+  width: 128px; height: 128px; border-radius: 50%;
+  border: 2px dashed rgba(140, 220, 255, 0.3);
+  align-items: center; justify-content: center; text-align: center;
+  font-size: 12px; color: rgba(200, 235, 255, 0.6); padding: 18px;
+  transition: opacity 0.2s;
+}
+body.touch-ui.phase-roam #stick-hint, body.touch-ui.phase-surface #stick-hint { display: flex; }
+#vstick.active ~ #stick-hint, body.modal-open #stick-hint { opacity: 0; }
+
+/* --- Touch UI: right-thumb cluster, no keyboard hints, lighter HUD ---------------- */
+.touch-only { display: none; }
+body.touch-ui .touch-only { display: block; }
+body.touch-ui .kb-only, body.touch-ui .kbd, body.touch-ui .sc-hint, body.touch-ui .ch-keys { display: none !important; }
+body.touch-ui #quick-nav { display: none !important; }
+body.touch-ui #controls {
+  left: auto; right: 0; justify-content: flex-end; align-items: flex-end;
+  flex-direction: column; gap: 10px; bottom: calc(16px + var(--safe-b));
+}
+body.touch-ui #controls .c-side { gap: 10px; }
+body.touch-ui .c-btn { width: 64px; height: 64px; font-size: 14px; border-radius: 18px; }
+body.touch-ui .c-btn.boost, body.touch-ui #sc-jump { width: 84px; height: 84px; border-radius: 50%; font-size: 16px; }
+body.touch-ui #telemetry { bottom: calc(30px + var(--safe-b)); }
+body.touch-ui #land-prompt { bottom: calc(96px + var(--safe-b)); }
+body.touch-ui #surf-prompt { bottom: calc(118px + var(--safe-b)); }
+body.touch-ui .ctx-btn { font-size: 17px; padding: 13px 26px; }
+body.touch-ui #surface-controls { bottom: calc(18px + var(--safe-b)); gap: 12px; }
+.c-btn.boost { border-color: rgba(246, 200, 95, 0.55); color: var(--gold); }
+
+/* Collapsible surface mission panel on touch */
+.sh-toggle { display: none; }
+.sh-body { display: flex; flex-direction: column; gap: 8px; }
+body.touch-ui .sh-toggle {
+  display: block; position: absolute; right: 10px; top: 10px;
+  border: 1px solid var(--hairline); background: rgba(255, 255, 255, 0.06);
+  border-radius: 10px; padding: 5px 10px; font-size: 12px;
+}
+body.touch-ui:not(.surf-panel-open) #surface-hud .sh-meta,
+body.touch-ui:not(.surf-panel-open) #surface-hud .sh-section,
+body.touch-ui:not(.surf-panel-open) #surface-hud #surf-landmarks,
+body.touch-ui:not(.surf-panel-open) #surface-hud .sh-actions { display: none; }
+body.touch-ui .sh-title { padding-right: 76px; }
+.sh-actions .launch { grid-column: span 2; }
+
+/* --- Surface progress chips -------------------------------------------------------- */
+.sh-progress { display: flex; gap: 5px; flex-wrap: wrap; }
+.sp-chip {
+  font-size: 11px; font-weight: 600; padding: 3px 8px; border-radius: 999px;
+  border: 1px solid rgba(130, 185, 255, 0.3); background: rgba(255, 255, 255, 0.04); color: var(--muted);
+}
+.sp-chip.ok { border-color: var(--green); color: #ccffea; background: rgba(76, 227, 160, 0.12); }
+.dc-next { margin-top: 6px; font-size: 12px; font-weight: 600; color: var(--gold); }
+
+/* --- Compass strip ------------------------------------------------------------------- */
+#compass {
+  position: fixed; left: 50%; top: calc(62px + var(--safe-t)); transform: translateX(-50%);
+  width: min(520px, calc(100vw - 680px)); min-width: 260px; height: 38px; z-index: 6; pointer-events: none;
+  background: linear-gradient(90deg, transparent, var(--glass) 14%, var(--glass) 86%, transparent);
+  border-top: 1px solid var(--hairline); border-bottom: 1px solid var(--hairline);
+  overflow: hidden;
+}
+#compass-track { position: absolute; inset: 0; }
+.cmp-center { position: absolute; left: 50%; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: rgba(255, 255, 255, 0.35); }
+.cmp-mark {
+  position: absolute; left: 0; top: 4px; width: 96px; margin-left: -48px;
+  display: flex; flex-direction: column; align-items: center; gap: 1px; transition: opacity 0.2s;
+}
+.cmp-mark i { width: 10px; height: 10px; border-radius: 50%; background: var(--c); box-shadow: 0 0 8px var(--c); }
+.cmp-mark.ship i, .cmp-mark.base i { border-radius: 2px; transform: rotate(45deg); }
+.cmp-mark span { font-size: 10px; font-weight: 600; color: #dceeff; white-space: nowrap; max-width: 96px; overflow: hidden; text-overflow: ellipsis; }
+.cmp-mark.edge { opacity: 0.4; }
+.cmp-mark.edge span { visibility: hidden; }
+.cmp-mark.done i { background: var(--green); box-shadow: 0 0 8px var(--green); }
+.cmp-mark.near span { color: var(--gold); }
+
+/* --- Challenge upgrades ------------------------------------------------------------------ */
+.ch-dots { display: flex; gap: 6px; margin: -2px 0 10px; }
+.ch-dot { width: 9px; height: 9px; border-radius: 50%; background: rgba(255, 255, 255, 0.16); }
+.ch-dot.ok { background: var(--green); }
+.ch-dot.cur { outline: 2px solid var(--gold); outline-offset: 2px; }
+.ch-opt { min-height: 52px; }
+.ch-opt:disabled { cursor: default; }
+.ch-opt.removed { opacity: 0.25; text-decoration: line-through; }
+.ch-keys { margin-top: 10px; font-size: 11.5px; color: var(--muted); text-align: right; }
+.ch-summary { text-align: center; padding: 10px 4px; }
+.ch-summary h3 { margin: 0 0 6px; font-size: 22px; color: var(--gold); }
+.ch-summary p { margin: 0 0 8px; color: #dceeff; }
+.ch-summary .ch-next-row { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+.ch-next-btn.primary { background: rgba(54, 110, 230, 0.7); border-color: var(--cyan); }
+
+/* --- Settings ------------------------------------------------------------------------------ */
+.set-grid { display: flex; gap: 10px; justify-content: center; align-items: flex-end; flex-wrap: wrap; margin: 8px 0; }
+.set-grid label { display: flex; flex-direction: column; gap: 3px; font-size: 11.5px; text-align: left; }
+.set-grid select {
+  background: rgba(255, 255, 255, 0.06); color: #fff; border: 1px solid var(--hairline);
+  border-radius: 9px; padding: 6px 8px; font-size: 13px;
+}
+#set-voice-info { opacity: 0.8; }
+
+/* --- Accessibility ---------------------------------------------------------------------------- */
+button:focus-visible, select:focus-visible, input:focus-visible, summary:focus-visible {
+  outline: 3px solid var(--gold); outline-offset: 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+}
+
+/* --- Tablet / narrow layouts --------------------------------------------------------------------- */
+@media (max-width: 1100px) {
+  #compass { width: calc(100vw - 640px); }
+  #discovery-card { width: min(330px, calc(100vw - 32px)); }
+}
+@media (max-width: 900px) {
+  #compass { top: calc(104px + var(--safe-t)); width: min(420px, calc(100vw - 32px)); }
+  body.phase-surface .banner { top: calc(150px + var(--safe-t)); }
+  #autopilot-hud { max-width: calc(100vw - 24px); top: calc(104px + var(--safe-t)); }
+  body.phase-roam .banner { top: calc(152px + var(--safe-t)); }
+  #discovery-card { top: auto; bottom: calc(190px + var(--safe-b)); right: 50%; transform: translateX(50%); }
+}
+@media (max-width: 640px) {
+  #surface-hud { left: calc(10px + var(--safe-l)); top: calc(56px + var(--safe-t)); }
+}
+
+#fatal { background: var(--space-bg); z-index: 40; }
+
+/* ===========================================================================
+   Real photos, telescope, gravity assists, destination pip, lightbox
+   =========================================================================== */
+.photo-fig { margin: 0 0 12px; }
+.photo-open {
+  position: relative; display: block; width: 100%; padding: 0; border: 1px solid var(--hairline);
+  border-radius: 14px; overflow: hidden; background: #000; cursor: zoom-in;
+}
+.photo-open img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.kind-unresolved .photo-open img { object-fit: contain; image-rendering: auto; }
+.photo-kind {
+  position: absolute; left: 8px; bottom: 8px; font-size: 10.5px; font-weight: 700; letter-spacing: 0.6px;
+  text-transform: uppercase; background: rgba(4, 8, 22, 0.78); color: var(--cyan);
+  border: 1px solid var(--hairline); border-radius: 999px; padding: 3px 9px;
+}
+.kind-unresolved .photo-kind { color: var(--gold); border-color: rgba(246, 200, 95, 0.5); }
+.photo-zoom {
+  position: absolute; right: 8px; top: 8px; width: 30px; height: 30px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center; font-size: 16px;
+  background: rgba(4, 8, 22, 0.7); color: #fff; border: 1px solid var(--hairline);
+}
+.photo-fig figcaption { margin-top: 6px; font-size: 11.5px; line-height: 1.4; color: var(--muted); }
+.photo-fig figcaption b { color: #dceeff; font-weight: 600; }
+.sheet-fig .photo-open { aspect-ratio: 16 / 8; }
+.pc-fig .photo-open { aspect-ratio: 16 / 10; }
+.codex-fig .photo-open { aspect-ratio: 1; }
+
+.fact-blocks { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 8px; margin-top: 10px; }
+.fb { background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(130, 185, 255, 0.22); border-radius: 12px; padding: 9px 12px; }
+.fb h4 { margin: 0 0 5px; font-size: 11px; letter-spacing: 0.8px; text-transform: uppercase; color: var(--gold); }
+.fb ul { margin: 0; padding-left: 17px; }
+.fb li, .fb p { font-size: 13px; line-height: 1.42; color: #e6f1ff; margin: 0 0 3px; }
+.fb.stand { border-color: rgba(88, 220, 255, 0.35); }
+
+/* Space Log photo gallery */
+.codex-fact { flex-shrink: 0; max-height: 46vh; overflow-y: auto; }
+.codex-detail { display: grid; grid-template-columns: minmax(180px, 280px) 1fr; gap: 14px; align-items: start; }
+@media (max-width: 760px) { .codex-detail { grid-template-columns: 1fr; } }
+.photo-card-tile .tile-img {
+  width: 100%; aspect-ratio: 1; border-radius: 12px; overflow: hidden; background: #02040c;
+  display: flex; align-items: center; justify-content: center; font-size: 34px; font-weight: 700; color: rgba(150, 190, 255, 0.35);
+  border: 1px solid rgba(130, 185, 255, 0.18);
+}
+.photo-card-tile .tile-img img { width: 100%; height: 100%; max-width: none; object-fit: cover; opacity: 1; }
+.photo-card-tile.locked .tile-img { background: radial-gradient(circle, rgba(60, 80, 140, 0.35), #02040c 70%); }
+.photo-card-tile .badge { background: rgba(76, 227, 160, 0.22); color: var(--green); font-size: 9.5px; letter-spacing: 0.5px; }
+
+/* Star chart thumbnails */
+.sc-thumb { width: 46px; height: 46px; flex-shrink: 0; padding: 0; border-radius: 50%; overflow: hidden; border: 1px solid var(--hairline); background: #000; cursor: zoom-in; }
+.sc-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+/* Telemetry thumbnail */
+#telemetry { display: flex; align-items: center; gap: 8px; }
+.tel-thumb { width: 22px; height: 22px; border-radius: 50%; object-fit: cover; margin-left: -10px; border: 1px solid var(--hairline); }
+
+/* Telescope button */
+.c-btn.scope { flex-direction: column; gap: 1px; border-color: rgba(88, 220, 255, 0.7); color: var(--cyan); animation: scopePulse 1.8s ease-in-out infinite; width: auto; min-width: 64px; padding: 0 8px; }
+.c-btn.scope .sub { font-size: 9px; font-weight: 600; color: #dceeff; max-width: 76px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@keyframes scopePulse { 50% { box-shadow: 0 6px 20px rgba(0, 0, 0, 0.4), 0 0 18px rgba(88, 220, 255, 0.5); } }
+
+/* Viewfinder */
+#viewfinder { position: fixed; inset: 6% 8%; z-index: 9; pointer-events: none; }
+.vf-c { position: absolute; width: 46px; height: 46px; border: 3px solid rgba(200, 240, 255, 0.85); }
+.vf-c.tl { left: 0; top: 0; border-right: none; border-bottom: none; }
+.vf-c.tr { right: 0; top: 0; border-left: none; border-bottom: none; }
+.vf-c.bl { left: 0; bottom: 0; border-right: none; border-top: none; }
+.vf-c.br { right: 0; bottom: 0; border-left: none; border-top: none; }
+.vf-reticle { position: absolute; left: 50%; top: 50%; width: 84px; height: 84px; margin: -42px 0 0 -42px; border-radius: 50%; border: 2px solid rgba(88, 220, 255, 0.8); box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.3); }
+.vf-reticle::before, .vf-reticle::after { content: ''; position: absolute; background: rgba(88, 220, 255, 0.8); }
+.vf-reticle::before { left: 50%; top: -14px; bottom: -14px; width: 2px; margin-left: -1px; }
+.vf-reticle::after { top: 50%; left: -14px; right: -14px; height: 2px; margin-top: -1px; }
+.vf-hud { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); text-align: center; font-size: 13px; font-weight: 700; letter-spacing: 1.2px; color: #dff6ff; text-shadow: 0 1px 4px #000; }
+.vf-track { width: 220px; height: 5px; margin: 6px auto 0; border-radius: 3px; background: rgba(255, 255, 255, 0.2); overflow: hidden; }
+#vf-bar { height: 100%; background: var(--cyan); transform-origin: left; transform: scaleX(0); }
+
+/* Telescope capture card */
+#photo-card {
+  position: fixed; right: calc(14px + var(--safe-r)); top: calc(64px + var(--safe-t)); z-index: 9;
+  width: min(360px, calc(100vw - 32px)); background: var(--glass-strong); border: 1px solid var(--cyan);
+  border-radius: 16px; padding: 12px 14px; box-shadow: 0 14px 36px rgba(0, 0, 0, 0.55); animation: slideIn 0.28s ease-out;
+}
+.pc-head { display: flex; justify-content: space-between; align-items: center; font-size: 11px; font-weight: 700; letter-spacing: 1px; color: var(--cyan); margin-bottom: 8px; }
+.pc-fact { font-size: 13.5px; line-height: 1.4; color: #eef5ff; }
+@media (max-width: 900px) { #photo-card { top: auto; bottom: calc(110px + var(--safe-b)); right: 50%; transform: translateX(50%); } }
+
+/* Destination pip */
+#target-pip { position: fixed; left: 0; top: 0; z-index: 5; pointer-events: none; }
+#target-pip .pip-arrow {
+  position: absolute; left: -9px; top: -9px; width: 18px; height: 18px;
+  border: 2px solid rgba(255, 210, 74, 0.9); transform: rotate(45deg); border-radius: 3px;
+}
+#target-pip.edge .pip-arrow { border: none; width: 0; height: 0; left: -8px; top: -9px; border-radius: 0;
+  border-top: 9px solid transparent; border-bottom: 9px solid transparent; border-left: 16px solid rgba(255, 210, 74, 0.95); }
+#target-pip .pip-label {
+  position: absolute; left: 50%; top: 14px; transform: translateX(-50%); white-space: nowrap;
+  font-size: 11.5px; font-weight: 600; color: #ffe9a8; text-shadow: 0 1px 3px #000; background: rgba(6, 10, 26, 0.55);
+  padding: 1px 7px; border-radius: 999px;
+}
+
+/* Lightbox */
+#lightbox { position: fixed; inset: 0; z-index: 30; background: rgba(2, 3, 10, 0.94); display: flex; flex-direction: column;
+  padding: calc(10px + var(--safe-t)) calc(12px + var(--safe-r)) calc(10px + var(--safe-b)) calc(12px + var(--safe-l)); }
+.lb-bar { display: flex; align-items: center; gap: 10px; font-size: 15px; font-weight: 600; color: #fff; }
+.lb-bar span { flex: 1; }
+.lb-stage { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+#lb-img { max-width: 100%; max-height: 100%; object-fit: contain; cursor: zoom-in; transition: transform 0.25s ease; touch-action: none; }
+#lightbox.zoomed #lb-img { transform: scale(2.4); cursor: zoom-out; transition: transform 0.25s ease, transform-origin 0.05s linear; }
+.lb-caption { font-size: 13px; line-height: 1.45; color: #cfe2ff; text-align: center; max-width: 900px; margin: 6px auto 0; }
+.lb-hint { font-size: 11px; color: var(--muted); text-align: center; margin-top: 4px; }

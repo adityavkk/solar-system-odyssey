@@ -1,0 +1,468 @@
+// ============================================================================
+// 05-game.js — v4 Renderer, quality, core state, EVE systems (signatures,
+// warp drive, orbital flyby, tactical overlay) and screen / phase transitions.
+// Per-frame flight + 360° free-orbit camera + surface simulation live in 05d.
+// ============================================================================
+
+const _els = {};
+const $ = id => {
+  let e = _els[id];
+  if (!e || !e.isConnected) e = _els[id] = document.getElementById(id);
+  return e;
+};
+const show = (id, on) => $(id)?.classList.toggle('hidden', !on);
+const setText = (el, txt) => { if (el && el.textContent !== txt) el.textContent = txt; };
+function bindBtn(id, fn) {
+  const el = $(id);
+  if (el) el.addEventListener('click', e => { e.stopPropagation(); fn(); });
+}
+
+// --- Renderer, quality tiers and viewport ----------------------------------
+const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+$('game').appendChild(renderer.domElement);
+
+const composer = new CinematicComposer(renderer);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x02040a);
+scene.fog = new THREE.Fog(0x02040a, 1450, 3200);
+
+const camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.25, 3600);
+
+const hemiLight = new THREE.HemisphereLight(0xa6c8f0, 0x101828, 1.05);
+scene.add(hemiLight);
+const sunLight = new THREE.DirectionalLight(0xfff4dc, 2.35);
+sunLight.position.set(18, 28, 16);
+scene.add(sunLight);
+
+function effectiveDpr(tier) {
+  return Math.min(window.devicePixelRatio || 1, tier.dpr);
+}
+
+let world = null;
+function applyViewport(w = window.innerWidth, h = window.innerHeight) {
+  camera.aspect = w / Math.max(1, h);
+  camera.updateProjectionMatrix();
+  const dpr = effectiveDpr(quality.tier);
+  renderer.setPixelRatio(dpr);
+  renderer.setSize(w, h);
+  composer.resize();
+  if (world?.stars?.material?.uniforms?.uDpr) world.stars.material.uniforms.uDpr.value = dpr;
+}
+
+const forcedQuality = PLATFORM.params.get('q') || (SAVE.quality && SAVE.quality !== 'auto' ? SAVE.quality : null);
+const quality = new QualityManager({
+  forced: forcedQuality,
+  onChange: tier => {
+    const dpr = effectiveDpr(tier);
+    renderer.setPixelRatio(dpr);
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    composer.setQuality(tier);
+    if (world?.stars?.material?.uniforms?.uDpr) world.stars.material.uniforms.uDpr.value = dpr;
+    document.body.dataset.quality = tier.id;
+  }
+});
+composer.setQuality(quality.tier);
+applyViewport();
+document.body.dataset.quality = quality.tier.id;
+watchViewport(applyViewport);
+
+world = new SolarWorld(scene);
+if (world.stars?.material?.uniforms?.uDpr) world.stars.material.uniforms.uDpr.value = effectiveDpr(quality.tier);
+
+const surface = new PlanetSurfaceWorld();
+const fx = new ParticleSystem(scene, 560);
+const audio = new SpaceAudio();
+const speech = new NarrationPlayer(audio);
+audio.setMuted(!!SAVE.muted);
+speech.muted = !!SAVE.muted;
+
+const assists = new GravityAssists(world, scene);
+const scope = new TelescopeCapture(world);
+const pip = new TargetPip($('target-pip'));
+
+// v4 EVE-inspired core systems
+const signatures = new SignatureSystem(world, scene);
+const warpTunnel = new WarpTunnelFX(scene);
+const warpDrive = new WarpDrive();
+const orbitPilot = new OrbitPilot();
+const tacticalOverlay = new TacticalOverlay(scene);
+const launchSim = new SpaceportLaunchSim();
+const orbitalStation = new OrbitalStation(world, scene);
+const constellationSky = new ConstellationSky(scene, 1080);
+constellationSky.setVisible(SAVE.constellationsOn !== false);
+const galaxyExplorer = new GalaxyExplorer();
+const solarExtras = new SolarExtras(world, scene);
+let eveHud = null;
+
+const ship = new SpaceshipModel(SAVE.look);
+scene.add(ship.root);
+
+const astronaut = new AstronautModel(SAVE.look);
+astronaut.root.visible = false;
+scene.add(astronaut.root);
+
+// Hairline manual-waypoint ring (only shown when clicking open space)
+const waypointRing = new THREE.Mesh(
+  new THREE.TorusGeometry(2.2, 0.04, 8, 48),
+  new THREE.MeshBasicMaterial({ color: 0x6ee7ff, transparent: true, opacity: 0.45, depthWrite: false })
+);
+waypointRing.rotation.x = Math.PI / 2;
+waypointRing.visible = false;
+scene.add(waypointRing);
+
+function getBodyMeta(bodyId) {
+  let b = SOLAR_BODIES.find(x => x.id === bodyId);
+  if (b) return b;
+  for (const p of SOLAR_BODIES) {
+    const m = (p.moons || []).find(x => x.id === bodyId);
+    if (m) return m;
+  }
+  if (bodyId === 'comet' && world.cometRec) {
+    return { ...world.cometRec.def, icon: '☄', category: 'comet', landmark: 'Anti-Sunward Ion & Dust Tails' };
+  }
+  return SOLAR_BODIES[3];
+}
+
+// --- Core Game State ---
+const G = {
+  state: 'title',       // title | diffpick | hangar | codex | run
+  phase: 'roam',        // roam | descent | surface | liftoff
+  diff: DIFF_CONFIG[SAVE.diff] ? SAVE.diff : 'medium',
+  bases: [],
+  curBase: null,
+  challengeOpen: false,
+  challengeTab: 'quiz', // quiz | facts
+  challengeIdx: 0,
+  challengeAnswered: false,
+  starChartOpen: false,
+  discoveryTimer: 0,
+  hangarReturnRun: false,
+  codexReturnRun: false,
+
+  lastNewWords: [],
+  phaseT: 0,
+  cheerT: 0,
+  bannerTimer: 0,
+  photoCardT: 0,
+  sigCardT: 0,
+  scopeShown: null,
+  seenInRange: new Set(),
+  assistHinted: new Set(),
+
+  // Spaceflight kinematics & EVE capacitor
+  pos: new THREE.Vector3(64, 0, -48),
+  heading: 0,
+  speed: 0,
+  bank: 0,
+  pitch: 0,
+  alt: 0.6,
+  highAlt: false,
+  speedMode: SAVE.speed === 'cruise' ? 'cruise' : 'fast',
+  capacitor: 1.0,       // 0..1 EVE-style capacitor energy pool
+  targetPos: null,      // manual open-space click waypoint
+  targetBase: null,
+  landCandidate: null,
+  boostT: 0,
+  boostCD: 0,
+  trailT: 0,
+  inTail: false,
+  descentFrom: new THREE.Vector3(),
+  descentTo: new THREE.Vector3(),
+  nextBase: null,
+  scanT: 0,
+
+  // Surface input flags (touch buttons)
+  surfJetHeld: false,
+  surfJumpQueued: false,
+
+  // True 360° free-orbit spherical space camera (with subtle drag inertia)
+  camPos: new THREE.Vector3(),
+  camLook: new THREE.Vector3(),
+  camReady: false,
+  camAz: 0,             // world-space azimuth around ship (unlimited 360°)
+  camEl: 0.24,          // elevation radians (-1.18 .. +1.18)
+  camDist: 15.5,        // distance from ship (4.8 .. 46)
+  camIdleT: 0,          // seconds since the pilot last dragged the camera
+  camAzVel: 0,
+  camElVel: 0,
+  camFollowSoft: false, // gently swings behind ship on warp enter if untouched
+  shake: 0,
+  fovTarget: 50
+};
+
+// Hangar UI
+const hangar = new HangarUI({
+  el: $('hangar'),
+  onChange: (cat, item) => {
+    ship.build(SAVE.look);
+    astronaut.build(SAVE.look);
+    persistSave();
+    G.cheerT = 1.0;
+    audio.laserLetter(Math.floor(Math.random() * 6));
+    fx.burst(astronaut.root.position.clone().add(new THREE.Vector3(0, 1.3, 0)), {
+      count: 20, speed: 4.0, size: 0.3, life: 0.7,
+      colors: resolveLook(SAVE.look).thruster.colors
+    });
+    speech.say(item.name, { pitch: 1.15 });
+  },
+  onLocked: () => {
+    audio.boop();
+    speech.say('Explore surface landmarks or complete challenges to unlock this prestige upgrade!');
+  },
+  onName: (name, typing) => {
+    persistSave();
+    if (!typing && name) {
+      G.cheerT = 0.8;
+      speech.say(`Welcome aboard, Captain ${name}.`, { pitch: 1.15 });
+    }
+  },
+  onGear: (g, r) => {
+    if (r === 'bought') {
+      ship.build(SAVE.look);
+      audio.triumph();
+      speech.say(`${g.name} installed.`, { pitch: 1.12 });
+    } else if (r === 'poor') audio.boop();
+    setText($('crystal-count'), String(SAVE.crystals || 0));
+    updateHomeStats();
+  },
+  onDone: () => {
+    hangar.close();
+    persistSave();
+    if (G.hangarReturnRun) resumeRunFromOverlay();
+    else goHome();
+  }
+});
+
+// Space Log: 18 NASA/ESA real photos + 8 Cosmic Signatures
+const codex = new CodexUI({
+  el: $('codex'),
+  onSay: (entry) => {
+    audio.unlock();
+    audio.pop();
+    speech.say([entry.worldName || entry.word, entry.fact], { pitch: 1.12 });
+  },
+  onClose: () => {
+    codex.close();
+    if (G.codexReturnRun) resumeRunFromOverlay();
+    else goHome();
+  }
+});
+
+function pauseRunForOverlay() {
+  if (surface.scan) surface.cancelScan();
+  closeChallengeModal();
+  if (G.starChartOpen) toggleStarChart(false);
+  keysDown.clear();
+  pointer?.reset();
+  G.surfJetHeld = false;
+  hideBanner();
+  for (const id of [
+    'hud', 'eve-overview', 'btn-ov-open', 'ship-hud', 'tactical-brackets',
+    'surface-hud', 'surface-controls', 'compass', 'mission-tracker',
+    'probe-hud', 'land-prompt', 'discovery-card', 'photo-card', 'sig-card',
+    'surf-prompt', 'autopilot-hud', 'target-pip', 'descent-quiz', 'launch-picker', 'launch-hud', 'station-modal', 'galaxy-hud', 'eva-tools', 'eva-lab-card'
+  ]) show(id, false);
+}
+
+function resumeRunFromOverlay() {
+  G.hangarReturnRun = false;
+  G.codexReturnRun = false;
+  hangar.close();
+  codex.close();
+  G.state = 'run';
+  show('hud', true);
+  if (G.phase === 'roam') {
+    ship.root.position.copy(G.pos);
+    ship.root.rotation.set(0, G.heading, 0);
+    ship.setPilotVisible(true);
+    G.camReady = false;
+  }
+  astronaut.root.visible = false;
+  updateHudReadouts();
+  updateControlVisibility();
+  syncBodyClasses();
+}
+
+// ============================================================================
+// Screen & State Transitions
+// ============================================================================
+function syncBodyClasses() {
+  const cl = document.body.classList;
+  cl.toggle('state-run', G.state === 'run');
+  for (const p of ['roam', 'descent', 'surface', 'liftoff', 'launch', 'galaxy']) cl.toggle('phase-' + p, G.state === 'run' && G.phase === p);
+  cl.toggle('modal-open', G.challengeOpen || G.starChartOpen || LB.open);
+}
+
+function resetTransient() {
+  if (surface.scan) surface.cancelScan();
+  closeChallengeModal();
+  if (G.starChartOpen) toggleStarChart(false);
+  clearAutopilot();
+  warpDrive.cancel();
+  orbitPilot.stop();
+  warpTunnel.root.visible = false;
+  signatures.cancelScan();
+  G.landCandidate = null;
+  G.discoveryTimer = 0;
+  G.surfJetHeld = false;
+  G.surfJumpQueued = false;
+  keysDown.clear();
+  pointer?.reset();
+  if (scope.state !== 'idle') scope.cancel();
+  showViewfinder(false);
+  hidePhotoCard();
+  hideSignatureCard();
+  closeLightbox();
+  assists.hideAll();
+  pip.hide();
+  G.scopeShown = null;
+  show('discovery-card', false);
+  show('surf-prompt', false);
+  show('land-prompt', false);
+  show('autopilot-hud', false);
+  if (typeof V5Learning !== 'undefined') V5Learning.clearDescentQuiz();
+  hideBanner();
+}
+
+// Hero showcase pose beside Earth's dramatic sunlit/night-city-lights terminator
+function placeHomeShowcase() {
+  const earthPos = world.getBodyWorldPos('earth');
+  const sunAng = Math.atan2(-earthPos.z, -earthPos.x);
+  const a = sunAng + 1.48;
+  const dockPos = new THREE.Vector3(
+    earthPos.x + Math.cos(a) * 10.6,
+    earthPos.y + 0.9,
+    earthPos.z + Math.sin(a) * 10.6
+  );
+  ship.root.position.copy(dockPos);
+  const toEarthH = Math.atan2(earthPos.x - dockPos.x, earthPos.z - dockPos.z);
+  ship.root.rotation.set(0, toEarthH + 0.65, 0);
+  ship.setPilotVisible(G.state !== 'hangar');
+
+  const inHangar = G.state === 'hangar';
+  astronaut.root.visible = inHangar;
+  if (inHangar) {
+    astronaut.root.position.copy(dockPos).add(new THREE.Vector3(2.9, 0.05, 1.4));
+    astronaut.root.rotation.set(0, toEarthH + 2.4, 0);
+  }
+}
+
+function clearMissionBases() {
+  for (const b of G.bases) {
+    scene.remove(b.root);
+    disposeTree(b.root);
+  }
+  G.bases = [];
+  world.clearRunObjects();
+}
+
+function goHome() {
+  G.hangarReturnRun = false;
+  G.codexReturnRun = false;
+  speech.stop();
+  resetTransient();
+  surface.exit();
+  launchSim.exit(true);
+  launchSim.closePicker();
+  galaxyExplorer.exit(true);
+  show('station-modal', false);
+  show('eva-tools', false);
+  show('eva-lab-card', false);
+  clearMissionBases();
+  tacticalOverlay.setEnabled(false, world);
+  G.state = 'title';
+  G.phase = 'roam';
+  G.curBase = null;
+  composer.flash = 0;
+  composer.warpIntensity = 0;
+
+  show('title', true);
+  show('diffpick', false);
+  show('hud', false);
+  show('eve-overview', false);
+  show('btn-ov-open', false);
+  show('ship-hud', false);
+  show('tactical-brackets', false);
+  show('starchart', false);
+  show('surface-hud', false);
+  show('surface-controls', false);
+  show('compass', false);
+  show('mission-tracker', false);
+  show('probe-hud', false);
+  hangar.close();
+  codex.close();
+
+  placeHomeShowcase();
+  updateHomeStats();
+  syncBodyClasses();
+}
+
+function openDiffPicker() {
+  audio.unlock();
+  audio.startMusic();
+  hangar.close();
+  codex.close();
+  show('title', false);
+  show('diffpick', true);
+  document.querySelectorAll('#diff button').forEach(b => {
+    b.classList.toggle('dp-default', b.dataset.diff === G.diff);
+  });
+  G.state = 'diffpick';
+  if (typeof V5Learning !== 'undefined') V5Learning.renderTrackChips($('diff-tracks'));
+  syncBodyClasses();
+  document.querySelector('#diff .dp-default')?.focus({ preventScroll: true });
+}
+
+function openHangar(tab = null) {
+  audio.unlock();
+  audio.startMusic();
+  G.hangarReturnRun = G.state === 'run';
+  G.codexReturnRun = false;
+  if (G.hangarReturnRun) pauseRunForOverlay();
+  show('title', false);
+  G.state = 'hangar';
+  placeHomeShowcase();
+  hangar.open(typeof tab === 'string' ? tab : null);
+  syncBodyClasses();
+}
+
+function openCodex(tab = null) {
+  audio.unlock();
+  audio.startMusic();
+  G.codexReturnRun = G.state === 'run';
+  G.hangarReturnRun = false;
+  if (G.codexReturnRun) pauseRunForOverlay();
+  show('title', false);
+  G.state = 'codex';
+  codex.open(G.lastNewWords, typeof tab === 'string' ? tab : null);
+  G.lastNewWords = [];
+  updateHomeStats();
+  syncBodyClasses();
+}
+
+// Space camera framing. The frigate sits small in the lower third while the
+// target world / probe fills the frame beside it (never hidden behind the hull).
+const CAM_FRAME_AZ = -0.46;
+const CAM_DIST = { world: 15.5, sig: 13.5, sun: 19, warp: 14 };
+function camDistFor(ref) {
+  if (!ref) return CAM_DIST.world;
+  if (ref.kind === 'sig') return CAM_DIST.sig;
+  return ref.id === 'sun' ? CAM_DIST.sun : CAM_DIST.world;
+}
+
+// Close targets need a wider side angle or the hull hides them (~20 deg clear).
+function camFrameAz(targetDist) {
+  return CAM_FRAME_AZ - 0.85 * clamp(1 - targetDist / 42, 0, 1);
+}
+
+function frameSpaceCameraOn(targetPos, dist = CAM_DIST.world, el = 0.22, azOff = null) {
+  const dx = G.pos.x - targetPos.x;
+  const dz = G.pos.z - targetPos.z;
+  G.camAz = Math.atan2(dx, dz) + (azOff ?? camFrameAz(Math.hypot(dx, dz)));
+  G.camEl = el;
+  G.camDist = dist;
+  G.camAzVel = 0;
+  G.camElVel = 0;
+}

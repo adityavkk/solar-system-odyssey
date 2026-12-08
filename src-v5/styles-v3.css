@@ -1,0 +1,140 @@
+/* ==========================================================================
+   v3: quick-nav scroll cues, mission tracker, probe telemetry, rover / probe /
+   scan buttons, hangar gear tab.
+   ========================================================================== */
+
+/* --- Quick-nav: arrows + edge fades show there are more worlds to scroll --- */
+#quick-nav { display: flex; align-items: center; gap: 4px; padding: 5px 6px; }
+#quick-nav.hidden { display: none; }
+#quick-nav-list { flex: 1 1 auto; min-width: 0; scroll-behavior: smooth; }
+#quick-nav.can-left #quick-nav-list { -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 36px); mask-image: linear-gradient(90deg, transparent 0, #000 36px); }
+#quick-nav.can-right #quick-nav-list { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 36px), transparent 100%); mask-image: linear-gradient(90deg, #000 calc(100% - 36px), transparent 100%); }
+#quick-nav.can-left.can-right #quick-nav-list {
+  -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 36px, #000 calc(100% - 36px), transparent 100%);
+  mask-image: linear-gradient(90deg, transparent 0, #000 36px, #000 calc(100% - 36px), transparent 100%);
+}
+.qn-arrow {
+  flex: 0 0 auto; width: 26px; height: 26px; border-radius: 50%;
+  border: 1px solid var(--hairline); background: rgba(88, 220, 255, 0.12); color: var(--cyan);
+  font: 700 18px/1 var(--font); display: flex; align-items: center; justify-content: center; padding: 0 0 2px;
+  opacity: 0; pointer-events: none; transition: opacity 0.18s, background 0.14s;
+}
+.qn-arrow:hover { background: rgba(88, 220, 255, 0.3); }
+#quick-nav.can-left .qn-arrow.left, #quick-nav.can-right .qn-arrow.right { opacity: 1; pointer-events: auto; animation: qnNudge 1.6s ease-in-out infinite; }
+@keyframes qnNudge { 0%, 100% { transform: translateX(0); } 50% { transform: translateX(var(--nx, 2px)); } }
+.qn-arrow.left { --nx: -2px; }
+
+/* --- Active mission tracker (top-right; head of the right-side card stack) --
+   The right stack (mission tracker, probe telemetry, discovery and photo
+   cards) is laid out top-down by layoutRightStack() in 05j so the cards never
+   overlap. The CSS tops below are only the fallback before the first frame. */
+#mission-tracker {
+  position: fixed; top: calc(64px + var(--safe-t)); right: calc(14px + var(--safe-r)); z-index: 6;
+  width: min(290px, calc(100vw - 28px)); padding: 8px 11px 9px;
+  background: var(--glass); border: 1px solid rgba(246, 200, 95, 0.45); border-radius: 14px;
+  backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); box-shadow: 0 8px 26px rgba(0, 0, 0, 0.45); cursor: default;
+}
+#mission-tracker.go { cursor: pointer; }
+#mission-tracker.go:hover { border-color: var(--gold); }
+#mission-tracker.fresh { animation: mtIn 0.5s cubic-bezier(.2, 1.4, .4, 1); }
+#mission-tracker.done { animation: mtDone 1.2s ease-out; }
+@keyframes mtIn { from { transform: translateX(30px); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes mtDone { 0% { box-shadow: 0 0 0 0 rgba(76, 227, 160, 0.9); border-color: var(--green); } 100% { box-shadow: 0 0 0 22px rgba(76, 227, 160, 0); } }
+.mt-top { display: flex; align-items: center; gap: 6px; }
+.mt-label { font-size: 10px; font-weight: 700; letter-spacing: 1.2px; color: var(--gold); }
+.mt-reward { font-size: 10.5px; font-weight: 700; color: var(--cyan); }
+.mt-reward::after { content: ' crystals'; font-weight: 500; color: var(--muted); }
+.mt-go {
+  margin-left: auto; border: 1px solid rgba(88, 220, 255, 0.6); background: rgba(88, 220, 255, 0.2); color: #eef9ff;
+  font: 700 10.5px var(--font); border-radius: 999px; padding: 2px 9px; letter-spacing: 0.6px;
+  animation: goPulse 1.8s ease-in-out infinite;
+}
+.mt-go:hover { background: rgba(88, 220, 255, 0.38); border-color: #fff; }
+@keyframes goPulse { 50% { box-shadow: 0 0 12px rgba(88, 220, 255, 0.55); } }
+.mt-skip {
+  margin-left: auto; border: 1px solid var(--hairline); background: transparent; color: var(--muted);
+  font: 600 10px var(--font); border-radius: 999px; padding: 2px 8px; letter-spacing: 0.5px;
+}
+.mt-go:not(.hidden) + .mt-skip { margin-left: 0; }
+.mt-skip:hover { color: var(--ink); border-color: var(--cyan); }
+.mt-text { font-size: 13px; font-weight: 600; line-height: 1.25; margin: 4px 0 6px; }
+.mt-row { display: flex; align-items: center; gap: 8px; }
+.mt-bar { flex: 1; height: 6px; border-radius: 99px; background: rgba(255, 255, 255, 0.1); overflow: hidden; }
+.mt-bar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, var(--gold), #ffe9a8); transition: width 0.35s; }
+.mt-count { font-size: 10.5px; color: var(--muted); white-space: nowrap; }
+
+/* Right-stack fallbacks (JS sets the real tops). */
+#discovery-card, #photo-card { top: calc(178px + var(--safe-t)); }
+
+/* --- Top HUD Gear button --------------------------------------------------- */
+.pill-btn.gear-hud-btn { background: rgba(246, 200, 95, 0.14); border-color: rgba(246, 200, 95, 0.45); color: #ffe8a8; padding: 7px 12px; font-size: 13px; pointer-events: auto; }
+.pill-btn.gear-hud-btn:hover { border-color: var(--gold); background: rgba(246, 200, 95, 0.26); }
+
+/* --- Banner lane: centred between the left panel and the right card stack -- */
+.banner, body.phase-surface .banner, body.phase-roam .banner {
+  top: calc(112px + var(--safe-t)); min-width: 0;
+  max-width: min(560px, calc(100vw - 652px));
+}
+@media (max-width: 1180px) { .banner, body.phase-surface .banner, body.phase-roam .banner { padding: 8px 14px; font-size: 13.5px; } }
+
+/* --- LIVE DEEP PROBE telemetry card ----------------------------------------- */
+#probe-hud {
+  position: fixed; right: calc(14px + var(--safe-r)); top: calc(178px + var(--safe-t)); z-index: 7;
+  width: min(290px, calc(100vw - 28px)); padding: 10px 12px 11px;
+  background: var(--glass-strong); border: 1px solid var(--gold); border-radius: 14px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55), 0 0 22px rgba(246, 200, 95, 0.18);
+  backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); animation: slideIn 0.24s ease-out;
+}
+.ph-head { display: flex; align-items: center; gap: 6px; font-size: 10.5px; font-weight: 700; letter-spacing: 1px; color: var(--gold); margin-bottom: 7px; }
+.ph-head .ph-title { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ph-live { font-size: 9.5px; color: var(--green); animation: pulseLive 1.2s ease-in-out infinite; white-space: nowrap; }
+.ph-live.done { color: var(--cyan); animation: none; }
+@keyframes pulseLive { 50% { opacity: 0.35; } }
+.ph-body { display: flex; gap: 10px; align-items: stretch; }
+.ph-gauge { position: relative; width: 8px; border-radius: 999px; flex-shrink: 0; background: rgba(255, 255, 255, 0.12); }
+.ph-gauge i { position: absolute; left: 0; right: 0; top: 0; border-radius: 999px; background: linear-gradient(180deg, var(--cyan), var(--gold), #ff6b4a); }
+.ph-gauge b { position: absolute; left: 50%; width: 12px; height: 12px; margin: -6px 0 0 -6px; border-radius: 50%; background: #fff; box-shadow: 0 0 10px var(--cyan); }
+.ph-right { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.ph-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
+.ph-cell { background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(130, 185, 255, 0.22); border-radius: 8px; padding: 3px 7px; display: flex; flex-direction: column; }
+.ph-cell span { font-size: 9px; color: var(--muted); letter-spacing: 0.7px; }
+.ph-cell b { font-size: 12.5px; color: #eef7ff; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ph-layers { display: flex; flex-direction: column; gap: 4px; }
+.ph-layer { display: flex; gap: 7px; align-items: flex-start; font-size: 11px; line-height: 1.25; padding: 4px 7px; border-radius: 8px; border: 1px solid rgba(255, 255, 255, 0.09); background: rgba(255, 255, 255, 0.03); color: rgba(180, 205, 235, 0.55); transition: all 0.25s; }
+.ph-layer .ph-chk { flex: 0 0 auto; width: 13px; height: 13px; margin-top: 1px; border-radius: 4px; border: 1px solid rgba(255, 255, 255, 0.3); font-size: 10px; line-height: 12px; text-align: center; color: transparent; }
+.ph-layer.hit { border-color: rgba(76, 227, 160, 0.5); background: rgba(76, 227, 160, 0.12); color: #e2fff1; }
+.ph-layer.hit .ph-chk { background: var(--green); border-color: var(--green); color: #05261a; }
+.ph-layer b { display: block; font-size: 11px; font-weight: 600; }
+.ph-layer small { display: block; font-size: 9.8px; opacity: 0.85; }
+.ph-reward { margin-top: 1px; font-size: 11px; font-weight: 700; color: var(--gold); display: flex; align-items: center; gap: 5px; }
+.ph-reward.got { color: var(--green); }
+.ph-reward .crystal-icon { width: 9px; height: 9px; }
+
+/* --- Surface: ROVER / PROBE / SCAN --------------------------------------- */
+.c-btn.v3 { font-size: 12px; width: auto; min-width: 60px; padding: 0 10px; }
+#sc-rover { border-color: rgba(88, 220, 255, 0.6); color: var(--cyan); }
+#sc-rover.on { background: rgba(88, 220, 255, 0.25); color: #fff; }
+#sc-probe { border-color: rgba(255, 154, 64, 0.7); color: #ffb070; animation: scopePulse 1.8s ease-in-out infinite; }
+#sc-probe.busy { opacity: 0.5; animation: none; }
+#sc-jet.turbo { border-color: rgba(246, 200, 95, 0.7); color: #ffe39a; font-size: 12px; }
+#sc-scan { border-color: rgba(76, 227, 160, 0.7); color: var(--green); }
+body.touch-ui .c-btn.v3 { height: 64px; min-width: 70px; font-size: 13px; }
+@media (max-width: 1100px) { #surface-controls .sc-hint { display: none; } }
+
+/* --- Hangar gear tab ----------------------------------------------------- */
+.gear-ti { font-weight: 700; color: var(--gold); }
+.hangar-items:has(.gear-item) { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }
+.item.gear-item { align-items: flex-start; text-align: left; gap: 4px; padding: 10px 12px; min-height: 108px; }
+.item.gear-item .il { text-align: left; font-weight: 600; font-size: 13px; }
+.gear-tag { font-size: 9.5px; font-weight: 700; letter-spacing: 1px; color: var(--cyan); border: 1px solid var(--hairline); border-radius: 999px; padding: 1px 7px; }
+.gear-desc { font-size: 11.5px; color: var(--muted); line-height: 1.3; }
+.gear-cost { margin-top: auto; font-size: 11.5px; font-weight: 700; color: var(--gold); }
+.item.gear-item.on .gear-cost { color: var(--green); }
+.item.gear-item.poor { opacity: 0.6; }
+
+/* --- Narrow tablets / phones ------------------------------------------------ */
+@media (max-width: 900px) {
+  .banner, body.phase-surface .banner, body.phase-roam .banner { top: calc(150px + var(--safe-t)); max-width: calc(100vw - 24px); }
+  body.phase-surface #mission-tracker { display: none; }
+  #probe-hud { top: auto !important; bottom: calc(118px + var(--safe-b)); right: 50%; transform: translateX(50%); }
+}
