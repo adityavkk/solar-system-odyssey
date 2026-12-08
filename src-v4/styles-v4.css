@@ -1,0 +1,768 @@
+/* ==========================================================================
+   styles-v4.css — EVE Online Obsidian-Glass Visual Language
+   Quiet, monumental, razor-crisp, uncluttered, zero HUD overlap across
+   1440x900, 1280x800, 1024x768, and iPad touch.
+   ========================================================================== */
+
+:root {
+  --space-bg: #02040a;
+  --ink: #e4eef8;
+  --muted: #7f97b4;
+  --glass: rgba(5, 9, 18, 0.72);
+  --glass-strong: rgba(5, 9, 17, 0.88);
+  --glass-hover: rgba(18, 34, 56, 0.78);
+  --hairline: rgba(132, 188, 226, 0.19);
+  --hairline-hi: rgba(110, 231, 255, 0.56);
+  --cyan: #6ee7ff;
+  --gold: #e9b44c;
+  --accent: #5a8ef0;
+  --green: #4ce3a0;
+  --red: #f25c6e;
+  --font: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', 'Fredoka', system-ui, sans-serif;
+  --font-display: 'Fredoka', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+  --font-mono: 'SF Mono', ui-monospace, 'Menlo', 'Consolas', monospace;
+  --rad: 4px;
+}
+
+body { background: var(--space-bg); font-family: var(--font); color: var(--ink); }
+.ov-list, .sc-body, .cm-card, .codex-wrap, .codex-grid, .hangar-items, .hangar-tabs, .title-card, #surface-hud, #sig-card { touch-action: pan-x pan-y; }
+
+/* Subtle crisp entry flash */
+#entry-flash {
+  background: radial-gradient(circle, rgba(165, 232, 255, 0.72), rgba(2, 5, 12, 0.94));
+}
+
+/* ==========================================================================
+   Top Slim EVE Bar
+   ========================================================================== */
+#hud {
+  padding: calc(8px + var(--safe-t)) calc(12px + var(--safe-r)) 8px calc(12px + var(--safe-l));
+  z-index: 10;
+}
+.hud-left, .hud-right { gap: 5px; }
+
+.pill, .pill-btn {
+  background: var(--glass);
+  border: 1px solid var(--hairline);
+  border-radius: var(--rad);
+  padding: 5px 10px;
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.7px;
+  text-transform: uppercase;
+  font-variant-numeric: tabular-nums;
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.42);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  min-height: 29px;
+}
+.pill-btn:hover { border-color: var(--hairline-hi); background: var(--glass-hover); color: #fff; }
+.pill-btn.chart-btn { background: rgba(34, 82, 126, 0.42); border-color: rgba(110, 231, 255, 0.36); color: #dff7ff; }
+.pill-btn.on { background: rgba(110, 231, 255, 0.2); border-color: var(--cyan); color: #fff; box-shadow: 0 0 12px rgba(110, 231, 255, 0.22); }
+.pill-btn.gear-hud-btn {
+  background: rgba(233, 180, 76, 0.10);
+  border-color: rgba(233, 180, 76, 0.32);
+  color: #f4d692;
+  padding: 5px 10px;
+  font-size: 11.5px;
+}
+.pill-btn.gear-hud-btn:hover { background: rgba(233, 180, 76, 0.22); border-color: var(--gold); color: #fff; }
+.crystal-icon {
+  width: 8px; height: 8px; border-radius: 1px;
+  background: linear-gradient(135deg, var(--cyan), #a4f4ff);
+  box-shadow: 0 0 7px rgba(110, 231, 255, 0.65);
+}
+.round-btn {
+  width: 29px; height: 29px; border-radius: var(--rad);
+  border: 1px solid var(--hairline); background: var(--glass);
+  font-size: 13px; color: var(--ink);
+  backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+}
+.round-btn:hover { border-color: var(--hairline-hi); background: var(--glass-hover); }
+
+/* ==========================================================================
+   Center-Top Warp / Orbit Status Strip & Notification Banner
+   Strictly locked inside center lane between left (270px) & right (286px)
+   ========================================================================== */
+#autopilot-hud {
+  position: fixed; left: 50%; top: calc(46px + var(--safe-t));
+  transform: translateX(-50%); z-index: 8;
+  display: inline-flex; align-items: center; gap: 8px;
+  padding: 4px 10px 4px 12px;
+  background: var(--glass-strong);
+  border: 1px solid rgba(110, 231, 255, 0.34);
+  border-radius: var(--rad);
+  font-size: 11px; font-weight: 600; letter-spacing: 0.9px;
+  font-variant-numeric: tabular-nums;
+  max-width: min(460px, calc(100vw - 576px));
+  backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+  box-shadow: 0 6px 22px rgba(0, 0, 0, 0.52);
+}
+#autopilot-hud { flex-wrap: nowrap; white-space: nowrap; }
+#ap-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#autopilot-hud.warp { border-color: rgba(110, 231, 255, 0.65); box-shadow: 0 0 22px rgba(110, 231, 255, 0.22); }
+.ap-dot {
+  width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0;
+  background: var(--cyan); box-shadow: 0 0 8px var(--cyan);
+  animation: pulseLive 1.4s ease-in-out infinite;
+}
+.ap-btn {
+  border: 1px solid var(--hairline); background: rgba(255, 255, 255, 0.05);
+  color: var(--ink); border-radius: 3px; padding: 2px 8px;
+  font-size: 10px; font-weight: 700; letter-spacing: 0.6px; text-transform: uppercase;
+  white-space: nowrap;
+}
+.ap-btn:hover { border-color: var(--cyan); background: rgba(110, 231, 255, 0.16); }
+.ap-btn.land { border-color: rgba(233, 180, 76, 0.5); color: #f6d586; background: rgba(233, 180, 76, 0.12); }
+
+.banner, body.phase-roam .banner, body.phase-surface .banner {
+  top: calc(82px + var(--safe-t));
+  background: rgba(5, 9, 18, 0.84);
+  border: 1px solid rgba(110, 231, 255, 0.28);
+  border-left: 2px solid var(--cyan);
+  border-radius: var(--rad);
+  padding: 6px 14px;
+  font-size: 12px; font-weight: 500; letter-spacing: 0.2px; line-height: 1.38;
+  color: #dce9f6;
+  max-width: min(460px, calc(100vw - 576px));
+  min-width: 0;
+  box-shadow: 0 8px 26px rgba(0, 0, 0, 0.5);
+  backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+}
+body.ov-collapsed.phase-roam .banner { max-width: min(560px, calc(100vw - 340px)); }
+body.ov-collapsed.phase-roam #autopilot-hud { max-width: min(540px, calc(100vw - 340px)); }
+body.phase-surface .banner { top: calc(88px + var(--safe-t)); max-width: min(440px, calc(100vw - 600px)); }
+.banner b { color: #fff; font-weight: 600; }
+
+/* ==========================================================================
+   Active Mission / Contract Card
+   Space: pinned Top-Left (leaves entire Right side clean for EVE Overview!)
+   Surface: pinned Top-Right (head of the non-overlapping right card stack)
+   ========================================================================== */
+#mission-tracker {
+  position: fixed; z-index: 7;
+  top: calc(46px + var(--safe-t));
+  left: calc(12px + var(--safe-l));
+  right: auto;
+  width: min(248px, calc(100vw - 24px));
+  padding: 7px 10px 8px;
+  background: var(--glass);
+  border: 1px solid var(--hairline);
+  border-left: 2px solid var(--gold);
+  border-radius: var(--rad);
+  backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+  box-shadow: 0 6px 22px rgba(0, 0, 0, 0.45);
+}
+body.phase-surface #mission-tracker {
+  left: auto;
+  right: calc(12px + var(--safe-r));
+  width: min(272px, calc(100vw - 24px));
+}
+.mt-label { font-size: 9.5px; letter-spacing: 1.4px; color: var(--gold); font-weight: 700; }
+.mt-reward { font-size: 10px; color: var(--cyan); font-variant-numeric: tabular-nums; }
+.mt-reward::after { content: ' ◆'; color: var(--cyan); font-size: 8.5px; }
+.mt-go {
+  border-radius: 3px; padding: 1px 7px; font-size: 9.5px; letter-spacing: 0.7px;
+  border: 1px solid rgba(110, 231, 255, 0.48); background: rgba(110, 231, 255, 0.14); color: #e2f9ff;
+  animation: none;
+}
+.mt-go:hover { background: rgba(110, 231, 255, 0.28); border-color: var(--cyan); }
+.mt-skip { border-radius: 3px; padding: 1px 6px; font-size: 9.5px; }
+.mt-text { font-size: 11.8px; font-weight: 500; color: #e4eef8; line-height: 1.28; margin: 4px 0 6px; }
+.mt-bar { height: 3px; border-radius: 2px; background: rgba(255, 255, 255, 0.08); }
+.mt-bar i { background: linear-gradient(90deg, var(--gold), #ffe299); }
+.mt-count { font-size: 10px; font-family: var(--font-mono); color: var(--muted); }
+
+/* ==========================================================================
+   EVE-Style Collapsible Overview Panel (Right Side, Space only)
+   ========================================================================== */
+#btn-ov-open {
+  position: fixed; top: calc(46px + var(--safe-t)); right: calc(12px + var(--safe-r)); z-index: 9;
+  background: var(--glass); border: 1px solid var(--hairline); border-right: 2px solid var(--cyan);
+  border-radius: var(--rad); padding: 6px 11px;
+  font-size: 10.5px; font-weight: 700; letter-spacing: 1.2px; color: var(--cyan);
+  backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+}
+#btn-ov-open:hover { background: var(--glass-hover); border-color: var(--cyan); }
+
+#eve-overview {
+  position: fixed;
+  top: calc(46px + var(--safe-t));
+  right: calc(12px + var(--safe-r));
+  width: 262px;
+  max-height: calc(100dvh - 120px - var(--safe-t) - var(--safe-b));
+  z-index: 8;
+  display: flex; flex-direction: column;
+  background: var(--glass);
+  border: 1px solid var(--hairline);
+  border-radius: var(--rad);
+  backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+  box-shadow: 0 12px 34px rgba(0, 0, 0, 0.56);
+  overflow: hidden;
+  transition: transform 0.2s ease, opacity 0.2s ease;
+}
+#eve-overview.collapsed {
+  transform: translateX(calc(100% + 20px));
+  opacity: 0;
+  pointer-events: none;
+}
+
+.ov-hdr {
+  display: flex; align-items: center; gap: 6px;
+  padding: 6px 8px 6px 10px;
+  border-bottom: 1px solid var(--hairline);
+  background: rgba(110, 231, 255, 0.04);
+}
+.ov-title { font-size: 10px; font-weight: 700; letter-spacing: 1.6px; color: var(--cyan); }
+.ov-hdr-cnt { margin-left: auto; font-size: 9.5px; font-family: var(--font-mono); color: var(--muted); }
+.ov-col-btn {
+  width: 20px; height: 20px; border-radius: 3px;
+  border: 1px solid var(--hairline); background: transparent; color: var(--muted);
+  font-size: 11px; display: flex; align-items: center; justify-content: center; padding: 0;
+}
+.ov-col-btn:hover { color: #fff; border-color: var(--cyan); background: rgba(110, 231, 255, 0.14); }
+
+/* Selected Item Bar */
+.ov-sel {
+  padding: 8px 9px 7px;
+  border-bottom: 1px solid var(--hairline);
+  background: rgba(8, 16, 29, 0.55);
+  display: flex; flex-direction: column; gap: 7px;
+}
+.ov-sel-top { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.ov-sel-glyph {
+  width: 30px; height: 30px; border-radius: 3px; flex-shrink: 0;
+  border: 1px solid var(--hairline); background: rgba(255, 255, 255, 0.03);
+  display: flex; align-items: center; justify-content: center; font-size: 15px;
+}
+.ov-sel-glyph.sig { border-color: rgba(233, 180, 76, 0.42); background: rgba(233, 180, 76, 0.08); }
+.ov-sel-thumb {
+  width: 30px; height: 30px; border-radius: 50%; overflow: hidden; padding: 0; flex-shrink: 0;
+  border: 1px solid rgba(110, 231, 255, 0.42); background: #000; cursor: zoom-in;
+}
+.ov-sel-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.ov-sel-meta { flex: 1; min-width: 0; }
+.ov-sel-row { display: flex; align-items: center; gap: 5px; }
+#ov-sel-name { font-size: 12.5px; font-weight: 700; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ov-sel-badge {
+  margin-left: auto; font-size: 8.5px; font-weight: 700; letter-spacing: 0.6px;
+  padding: 1px 5px; border-radius: 2px; border: 1px solid var(--hairline);
+  color: var(--muted); white-space: nowrap; flex-shrink: 0;
+}
+.ov-sel-badge.ok { color: var(--green); border-color: rgba(76, 227, 160, 0.45); background: rgba(76, 227, 160, 0.1); }
+.ov-sel-badge.ready { color: var(--cyan); border-color: rgba(110, 231, 255, 0.55); background: rgba(110, 231, 255, 0.14); }
+#ov-sel-sub { font-size: 10px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; margin-top: 1px; }
+
+.ov-sel-acts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
+.ov-act {
+  border: 1px solid var(--hairline); background: rgba(255, 255, 255, 0.035);
+  border-radius: 3px; padding: 4px 2px;
+  display: flex; flex-direction: column; align-items: center; gap: 1px;
+  color: var(--ink); transition: border-color 0.12s, background 0.12s;
+}
+.ov-act i { font-style: normal; font-size: 12px; line-height: 1.1; color: var(--cyan); }
+.ov-act span { font-size: 9px; font-weight: 600; letter-spacing: 0.45px; text-transform: uppercase; }
+.ov-act:hover:not(:disabled) { border-color: var(--cyan); background: rgba(110, 231, 255, 0.14); color: #fff; }
+.ov-act.active { border-color: var(--cyan); background: rgba(110, 231, 255, 0.22); color: #fff; }
+.ov-act.ready { border-color: rgba(110, 231, 255, 0.65); background: rgba(110, 231, 255, 0.12); }
+.ov-act.accent i { color: var(--gold); }
+.ov-act.accent:hover:not(:disabled) { border-color: var(--gold); background: rgba(233, 180, 76, 0.16); }
+.ov-act.disabled, .ov-act:disabled { opacity: 0.28; cursor: default; }
+
+/* Filter Tabs */
+.ov-tabs { display: grid; grid-template-columns: repeat(4, 1fr); border-bottom: 1px solid var(--hairline); }
+.ov-tab {
+  border: none; border-bottom: 2px solid transparent; background: transparent;
+  padding: 5px 2px; font-size: 10px; font-weight: 600; letter-spacing: 0.4px;
+  color: var(--muted); text-transform: uppercase; transition: color 0.12s, border-color 0.12s;
+}
+.ov-tab em { font-style: normal; font-family: var(--font-mono); font-size: 8.5px; opacity: 0.85; }
+.ov-tab:hover { color: var(--ink); background: rgba(255, 255, 255, 0.025); }
+.ov-tab.on { color: #fff; border-bottom-color: var(--cyan); background: rgba(110, 231, 255, 0.07); }
+
+.ov-cols {
+  display: flex; justify-content: space-between;
+  padding: 3px 10px; font-size: 8.5px; font-weight: 700; letter-spacing: 1.1px;
+  color: rgba(127, 151, 180, 0.68);
+  border-bottom: 1px solid rgba(132, 188, 226, 0.1);
+}
+
+/* Scrollable Contact List */
+.ov-list {
+  flex: 1 1 auto; overflow-y: auto; overflow-x: hidden;
+  scrollbar-width: thin; scrollbar-color: rgba(110, 231, 255, 0.25) transparent;
+}
+.ov-list::-webkit-scrollbar { width: 4px; }
+.ov-list::-webkit-scrollbar-thumb { background: rgba(110, 231, 255, 0.26); border-radius: 2px; }
+
+.ov-sec {
+  padding: 4px 10px 3px; font-size: 8.5px; font-weight: 700; letter-spacing: 1.2px;
+  color: rgba(110, 231, 255, 0.72);
+  background: rgba(110, 231, 255, 0.035);
+  border-bottom: 1px solid rgba(132, 188, 226, 0.09);
+}
+
+.ov-row {
+  width: 100%; border: none; border-left: 2px solid transparent;
+  border-bottom: 1px solid rgba(132, 188, 226, 0.06);
+  background: transparent; color: var(--ink);
+  display: flex; align-items: center; gap: 6px;
+  padding: 5px 9px 5px 8px; text-align: left;
+  font-size: 11.2px; line-height: 1.15;
+  transition: background 0.1s;
+}
+.ov-row:hover { background: rgba(110, 231, 255, 0.08); }
+.ov-row.sel {
+  background: rgba(110, 231, 255, 0.16);
+  border-left-color: var(--cyan);
+  color: #fff;
+}
+.ov-row.sig { border-left-color: rgba(233, 180, 76, 0.45); }
+.ov-row.sig.sel { border-left-color: var(--gold); background: rgba(233, 180, 76, 0.16); }
+.ov-row.done .ov-st { color: var(--green); }
+.ov-ico { width: 14px; text-align: center; font-size: 11px; flex-shrink: 0; }
+.ov-nm {
+  flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  font-weight: 500; display: flex; align-items: baseline; gap: 5px;
+}
+.ov-nm small {
+  font-size: 8.5px; font-family: var(--font-mono); letter-spacing: 0.4px;
+  color: var(--muted); opacity: 0.82; flex-shrink: 0;
+}
+.ov-st { font-size: 9.5px; color: var(--cyan); width: 11px; text-align: center; flex-shrink: 0; }
+.ov-row.sig:not(.done) .ov-st { color: var(--gold); font-size: 7px; }
+.ov-dist {
+  font-size: 10px; font-family: var(--font-mono); font-variant-numeric: tabular-nums;
+  color: var(--muted); white-space: nowrap; flex-shrink: 0; min-width: 54px; text-align: right;
+}
+.ov-row.sel .ov-dist { color: #d8f2ff; }
+
+.ov-dscan-cta {
+  width: calc(100% - 14px); margin: 6px 7px;
+  border: 1px dashed rgba(110, 231, 255, 0.42);
+  background: rgba(110, 231, 255, 0.06);
+  border-radius: 3px; padding: 6px 8px;
+  display: flex; align-items: center; justify-content: space-between;
+  font-size: 9.5px; color: #cbeeff; letter-spacing: 0.5px;
+}
+.ov-dscan-cta b { color: var(--cyan); font-family: var(--font-mono); font-size: 9px; }
+.ov-dscan-cta:hover { background: rgba(110, 231, 255, 0.16); border-style: solid; }
+
+/* ==========================================================================
+   EVE-Style Semicircular Ship HUD (Bottom Center, Space only)
+   ========================================================================== */
+#ship-hud {
+  position: fixed; left: 50%; bottom: calc(8px + var(--safe-b));
+  transform: translateX(-50%); z-index: 8;
+  display: flex; align-items: flex-end; gap: 8px;
+  pointer-events: none;
+}
+#ship-hud > * { pointer-events: auto; }
+
+.ship-arc-wrap {
+  position: relative; width: 192px; height: 96px; flex-shrink: 0;
+  display: flex; align-items: flex-end; justify-content: center;
+}
+.ship-arc-svg {
+  position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible;
+  filter: drop-shadow(0 4px 18px rgba(0, 0, 0, 0.65));
+}
+.arc-track {
+  fill: none; stroke: rgba(132, 188, 226, 0.16); stroke-width: 2.5;
+}
+.arc-outer {
+  fill: none; stroke: rgba(110, 231, 255, 0.68); stroke-width: 2.8;
+  stroke-dasharray: 264; stroke-dashoffset: 264;
+  transition: stroke-dashoffset 0.1s linear, stroke 0.2s;
+}
+.arc-outer.warp { stroke: #9df4ff; stroke-width: 3.4; filter: drop-shadow(0 0 6px rgba(110, 231, 255, 0.9)); }
+.arc-inner { fill: none; stroke: rgba(132, 188, 226, 0.22); stroke-width: 1; }
+
+.cap-seg { fill: rgba(132, 188, 226, 0.10); transition: fill 0.14s; }
+.cap-seg.on { fill: rgba(233, 180, 76, 0.72); }
+.cap-seg.on.low { fill: rgba(242, 92, 110, 0.85); }
+.cap-seg.on.surge { fill: rgba(110, 231, 255, 0.9); }
+
+.ship-vel-btn {
+  position: relative; z-index: 2; margin-bottom: 6px;
+  background: transparent; border: none; padding: 2px 6px;
+  display: flex; flex-direction: column; align-items: center; gap: 0;
+  color: var(--ink);
+}
+.ship-vel-btn:hover .sh-vel-line b { color: var(--cyan); }
+.sh-mode {
+  font-size: 8px; font-weight: 700; letter-spacing: 1.5px; color: var(--muted);
+  text-transform: uppercase;
+}
+.sh-mode.warp { color: var(--cyan); text-shadow: 0 0 8px rgba(110, 231, 255, 0.7); }
+.sh-mode.orbit { color: #9df0ff; }
+.sh-mode.boost { color: var(--gold); }
+.sh-vel-line { display: flex; align-items: baseline; gap: 3px; line-height: 1.05; }
+.sh-vel-line b { font-size: 20px; font-weight: 700; font-family: var(--font-mono); font-variant-numeric: tabular-nums; color: #f4f9ff; }
+.sh-vel-line em { font-size: 9.5px; font-style: normal; font-family: var(--font-mono); color: var(--muted); }
+.sh-cap-tag { font-size: 7px; letter-spacing: 1.6px; color: rgba(233, 180, 76, 0.58); margin-top: 2px; }
+
+/* Circular Active Module Slots flanking the semicircle */
+.mod-rack { display: flex; align-items: flex-end; gap: 6px; padding-bottom: 8px; }
+.mod-btn {
+  position: relative; width: 48px; height: 48px; border-radius: 50%;
+  border: none; background: rgba(5, 9, 18, 0.8); padding: 0;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
+  color: var(--ink); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.55);
+  transition: transform 0.1s, background 0.15s;
+}
+.mod-btn svg { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); pointer-events: none; }
+.mod-bg { fill: none; stroke: rgba(132, 188, 226, 0.24); stroke-width: 1.6; }
+.mod-ring { fill: none; stroke: var(--cyan); stroke-width: 2.3; stroke-dasharray: 125.6; stroke-dashoffset: 125.6; transition: stroke-dashoffset 0.1s linear; }
+.mod-btn.amber .mod-ring { stroke: var(--gold); }
+.mod-btn.gold .mod-ring { stroke: var(--gold); }
+.mod-btn:hover { background: rgba(18, 36, 58, 0.9); }
+.mod-btn:hover .mod-bg { stroke: rgba(110, 231, 255, 0.65); }
+.mod-btn:active { transform: scale(0.93); }
+.mod-btn.on { background: rgba(110, 231, 255, 0.2); color: #fff; box-shadow: 0 0 18px rgba(110, 231, 255, 0.32); }
+.mod-btn.amber.on { background: rgba(233, 180, 76, 0.22); box-shadow: 0 0 18px rgba(233, 180, 76, 0.32); }
+.mod-btn.ready .mod-bg { stroke: var(--cyan); }
+.mod-btn.gold.ready .mod-bg { stroke: var(--gold); }
+.mod-btn.ready { animation: evePulse 2.0s ease-in-out infinite; }
+.mod-btn.cool { opacity: 0.55; }
+.mod-btn.dim { opacity: 0.36; }
+@keyframes evePulse { 50% { box-shadow: 0 0 16px rgba(110, 231, 255, 0.42); } }
+
+.mod-btn .mi { font-size: 14px; line-height: 1; color: var(--cyan); }
+.mod-btn.amber .mi, .mod-btn.gold .mi { color: var(--gold); }
+.mod-btn .ml { font-size: 7.4px; font-weight: 700; letter-spacing: 0.45px; text-transform: uppercase; color: #d5e5f5; }
+.mod-btn .mk {
+  position: absolute; top: -3px; right: -2px;
+  font-size: 7.5px; font-family: var(--font-mono); font-weight: 700;
+  color: var(--muted); background: rgba(4, 8, 16, 0.92);
+  border: 1px solid rgba(132, 188, 226, 0.26); border-radius: 2px;
+  padding: 0 3px; line-height: 12px;
+}
+body.touch-ui .mod-btn .mk { display: none; }
+body.touch-ui .mod-btn { width: 54px; height: 54px; }
+body.touch-ui .mod-btn .mi { font-size: 16px; }
+body.touch-ui .mod-btn .ml { font-size: 8px; }
+
+/* Subtle manual dock prompt positioned cleanly above the semicircular arc */
+#land-prompt { bottom: calc(114px + var(--safe-b)); }
+#land-prompt .ctx-btn {
+  font-size: 12.5px; padding: 6px 16px; border-radius: var(--rad);
+  background: var(--glass-strong); border: 1px solid var(--gold); color: #ffe5a3;
+  letter-spacing: 0.5px; text-transform: uppercase;
+  animation: popIn 0.2s ease-out;
+}
+
+/* ==========================================================================
+   Minimal Diegetic 2D Hairline Tactical Brackets
+   ========================================================================== */
+#tactical-brackets {
+  position: fixed; inset: 0; z-index: 4; pointer-events: none; overflow: hidden;
+}
+.tb-item {
+  position: fixed; left: 0; top: 0;
+  margin: -14px 0 0 -14px; width: 28px; height: 28px;
+  border: none; background: transparent; padding: 0;
+  pointer-events: auto; cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  opacity: 0.56; transition: opacity 0.15s;
+}
+.tb-item:hover, .tb-item.sel, .tb-item.ping { opacity: 1; }
+.tb-box {
+  position: relative; width: 10px; height: 10px;
+  border: 1px solid var(--bc, #6ee7ff);
+  transition: width 0.15s, height 0.15s, transform 0.15s;
+}
+.tb-item.sig .tb-box { transform: rotate(45deg); width: 9px; height: 9px; }
+.tb-item.sel .tb-box {
+  width: 22px; height: 22px; border-color: transparent;
+}
+/* Crisp EVE-style 4 corner reticle hairlines on the selected target */
+.tb-item.sel .tb-box::before,
+.tb-item.sel .tb-box::after {
+  content: ''; position: absolute; inset: 0;
+  background:
+    linear-gradient(var(--bc, #6ee7ff), var(--bc, #6ee7ff)) 0 0 / 6px 1px no-repeat,
+    linear-gradient(var(--bc, #6ee7ff), var(--bc, #6ee7ff)) 0 0 / 1px 6px no-repeat,
+    linear-gradient(var(--bc, #6ee7ff), var(--bc, #6ee7ff)) 100% 0 / 6px 1px no-repeat,
+    linear-gradient(var(--bc, #6ee7ff), var(--bc, #6ee7ff)) 100% 0 / 1px 6px no-repeat,
+    linear-gradient(var(--bc, #6ee7ff), var(--bc, #6ee7ff)) 0 100% / 6px 1px no-repeat,
+    linear-gradient(var(--bc, #6ee7ff), var(--bc, #6ee7ff)) 0 100% / 1px 6px no-repeat,
+    linear-gradient(var(--bc, #6ee7ff), var(--bc, #6ee7ff)) 100% 100% / 6px 1px no-repeat,
+    linear-gradient(var(--bc, #6ee7ff), var(--bc, #6ee7ff)) 100% 100% / 1px 6px no-repeat;
+}
+.tb-item.sel.orbit .tb-box::after { animation: retSpin 10s linear infinite; opacity: 0.45; inset: -4px; }
+.tb-item.ping .tb-box { box-shadow: 0 0 10px var(--bc, #6ee7ff); }
+@keyframes retSpin { to { transform: rotate(360deg); } }
+
+.tb-tag {
+  position: absolute; left: 26px; top: 50%; transform: translateY(-50%);
+  white-space: nowrap; pointer-events: none;
+  display: flex; flex-direction: column; align-items: flex-start; gap: 0;
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.95), 0 0 2px #000;
+}
+.tb-name { font-size: 10px; font-weight: 600; letter-spacing: 0.8px; text-transform: uppercase; color: #e8f5ff; }
+.tb-item.sig .tb-name { color: var(--bc, #ffe082); }
+.tb-dist { font-size: 9px; font-family: var(--font-mono); color: rgba(190, 218, 242, 0.8); }
+.tb-name:empty, .tb-dist:empty { display: none; }
+
+.tac-ring-lbl {
+  position: fixed; left: 0; top: 0; pointer-events: none;
+  transform: translate(-50%, -50%);
+  font-size: 9px; font-family: var(--font-mono); letter-spacing: 0.6px;
+  color: rgba(110, 231, 255, 0.65);
+  text-shadow: 0 1px 4px #000;
+}
+
+/* Off-screen minimal directional chevron */
+#target-pip {
+  font-size: 10px; font-family: var(--font-mono); letter-spacing: 0.6px;
+  color: #cbeeff; text-shadow: 0 1px 5px #000;
+}
+#target-pip .pip-label {
+  background: rgba(5, 9, 18, 0.72); border: 1px solid rgba(110, 231, 255, 0.34);
+  border-radius: 3px; padding: 2px 6px; font-size: 9.5px;
+}
+
+/* ==========================================================================
+   Space Left-Side Floating Cards (Photo Capture & Cosmic Signature Dossier)
+   Zero overlap with Right-Side EVE Overview!
+   ========================================================================== */
+body.phase-roam #photo-card,
+#sig-card {
+  position: fixed;
+  left: calc(12px + var(--safe-l));
+  right: auto;
+  top: calc(134px + var(--safe-t));
+  z-index: 9;
+  width: min(306px, calc(100vw - 24px));
+  max-height: calc(100dvh - 255px);
+  overflow-y: auto;
+  background: var(--glass-strong);
+  border: 1px solid rgba(110, 231, 255, 0.38);
+  border-left: 2px solid var(--cyan);
+  border-radius: var(--rad);
+  padding: 11px 13px;
+  backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.65);
+  animation: slideInL 0.22s ease-out;
+}
+#sig-card { border-left-color: var(--gold); border-color: rgba(233, 180, 76, 0.42); }
+@keyframes slideInL { from { transform: translateX(-16px); opacity: 0; } to { transform: none; opacity: 1; } }
+.sg-head { display: flex; align-items: center; gap: 6px; font-size: 9.5px; font-weight: 700; letter-spacing: 1px; margin-bottom: 5px; }
+.sg-status { margin-left: auto; font-size: 8.5px; padding: 1px 5px; border-radius: 2px; border: 1px solid rgba(76, 227, 160, 0.4); color: var(--green); }
+.sg-title { font-size: 16px; font-weight: 700; color: #fff; line-height: 1.15; }
+.sg-sub { font-size: 10.5px; color: var(--muted); margin: 2px 0 7px; }
+.sg-tel {
+  display: flex; justify-content: space-between; gap: 8px;
+  font-size: 9.8px; font-family: var(--font-mono);
+  padding: 3px 6px; margin-bottom: 3px;
+  background: rgba(255, 255, 255, 0.035); border: 1px solid var(--hairline); border-radius: 2px;
+}
+.sg-tel span { color: var(--muted); flex-shrink: 0; }
+.sg-tel b { color: #d8f2ff; font-weight: 600; text-align: right; }
+.sg-body { font-size: 11.8px; line-height: 1.4; color: #dfecf8; margin: 7px 0; }
+.sg-lore { margin: 0; padding-left: 15px; font-size: 11px; line-height: 1.38; color: #b7cde4; }
+.sg-lore li { margin-bottom: 4px; }
+
+/* Viewfinder restyled razor-crisp */
+.vf-c { width: 36px; height: 36px; border-width: 1.5px; border-color: rgba(110, 231, 255, 0.85); }
+.vf-hud { background: var(--glass-strong); border: 1px solid var(--hairline-hi); border-radius: var(--rad); font-family: var(--font-mono); font-size: 11px; letter-spacing: 1.2px; }
+
+/* ==========================================================================
+   Surface HUD — Matching Obsidian-Glass EVE Aesthetic, Zero Overlap
+   ========================================================================== */
+#surface-hud {
+  top: calc(46px + var(--safe-t)); left: calc(12px + var(--safe-l));
+  width: min(268px, calc(100vw - 24px));
+  background: var(--glass);
+  border: 1px solid var(--hairline);
+  border-left: 2px solid var(--cyan);
+  border-radius: var(--rad);
+  padding: 10px 12px;
+  backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+}
+.sh-title { font-size: 18px; font-weight: 700; letter-spacing: 0.4px; }
+.sh-meta { font-size: 10.5px; color: var(--muted); }
+.sh-section { font-size: 9px; letter-spacing: 1.3px; color: var(--cyan); }
+.sp-chip { border-radius: 3px; font-size: 9.8px; padding: 2px 6px; border-color: var(--hairline); }
+.sl-item { border-radius: 3px; padding: 6px 8px; font-size: 11.8px; border-color: var(--hairline); }
+.sh-btn { border-radius: 3px; padding: 6px 7px; font-size: 11px; letter-spacing: 0.3px; border-color: var(--hairline); }
+.sh-btn.primary { background: rgba(42, 98, 152, 0.5); border-color: rgba(110, 231, 255, 0.5); }
+.sh-btn.launch { background: rgba(233, 180, 76, 0.14); border-color: rgba(233, 180, 76, 0.45); color: #f6d586; }
+
+#compass {
+  top: calc(46px + var(--safe-t));
+  width: min(440px, calc(100vw - 596px));
+  min-width: 220px;
+  height: 34px;
+  border-color: var(--hairline);
+}
+.cmp-mark i { width: 7px; height: 7px; }
+.cmp-mark span { font-size: 9px; letter-spacing: 0.5px; }
+
+#probe-hud {
+  right: calc(12px + var(--safe-r));
+  width: min(272px, calc(100vw - 24px));
+  border-radius: var(--rad);
+  border: 1px solid rgba(233, 180, 76, 0.55);
+  border-left: 2px solid var(--gold);
+  background: var(--glass-strong);
+}
+.ph-cell, .ph-layer { border-radius: 3px; }
+
+#discovery-card {
+  right: calc(12px + var(--safe-r));
+  width: min(272px, calc(100vw - 24px));
+  border-radius: var(--rad);
+  border: 1px solid rgba(110, 231, 255, 0.42);
+  border-left: 2px solid var(--cyan);
+  background: var(--glass-strong);
+  padding: 10px 12px;
+}
+.dc-body { font-size: 12.2px; }
+
+#surface-controls { right: calc(12px + var(--safe-r)); bottom: calc(12px + var(--safe-b)); gap: 6px; }
+.sc-hint {
+  border-radius: var(--rad); padding: 5px 10px; font-size: 10.5px;
+  background: var(--glass); border: 1px solid var(--hairline);
+}
+#surface-controls .c-btn {
+  width: 50px; height: 50px; border-radius: 50%;
+  font-size: 10px; font-weight: 700; letter-spacing: 0.6px;
+  background: rgba(5, 9, 18, 0.82); border: 1px solid rgba(132, 188, 226, 0.28);
+}
+#surface-controls .c-btn.v3 { width: auto; min-width: 56px; border-radius: 25px; padding: 0 11px; font-size: 10px; }
+#surface-controls .c-btn.big { width: 56px; height: 56px; border-color: rgba(110, 231, 255, 0.46); }
+#surf-prompt .ctx-btn { border-radius: var(--rad); font-size: 12.5px; padding: 7px 16px; background: var(--glass-strong); }
+
+/* ==========================================================================
+   Title Screen, Difficulty Picker, Star Chart, Hangar, Space Log, Modals
+   ========================================================================== */
+#title, #diffpick {
+  background: radial-gradient(circle at 50% 60%, rgba(2, 6, 14, 0.08), rgba(2, 4, 10, 0.68));
+}
+.title-card {
+  background: rgba(5, 9, 18, 0.72);
+  border: 1px solid rgba(132, 188, 226, 0.24);
+  border-top: 2px solid var(--cyan);
+  border-radius: 6px;
+  backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
+  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.72);
+  padding: 28px 34px 24px;
+  max-width: min(640px, 92vw);
+}
+.title-eyebrow, .sc-eyebrow {
+  font-size: 10px; font-weight: 700; letter-spacing: 2.8px; color: var(--cyan);
+  text-transform: uppercase; margin-bottom: 6px; opacity: 0.9;
+}
+.title-card h1 {
+  font-family: var(--font-display);
+  font-size: clamp(28px, 4.4vw, 44px);
+  letter-spacing: 3px; font-weight: 600; margin: 0 0 8px;
+}
+.title-card h1 .c1 { color: #f2f7fd; -webkit-text-fill-color: #f2f7fd; background: none; }
+.title-card h1 .c2 { color: var(--cyan); -webkit-text-fill-color: var(--cyan); background: none; }
+.title-card .tag { font-size: 13.5px; color: #aec4dd; line-height: 1.45; max-width: 480px; margin: 0 auto 14px; }
+.powers-row .pw {
+  border-radius: 3px; border: 1px solid var(--hairline); background: rgba(255, 255, 255, 0.03);
+  color: var(--cyan); font-size: 14px; width: 32px; height: 32px;
+  display: inline-flex; align-items: center; justify-content: center;
+}
+.big-btn {
+  border-radius: var(--rad);
+  background: linear-gradient(180deg, rgba(46, 134, 178, 0.85), rgba(20, 74, 114, 0.92));
+  border: 1px solid rgba(110, 231, 255, 0.72);
+  color: #f4fbff; font-size: 14px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase;
+  padding: 13px 28px;
+  box-shadow: 0 0 28px rgba(110, 231, 255, 0.22), 0 8px 24px rgba(0, 0, 0, 0.5);
+}
+.big-btn:hover { background: linear-gradient(180deg, rgba(64, 164, 212, 0.92), rgba(28, 94, 140, 0.95)); border-color: #fff; }
+.side-btn {
+  border-radius: var(--rad);
+  background: rgba(8, 15, 28, 0.72); border: 1px solid var(--hairline);
+  font-size: 11.5px; letter-spacing: 0.9px; text-transform: uppercase;
+  padding: 10px 16px;
+}
+.side-btn:hover { border-color: var(--cyan); background: var(--glass-hover); }
+
+.diffpick-row button {
+  border-radius: var(--rad); border: 1px solid var(--hairline);
+  background: rgba(8, 15, 28, 0.78);
+}
+.diffpick-row button.dp-default, .diffpick-row button:hover {
+  border-color: var(--cyan); background: rgba(110, 231, 255, 0.12);
+}
+
+.sc-wrap, .cm-card, .codex-wrap, #hangar {
+  background: rgba(5, 9, 18, 0.94);
+  border: 1px solid rgba(132, 188, 226, 0.28);
+  border-top: 2px solid var(--cyan);
+  border-radius: 6px;
+}
+.sc-card, .cm-tab, .ch-opt, .hf-stat, .fb, .item, .card.photo-card-tile, .tab { border-radius: var(--rad); }
+.sc-btn { border-radius: 3px; font-size: 11px; letter-spacing: 0.4px; text-transform: uppercase; }
+.sc-btn.fly { background: rgba(110, 231, 255, 0.14); border-color: rgba(110, 231, 255, 0.48); }
+.sc-btn.warp { background: rgba(233, 180, 76, 0.14); border-color: rgba(233, 180, 76, 0.48); color: #f6d586; }
+
+/* Space Log dual tabs (NASA/ESA Photos | Cosmic Signatures) */
+.codex-tabs { display: flex; gap: 6px; margin-bottom: 10px; }
+.cx-tab {
+  border: 1px solid var(--hairline); background: rgba(255, 255, 255, 0.03);
+  color: var(--muted); border-radius: 3px; padding: 6px 14px;
+  font-size: 11px; font-weight: 700; letter-spacing: 0.8px; text-transform: uppercase;
+}
+.cx-tab.on { border-color: var(--cyan); color: #fff; background: rgba(110, 231, 255, 0.14); }
+.sig-tile-glyph { font-size: 40px; line-height: 1; }
+
+/* Floating touch thumbstick refined to EVE hairline aesthetic */
+#vstick {
+  border: 1.5px solid rgba(110, 231, 255, 0.52);
+  background: radial-gradient(circle, rgba(110, 231, 255, 0.06), rgba(4, 8, 16, 0.36));
+}
+#vstick-knob {
+  width: 44px; height: 44px; margin: -22px 0 0 -22px;
+  background: radial-gradient(circle, rgba(110, 231, 255, 0.55), rgba(32, 92, 130, 0.72));
+  border: 1px solid rgba(200, 245, 255, 0.8);
+}
+#stick-hint {
+  left: calc(26px + var(--safe-l)); bottom: calc(22px + var(--safe-b));
+  width: 100px; height: 100px; font-size: 10px; letter-spacing: 0.5px;
+  border: 1px dashed rgba(110, 231, 255, 0.28);
+  color: rgba(180, 224, 248, 0.48);
+}
+
+/* ==========================================================================
+   Responsive Safeguards (1024x768, Tablets, Narrow Screens)
+   ========================================================================== */
+@media (max-width: 1120px) {
+  #eve-overview { width: 240px; }
+  #mission-tracker { width: 222px; }
+  #surface-hud { width: 244px; }
+  body.phase-surface #mission-tracker, #probe-hud, #discovery-card { width: 252px; }
+  #autopilot-hud, .banner, body.phase-roam .banner { max-width: min(440px, calc(100vw - 504px)); }
+  body.phase-surface .banner, #compass { max-width: min(420px, calc(100vw - 532px)); width: calc(100vw - 532px); }
+  .ship-arc-wrap { width: 174px; height: 88px; }
+  .mod-btn { width: 44px; height: 44px; }
+  #surface-controls .sc-hint { display: none; }
+}
+
+@media (max-width: 880px) {
+  #eve-overview { width: 236px; max-height: calc(100dvh - 170px); }
+  #mission-tracker { width: 210px; }
+  .mod-btn { width: 42px; height: 42px; }
+  .mod-rack { gap: 4px; }
+  .ship-arc-wrap { width: 152px; height: 78px; }
+  .sh-vel-line b { font-size: 17px; }
+  #autopilot-hud, .banner, body.phase-roam .banner { max-width: calc(100vw - 24px); top: calc(122px + var(--safe-t)); }
+  body.phase-roam #photo-card, #sig-card { width: min(280px, calc(100vw - 24px)); }
+  body.phase-surface #mission-tracker { display: none; }
+  #probe-hud { top: auto !important; bottom: calc(88px + var(--safe-b)); right: 50%; transform: translateX(50%); }
+}
+
+/* On touch mode at 1024px or wider, keep stick-hint far clear of centered ship-hud */
+body.touch-ui #ship-hud { bottom: calc(8px + var(--safe-b)); }
+body.touch-ui.phase-roam #stick-hint { left: calc(16px + var(--safe-l)); bottom: calc(18px + var(--safe-b)); width: 88px; height: 88px; }
+body.touch-ui #surface-controls .c-btn { width: 58px; height: 58px; font-size: 11px; }
+body.touch-ui #surface-controls .c-btn.v3 { height: 54px; min-width: 64px; font-size: 11px; }
+body.touch-ui #surface-controls .c-btn.big { width: 66px; height: 66px; font-size: 12px; }
