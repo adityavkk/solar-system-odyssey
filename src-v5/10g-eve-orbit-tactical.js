@@ -9,6 +9,7 @@ class OrbitPilot {
     this.active = false;
     this.target = null; // { kind: 'world'|'sig', id }
     this.radius = 12;
+    this._orbitR3D = 12;
     this.angle = 0;
     this.incline = 0.1;
     this.baseY = 0;
@@ -16,6 +17,11 @@ class OrbitPilot {
     this.angularSpeed = 0.18;
     this._center = new THREE.Vector3();
     this._goal = new THREE.Vector3();
+    this._lastCenter = new THREE.Vector3();
+    this._hasLastCenter = false;
+    this._rel = new THREE.Vector3();
+    this._curDir = new THREE.Vector3();
+    this._goalDir = new THREE.Vector3();
   }
 
   engage(ref, shipPos, world, sigs) {
@@ -26,15 +32,20 @@ class OrbitPilot {
     this.radius = arr.orbitR;
     this.incline = arr.incline;
     this.baseY = arr.elev * 0.55;
+    // Exact constant 3D orbital radius matching arrival pose (keeps Moon altitude steady at ~2,034 km over 360°!)
+    this._orbitR3D = Math.hypot(arr.orbitR, arr.elev);
     this.angle = Math.atan2(shipPos.z - arr.center.z, shipPos.x - arr.center.x);
     this.angularSpeed = clamp(14 / Math.max(5.0, this.radius), 0.045, 0.34);
     this.dir = 1;
+    this._lastCenter.copy(arr.center);
+    this._hasLastCenter = true;
     return arr;
   }
 
   stop() {
     this.active = false;
     this.target = null;
+    this._hasLastCenter = false;
   }
 
   getCenter(world, sigs, out) {
@@ -51,38 +62,89 @@ class OrbitPilot {
     return true;
   }
 
+  // Post-world.update() & post-signatures.update() co-moving lock so moving moons, planets & Halley
+  // NEVER introduce frame-order offset between shipPos and body.worldPos!
+  syncPostWorld(world, sigs, pos) {
+    if (!this.active || !this._hasLastCenter || !this.getCenter(world, sigs, this._center)) return false;
+    const dcx = this._center.x - this._lastCenter.x;
+    const dcy = this._center.y - this._lastCenter.y;
+    const dcz = this._center.z - this._lastCenter.z;
+    const d2 = dcx * dcx + dcy * dcy + dcz * dcz;
+    if (d2 > 1e-12 && d2 < 10000) {
+      pos.x += dcx;
+      pos.y += dcy;
+      pos.z += dcz;
+    }
+    this._lastCenter.copy(this._center);
+    return true;
+  }
+
   update(dt, world, sigs, out) {
     if (!this.active || !this.getCenter(world, sigs, this._center)) return false;
     const c = this._center;
-    const curR = Math.hypot(out.pos.x - c.x, out.pos.z - c.z);
-    // Smoothly advance angle once reasonably close; approach smoothly if slightly outside
+    // Co-moving frame translation: carry ship along with moving moon/planet/comet before steering orbit!
+    if (this._hasLastCenter) {
+      const dcx = c.x - this._lastCenter.x;
+      const dcy = c.y - this._lastCenter.y;
+      const dcz = c.z - this._lastCenter.z;
+      if (dcx * dcx + dcy * dcy + dcz * dcz < 10000) {
+        out.pos.x += dcx;
+        out.pos.y += dcy;
+        out.pos.z += dcz;
+      }
+    }
+    this._lastCenter.copy(c);
+    this._hasLastCenter = true;
+
+    this._rel.subVectors(out.pos, c);
+    const curR3D = this._rel.length();
+    const targetR = this._orbitR3D || this.radius;
     const spdMul = out.boost ? 1.85 : 1.0;
-    if (curR < this.radius * 1.9) {
+
+    // Smoothly advance angle once within capture zone; approach radially if outside
+    if (curR3D < targetR * 1.9) {
       this.angle += this.dir * this.angularSpeed * spdMul * dt;
     } else {
-      this.angle = Math.atan2(out.pos.z - c.z, out.pos.x - c.x);
+      this.angle = Math.atan2(this._rel.z, this._rel.x);
     }
 
-    const gx = c.x + Math.cos(this.angle) * this.radius;
-    const gz = c.z + Math.sin(this.angle) * this.radius;
-    const gy = c.y + this.baseY + Math.sin(this.angle + 0.4) * this.radius * this.incline;
-    this._goal.set(gx, gy, gz);
+    // Constant-3D-radius inclined orbital unit direction so altitude never oscillates across inclination
+    const yRaw = (this.baseY + Math.sin(this.angle + 0.4) * this.radius * this.incline) / Math.max(0.5, targetR);
+    const yFrac = clamp(yRaw, -0.75, 0.75);
+    const xzFrac = Math.sqrt(Math.max(0.01, 1 - yFrac * yFrac));
+    this._goalDir.set(Math.cos(this.angle) * xzFrac, yFrac, Math.sin(this.angle) * xzFrac);
+    this._goal.copy(c).addScaledVector(this._goalDir, targetR);
 
-    const prevX = out.pos.x, prevZ = out.pos.z;
-    const k = curR > this.radius * 1.6 ? 1.8 : 2.6;
-    out.pos.x = damp(out.pos.x, gx, k, dt);
-    out.pos.y = damp(out.pos.y, gy, 2.2, dt);
-    out.pos.z = damp(out.pos.z, gz, k, dt);
+    const prevRelX = this._rel.x, prevRelZ = this._rel.z;
+    if (curR3D > 1e-4) {
+      this._curDir.copy(this._rel).divideScalar(curR3D);
+      // Damp radius and orbital direction separately in spherical coordinates (zero chord-cutting drift!)
+      const kR = curR3D > targetR * 1.6 ? 2.2 : 5.5;
+      const kDir = curR3D > targetR * 1.6 ? 2.4 : 6.5;
+      const nextR = damp(curR3D, targetR, kR, dt);
+      this._curDir.x = damp(this._curDir.x, this._goalDir.x, kDir, dt);
+      this._curDir.y = damp(this._curDir.y, this._goalDir.y, kDir, dt);
+      this._curDir.z = damp(this._curDir.z, this._goalDir.z, kDir, dt);
+      const dLen = this._curDir.length();
+      if (dLen > 1e-4) this._curDir.divideScalar(dLen);
+      else this._curDir.copy(this._goalDir);
+      this._rel.copy(this._curDir).multiplyScalar(nextR);
+    } else {
+      this._rel.copy(this._goalDir).multiplyScalar(targetR);
+    }
+    out.pos.copy(c).add(this._rel);
 
-    const vx = (out.pos.x - prevX) / Math.max(dt, 0.001);
-    const vz = (out.pos.z - prevZ) / Math.max(dt, 0.001);
+    const vx = (this._rel.x - prevRelX) / Math.max(dt, 0.001);
+    const vz = (this._rel.z - prevRelZ) / Math.max(dt, 0.001);
     const realSpd = Math.hypot(vx, vz);
     out.speed = damp(out.speed, Math.max(realSpd, this.radius * this.angularSpeed * spdMul), 5, dt);
 
     // Face tangent cleanly
     const tx = -Math.sin(this.angle) * this.dir;
     const tz = Math.cos(this.angle) * this.dir;
-    const wantH = curR > this.radius * 1.6 ? Math.atan2(gx - out.pos.x, gz - out.pos.z) : Math.atan2(tx, tz);
+    const wantH = curR3D > targetR * 1.6
+      ? Math.atan2(this._goal.x - out.pos.x, this._goal.z - out.pos.z)
+      : Math.atan2(tx, tz);
     let diff = wantH - out.heading;
     while (diff > Math.PI) diff -= Math.PI * 2;
     while (diff < -Math.PI) diff += Math.PI * 2;

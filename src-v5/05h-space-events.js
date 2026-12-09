@@ -89,6 +89,7 @@ function onSignatureScanned(item, isNew) {
   composer.flash = Math.max(composer.flash, 0.45);
   audio.sigComplete();
   fx.burst(item.worldPos.clone(), { count: 28, speed: 5.5, size: 0.36, life: 0.75, colors: [item.def.color, 0x6ee7ff, 0xffffff] });
+  hidePhotoCard();
   showSignatureCard(item, isNew);
   eveHud?.renderOverview(true);
   showBanner(
@@ -115,6 +116,7 @@ function onTelescopeCapture(rec) {
   composer.flash = Math.max(composer.flash, 0.75);
   audio.noise({ dur: 0.07, vol: 0.22, freq: 3200, type: 'highpass' });
   audio.tone(1760, { type: 'square', dur: 0.04, vol: 0.05, lp: 5000 });
+  hideSignatureCard();
   showPhotoCard(id, isNew);
   eveHud?.renderOverview(true);
   layoutLeftStack();

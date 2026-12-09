@@ -7,34 +7,35 @@ const ORBIT_TRACK_OPACITY = { quiet: 0.34, tactical: 0.72, moonQuiet: 0.26, moon
 const PLANET_SPHERE_ULTRA = markShared(new THREE.SphereGeometry(1, 64, 48));
 const HERO_MOON_IDS = new Set(['moon', 'io', 'europa', 'ganymede', 'callisto', 'titan', 'enceladus', 'triton', 'charon']);
 const OUTER_GIANT_IDS = new Set(['jupiter', 'saturn', 'uranus', 'neptune']);
+const INNER_TERRESTRIAL_IDS = new Set(['mercury', 'venus', 'mars']);
 
 // True NASA JPL J2000.0 (2000-01-01 12:00 TT) heliocentric orbital elements:
-// L0 = mean longitude at J2000 (deg), n = mean motion (deg/day),
-// wbar = longitude of perihelion (deg), e = orbital eccentricity.
+// a = semi-major axis (AU), L0 = mean longitude at J2000 (deg),
+// n = mean motion (deg/day), wbar = longitude of perihelion (deg), e = orbital eccentricity.
 const WORLD_J2000_MS = Date.UTC(2000, 0, 1, 12, 0, 0);
 const WORLD_J2000_ELEMENTS = {
-  mercury:  { L0: 252.2509, n: 4.09233445, wbar:  77.4561, e: 0.2056 },
-  venus:    { L0: 181.9798, n: 1.60213034, wbar: 131.5637, e: 0.0068 },
-  earth:    { L0: 100.4664, n: 0.98560911, wbar: 102.9373, e: 0.0167 },
-  mars:     { L0: 355.4330, n: 0.52403295, wbar: 336.0602, e: 0.0934 },
-  vesta:    { L0: 235.1500, n: 0.27154400, wbar: 255.0490, e: 0.0887 },
-  ceres:    { L0: 153.9400, n: 0.21408000, wbar: 153.9000, e: 0.0758 },
-  pallas:   { L0:   6.9300, n: 0.21347500, wbar: 123.1300, e: 0.2309 },
-  hygiea:   { L0: 247.5000, n: 0.17694000, wbar: 236.2000, e: 0.1125 },
-  jupiter:  { L0:  34.3515, n: 0.08309121, wbar:  14.3312, e: 0.0489 },
-  saturn:   { L0:  50.0774, n: 0.03345965, wbar:  93.0572, e: 0.0565 },
-  chiron:   { L0: 234.6000, n: 0.01944000, wbar: 188.9000, e: 0.3790 },
-  chariklo: { L0: 193.2000, n: 0.01564000, wbar: 182.6000, e: 0.1720 },
-  uranus:   { L0: 314.0550, n: 0.01173129, wbar: 173.0052, e: 0.0457 },
-  neptune:  { L0: 304.3487, n: 0.00598106, wbar:  48.1203, e: 0.0113 },
-  pluto:    { L0: 238.9288, n: 0.00397557, wbar: 224.0668, e: 0.2488 },
-  orcus:    { L0: 147.8000, n: 0.00401900, wbar: 141.7000, e: 0.2270 },
-  haumea:   { L0: 196.4000, n: 0.00348130, wbar:   1.1000, e: 0.1950 },
-  quaoar:   { L0: 249.4000, n: 0.00342200, wbar: 344.2000, e: 0.0390 },
-  makemake: { L0: 174.5000, n: 0.00321870, wbar:  14.4000, e: 0.1610 },
-  eris:     { L0:  20.5000, n: 0.00176300, wbar: 187.5900, e: 0.4360 },
-  gonggong: { L0: 318.2000, n: 0.00177900, wbar: 304.1000, e: 0.5030 },
-  sedna:    { L0:  93.2830, n: 0.00008646, wbar:  95.7000, e: 0.8496 }
+  mercury:  { a:   0.3871, L0: 252.2509, n: 4.09233445, wbar:  77.4561, e: 0.2056 },
+  venus:    { a:   0.7233, L0: 181.9798, n: 1.60213034, wbar: 131.5637, e: 0.0068 },
+  earth:    { a:   1.0000, L0: 100.4664, n: 0.98560911, wbar: 102.9373, e: 0.0167 },
+  mars:     { a:   1.5237, L0: 355.4330, n: 0.52403295, wbar: 336.0602, e: 0.0934 },
+  vesta:    { a:   2.3615, L0: 235.1500, n: 0.27154400, wbar: 255.0490, e: 0.0887 },
+  ceres:    { a:   2.7656, L0: 158.6436, n: 0.21431123, wbar: 153.5430, e: 0.0797 },
+  pallas:   { a:   2.7730, L0:   6.9300, n: 0.21347500, wbar: 123.1300, e: 0.2309 },
+  hygiea:   { a:   3.1390, L0: 247.5000, n: 0.17694000, wbar: 236.2000, e: 0.1125 },
+  jupiter:  { a:   5.2034, L0:  34.3515, n: 0.08309121, wbar:  14.3312, e: 0.0489 },
+  saturn:   { a:   9.5371, L0:  50.0774, n: 0.03345965, wbar:  93.0572, e: 0.0565 },
+  chiron:   { a:  13.7000, L0: 234.6000, n: 0.01944000, wbar: 188.9000, e: 0.3790 },
+  chariklo: { a:  15.8000, L0: 193.2000, n: 0.01564000, wbar: 182.6000, e: 0.1720 },
+  uranus:   { a:  19.1913, L0: 314.0550, n: 0.01173129, wbar: 173.0052, e: 0.0457 },
+  neptune:  { a:  30.0690, L0: 304.3487, n: 0.00598106, wbar:  48.1203, e: 0.0113 },
+  pluto:    { a:  39.4820, L0: 238.9288, n: 0.00397557, wbar: 224.0668, e: 0.2488 },
+  orcus:    { a:  39.4200, L0: 147.8000, n: 0.00401900, wbar: 141.7000, e: 0.2270 },
+  haumea:   { a:  43.1300, L0: 196.4000, n: 0.00348130, wbar:   1.1000, e: 0.1950 },
+  quaoar:   { a:  43.6900, L0: 249.4000, n: 0.00342200, wbar: 344.2000, e: 0.0390 },
+  makemake: { a:  45.7900, L0: 174.5000, n: 0.00321870, wbar:  14.4000, e: 0.1610 },
+  eris:     { a:  67.8600, L0:  20.5000, n: 0.00176300, wbar: 187.5900, e: 0.4360 },
+  gonggong: { a:  67.4900, L0: 318.2000, n: 0.00177900, wbar: 304.1000, e: 0.5030 },
+  sedna:    { a: 506.0000, L0:  93.2830, n: 0.00008646, wbar:  95.7000, e: 0.8496 }
 };
 
 function _j2000ToDate(dateInput) {
@@ -57,19 +58,42 @@ function _j2000ToDate(dateInput) {
   return new Date();
 }
 
-function _j2000Angle(id, date = new Date()) {
+// Exact Keplerian heliocentric longitude (rad) and true elliptical radius (AU) via Newton-Raphson solver.
+function _j2000State(id, date = new Date()) {
   const el = WORLD_J2000_ELEMENTS[id];
   if (!el) return null;
   const dt = _j2000ToDate(date);
   const d = (dt.getTime() - WORLD_J2000_MS) / 86400000;
   const d2r = Math.PI / 180;
-  const Ldeg = el.L0 + el.n * d;
-  const M = (Ldeg - el.wbar) * d2r;
-  let nu = Ldeg * d2r + 2 * el.e * Math.sin(M) + 1.25 * el.e * el.e * Math.sin(2 * M);
   const tau = Math.PI * 2;
-  nu = nu % tau;
+  const Ldeg = el.L0 + el.n * d;
+  const wbarRad = el.wbar * d2r;
+  let M = ((Ldeg - el.wbar) * d2r + Math.PI) % tau;
+  if (M < 0) M += tau;
+  M -= Math.PI;
+  const e = el.e;
+  let E = M + e * Math.sin(M);
+  for (let i = 0; i < 8; i++) {
+    const f = E - e * Math.sin(E) - M;
+    const fp = 1 - e * Math.cos(E);
+    E -= f / fp;
+  }
+  const v = 2 * Math.atan2(Math.sqrt(1 + e) * Math.sin(E * 0.5), Math.sqrt(1 - e) * Math.cos(E * 0.5));
+  let nu = (wbarRad + v) % tau;
   if (nu < 0) nu += tau;
-  return nu;
+  const a = el.a || (typeof REAL_PLANET_AU !== 'undefined' ? REAL_PLANET_AU[id] : 0) || 0;
+  const rAU = a > 0 ? a * (1 - e * Math.cos(E)) : 0;
+  return { angle: nu, rAU };
+}
+
+function _j2000Angle(id, date = new Date()) {
+  const st = _j2000State(id, date);
+  return st ? st.angle : null;
+}
+
+function _j2000RadiusAU(id, date = new Date()) {
+  const st = _j2000State(id, date);
+  return st ? st.rAU : null;
 }
 
 function _j2000LunarElongation(date = new Date()) {
@@ -183,6 +207,72 @@ class SolarWorld {
     this.buildAsteroidBelts();
     this.buildNeighborSystems();
     this.buildHalleyComet();
+    this._upgradeCometComa();
+  }
+
+  // Replace Halley's hollow-core solar-corona sprite with a soft center-bright
+  // icy-cyan radial coma glow peaking at r=0 (zero dark "black hole" interior)
+  // plus a subtle frosted icy sheen on the nucleus.
+  _upgradeCometComa() {
+    const rec = this.cometRec;
+    if (!rec || !rec.group) return;
+    const grp = rec.group;
+    for (let i = grp.children.length - 1; i >= 0; i--) {
+      const ch = grp.children[i];
+      if (ch !== rec.mesh && ch.isMesh && ch.material?.uniforms?.uCore !== undefined) {
+        grp.remove(ch);
+        if (ch.geometry) ch.geometry.dispose();
+        if (ch.material) ch.material.dispose();
+      }
+    }
+    if (rec.mesh && typeof sciFiMat === 'function') {
+      rec.mesh.material = sciFiMat(0xbcecff, {
+        roughness: 0.62, metalness: 0.05,
+        emissive: 0x7ce6ff, emissiveIntensity: 0.42,
+        rimColor: 0xdcf6ff, rimStrength: 0.72,
+        unique: true
+      });
+    }
+    const comaMat = new THREE.ShaderMaterial({
+      transparent: true, depthTest: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false,
+      uniforms: {
+        uTime: GLOBAL_TIME,
+        uCoreCol: { value: new THREE.Color(0xdcf6ff) },
+        uHaloCol: { value: new THREE.Color(0x6fe6ff) },
+        uStrength: { value: 0.92 }
+      },
+      vertexShader: `
+        varying vec2 vUv;
+        void main() {
+          vUv = uv - 0.5;
+          vec4 mv = modelViewMatrix * vec4(0.0, 0.0, 0.0, 1.0);
+          vec2 sc = vec2(length(modelMatrix[0].xyz), length(modelMatrix[1].xyz));
+          mv.xy += position.xy * sc;
+          gl_Position = projectionMatrix * mv;
+        }`,
+      fragmentShader: `
+        uniform float uTime; uniform vec3 uCoreCol; uniform vec3 uHaloCol; uniform float uStrength;
+        varying vec2 vUv;
+        void main() {
+          float r = length(vUv) * 2.0;
+          if (r > 1.0) discard;
+          float edge = smoothstep(1.0, 0.22, r);
+          float breathe = 0.96 + 0.04 * sin(uTime * 1.4);
+          // Strictly monotonically decreasing center-bright icy coma (peaks softly at r = 0)
+          float core = exp(-r * r * 30.0);
+          float inner = exp(-r * r * 7.0) * 0.58;
+          float halo = exp(-r * 3.6) * 0.34 * edge;
+          float a = clamp(core + inner + halo, 0.0, 1.0);
+          vec3 col = (uCoreCol * (core * 1.15 + inner * 0.45) + uHaloCol * (inner * 0.60 + halo)) * uStrength * breathe;
+          gl_FragColor = vec4(col, a);
+        }`
+    });
+    const comaMesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), comaMat);
+    comaMesh.scale.setScalar(10.8);
+    comaMesh.frustumCulled = false;
+    comaMesh.renderOrder = 1;
+    grp.add(comaMesh);
+    this.cometComa = comaMesh;
   }
 
   // Starfield + nebula are a sky backdrop: keep them centered on the camera so
@@ -405,8 +495,8 @@ class SolarWorld {
 
       // v4: No floating 3D name pills cluttering deep space — diegetic EVE hairline brackets handle target readout!
 
-      const j2kAng = def.orbitR > 0 ? _j2000Angle(def.id, this.epochDate) : null;
-      const angle = j2kAng !== null ? j2kAng : (def.startAngle || 0);
+      const j2k = def.orbitR > 0 ? _j2000State(def.id, this.epochDate) : null;
+      const angle = j2k ? j2k.angle : (def.startAngle || 0);
       group.position.set(Math.cos(angle) * def.orbitR, 0, Math.sin(angle) * def.orbitR);
       if (track && track.material.uniforms?.uBodyPos) {
         track.material.uniforms.uBodyPos.value.copy(group.position);
@@ -417,6 +507,7 @@ class SolarWorld {
         _atmoBaseScale: atmoMesh ? atmoMesh.scale.x : 1,
         ringMesh, _ringBaseR: ringBaseR,
         angle,
+        trueHelioAU: j2k ? j2k.rAU : 0,
         orbitR: def.orbitR, radius: def.radius,
         worldPos: group.position.clone(),
         _prevWorldPos: group.position.clone()
@@ -1080,9 +1171,11 @@ class SolarWorld {
     this.epochDate = d;
     for (const rec of this.bodies.values()) {
       if (!rec || rec.parentId || !rec.orbitR || rec.id === 'comet') continue;
-      const ang = _j2000Angle(rec.id, d);
-      if (ang === null) continue;
+      const j2k = _j2000State(rec.id, d);
+      if (!j2k) continue;
+      const ang = j2k.angle;
       rec.angle = ang;
+      rec.trueHelioAU = j2k.rAU;
       rec.group.position.set(Math.cos(ang) * rec.orbitR, 0, Math.sin(ang) * rec.orbitR);
       rec.worldPos.copy(rec.group.position);
       if (!rec._prevWorldPos) rec._prevWorldPos = rec.worldPos.clone();
@@ -1147,16 +1240,25 @@ class SolarWorld {
       if (rec.cloudMesh) rec.cloudMesh.rotation.y += (rec.def.rotSpeed || 0.3) * 0.25 * dt;
       rec.worldPos.copy(rec.group.position);
 
-      // Subtle distant outer-giant visual moderation: keeps Saturn/Jupiter/Uranus/Neptune
-      // 100% colossal up close (<= 1200 u) while preventing 5-deg giant stickers across inner space (>= 2600 u).
+      // Smooth distant visual moderation: keeps close-up planetary & moon vistas 100% colossal
+      // while preventing enlarged distant giants/inner worlds from photobombing Earth/Moon!
       // Scales ONLY visual mesh/rings/atmo — NEVER rec.radius or moons!
-      if (OUTER_GIANT_IDS.has(rec.id) && rec.tiltPivot && viewPos) {
-        const dView = viewPos.distanceTo(rec.worldPos);
-        const tFar = clamp((dView - 1200) / 1400, 0, 1);
-        const sVis = lerp(1.0, 0.34, tFar * tFar * (3 - 2 * tFar));
-        rec.tiltPivot.scale.setScalar(sVis);
-        if (rec.atmoMesh) rec.atmoMesh.scale.setScalar(rec._atmoBaseScale * sVis);
-        if (rec.ringMesh?.material?.uniforms?.uR) rec.ringMesh.material.uniforms.uR.value = rec._ringBaseR * sVis;
+      if (rec.tiltPivot && viewPos) {
+        if (OUTER_GIANT_IDS.has(rec.id)) {
+          const dView = viewPos.distanceTo(rec.worldPos);
+          const tFar = clamp((dView - 550) / 1250, 0, 1);
+          const sVis = lerp(1.0, 0.12, tFar * tFar * (3 - 2 * tFar));
+          rec.tiltPivot.scale.setScalar(sVis);
+          if (rec.atmoMesh) rec.atmoMesh.scale.setScalar(rec._atmoBaseScale * sVis);
+          if (rec.ringMesh?.material?.uniforms?.uR) rec.ringMesh.material.uniforms.uR.value = rec._ringBaseR * sVis;
+        } else if (INNER_TERRESTRIAL_IDS.has(rec.id)) {
+          const dView = viewPos.distanceTo(rec.worldPos);
+          const tFar = clamp((dView - 180) / 340, 0, 1);
+          const sVis = lerp(1.0, 0.28, tFar * tFar * (3 - 2 * tFar));
+          rec.tiltPivot.scale.setScalar(sVis);
+          if (rec.atmoMesh) rec.atmoMesh.scale.setScalar(rec._atmoBaseScale * sVis);
+          if (rec.ringMesh?.material?.uniforms?.uR) rec.ringMesh.material.uniforms.uR.value = rec._ringBaseR * sVis;
+        }
       }
     }
 

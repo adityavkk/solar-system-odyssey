@@ -636,7 +636,8 @@ class PlanetSurfaceWorld {
       } else if (this.walkTarget) {
         const dx = this.walkTarget.x - this.pos.x, dz = this.walkTarget.z - this.pos.z;
         const dist = Math.hypot(dx, dz);
-        if (dist < 5.5) {
+        const rvStopR = this.walkTargetOpts?.feature ? 5.5 : 2.6;
+        if (dist < rvStopR) {
           this._onWalkTargetArrive();
         } else {
           const wantH = Math.atan2(dx, dz);
@@ -693,8 +694,13 @@ class PlanetSurfaceWorld {
     } else if (this.walkTarget) {
       const dx = this.walkTarget.x - this.pos.x, dz = this.walkTarget.z - this.pos.z;
       const dist = Math.hypot(dx, dz);
-      if (dist < 4.5) this._onWalkTargetArrive();
-      else { const k = clamp(dist / 6, 0.35, 1); wantX = (dx / dist) * k; wantZ = (dz / dist) * k; }
+      const stopR = this.walkTargetOpts?.feature ? 4.5 : 1.25;
+      if (dist < stopR) this._onWalkTargetArrive();
+      else {
+        const k = clamp(dist / (stopR === 1.25 ? 3.5 : 6), 0.38, 1);
+        wantX = (dx / dist) * k;
+        wantZ = (dz / dist) * k;
+      }
     }
     const topSpeed = input.jetpack ? 16.5 : 11.2;
     const accel = this.grounded ? 11 : 3.2; // limited air control feels weighty in low-G

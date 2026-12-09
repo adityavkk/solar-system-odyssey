@@ -7,36 +7,36 @@
 // ============================================================================
 const GEO_DECK_KEEL = markShared(new THREE.CylinderGeometry(1, 0.12, 1, 24, 1));
 
-// Auto-sized world-space landmark/pad badge pill with generous horizontal padding (>= 36px/side)
-// and smooth font shrinking so no label on any of the 18 worlds clips.
-function makeSurfaceBadgeSprite(text, bg = 'rgba(10,16,38,0.84)', accent = '#55d8ff', worldH = 1.38) {
-  const h = 80;
-  const outerPad = 10;
-  const padX = 36;
-  const minW = 320, maxW = 640;
-  let fontPx = 27;
+// Auto-sized sleek world-space landmark/pad badge pill with crisp padding
+// and smooth font shrinking so no label clips while keeping surface vistas wide and cinematic.
+function makeSurfaceBadgeSprite(text, bg = 'rgba(8,14,32,0.74)', accent = '#55d8ff', worldH = 0.86) {
+  const h = 64;
+  const outerPad = 8;
+  const padX = 28;
+  const minW = 240, maxW = 540;
+  let fontPx = 22;
   const probe = document.createElement('canvas').getContext('2d');
   const setFont = (c, px) => { c.font = `600 ${px}px Fredoka, system-ui, sans-serif`; };
   setFont(probe, fontPx);
   let tw = probe.measureText(text).width;
   const w = clamp(Math.ceil(tw + (padX + outerPad) * 2), minW, maxW);
   const maxTextW = w - (padX + outerPad) * 2;
-  while (tw > maxTextW && fontPx > 16) {
-    fontPx = Math.max(16, Math.min(fontPx - 1, Math.floor(fontPx * (maxTextW / tw))));
+  while (tw > maxTextW && fontPx > 14) {
+    fontPx = Math.max(14, Math.min(fontPx - 1, Math.floor(fontPx * (maxTextW / tw))));
     setFont(probe, fontPx);
     tw = probe.measureText(text).width;
   }
   const tex = makeCanvasTex(w, h, (ctx, cw, ch) => {
     ctx.clearRect(0, 0, cw, ch);
     ctx.fillStyle = bg;
-    ctx.beginPath(); ctx.roundRect(outerPad, 11, cw - outerPad * 2, ch - 22, 29); ctx.fill();
-    ctx.strokeStyle = accent; ctx.lineWidth = 2.5; ctx.stroke();
+    ctx.beginPath(); ctx.roundRect(outerPad, 9, cw - outerPad * 2, ch - 18, 23); ctx.fill();
+    ctx.strokeStyle = accent; ctx.lineWidth = 1.75; ctx.stroke();
     ctx.fillStyle = '#f2f7ff';
     ctx.shadowColor = 'rgba(0, 0, 0, 0.65)';
-    ctx.shadowBlur = 4;
+    ctx.shadowBlur = 3;
     setFont(ctx, fontPx);
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillText(text, cw / 2, ch / 2 + 1, maxTextW);
+    ctx.fillText(text, cw / 2, ch / 2 + 0.5, maxTextW);
     ctx.shadowBlur = 0;
   });
   const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, fog: false }));
@@ -101,44 +101,51 @@ function makeSurfaceWaterMat(mode, baseCol, glowCol, opts = null) {
           col += vec3(1.0, 0.98, 0.9) * spec * 1.35;
           alpha = mix(0.86, 0.95, foam) * smoothstep(1.0, 0.94, r);
         } else if (uMode < 1.5) {
-          // Titan Kraken Mare: authentic dark glossy obsidian-mirror liquid methane/ethane sea
-          // Analytical normal-perturbed wave ripples from 4 multi-directional capillary wave sines
-          float p1 = vW.x * 1.85 + vW.z * 0.72 + uTime * 1.45;
-          float p2 = vW.x * -1.15 + vW.z * 2.25 - uTime * 1.18;
-          float p3 = vW.x * 3.40 - vW.z * 2.60 + uTime * 2.05;
-          float p4 = vW.x * 0.65 + vW.z * -4.10 - uTime * 1.72;
-          float hWave = sin(p1) * 0.36 + sin(p2) * 0.30 + sin(p3) * 0.19 + sin(p4) * 0.15;
-          float dHdx = cos(p1) * (0.36 * 1.85) + cos(p2) * (0.30 * -1.15)
-                     + cos(p3) * (0.19 * 3.40) + cos(p4) * (0.15 * 0.65);
-          float dHdz = cos(p1) * (0.36 * 0.72) + cos(p2) * (0.30 * 2.25)
-                     + cos(p3) * (0.19 * -2.60) + cos(p4) * (0.15 * -4.10);
-          vec3 Nt = normalize(vec3(-dHdx * 0.085, 1.0, -dHdz * 0.085));
+          // Titan Kraken Mare: anti-aliased dark obsidian-mirror liquid methane/ethane sea
+          // Distance + grazing-angle capillary attenuation eliminates zebra Moire completely from landing views!
+          float distW = length(cameraPosition - vW);
+          float waveAtten = smoothstep(50.0, 9.0, distW) * smoothstep(0.05, 0.28, clamp(V.y, 0.0, 1.0));
+          vec2 wp = vW.xz + vec2(sin(vW.z * 0.42 + uTime * 0.35), cos(vW.x * 0.38 - uTime * 0.28)) * 0.42;
+          float p1 = dot(wp, vec2(0.95, 1.48)) + uTime * 1.15;
+          float p2 = dot(wp, vec2(-0.42, 2.35)) - uTime * 0.94;
+          float p3 = dot(wp, vec2(1.72, 2.85)) + uTime * 1.52;
+          float p4 = dot(wp, vec2(-2.15, 3.60)) - uTime * 1.28;
+          float p5 = dot(wp, vec2(3.10, -4.45)) + uTime * 1.88;
+          float p6 = dot(wp, vec2(-4.20, 5.10)) - uTime * 2.12;
+          float hWave = (sin(p1) * 0.28 + sin(p2) * 0.24 + sin(p3) * 0.18 + sin(p4) * 0.13 + sin(p5) * 0.10 + sin(p6) * 0.07) * waveAtten;
+          float dHdx = cos(p1) * (0.28 * 0.95) + cos(p2) * (0.24 * -0.42) + cos(p3) * (0.18 * 1.72)
+                     + cos(p4) * (0.13 * -2.15) + cos(p5) * (0.10 * 3.10) + cos(p6) * (0.07 * -4.20);
+          float dHdz = cos(p1) * (0.28 * 1.48) + cos(p2) * (0.24 * 2.35) + cos(p3) * (0.18 * 2.85)
+                     + cos(p4) * (0.13 * 3.60) + cos(p5) * (0.10 * -4.45) + cos(p6) * (0.07 * 5.10);
+          float nSlope = 0.056 * waveAtten;
+          vec3 Nt = normalize(vec3(-dHdx * nSlope, 1.0, -dHdz * nSlope));
           float ndv = clamp(dot(Nt, V), 0.0, 1.0);
           vec3 R = reflect(-V, Nt);
-          // Deep dark glossy indigo-obsidian hydrocarbon base
-          vec3 deepCol = vec3(0.022, 0.024, 0.036) * (0.86 + 0.14 * (hWave * 0.5 + 0.5));
-          // Subtle mirror-like amber Titan sky Fresnel reflection (keeps dark obsidian sea center!)
-          float fresT = pow(max(1.0 - ndv, 0.0001), 3.1);
-          vec3 skyBand = mix(vec3(0.42, 0.22, 0.07), vec3(0.76, 0.44, 0.14), smoothstep(0.0, 0.65, 1.0 - max(R.y, 0.0)));
-          vec3 fresCol = mix(vec3(0.62, 0.34, 0.10), skyBand, 0.35) * fresT * 0.46;
-          // Crisp golden liquid specular highlights along capillary ripples
+          // Ultra-deep dark obsidian-slate-indigo liquid hydrocarbon body (crude oil / night mirror)
+          vec3 deepCol = vec3(0.012, 0.014, 0.022) * (0.86 + 0.14 * (hWave * 0.5 + 0.5));
+          // Rich warm golden-amber Titan sky-haze Fresnel mirror reflection at grazing angles
+          float fresT = 0.02 + 0.98 * pow(max(1.0 - ndv, 0.0001), 4.8);
+          float horizBand = smoothstep(0.48, 0.0, max(R.y, 0.0));
+          vec3 skyRefl = mix(vec3(0.025, 0.018, 0.014), vec3(0.44, 0.23, 0.08), horizBand);
+          vec3 fresCol = skyRefl * fresT;
+          // Broad grazing amber solar sheen (unmistakable from landing pad) + crisp close-up Cassini sun glints
           float rdl = max(dot(R, L), 0.0001);
-          float specT = pow(rdl, 64.0) * 0.58;
-          float glintT = pow(rdl, 180.0) * 0.72;
-          vec3 specCol = vec3(1.0, 0.78, 0.38) * specT + vec3(1.0, 0.93, 0.74) * glintT;
-          // Dark wet shoreline lapping foam & sheen edge aligned with organic shoreline shape
+          float specT = pow(rdl, 150.0) * 1.18;
+          float glintT = pow(rdl, 420.0) * 2.05;
+          float grazeSheen = pow(rdl, 22.0) * 0.34 * smoothstep(0.42, 0.04, V.y);
+          vec3 specCol = vec3(1.0, 0.74, 0.34) * (specT + glintT + grazeSheen);
+          // Dark glossy wet hydrocarbon oil-slick shoreline rim (contrasts cleanly with matte terracotta shore)
           vec2 dLoc = vW.xz - uCenter.xz;
           float angW = atan(dLoc.y, dLoc.x);
           float rModW = 0.94 + 0.05 * sin(angW * 3.0 + 0.5) + 0.03 * cos(angW * 5.0 - 1.1);
           float shoreU = length(dLoc) / max(uLakeR * rModW * 0.93, 0.001);
-          float shoreEdge = smoothstep(0.78, 0.99, shoreU);
-          float lap = 0.5 + 0.5 * sin(uTime * 2.4 - shoreU * 34.0 + hWave * 2.1);
-          vec3 shoreSheen = mix(vec3(0.055, 0.042, 0.032), vec3(0.48, 0.31, 0.15), lap * 0.65) * shoreEdge;
-          col = deepCol + fresCol + specCol + shoreSheen * 0.55;
-          float distW = length(cameraPosition - vW);
-          float fogW = smoothstep(uFog.x * 1.3, uFog.y * 1.4, distW) * 0.62;
-          col = mix(col, uFogColor, fogW);
-          alpha = mix(0.97, 0.88, shoreEdge * 0.6) * smoothstep(1.0, 0.94, r);
+          float shoreEdge = smoothstep(0.80, 0.99, shoreU);
+          float lap = mix(0.5, 0.5 + 0.5 * sin(uTime * 2.4 - shoreU * 34.0 + hWave * 2.1), waveAtten);
+          vec3 wetRimCol = vec3(0.016, 0.012, 0.010) + vec3(0.055, 0.032, 0.014) * lap * fresT;
+          col = mix(deepCol + fresCol, wetRimCol, shoreEdge * 0.78) + specCol;
+          float fogW = smoothstep(uFog.x * 1.6, uFog.y * 1.5, distW) * 0.38;
+          col = mix(col, uFogColor * 0.45, fogW);
+          alpha = mix(0.985, 0.90, shoreEdge * 0.52) * smoothstep(1.0, 0.86, r);
         } else {
           // Europa translucent glowing cyan bore-hole ice shelf
           float ring = smoothstep(0.18, 0.32, r) * (1.0 - smoothstep(0.32, 0.46, r));
@@ -252,8 +259,8 @@ Object.assign(PlanetSurfaceWorld.prototype, {
     const deltaSilt = new THREE.Color(0xebb98a);
     const pyriteCol = new THREE.Color(0xdfd094);
     const icePeakCol = new THREE.Color(0xd2edff);
-    const wetShoreCol = new THREE.Color(0x2e2118);
-    const seaBedCol = new THREE.Color(0x0b0d14);
+    const wetShoreCol = new THREE.Color(0x22160f);
+    const seaBedCol = new THREE.Color(0x06080e);
     const featCol = this.spec.features.map(f => [new THREE.Color(f.col), new THREE.Color(f.glow)]);
 
     for (let i = 0; i < pos.count; i++) {
@@ -691,9 +698,9 @@ Object.assign(PlanetSurfaceWorld.prototype, {
       iceBlocks.computeBoundingSphere();
       this.worldGroup.add(iceBlocks);
     } else if (this.bodyId === 'titan') {
-      // Smooth rounded pale water-ice cobbles tumbled by liquid methane rivers (Huygens imagery)
+      // Smooth rounded Huygens water-ice cobbles tumbled by liquid methane rivers (authentic modest cobble scale)
       const cobbleCount = PLATFORM.touchPrimary ? 150 : 220;
-      const cobbleMat = rockInstancedMat(0xbcd0dc, { fog: fogCfg });
+      const cobbleMat = rockInstancedMat(0x9aa4ae, { fog: fogCfg });
       const cobbles = new THREE.InstancedMesh(GEO.sphereLo, cobbleMat, cobbleCount);
       for (let i = 0; i < cobbleCount; i++) {
         let x, z;
@@ -714,10 +721,10 @@ Object.assign(PlanetSurfaceWorld.prototype, {
           if (inSea) { dummy.scale.setScalar(0.001); }
           else {
             const y = this.getHeight(x, z);
-            const s = 0.20 + Math.pow(rng(), 2.5) * 0.95;
-            dummy.position.set(x, y + s * 0.16, z);
+            const s = 0.14 + Math.pow(rng(), 2.6) * 0.44;
+            dummy.position.set(x, y + s * 0.08, z);
             dummy.rotation.set((rng() - 0.5) * 0.35, rng() * Math.PI * 2, (rng() - 0.5) * 0.35);
-            dummy.scale.set(s * (1.15 + rng() * 0.45), s * (0.48 + rng() * 0.22), s * (0.95 + rng() * 0.35));
+            dummy.scale.set(s * (1.12 + rng() * 0.35), s * (0.45 + rng() * 0.18), s * (0.95 + rng() * 0.28));
           }
         }
         dummy.updateMatrix();
@@ -1194,13 +1201,13 @@ Object.assign(PlanetSurfaceWorld.prototype, {
           pool.rotation.x = -Math.PI / 2; pool.position.y = poolY;
           pool.renderOrder = 2;
           g.add(pool);
-          // Shoreline rocks: smooth pale water-ice cobbles along Titan's wet pebble beach, stone boulders on Earth/Io
+          // Shoreline rocks: authentic Huygens rounded water-ice cobbles gently embedded along Titan's damp pebble beach
           const isTitanShore = this.bodyId === 'titan';
-          const shoreRockM = sciFiMat(isTitanShore ? 0xc4d8e6 : (f.methane ? 0x5c3624 : 0x68737d), {
-            roughness: isTitanShore ? 0.30 : 0.65,
-            metalness: isTitanShore ? 0.16 : 0.1,
-            rimColor: isTitanShore ? 0xf5d6a6 : 0x7acbff,
-            rimStrength: isTitanShore ? 0.36 : 0.18
+          const shoreRockM = sciFiMat(isTitanShore ? 0x9aa4ae : (f.methane ? 0x5c3624 : 0x68737d), {
+            roughness: isTitanShore ? 0.42 : 0.65,
+            metalness: isTitanShore ? 0.14 : 0.1,
+            rimColor: isTitanShore ? 0xe6be8a : 0x7acbff,
+            rimStrength: isTitanShore ? 0.22 : 0.18
           });
           const shoreCount = isTitanShore ? 20 : 8;
           for (let i = 0; i < shoreCount; i++) {
@@ -1211,9 +1218,10 @@ Object.assign(PlanetSurfaceWorld.prototype, {
               : f.r * (0.76 + (i % 3) * 0.055);
             const sx = Math.cos(a) * rr, sz = Math.sin(a) * rr;
             const sy = this.getHeight(f.x + sx, f.z + sz) - y;
-            const sc = isTitanShore ? (0.36 + (i % 4) * 0.16) : (0.65 + (i % 3) * 0.35);
-            addPart(g, isTitanShore ? GEO.sphere : GEO.dodeca, shoreRockM, [sx, sy + sc * 0.18, sz], {
-              scale: isTitanShore ? [sc * 1.35, sc * 0.56, sc * 1.1] : [sc * 1.4, sc * 0.65, sc * 1.1],
+            const sc = isTitanShore ? (0.13 + (i % 4) * 0.06) : (0.65 + (i % 3) * 0.35);
+            const embedY = isTitanShore ? (sy + sc * 0.08) : (sy + sc * 0.18);
+            addPart(g, isTitanShore ? GEO.sphere : GEO.dodeca, shoreRockM, [sx, embedY, sz], {
+              scale: isTitanShore ? [sc * 1.25, sc * 0.52, sc * 1.05] : [sc * 1.4, sc * 0.65, sc * 1.1],
               rot: [0.08, a, 0.08]
             });
           }
@@ -1417,7 +1425,7 @@ Object.assign(PlanetSurfaceWorld.prototype, {
       const ringScale = scanned ? 1.55 : 2.1;
       const ringY = this._isTitanSea?.(f) ? (this._lakeMetrics(f).waterY - y + 0.12) : 0.22;
       const ring = addPart(g, GEO.torusThin, ringM, [0, ringY, 0], { scale: ringScale, rot: [Math.PI / 2, 0, 0] });
-      const tag = makeSurfaceBadgeSprite(f.name, 'rgba(10,16,38,0.84)', '#' + f.glow.toString(16).padStart(6, '0'), 1.34);
+      const tag = makeSurfaceBadgeSprite(f.name, 'rgba(8,14,32,0.74)', '#' + f.glow.toString(16).padStart(6, '0'), 0.86);
       tag.position.set(0, tagY, 0);
       g.add(tag);
       this._trackSurfaceTag?.(tag);
@@ -1437,8 +1445,8 @@ Object.assign(PlanetSurfaceWorld.prototype, {
     this.ship.update(0, { landed: true });
     this.worldGroup.add(this.ship.root);
 
-    const shipTag = makeSurfaceBadgeSprite('Starship — Launch to Space', 'rgba(10,20,46,0.84)', '#55e2ff', 1.18);
-    shipTag.position.set(this.shipPos.x, shipY + 3.4, this.shipPos.z);
+    const shipTag = makeSurfaceBadgeSprite('Starship — Launch to Space', 'rgba(8,14,32,0.74)', '#55e2ff', 0.62);
+    shipTag.position.set(this.shipPos.x, shipY + 2.85, this.shipPos.z);
     this.worldGroup.add(shipTag);
     this._trackSurfaceTag?.(shipTag);
 
@@ -1465,8 +1473,8 @@ Object.assign(PlanetSurfaceWorld.prototype, {
     this.companion.position.set(3.2, 0.15, 2.2);
     this.companion.lookAt(0, 0.15, 14);
     baseGroup.add(this.companion);
-    const bTag = makeSurfaceBadgeSprite(`${this.mission.friendName} • Challenges`, 'rgba(18,16,48,0.86)', '#ffd24a', 1.24);
-    bTag.position.set(0, 4.2, 0);
+    const bTag = makeSurfaceBadgeSprite(`${this.mission.friendName} • Challenges`, 'rgba(12,14,36,0.74)', '#ffd24a', 0.66);
+    bTag.position.set(0, 3.5, 0);
     baseGroup.add(bTag);
     this._trackSurfaceTag?.(bTag);
     this.worldGroup.add(baseGroup);

@@ -143,7 +143,12 @@
     },
 
     showCaption(text) {
-      const clean = String(text || '').replace(/\s+/g, ' ').trim();
+      // Display-only deduplication for spoken multi-segment clips like "Pluto Pluto wears..."
+      // (leaves underlying Kokoro narration lookup keys 100% untouched!).
+      const clean = String(text || '')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .replace(/^((?:The\s+)?[A-Z0-9][A-Za-z0-9'’-]*(?:\s+[A-Z0-9][A-Za-z0-9'’-]*)?)\s+\1\b/i, '$1');
       if (!clean) return;
       this._lastText = clean;
       if (!this.isCaptionsEnabled() || this._isQuizCardVisible()) { this.clearCaption(true); return; }

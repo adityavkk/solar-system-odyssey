@@ -284,10 +284,11 @@ float plutoRelief(vec3 q, float aaFine){
   float ws = hd * 10.0;
   float westShore = exp(-ws * ws) * smoothstep(0.05, -0.18, q.x) * front;
   float montes = westShore * 0.065;
-  vec2 spV = voronoi3(q * 22.0 + vec3(1.2, -2.4, 3.1));
-  float poly = smoothstep(0.085, 0.015, spV.y) * aaFine;
+  vec3 spW = vec3(snoise(q * 6.5 + 1.4), snoise(q * 6.5 - 3.2), snoise(q * 6.5 + 5.1)) * 0.055;
+  vec2 spV = voronoi3((q + spW) * 16.5 + vec3(1.2, -2.4, 3.1));
+  float poly = smoothstep(0.115, 0.018, spV.y) * (0.45 + 0.55 * aaFine);
   float smoothH = baseN * 0.14 * (1.0 - sputnik * 0.96) + montes;
-  return smoothH - sputnik * (0.06 + poly * 0.014);
+  return smoothH - sputnik * (0.06 + poly * 0.018);
 }
 #endif
 
@@ -637,8 +638,8 @@ const PLANET_STYLE_GLSL = `
   vec3 plutoSunW = sunDirAt(uSun, vCenterW);
   vec3 plutoUpRef = abs(plutoSunW.y) < 0.9 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0);
   vec3 plutoSideW = normalize(cross(plutoSunW, plutoUpRef));
-  // Centered squarely on Pluto's leading sunlit arrival hemisphere
-  vec3 heartDirW = normalize(plutoSunW * 0.96 - plutoSideW * 0.20 + plutoUpRef * 0.06);
+  // Centered squarely & slightly higher on Pluto's leading sunlit arrival hemisphere
+  vec3 heartDirW = normalize(plutoSunW * 0.95 - plutoSideW * 0.18 + plutoUpRef * 0.16);
   vec3 hEastW = normalize(cross(plutoUpRef, heartDirW));
   vec3 hNorthW = cross(heartDirW, hEastW);
   vec3 pp = normalize(vec3(dot(N, hEastW), dot(N, hNorthW), dot(N, heartDirW)));
@@ -672,30 +673,43 @@ const PLANET_STYLE_GLSL = `
   float northFrost = smoothstep(0.56, 0.90, pp.y + n * 0.14) * (1.0 - heart) * (1.0 - cthulhu * 0.8) * 0.36;
   albedo = mix(albedo, vec3(0.74, 0.68, 0.60), northFrost);
 
-  // Sputnik Planitia warm textured nitrogen-ice cream with visible convective polygonal cells (never clips under ACES/bloom)
-  vec2 spV = voronoi3(pp * 18.0 + vec3(1.2, -2.4, 3.1));
-  float polyTrough = smoothstep(0.095, 0.015, spV.y) * (0.45 + 0.55 * aaFine);
-  float polyCell = 1.0 - polyTrough;
-  float innerCore = smoothstep(-0.02, -0.22, hd);
-  vec3 sputnikCol = vec3(0.80, 0.75, 0.68) * (0.93 + 0.07 * polyCell);
-  sputnikCol = mix(sputnikCol * 0.95, sputnikCol, innerCore * 0.55 + 0.45);
-  vec3 eastHeartCol = mix(vec3(0.70, 0.65, 0.58), vec3(0.77, 0.72, 0.65), smoothstep(-0.22, 0.42, n));
-  albedo = mix(albedo, eastHeartCol, eastLobe);
-  albedo = mix(albedo, sputnikCol, sputnikLobe);
+  // Left lobe (Sputnik Planitia): pale cream-ivory nitrogen glacier with delicate dusky convection polygon troughs & southern wind streaks
+  vec3 spWarp = vec3(snoise(pp * 6.5 + 1.4), snoise(pp * 6.5 - 3.2), snoise(pp * 6.5 + 5.1)) * 0.055;
+  vec2 spV = voronoi3((pp + spWarp) * 16.5 + vec3(1.2, -2.4, 3.1));
+  float cellTrough = smoothstep(0.125, 0.018, spV.y) * (0.58 + 0.42 * aaMed);
+  float innerCore = smoothstep(-0.02, -0.24, hd);
+  float flowMod = snoise(pp * 5.2 + vec3(2.1, -1.4, 0.8)) * 0.5 + 0.5;
+  vec3 spCol = mix(vec3(0.76, 0.72, 0.66), vec3(0.84, 0.80, 0.73), clamp(innerCore * 0.68 + flowMod * 0.32, 0.0, 1.0));
+  spCol = mix(spCol, spCol * vec3(0.84, 0.81, 0.78), cellTrough * 0.45);
+  // Subtle dark wind streaks drifting from Cthulhu Macula onto Sputnik Planitia's southern rim
+  float southRim = smoothstep(0.05, -0.34, pp.y) * smoothstep(-0.28, -0.02, hd);
+  float streakN = snoise(vec3(pp.x * 16.0 + pp.y * 10.0, pp.y * 34.0 - pp.x * 14.0, pp.z * 7.0)) * 0.5 + 0.5;
+  float windStreak = smoothstep(0.46, 0.86, streakN) * southRim;
+  spCol = mix(spCol, vec3(0.48, 0.39, 0.31), windStreak * 0.38);
 
-  // Silky 3-tap tangent-space relief in canonical Pluto frame
+  // Right lobe (eastern Tombaugh Regio): warmer duskier buff-tan highland frost mottled with crisp eroded crater texture
+  vec4 eastCr = cratersGrad(pp * 13.5 + vec3(2.3, -1.1, 0.7), 0.44);
+  float eastFine = snoise(pp * 24.0 + vec3(-1.3, 2.7, 0.9)) * 0.5 + 0.5;
+  vec3 eastHeartCol = mix(vec3(0.58, 0.50, 0.41), vec3(0.70, 0.63, 0.54), smoothstep(-0.28, 0.46, n * 0.62 + (eastFine - 0.5) * 0.56));
+  eastHeartCol = mix(eastHeartCol, vec3(0.66, 0.59, 0.50), 0.25);
+  eastHeartCol *= clamp(1.0 + eastCr.x * 0.34, 0.72, 1.24);
+  albedo = mix(albedo, eastHeartCol, eastLobe);
+  albedo = mix(albedo, spCol, sputnikLobe);
+
+  // Silky 3-tap tangent-space relief + subtle eroded highland crater relief on eastern Tombaugh Regio
   vec3 pUp = abs(pp.y) < 0.92 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0);
   vec3 pt1 = normalize(cross(pUp, pp));
   vec3 pt2 = cross(pp, pt1);
   float ph0 = plutoRelief(pp, aaFine);
   float ph1 = plutoRelief(normalize(pp + pt1 * eps), aaFine);
   float ph2 = plutoRelief(normalize(pp + pt2 * eps), aaFine);
-  bumpGrad = pt1 * ((ph1 - ph0) / eps) + pt2 * ((ph2 - ph0) / eps);
+  bumpGrad = pt1 * ((ph1 - ph0) / eps) + pt2 * ((ph2 - ph0) / eps)
+           + eastCr.yzw * (13.5 * 0.16 * aaMed * (eastLobe + (1.0 - heart) * 0.28));
   bumpBasisX = hEastW;
   bumpBasisY = hNorthW;
   bumpBasisZ = heartDirW;
   bumpPRef = pp;
-  bumpK = 0.07;
+  bumpK = mix(0.11, 0.05, sputnikLobe);
   specMask = sputnikLobe * 0.10;
 #endif
 
@@ -1088,19 +1102,28 @@ void main() {
                    + snoise(p * 54.0 - vec3(t * 0.06, -t * 0.04, 0.0)) * 0.06;
   float superGran = fbm(p * 3.4 + vec3(t * 0.01, -t * 0.008, 2.3), 3) * 0.5 + 0.5;
   float convect = clamp(0.50 + macroPlasma * 0.42 + midConvect * 0.24 + fineMottle, 0.0, 1.0);
-
-  // Strong, unmistakable Eddington limb darkening: incandescent white-yellow center -> amber-gold -> crimson-orange limb
-  float limb = pow(max(clamp(ndv, 0.0, 1.0), 0.0001), 0.62);
-  vec3 limbCrimson = vec3(0.76, 0.19, 0.03);
-  vec3 midAmber = vec3(1.18, 0.62, 0.14);
-  vec3 centerWhite = vec3(1.48, 1.34, 1.02);
-  vec3 baseDisk = mix(limbCrimson, midAmber, smoothstep(0.08, 0.62, limb));
-  baseDisk = mix(baseDisk, centerWhite, smoothstep(0.52, 0.98, limb));
-
-  float eddIntensity = mix(0.48, 1.0, pow(max(ndv, 0.0001), 0.45));
+  // Crisp NASA SDO convective granulation cells & dark intergranular lanes visible right across disk center
+  vec2 granV = voronoi3(p * 22.0 + warp * 1.45 + vec3(t * 0.016, -t * 0.012, t * 0.010));
+  float granCell = smoothstep(0.02, 0.24, granV.y);
   float tShift = smoothstep(0.14, 0.86, convect);
-  vec3 plasmaMod = vec3(mix(0.74, 1.18, tShift), mix(0.58, 1.24, tShift), mix(0.44, 1.32, tShift));
-  vec3 col = baseDisk * plasmaMod * eddIntensity;
+  float cellBright = clamp(granCell * 0.58 + tShift * 0.42, 0.0, 1.0);
+  float laneScale = mix(0.76, 1.0, cellBright);
+
+  // Non-clipped warm solar center (capped around vec3(0.96, 0.87, 0.66)) -> Eddington limb darkening
+  float limb = pow(max(clamp(ndv, 0.0, 1.0), 0.0001), 0.60);
+  vec3 limbCrimson = vec3(0.66, 0.17, 0.025);
+  vec3 midAmber = vec3(0.94, 0.52, 0.14);
+  vec3 centerCol = vec3(0.96, 0.87, 0.66);
+  vec3 baseDisk = mix(limbCrimson, midAmber, smoothstep(0.08, 0.58, limb));
+  baseDisk = mix(baseDisk, centerCol, smoothstep(0.46, 0.96, limb));
+
+  float eddIntensity = mix(0.52, 1.0, pow(max(ndv, 0.0001), 0.44));
+  vec3 granMod = vec3(
+    laneScale,
+    mix(0.68, 1.0, cellBright),
+    mix(0.50, 0.98, cellBright)
+  );
+  vec3 col = baseDisk * granMod * eddIntensity;
 
   // Sparse, realistic active-region sunspot umbra/penumbra clusters (+-35 deg latitude) with bright faculae halos
   float activeLat = smoothstep(0.58, 0.34, abs(p.y)) * smoothstep(0.04, 0.14, abs(p.y));
@@ -1111,15 +1134,16 @@ void main() {
   float umbra = smoothstep(0.44, 0.68, spotVal);
   float faculae = smoothstep(0.20, 0.64, activeZone) * smoothstep(0.30, 0.62, spotField) * (1.0 - penumbra * 0.85);
 
-  col += vec3(0.42, 0.34, 0.18) * faculae * (0.40 + 0.60 * (1.0 - ndv));
-  vec3 penCol = mix(vec3(0.44, 0.14, 0.02), vec3(0.68, 0.28, 0.05), tShift);
+  col += vec3(0.24, 0.20, 0.11) * faculae * (0.45 + 0.55 * (1.0 - ndv));
+  col = min(col, vec3(0.97, 0.89, 0.69));
+  vec3 penCol = mix(vec3(0.42, 0.14, 0.02), vec3(0.64, 0.26, 0.05), tShift);
   col = mix(col, penCol * mix(0.62, 1.0, limb), penumbra * 0.82);
   col = mix(col, vec3(0.10, 0.025, 0.005), umbra * 0.94);
 
   // Subtle fiery chromospheric glow right along the solar limb
   float rimGlow = pow(max(clamp(1.0 - ndv, 0.0, 1.0), 0.0001), 4.2);
-  col += vec3(0.95, 0.26, 0.04) * rimGlow * (0.28 + 0.24 * superGran);
+  col += vec3(0.88, 0.24, 0.04) * rimGlow * (0.28 + 0.24 * superGran);
 
-  col *= mix(0.86, 1.04, closeFilter);
+  col *= mix(0.92, 1.0, closeFilter);
   gl_FragColor = vec4(col, 1.0);
 }`;

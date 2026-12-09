@@ -247,30 +247,76 @@ function updateRun(dt, t) {
   }, worldCallbacks);
 
   // Exact same-frame SOI inertial station-keeping after world.update():
-  // share the containing planet's exact frame displacement so leaving orbit leaves the ship
-  // calmly parked at 0.0 km/s relative to the planet with 0 km drift!
+  // share the containing planet/moon/comet's exact frame displacement so leaving orbit leaves the ship
+  // calmly parked at 0.0 km/s relative to the body with 0 km drift!
   const _dirBusy = !!(window.CameraDirector?.busy || (typeof PowersOfTen !== 'undefined' && PowersOfTen.active));
-  if (G.phase === 'roam' && !warpDrive.active && !orbitPilot.active && !G.tapFlyActive && !G.targetPos && !_dirBusy && typeof _findContainingParentSOI === 'function') {
-    const soiBody = _findContainingParentSOI(G.pos, world);
-    if (soiBody && soiBody._prevWorldPos && soiBody.worldPos) {
-      const dSoi = G.pos.distanceTo(soiBody.worldPos);
-      const soiR = typeof getBodySoiUnits === 'function' ? getBodySoiUnits(soiBody) : 140;
-      const holdW = clamp(1 - (dSoi - soiR * 0.55) / Math.max(10, soiR * 0.45), 0, 1);
-      if (holdW > 0.001) {
-        const dpx = (soiBody.worldPos.x - soiBody._prevWorldPos.x) * holdW;
-        const dpy = (soiBody.worldPos.y - soiBody._prevWorldPos.y) * holdW;
-        const dpz = (soiBody.worldPos.z - soiBody._prevWorldPos.z) * holdW;
-        if (dpx * dpx + dpy * dpy + dpz * dpz < 1600) {
-          G.pos.x += dpx;
-          G.pos.y += dpy;
-          G.pos.z += dpz;
-          ship.root.position.copy(G.pos);
+  if (G.phase === 'roam' && !warpDrive.active && !orbitPilot.active && !G.tapFlyActive && !G.targetPos && !_dirBusy && world?.bodies) {
+    let holdBody = null;
+    let holdW = 0;
+    // Prioritize close moon or Halley's Comet local station-keeping over host planet SOI
+    for (const rec of world.bodies.values()) {
+      if (!rec || !rec.worldPos || !rec._prevWorldPos || rec.id === 'sun') continue;
+      if (rec.id === 'comet') {
+        const dC = G.pos.distanceTo(rec.worldPos);
+        if (dC < 48) {
+          holdBody = rec;
+          holdW = clamp(1 - (dC - 28) / 20, 0, 1);
+          break;
         }
+      } else if (rec.parentId) {
+        const mOuter = typeof _moonCloseOuterUnits === 'function' ? _moonCloseOuterUnits(rec) : 28;
+        const mInner = typeof _moonCloseInnerUnits === 'function' ? _moonCloseInnerUnits(rec, mOuter) : 16;
+        const dM = G.pos.distanceTo(rec.worldPos);
+        if (dM < mOuter) {
+          holdBody = rec;
+          holdW = clamp(1 - (dM - mInner) / Math.max(1, mOuter - mInner), 0, 1);
+          break;
+        }
+      }
+    }
+    if (!holdBody && typeof _findContainingParentSOI === 'function') {
+      const soiBody = _findContainingParentSOI(G.pos, world);
+      if (soiBody && soiBody._prevWorldPos && soiBody.worldPos) {
+        const dSoi = G.pos.distanceTo(soiBody.worldPos);
+        const soiR = typeof getBodySoiUnits === 'function' ? getBodySoiUnits(soiBody) : 140;
+        holdBody = soiBody;
+        holdW = clamp(1 - (dSoi - soiR * 0.55) / Math.max(10, soiR * 0.45), 0, 1);
+      }
+    }
+    if (holdBody && holdW > 0.001) {
+      const dpx = (holdBody.worldPos.x - holdBody._prevWorldPos.x) * holdW;
+      const dpy = (holdBody.worldPos.y - holdBody._prevWorldPos.y) * holdW;
+      const dpz = (holdBody.worldPos.z - holdBody._prevWorldPos.z) * holdW;
+      if (dpx * dpx + dpy * dpy + dpz * dpz < 1600) {
+        G.pos.x += dpx;
+        G.pos.y += dpy;
+        G.pos.z += dpz;
+        G.alt = G.pos.y;
+        ship.root.position.copy(G.pos);
       }
     }
   }
 
   signatures.update(dt, t, G.phase !== 'roam' || warpDrive.stage === 'warp');
+
+  // Exact post-world.update() & post-signatures.update() co-moving lock for OrbitPilot & WarpDrive decel:
+  // guarantees rock-steady Moon/Halley/planet orbit altitude (±0 km lag) and strictly decreasing decel distance!
+  if (G.phase === 'roam' && !_dirBusy) {
+    if (orbitPilot.active && typeof orbitPilot.syncPostWorld === 'function') {
+      if (orbitPilot.syncPostWorld(world, signatures, G.pos)) {
+        G.alt = G.pos.y;
+        ship.root.position.copy(G.pos);
+      }
+    } else if (warpDrive.active && warpDrive.stage === 'decel' && typeof warpDrive.syncPostWorld === 'function') {
+      if (warpDrive.syncPostWorld(world, signatures, G.pos)) {
+        G.alt = G.pos.y;
+        ship.root.position.copy(G.pos);
+        if (typeof warpTunnel !== 'undefined' && warpTunnel?.root?.visible) {
+          warpTunnel.root.position.copy(G.pos);
+        }
+      }
+    }
+  }
   orbitalStation.update(dt, t);
   solarExtras.update(dt, t, camera.position);
   if (typeof LivingCosmos !== 'undefined') LivingCosmos.update(dt, t, world, G);

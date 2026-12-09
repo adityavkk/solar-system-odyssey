@@ -293,7 +293,7 @@ function fmtKm(km, opts) {
     return `${ly < 10 ? ly.toFixed(2) : ly < 100 ? ly.toFixed(1) : Math.round(ly).toLocaleString()} ly`;
   }
   const preferKm = !!(opts && opts.preferKm);
-  if (km < 1e6) return `${Math.max(80, Math.round(km)).toLocaleString()} km`;
+  if (km < 1e6) return `${Math.max(1, Math.round(km)).toLocaleString()} km`;
   if (km <= 2.5e6 || (preferKm && km < 12e6)) {
     return `${(km / 1e6).toFixed(km < 10e6 ? 2 : 1)}M km`;
   }
@@ -360,47 +360,38 @@ function _smoothStep01(x) {
 }
 
 // Compute outer & inner blend radii around a moon (in scene units) that cover
-// the moon's arrival orbit cleanly without overlapping its host planet's center.
+// the moon's arrival orbit cleanly without overlapping its host planet's arrival orbit.
 function _moonCloseOuterUnits(mRec) {
   const mR = Math.max(mRec?.radius || 1, 0.2);
   const dist = mRec?.dist || 0;
-  const arrStandOff = clamp(mR * 2.75, 5.4, 155);
-  const want = Math.max(arrStandOff * 1.55, mR * 4.2, 8);
+  const arrStandOff = clamp(mR * 2.15, 4.8, 12.2);
+  const want = Math.max(arrStandOff * 2.35, mR * 5.0, 9.5);
   if (dist > 0) {
-    return Math.min(mR * 10, want, dist * 0.46);
+    return Math.min(mR * 10, want, dist * 0.45);
   }
   return Math.min(mR * 10, want);
 }
 
 function _moonCloseInnerUnits(mRec, closeOuter) {
   const mR = Math.max(mRec?.radius || 1, 0.2);
-  const arrStandOff = clamp(mR * 2.75, 5.4, 155);
-  return Math.min(closeOuter * 0.82, Math.max(arrStandOff * 1.08, mR * 3.1, 2.0));
+  const arrStandOff = clamp(mR * 2.15, 4.8, 12.2);
+  return Math.min(closeOuter * 0.78, Math.max(arrStandOff * 1.65, mR * 3.4, 6.2));
 }
 
-// Minimum-overshoot front-loaded flat-top C1 blend weight w(t) in [0, 1] with w'(0) = w'(1) = 0.
-// Because u(t) = (rho + t) * w(t) has an analytically bounded piecewise-C1 plateau derivative u'(t)
-// tapering smoothly to u'(1) = 1 as ship speed ramps up, outward planetary departure has ZERO 472c cliff!
+// Smooth C1/C2-tail analytic integral blend weight w(t, rho) in [0, 1] constructed from
+// M(u) = d/du[(rho + u) * w(u)] = (2u - u^2) + (12*rho + 4)*u*(1 - u)^2:
+//   - w(0) = 0, w'(0) = 0  (C1 onset leaving local planetary km)
+//   - w(1) = 1, w'(1) = 0, w''(1) = 0  (C2 join into interplanetary PCHIP AU)
+//   - Eliminates the late-shell quintic derivative cliff so holding W continuously
+//     accelerates smoothly with zero speed dip across planet -> cislunar -> interplanetary cruise!
 function _zeroOvershootBlend(t, rho) {
   const x = clamp(t, 0, 1);
   if (x <= 0) return 0;
   if (x >= 1) return 1;
-  const rr = Math.max(0.05, rho);
-  const A = rr + 1;
-  const a = 0.14;
-  const b = 0.62;
-  const P = (A - 0.5 * b) / (1 - 0.5 * (a + b));
-  let u;
-  if (x <= a) {
-    const s = x / a;
-    u = P * a * s * s * s * (1 - 0.5 * s);
-  } else if (x <= 1 - b) {
-    u = 0.5 * P * a + P * (x - a);
-  } else {
-    const s = (x - (1 - b)) / b;
-    u = 0.5 * P * a + P * (1 - a - b) + b * (P * s + (1 - P) * s * s * s * (1 - 0.5 * s));
-  }
-  return clamp(u / (rr + x), 0, 1);
+  const r = (typeof rho === 'number' && isFinite(rho) && rho > 0.05) ? rho : 0.45;
+  const x2 = x * x;
+  const F = x2 * ((6 * r + 3) - (8 * r + 3) * x + (3 * r + 1) * x2);
+  return clamp(F / (r + x), 0, 1);
 }
 
 // Arrival stand-off radius estimate (mirrors computeArrivalPose) so every body's
@@ -447,11 +438,14 @@ function _buildWorldBlendBounds(w) {
         maxLocalSpan = Math.min(maxLocalSpan, 34);
         blendSpan = Math.min(blendSpan, 56); // blendOuter <= 90 u (265 + 90 = 355 < 374!)
       } else if (rec.id === 'venus') {
-        maxLocalSpan = Math.min(maxLocalSpan, 36);
-        blendSpan = Math.min(blendSpan, 28); // blendOuter = 64 u (leaves 172 u room for Earth-Moon!)
+        maxLocalSpan = Math.min(maxLocalSpan, 35);
+        blendSpan = Math.min(blendSpan, 21); // blendOuter = 56 u (leaves 180 u room for Earth-Moon cislunar cruise!)
       } else if (rec.id === 'earth') {
-        maxLocalSpan = 88; // covers Earth + Moon orbit (63 + 25 u) completely!
-        blendSpan = 84;    // blendOuter = 172 u (64 + 172 = 236 < 242!)
+        maxLocalSpan = 57; // covers Earth arrival orbit (33.2 u) + 1s manual tap cleanly; cislunar 63 u = ~326k km < 384.4k km Moon SMA
+        blendSpan = 123;   // blendOuter = 180 u (56 + 180 = 236 <= 236 Venus gap, 180 + 78 = 258 <= 258 Mars gap!)
+      } else if (rec.id === 'mars') {
+        maxLocalSpan = Math.min(maxLocalSpan, 46); // covers Mars + Phobos/Deimos (33.1 + 12 = 45.1 u)
+        blendSpan = Math.min(blendSpan, 32);       // blendOuter <= 78 u (180 + 78 = 258 <= 258 gap to Earth!)
       } else if (rec.id === 'jupiter') {
         maxLocalSpan = Math.min(Math.max(maxLocalSpan, 192), 196); // covers Io..Callisto (176 u)!
         blendSpan = 74;    // blendOuter = 270 u (32 + 270 = 302 < 308 gap to Hygiea!)
@@ -460,9 +454,10 @@ function _buildWorldBlendBounds(w) {
         blendSpan = 104;   // blendOuter = 380 u (32 + 380 = 412 < 418 gap to Chiron!)
       }
     } else {
-      // Compact dwarf planets & belt protoplanets (Ceres, Vesta, Pallas, Hygiea, Pluto, etc.)
-      maxLocalSpan = clamp(Math.max(arr * 1.25, bR * 3.5, moonSpan, 14), 14, 34);
-      blendSpan = clamp(maxLocalSpan * 1.2, 18, 42);
+      // Compact dwarf planets, centaurs & belt protoplanets (Ceres, Vesta, Pallas, Hygiea, Chiron, Chariklo, Pluto, etc.)
+      // Pure local km zone covers >= 2.5x orbital arrival stand-off (min 24 u) plus any moons/rings!
+      maxLocalSpan = clamp(Math.max(arr * 2.5, bR * 4.0, moonSpan, 24), 24, 52);
+      blendSpan = clamp(maxLocalSpan * 1.15, 24, 56);
     }
     const entry = {
       id: rec.id,
@@ -517,7 +512,9 @@ function _buildWorldBlendBounds(w) {
 function _bodyLocalBlendBounds(rec, radiusFallback = 0, worldObj = null) {
   const bR = Math.max(rec?.radius || radiusFallback || 1, 0.2);
   if (rec && rec.id === 'comet') {
-    return { bR, maxLocalSpan: 20, blendSpan: 32, blendOuter: 52 };
+    // Halley's Comet: orbit stand-off is 8.5 u; pure local zone >= max(8.5 * 2.5, 28) = 28 u,
+    // blendOuter = 48 u keeps Earth's orbit (52+ u away at closest passage) completely uncontaminated!
+    return { bR, maxLocalSpan: 28, blendSpan: 20, blendOuter: 48 };
   }
   if (rec && rec.parentId) {
     const closeOuter = _moonCloseOuterUnits(rec);
@@ -568,11 +565,16 @@ function bodyTrueAU(rec, fallbackPos, out, worldObj = null) {
       return out;
     }
   }
-  if (!rec.parentId && rec.id !== 'comet' && REAL_PLANET_AU[rec.id] > 0 && pos) {
-    const r = pos.length();
-    return r > 1e-6
-      ? out.copy(pos).multiplyScalar(REAL_PLANET_AU[rec.id] / r)
-      : out.set(REAL_PLANET_AU[rec.id], 0, 0);
+  if (!rec.parentId && rec.id !== 'comet') {
+    const helioAU = (rec.trueHelioAU > 0 && isFinite(rec.trueHelioAU))
+      ? rec.trueHelioAU
+      : REAL_PLANET_AU[rec.id];
+    if (helioAU > 0 && pos) {
+      const r = pos.length();
+      return r > 1e-6
+        ? out.copy(pos).multiplyScalar(helioAU / r)
+        : out.set(helioAU, 0, 0);
+    }
   }
   return pos ? toRealAU(pos, out) : out.set(0, 0, 0);
 }
@@ -600,14 +602,17 @@ function pointToTrueAU(pos, out, worldObj = null) {
 
   let cometRec = null;
   let cometD = Infinity;
+  let cometBounds = null;
 
   for (const rec of w.bodies.values()) {
     if (!rec || !rec.worldPos) continue;
     const d = pos.distanceTo(rec.worldPos);
     if (rec.id === 'comet') {
-      if (d < 52) {
+      const cB = _bodyLocalBlendBounds(rec, rec.radius || 1.35, w);
+      if (d < cB.blendOuter) {
         cometRec = rec;
         cometD = d;
+        cometBounds = cB;
       }
       continue;
     }
@@ -636,22 +641,6 @@ function pointToTrueAU(pos, out, worldObj = null) {
 
   const computeBaseAU = (dst) => {
     if (!bestP) {
-      if (cometRec) {
-        const cBounds = _bodyLocalBlendBounds(cometRec, cometRec.radius || 1.2, w);
-        const cR = cBounds.bR;
-        const rCometKm = REAL_BODY_RADIUS_KM.comet || 5.5;
-        toRealAU(cometRec.worldPos, _auComet);
-        const localCenterKm = (cometD / cR) * rCometKm;
-        _auLocal.copy(_auComet);
-        if (cometD > 1e-6) {
-          _auDir.copy(pos).sub(cometRec.worldPos);
-          _auLocal.addScaledVector(_auDir, (localCenterKm / KM_PER_AU) / cometD);
-        }
-        if (cometD <= cBounds.maxLocalSpan) return dst.copy(_auLocal);
-        toRealAU(pos, _auFar);
-        const wc = _zeroOvershootBlend((cometD - cBounds.maxLocalSpan) / Math.max(1, cBounds.blendSpan), cBounds.maxLocalSpan / Math.max(1, cBounds.blendSpan));
-        return dst.lerpVectors(_auLocal, _auFar, wc);
-      }
       return toRealAU(pos, dst);
     }
 
@@ -679,29 +668,22 @@ function pointToTrueAU(pos, out, worldObj = null) {
     if (bestPD <= maxLocalSpan) return dst.copy(_auLocal);
     toRealAU(pos, _auFar);
     const wp = _zeroOvershootBlend((bestPD - maxLocalSpan) / Math.max(1, blendSpan), maxLocalSpan / Math.max(1, blendSpan));
+    // Shift interplanetary blend target smoothly by (1 - wp) * eccentricity offset so eccentric
+    // planets (Mercury, Mars, Jupiter, Saturn, etc.) depart monotonically with C1 continuity at blendOuter.
+    toRealAU(bestP.worldPos, _vShipP);
+    _vMoonP.copy(_auP).sub(_vShipP);
+    if (_vMoonP.lengthSq() > 1e-10) {
+      _auFar.addScaledVector(_vMoonP, 1 - wp);
+    }
     return dst.lerpVectors(_auLocal, _auFar, wp);
   };
 
-  if (bestM) {
-    const mR = Math.max(bestM.radius || 1, 0.2);
-    const rMoonKm = REAL_BODY_RADIUS_KM[bestM.id] || Math.max(50, mR * LOCAL_KM_PER_UNIT);
-    bodyTrueAU(bestM, bestM.worldPos, _auMoon, w);
-    const moonCenterKm = (bestMD / mR) * rMoonKm;
-    _auMoonShip.copy(_auMoon);
-    if (bestMD > 1e-6) {
-      _auDir.copy(pos).sub(bestM.worldPos);
-      _auMoonShip.addScaledVector(_auDir, (moonCenterKm / KM_PER_AU) / bestMD);
-    }
-    const closeInner = _moonCloseInnerUnits(bestM, bestMOuter);
-    if (bestMD <= closeInner) {
-      return out.copy(_auMoonShip);
-    }
+  // Polar blend helper around a small local anchor (moon or comet) so approaching from ANY direction
+  // stays strictly monotonic and isotropic inside innerR, even when passing through a planet's outer blend shell!
+  const polarBlendAnchor = (anchorAU, localShipAU, k) => {
     computeBaseAU(_auParentShip);
-    const k = _smoothStep01((bestMD - closeInner) / Math.max(0.5, bestMOuter - closeInner));
-    // Polar blend around _auMoon (monotonic radius + spherical direction slerp) so approaching a moon
-    // from its far (anti-planet) side NEVER cancels through the moon center!
-    _vShipM.copy(_auMoonShip).sub(_auMoon);
-    _vParM.copy(_auParentShip).sub(_auMoon);
+    _vShipM.copy(localShipAU).sub(anchorAU);
+    _vParM.copy(_auParentShip).sub(anchorAU);
     const r0 = _vShipM.length();
     const r1 = _vParM.length();
     if (r0 > 1e-9 && r1 > 1e-9) {
@@ -723,9 +705,50 @@ function pointToTrueAU(pos, out, worldObj = null) {
         const w1 = Math.sin(k * omega) / sinO;
         _auDir.copy(_vShipM).multiplyScalar(w0).addScaledVector(_vParM, w1).normalize();
       }
-      return out.copy(_auMoon).addScaledVector(_auDir, rMix);
+      return out.copy(anchorAU).addScaledVector(_auDir, rMix);
     }
-    return out.lerpVectors(_auMoonShip, _auParentShip, k);
+    return out.lerpVectors(localShipAU, _auParentShip, k);
+  };
+
+  // If both a moon and Halley's Comet are nearby, pick whichever body is closer relative to its local shell
+  const useComet = cometRec && (!bestM || (cometD / Math.max(1, cometBounds.blendOuter)) <= (bestMD / Math.max(1, bestMOuter)));
+
+  if (useComet) {
+    const cR = cometBounds.bR;
+    const rCometKm = REAL_BODY_RADIUS_KM.comet || 5.5;
+    toRealAU(cometRec.worldPos, _auComet);
+    // Realistic coma/nucleus inspection scale: 1.35 u nucleus = 5.5 km; 8.65 u orbit stand-off = ~91 km altitude!
+    const localCenterKm = cometD <= cR
+      ? (cometD / cR) * rCometKm
+      : rCometKm + (cometD - cR) * 12.5;
+    _auLocal.copy(_auComet);
+    if (cometD > 1e-6) {
+      _auDir.copy(pos).sub(cometRec.worldPos);
+      _auLocal.addScaledVector(_auDir, (localCenterKm / KM_PER_AU) / cometD);
+    }
+    if (cometD <= cometBounds.maxLocalSpan) {
+      return out.copy(_auLocal);
+    }
+    const kc = _smoothStep01((cometD - cometBounds.maxLocalSpan) / Math.max(0.5, cometBounds.blendSpan));
+    return polarBlendAnchor(_auComet, _auLocal, kc);
+  }
+
+  if (bestM) {
+    const mR = Math.max(bestM.radius || 1, 0.2);
+    const rMoonKm = REAL_BODY_RADIUS_KM[bestM.id] || Math.max(50, mR * LOCAL_KM_PER_UNIT);
+    bodyTrueAU(bestM, bestM.worldPos, _auMoon, w);
+    const moonCenterKm = (bestMD / mR) * rMoonKm;
+    _auMoonShip.copy(_auMoon);
+    if (bestMD > 1e-6) {
+      _auDir.copy(pos).sub(bestM.worldPos);
+      _auMoonShip.addScaledVector(_auDir, (moonCenterKm / KM_PER_AU) / bestMD);
+    }
+    const closeInner = _moonCloseInnerUnits(bestM, bestMOuter);
+    if (bestMD <= closeInner) {
+      return out.copy(_auMoonShip);
+    }
+    const k = _smoothStep01((bestMD - closeInner) / Math.max(0.5, bestMOuter - closeInner));
+    return polarBlendAnchor(_auMoon, _auMoonShip, k);
   }
 
   return computeBaseAU(out);
@@ -757,7 +780,8 @@ function _computeGapDetail(a, b, radius = 0, targetBody = null, worldObj = null)
     const surfSub = bRec.id === 'sun'
       ? rTargetKm * (1 - _smoothStep01((centerKm - 6e6) / 6e6))
       : rTargetKm;
-    const km = Math.max(80, centerKm - surfSub);
+    const minAltKm = rTargetKm < 100 ? 1 : 20;
+    const km = Math.max(minAltKm, centerKm - surfSub);
     const preferKm = km <= 2.5e6 || (!!bRec.parentId && km < 12e6);
     return { km, preferKm };
   }
@@ -768,7 +792,7 @@ function _computeGapDetail(a, b, radius = 0, targetBody = null, worldObj = null)
   if (surfU < 75) {
     const shipParent = _findContainingParentSOI(a, w);
     if (!shipParent) {
-      const localKm = Math.max(80, surfU * LOCAL_KM_PER_UNIT);
+      const localKm = Math.max(1, surfU * LOCAL_KM_PER_UNIT);
       if (surfU <= 28) return { km: localKm, preferKm: true };
       const k = _smoothStep01((surfU - 28) / 47);
       const km = Math.exp(Math.log(localKm) * (1 - k) + Math.log(Math.max(localKm, centerKm)) * k);
@@ -776,7 +800,7 @@ function _computeGapDetail(a, b, radius = 0, targetBody = null, worldObj = null)
     }
   }
 
-  return { km: Math.max(80, centerKm), preferKm: centerKm <= 2.5e6 };
+  return { km: Math.max(1, centerKm), preferKm: centerKm <= 2.5e6 };
 }
 
 // Body-anchored compatible blendKm (preserved for any direct callers).
@@ -853,14 +877,25 @@ function computeTrueSpeed(prevPos, curPos, dt, worldObj = null, focusBodyId = nu
   return stepKm / dt;
 }
 
-// Format truthful velocity concisely across km/s -> c -> AU/s (zero redundant "c LIGHT", never "0.0 AU/s").
+// Strictly monotonic speed-unit formatter with ZERO overlap or unit flip-flops:
+//   < 0.10 c  (< 29,979 km/s)                 -> km/s
+//   >= 0.10 c and < 1.00 AU/s (< 499.005 c)   -> c      (0.10 c -> 499 c)
+//   >= 1.00 AU/s                              -> AU/s   (1.00 AU/s and up)
 function fmtTrueSpeed(kmPerSec) {
-  if (!isFinite(kmPerSec) || kmPerSec < 0.1) return { val: '0.0', unit: 'km/s' };
+  if (!isFinite(kmPerSec) || kmPerSec < 0.05) return { val: '0.0', unit: 'km/s' };
   if (kmPerSec < 10) return { val: kmPerSec.toFixed(1), unit: 'km/s' };
-  if (kmPerSec < 10000) return { val: Math.round(kmPerSec).toLocaleString(), unit: 'km/s' };
-  if (kmPerSec < C_KM_S) return { val: (kmPerSec / C_KM_S).toFixed(2), unit: 'c' };
+  const cTenth = 0.1 * C_KM_S; // 29,979.2458 km/s = exact 0.10 c
+  if (kmPerSec < cTenth) return { val: Math.round(kmPerSec).toLocaleString(), unit: 'km/s' };
+  if (kmPerSec < KM_PER_AU) {
+    const cVal = kmPerSec / C_KM_S;
+    const val = cVal < 10
+      ? cVal.toFixed(2)
+      : cVal < 100
+        ? cVal.toFixed(1)
+        : String(Math.min(499, Math.round(cVal)));
+    return { val, unit: 'c' };
+  }
   const auPerSec = kmPerSec / KM_PER_AU;
-  if (auPerSec < 0.01) return { val: (kmPerSec / C_KM_S).toFixed(2), unit: 'c' };
   const val = auPerSec < 10
     ? auPerSec.toFixed(2)
     : auPerSec < 1000

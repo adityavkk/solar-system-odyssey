@@ -13,32 +13,32 @@ const MS_PER_DAY = 86400000;
 const DEG_TO_RAD = Math.PI / 180;
 const TWO_PI = Math.PI * 2;
 
-// J2000.0 (2000-01-01 12:00 TT) heliocentric orbital elements:
-// L0 = mean longitude at J2000 (deg), n = mean motion (deg/day),
+// J2000.0 (2000-01-01 12:00 TT) heliocentric orbital elements (synced with NASA JPL / WORLD_J2000_ELEMENTS):
+// a = semi-major axis (AU), L0 = mean longitude at J2000 (deg), n = mean motion (deg/day),
 // e = orbital eccentricity, wBar = longitude of perihelion (deg).
 const KEPLER_J2000 = {
-  mercury:  { L0: 252.250906, n: 4.09233445, e: 0.205630, wBar:  77.456119 },
-  venus:    { L0: 181.979801, n: 1.60213034, e: 0.006772, wBar: 131.563703 },
-  earth:    { L0: 100.466457, n: 0.98560911, e: 0.016709, wBar: 102.937348 },
-  mars:     { L0: 355.433000, n: 0.52403295, e: 0.093401, wBar: 336.060234 },
-  vesta:    { L0: 235.150000, n: 0.27154400, e: 0.088740, wBar: 255.049000 },
-  ceres:    { L0: 161.420000, n: 0.21407800, e: 0.075820, wBar: 153.926000 },
-  pallas:   { L0:   6.930000, n: 0.21347500, e: 0.230900, wBar: 123.130000 },
-  hygiea:   { L0: 247.500000, n: 0.17694000, e: 0.112500, wBar: 236.200000 },
-  jupiter:  { L0:  34.351519, n: 0.08309121, e: 0.048498, wBar:  14.331207 },
-  saturn:   { L0:  50.077444, n: 0.03345965, e: 0.055546, wBar:  93.057237 },
-  chiron:   { L0: 234.600000, n: 0.01944000, e: 0.379000, wBar: 188.900000 },
-  chariklo: { L0: 193.200000, n: 0.01564000, e: 0.172000, wBar: 182.600000 },
-  uranus:   { L0: 314.055005, n: 0.01173079, e: 0.046381, wBar: 173.005291 },
-  neptune:  { L0: 304.348665, n: 0.00598183, e: 0.008988, wBar:  48.120276 },
-  pluto:    { L0: 238.928810, n: 0.00397557, e: 0.248808, wBar: 224.066760 },
-  orcus:    { L0: 147.800000, n: 0.00401900, e: 0.227000, wBar: 141.700000 },
-  haumea:   { L0: 196.400000, n: 0.00348130, e: 0.195000, wBar:   1.100000 },
-  quaoar:   { L0: 249.400000, n: 0.00342200, e: 0.039000, wBar: 344.200000 },
-  makemake: { L0: 174.500000, n: 0.00321870, e: 0.161000, wBar:  14.400000 },
-  eris:     { L0:  20.500000, n: 0.00176300, e: 0.436000, wBar: 187.590000 },
-  gonggong: { L0: 318.200000, n: 0.00177900, e: 0.503000, wBar: 304.100000 },
-  sedna:    { L0:  93.283000, n: 0.00008646, e: 0.849600, wBar:  95.700000 }
+  mercury:  { a:   0.3871, L0: 252.2509, n: 4.09233445, e: 0.2056, wBar:  77.4561 },
+  venus:    { a:   0.7233, L0: 181.9798, n: 1.60213034, e: 0.0068, wBar: 131.5637 },
+  earth:    { a:   1.0000, L0: 100.4664, n: 0.98560911, e: 0.0167, wBar: 102.9373 },
+  mars:     { a:   1.5237, L0: 355.4330, n: 0.52403295, e: 0.0934, wBar: 336.0602 },
+  vesta:    { a:   2.3615, L0: 235.1500, n: 0.27154400, e: 0.0887, wBar: 255.0490 },
+  ceres:    { a:   2.7656, L0: 158.6436, n: 0.21431123, e: 0.0797, wBar: 153.5430 },
+  pallas:   { a:   2.7730, L0:   6.9300, n: 0.21347500, e: 0.2309, wBar: 123.1300 },
+  hygiea:   { a:   3.1390, L0: 247.5000, n: 0.17694000, e: 0.1125, wBar: 236.2000 },
+  jupiter:  { a:   5.2034, L0:  34.3515, n: 0.08309121, e: 0.0489, wBar:  14.3312 },
+  saturn:   { a:   9.5371, L0:  50.0774, n: 0.03345965, e: 0.0565, wBar:  93.0572 },
+  chiron:   { a:  13.7000, L0: 234.6000, n: 0.01944000, e: 0.3790, wBar: 188.9000 },
+  chariklo: { a:  15.8000, L0: 193.2000, n: 0.01564000, e: 0.1720, wBar: 182.6000 },
+  uranus:   { a:  19.1913, L0: 314.0550, n: 0.01173129, e: 0.0457, wBar: 173.0052 },
+  neptune:  { a:  30.0690, L0: 304.3487, n: 0.00598106, e: 0.0113, wBar:  48.1203 },
+  pluto:    { a:  39.4820, L0: 238.9288, n: 0.00397557, e: 0.2488, wBar: 224.0668 },
+  orcus:    { a:  39.4200, L0: 147.8000, n: 0.00401900, e: 0.2270, wBar: 141.7000 },
+  haumea:   { a:  43.1300, L0: 196.4000, n: 0.00348130, e: 0.1950, wBar:   1.1000 },
+  quaoar:   { a:  43.6900, L0: 249.4000, n: 0.00342200, e: 0.0390, wBar: 344.2000 },
+  makemake: { a:  45.7900, L0: 174.5000, n: 0.00321870, e: 0.1610, wBar:  14.4000 },
+  eris:     { a:  67.8600, L0:  20.5000, n: 0.00176300, e: 0.4360, wBar: 187.5900 },
+  gonggong: { a:  67.4900, L0: 318.2000, n: 0.00177900, e: 0.5030, wBar: 304.1000 },
+  sedna:    { a: 506.0000, L0:  93.2830, n: 0.00008646, e: 0.8496, wBar:  95.7000 }
 };
 
 const GALILEAN_ECLIPSERS = ['io', 'europa', 'ganymede'];
@@ -63,15 +63,15 @@ function _lcMarkShared(obj) {
   return typeof markShared === 'function' ? markShared(obj) : obj;
 }
 
-function _lcSolveKeplerLon(el, daysSinceJ2000) {
+function _lcSolveKeplerState(el, daysSinceJ2000) {
   const L = (el.L0 + el.n * daysSinceJ2000) * DEG_TO_RAD;
-  const wBar = el.wBar * DEG_TO_RAD;
+  const wBar = (el.wBar ?? el.wbar ?? 0) * DEG_TO_RAD;
   let M = (L - wBar) % TWO_PI;
   if (M > Math.PI) M -= TWO_PI;
   else if (M < -Math.PI) M += TWO_PI;
   const e = el.e || 0;
   let E = M + e * Math.sin(M);
-  for (let i = 0; i < 5; i++) {
+  for (let i = 0; i < 8; i++) {
     const f = E - e * Math.sin(E) - M;
     const fp = 1 - e * Math.cos(E);
     E -= f / Math.max(fp, 0.05);
@@ -82,7 +82,12 @@ function _lcSolveKeplerLon(el, daysSinceJ2000) {
   );
   let lon = (wBar + nu) % TWO_PI;
   if (lon < 0) lon += TWO_PI;
-  return lon;
+  const rAU = el.a > 0 ? el.a * (1 - e * Math.cos(E)) : 0;
+  return { lon, rAU };
+}
+
+function _lcSolveKeplerLon(el, daysSinceJ2000) {
+  return _lcSolveKeplerState(el, daysSinceJ2000).lon;
 }
 
 function _lcLunarElongationRad(daysSinceJ2000) {
@@ -157,6 +162,18 @@ class LivingCosmosController {
     this.flareFlash = null;
     this.flareFlashMat = null;
     this._cmeGeo = null;
+    // Reusable Earth bow-shock CME plasma wave & particle stream (visible during first 3.5s of Solar Flare)
+    this.earthCmeGroup = null;
+    this.earthCmeShell = null;
+    this.earthCmeShellMat = null;
+    this.earthCmeParticles = null;
+    this.earthCmePartMat = null;
+    this._earthCmeGeo = null;
+    this._earthCmePartGeo = null;
+    this._earthCmeActive = false;
+    this._earthCmeElapsed = 0;
+    this._earthCmeDur = 3.6;
+    this._earthCmeImpactChimed = false;
 
     // Active eclipse watch slow-glide helper (non-destructive, clears automatically)
     this._eclipseWatch = null;
@@ -222,16 +239,23 @@ class LivingCosmosController {
     const trackOrb = !!(orbRec && typeof G !== 'undefined' && G.pos);
     if (trackOrb) this._v3.copy(orbRec.worldPos);
 
-    // Compute & apply heliocentric Keplerian angles for every cataloged body
+    // Compute & apply heliocentric Keplerian longitudes & true elliptical radii (AU) for every cataloged body
     const angles = {};
+    const radiiAU = {};
+    w.epochDate = new Date(parsed.utcMs);
     for (const [id, el] of Object.entries(KEPLER_J2000)) {
       const rec = w.bodies.get(id);
       if (!rec || !rec.orbitR) continue;
-      const ang = _lcSolveKeplerLon(el, days);
-      angles[id] = ang;
-      rec.angle = ang;
-      rec.group.position.set(Math.cos(ang) * rec.orbitR, 0, Math.sin(ang) * rec.orbitR);
+      const st = _lcSolveKeplerState(el, days);
+      angles[id] = st.lon;
+      rec.angle = st.lon;
+      if (st.rAU > 0) {
+        rec.trueHelioAU = st.rAU;
+        radiiAU[id] = st.rAU;
+      }
+      rec.group.position.set(Math.cos(st.lon) * rec.orbitR, 0, Math.sin(st.lon) * rec.orbitR);
       rec.worldPos.copy(rec.group.position);
+      if (rec._prevWorldPos) rec._prevWorldPos.copy(rec.worldPos);
     }
 
     // Set Moon lunar phase relative to Earth-Sun line & refresh all moons' worldPos
@@ -258,6 +282,19 @@ class LivingCosmosController {
         par.worldPos.y + m.group.position.y,
         par.worldPos.z + m.group.position.z
       );
+      if (m._prevWorldPos) m._prevWorldPos.copy(m.worldPos);
+    }
+    if (moon && moon._prevWorldPos) moon._prevWorldPos.copy(moon.worldPos);
+
+    for (const tr of (w.orbitRings || [])) {
+      const b = w.bodies.get(tr.userData?.bodyId);
+      if (b && tr.material?.uniforms?.uBodyPos) tr.material.uniforms.uBodyPos.value.copy(b.worldPos);
+    }
+    for (const tr of (w.moonOrbitRings || [])) {
+      const p = w.bodies.get(tr.userData?.parentId);
+      const m = w.bodies.get(tr.userData?.moonId);
+      if (p && tr.material?.uniforms?.uBodyPos) tr.material.uniforms.uBodyPos.value.copy(p.worldPos);
+      if (m && tr.material?.uniforms?.uMoonPos) tr.material.uniforms.uMoonPos.value.copy(m.worldPos);
     }
 
     // Keep Jupiter & Neptune L4/L5 Trojan swarms locked at ±60°
@@ -302,6 +339,9 @@ class LivingCosmosController {
       solarExtras.dateLabel = this.currentDateStr;
       solarExtras._syncEraUi?.();
     }
+    if (typeof eveHud !== 'undefined' && eveHud?.renderOverview) {
+      eveHud.renderOverview(false);
+    }
 
     if (!opts.silent) {
       if (typeof audio !== 'undefined') audio?.tick?.();
@@ -314,7 +354,7 @@ class LivingCosmosController {
       }
     }
 
-    return { dateStr: this.currentDateStr, daysSinceJ2000: days, angles };
+    return { dateStr: this.currentDateStr, daysSinceJ2000: days, angles, radiiAU };
   }
 
   // --------------------------------------------------------------------------
@@ -937,6 +977,158 @@ class LivingCosmosController {
     this.flareFlash.visible = false;
     this.flareFlash.renderOrder = 5;
     this.scene.add(this.flareFlash);
+
+    // Reusable Earth-impact CME bow-shock plasma shell & coronal particle stream
+    // Aligned along toSun (+Z in group space) so the golden-cyan plasma wave visibly sweeps
+    // across Earth's sunlit bow side and channels into the polar auroras during the first 3.5s!
+    this.earthCmeGroup = new THREE.Group();
+    this.earthCmeGroup.visible = false;
+
+    if (!this._earthCmeGeo) {
+      this._earthCmeGeo = _lcMarkShared(new THREE.SphereGeometry(1, 72, 40, 0, Math.PI * 2, 0, Math.PI * 0.64));
+    }
+    this.earthCmeShellMat = _lcMarkShared(new THREE.ShaderMaterial({
+      transparent: true,
+      side: THREE.DoubleSide,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      fog: false,
+      uniforms: {
+        uTime: timeUniform,
+        uWave: { value: 0 },
+        uOpacity: { value: 0 }
+      },
+      vertexShader: `
+        uniform float uTime;
+        uniform float uWave;
+        varying float vCap;
+        varying vec3 vLocalDir;
+        varying vec3 vWorldPos;
+        varying vec3 vWorldN;
+        void main() {
+          vec3 dir = normalize(position);
+          vCap = dir.y;
+          vLocalDir = dir;
+          float ripple = sin(dir.x * 6.4 + dir.z * 5.1 - uTime * 3.8) * 0.018
+                       + cos(dir.z * 8.2 - dir.x * 4.7 + dir.y * 5.0 + uTime * 2.9) * 0.012;
+          vec3 pos = position * (1.0 + ripple * (1.0 - smoothstep(0.65, 1.0, dir.y) * 0.65));
+          vec4 wp = modelMatrix * vec4(pos, 1.0);
+          vWorldPos = wp.xyz;
+          vWorldN = normalize(mat3(modelMatrix) * normal);
+          gl_Position = projectionMatrix * viewMatrix * wp;
+        }`,
+      fragmentShader: `
+        uniform float uTime;
+        uniform float uWave;
+        uniform float uOpacity;
+        varying float vCap;
+        varying vec3 vLocalDir;
+        varying vec3 vWorldPos;
+        varying vec3 vWorldN;
+        void main() {
+          vec3 N = normalize(vWorldN);
+          vec3 V = normalize(cameraPosition - vWorldPos);
+          float ndv = abs(dot(N, V));
+          float fres = pow(max(1.0 - ndv, 0.0001), 2.15);
+          // Smooth feathering at open aft rim of bow-shock cap
+          float rimFade = smoothstep(-0.36, 0.22, vCap);
+          // Travelling plasma compression wave sweeping from sunward bow nose (vCap = 1) toward polar flanks (vCap = -0.25)
+          float frontPos = mix(1.02, -0.28, uWave);
+          float frontDist = (vCap - frontPos) * 3.1;
+          float shockCrest = exp(-(frontDist * frontDist));
+          // Pole-free 3D Cartesian plasma filaments (ZERO atan pole starburst!)
+          vec3 d = normalize(vLocalDir);
+          float s1 = 0.5 + 0.5 * sin(d.x * 8.5 + d.y * 7.0 - uTime * 4.2 + sin(d.z * 5.0) * 1.4);
+          float s2 = 0.5 + 0.5 * cos(d.z * 9.5 - d.y * 8.5 + uTime * 3.1 + cos(d.x * 6.0) * 1.2);
+          float filaments = 0.52 + 0.48 * (s1 * 0.58 + s2 * 0.42);
+          // Fade out if camera ever gets very close to the shockwave surface
+          float camSoft = smoothstep(8.0, 22.0, length(cameraPosition - vWorldPos));
+          vec3 goldCore = vec3(1.00, 0.80, 0.30);
+          vec3 amberWave = vec3(1.00, 0.50, 0.14);
+          vec3 cyanIon = vec3(0.24, 0.94, 1.00);
+          vec3 emeraldCusp = vec3(0.18, 0.98, 0.68);
+          float ionMix = smoothstep(0.70, -0.18, vCap);
+          vec3 col = mix(mix(amberWave, goldCore, shockCrest), mix(cyanIon, emeraldCusp, smoothstep(0.35, 0.95, uWave) * 0.48), ionMix * 0.78 + uWave * 0.22);
+          // Silky outer-edge silhouette feather: bow-shock glow peaks smoothly inside the rim and feathers to 0.0 at ndv -> 0 (zero faceted polygon edges!)
+          float edgeFeather = smoothstep(0.0, 0.30, ndv);
+          float a = rimFade * camSoft * edgeFeather * (0.08 + 0.86 * fres + shockCrest * 0.52) * filaments * uOpacity;
+          if (a < 0.004) discard;
+          gl_FragColor = vec4(col * a * 1.28, clamp(a, 0.0, 0.88));
+        }`
+    }));
+
+    this.earthCmeShell = new THREE.Mesh(this._earthCmeGeo, this.earthCmeShellMat);
+    this.earthCmeShell.rotation.x = Math.PI * 0.5; // align cap pole (+Y) along +Z (toSun)
+    this.earthCmeShell.frustumCulled = false;
+    this.earthCmeShell.renderOrder = 6;
+    this.earthCmeGroup.add(this.earthCmeShell);
+
+    const pCount = 220;
+    const pPos = new Float32Array(pCount * 3);
+    const pSeed = new Float32Array(pCount * 4);
+    for (let i = 0; i < pCount; i++) {
+      const h1 = (Math.sin(i * 127.1 + 311.7) * 43758.5453) % 1;
+      const h2 = (Math.sin(i * 269.5 + 183.3) * 43758.5453) % 1;
+      const h3 = (Math.sin(i * 419.2 + 74.7) * 43758.5453) % 1;
+      const h4 = (Math.sin(i * 541.3 + 219.1) * 43758.5453) % 1;
+      pSeed[i * 4]     = h1 < 0 ? h1 + 1 : h1; // release stagger 0..1
+      pSeed[i * 4 + 1] = (h2 < 0 ? h2 + 1 : h2) * TWO_PI; // azimuth around sun-Earth axis
+      pSeed[i * 4 + 2] = 0.22 + (h3 < 0 ? h3 + 1 : h3) * 0.78; // radial stream band
+      pSeed[i * 4 + 3] = h4 < 0 ? h4 + 1 : h4; // gold-vs-cyan tint & speed
+    }
+    this._earthCmePartGeo = _lcMarkShared(new THREE.BufferGeometry());
+    this._earthCmePartGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3));
+    this._earthCmePartGeo.setAttribute('aSeed', new THREE.BufferAttribute(pSeed, 4));
+    this.earthCmePartMat = _lcMarkShared(new THREE.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      fog: false,
+      uniforms: {
+        uWave: { value: 0 },
+        uOpacity: { value: 0 }
+      },
+      vertexShader: `
+        attribute vec4 aSeed;
+        uniform float uWave;
+        uniform float uOpacity;
+        varying float vA;
+        varying float vCyan;
+        void main() {
+          // Each particle streams from sunward (+Z = 3.6) across Earth's sunlit bow (+Z = 1.15)
+          // and deflects along magnetospheric field lines into the north/south polar aurora cusps!
+          float tLocal = clamp((uWave * 1.48 - aSeed.x * 0.48), 0.0, 1.0);
+          float z = mix(3.65, -0.35, tLocal);
+          float bowDeflect = smoothstep(0.28, 0.78, tLocal);
+          float cuspPull = smoothstep(0.62, 1.0, tLocal);
+          float phi = aSeed.y + tLocal * 0.55 * (aSeed.w > 0.5 ? 1.0 : -1.0);
+          float baseR = (0.35 + aSeed.z * 1.25) * (1.0 + bowDeflect * 0.58);
+          float poleSign = sin(phi) >= 0.0 ? 1.0 : -1.0;
+          float px = cos(phi) * baseR * (1.0 - cuspPull * 0.62);
+          float py = mix(sin(phi) * baseR, poleSign * (1.06 + aSeed.z * 0.14), cuspPull * 0.82);
+          vec4 mv = modelViewMatrix * vec4(px, py, z, 1.0);
+          vCyan = clamp(bowDeflect * 0.85 + aSeed.w * 0.25, 0.0, 1.0);
+          float env = smoothstep(0.0, 0.14, tLocal) * smoothstep(1.0, 0.80, tLocal);
+          vA = env * uOpacity * (0.65 + 0.35 * aSeed.w);
+          gl_PointSize = clamp(2.8 + (1.0 - aSeed.z) * 4.4, 2.2, 7.2);
+          gl_Position = projectionMatrix * mv;
+        }`,
+      fragmentShader: `
+        varying float vA;
+        varying float vCyan;
+        void main() {
+          float r = length(gl_PointCoord - 0.5);
+          float a = exp(-r * r * 20.0) * vA;
+          if (a < 0.005) discard;
+          vec3 col = mix(vec3(1.0, 0.82, 0.32), vec3(0.32, 0.96, 1.0), vCyan);
+          gl_FragColor = vec4(col * a * 1.5, clamp(a, 0.0, 1.0));
+        }`
+    }));
+    this.earthCmeParticles = new THREE.Points(this._earthCmePartGeo, this.earthCmePartMat);
+    this.earthCmeParticles.frustumCulled = false;
+    this.earthCmeParticles.renderOrder = 7;
+    this.earthCmeGroup.add(this.earthCmeParticles);
+    this.scene.add(this.earthCmeGroup);
   }
 
   _playFlareSound() {
@@ -991,6 +1183,28 @@ class LivingCosmosController {
       this.flareFlash.visible = true;
     }
 
+    // Launch visible Earth bow-shock CME plasma shell & coronal particle wave aligned cleanly along toSun
+    this._earthCmeActive = !!earth;
+    this._earthCmeElapsed = 0;
+    this._earthCmeImpactChimed = false;
+    if (earth && this.earthCmeGroup && this.earthCmeShell && this.earthCmeShellMat && this.earthCmePartMat) {
+      const p = earth.worldPos;
+      const rE = earth.radius || 12.07;
+      const ts = this._v1.set(-p.x, 0, -p.z);
+      if (ts.lengthSq() < 1e-4) ts.set(1, 0, 0);
+      else ts.normalize();
+      this.earthCmeGroup.position.copy(p);
+      this.earthCmeGroup.lookAt(p.x + ts.x * 50, p.y, p.z + ts.z * 50);
+      this.earthCmeGroup.scale.setScalar(rE);
+      this.earthCmeShell.position.set(0, 0, 1.32);
+      this.earthCmeShell.scale.set(1.04, 1.06, 1.04);
+      this.earthCmeShellMat.uniforms.uWave.value = 0;
+      this.earthCmeShellMat.uniforms.uOpacity.value = 0.25;
+      this.earthCmePartMat.uniforms.uWave.value = 0;
+      this.earthCmePartMat.uniforms.uOpacity.value = 0.35;
+      this.earthCmeGroup.visible = true;
+    }
+
     // Hero Framing via CameraDirector: smoothly frame Earth's upper polar hemisphere
     // (~35 deg above ecliptic across the dark/terminator polar cap) as the CME wave hits
     // so the glowing emerald-and-violet 3D polar aurora curtains are unmistakable!
@@ -1006,11 +1220,11 @@ class LivingCosmosController {
       if (typeof orbitalStation !== 'undefined' && orbitalStation?.inspectMode) orbitalStation.exitFlyby?.(true);
 
       const rE = earth.radius || 12.07;
-      // Immediately ignite Earth's emerald & violet polar aurora curtains so the surge is unmistakable
+      // Start polar aurora precursor glow immediately, then surge to blazing peak as the visible CME wave hits Earth!
       const earthAur = this.auroras.get('earth');
       if (earthAur) {
-        earthAur.boost = 1.0;
-        earthAur.mat.uniforms.uIntensity.value = 1.60;
+        earthAur.boost = Math.max(earthAur.boost || 0, 0.58);
+        earthAur.mat.uniforms.uIntensity.value = 0.42 + earthAur.boost * 1.18;
       }
       const polarDist = rE * 2.55;
       const cosEl = Math.cos(40 * DEG_TO_RAD);
@@ -1232,6 +1446,60 @@ class LivingCosmosController {
         if (this.cmeShell) this.cmeShell.visible = false;
         if (this.cmeArcGroup) this.cmeArcGroup.visible = false;
         if (this.flareFlash) this.flareFlash.visible = false;
+      }
+    }
+
+    // 3b. Visible Earth Bow-Shock CME Plasma Wave & Particle Stream (first ~3.5s of Solar Flare)
+    if (this._earthCmeActive && this.earthCmeGroup && this.earthCmeShell && this.earthCmeShellMat && this.earthCmePartMat) {
+      const earthRec = w.bodies?.get?.('earth');
+      if (!earthRec || !earthRec.worldPos) {
+        this._earthCmeActive = false;
+        this.earthCmeGroup.visible = false;
+      } else {
+        this._earthCmeElapsed += safeDt;
+        const uW = clamp(this._earthCmeElapsed / this._earthCmeDur, 0, 1);
+        const easeOut = 1 - Math.pow(1 - uW, 2.2);
+        const p = earthRec.worldPos;
+        const rE = earthRec.radius || 12.07;
+        const ts = this._v1.set(-p.x, 0, -p.z);
+        if (ts.lengthSq() < 1e-4) ts.set(1, 0, 0);
+        else ts.normalize();
+
+        this.earthCmeGroup.position.copy(p);
+        this.earthCmeGroup.lookAt(p.x + ts.x * 50, p.y, p.z + ts.z * 50);
+        this.earthCmeGroup.scale.setScalar(rE);
+
+        // Sweep bow-shock plasma wave from sunward flank (+1.32 rE) across Earth's sunlit bow (+0.14 rE)
+        this.earthCmeShell.position.set(0, 0, lerp(1.32, 0.14, easeOut));
+        const bowW = lerp(1.04, 1.28, easeOut);
+        const bowD = lerp(1.06, 1.24, easeOut);
+        this.earthCmeShell.scale.set(bowW, bowD, bowW);
+
+        const fadeIn = clamp(uW / 0.14, 0, 1);
+        const fadeOut = 1 - clamp((uW - 0.66) / 0.34, 0, 1);
+        const env = fadeIn * fadeOut * fadeOut;
+        this.earthCmeShellMat.uniforms.uWave.value = uW;
+        this.earthCmeShellMat.uniforms.uOpacity.value = env * 0.78;
+        this.earthCmePartMat.uniforms.uWave.value = uW;
+        this.earthCmePartMat.uniforms.uOpacity.value = env * 0.95;
+        this.earthCmeGroup.visible = env > 0.005;
+
+        // Couple bow-shock strike directly into Earth's polar aurora ignition peak!
+        const earthAur = this.auroras.get('earth');
+        if (earthAur && uW >= 0.22 && uW <= 0.72) {
+          const hitRamp = clamp((uW - 0.22) / 0.36, 0, 1);
+          earthAur.boost = Math.max(earthAur.boost, lerp(0.58, 1.0, hitRamp));
+          if (!this._earthCmeImpactChimed && uW >= 0.34) {
+            this._earthCmeImpactChimed = true;
+            this.cmeHits.add('earth');
+            this._playAuroraChime();
+          }
+        }
+
+        if (uW >= 1) {
+          this._earthCmeActive = false;
+          this.earthCmeGroup.visible = false;
+        }
       }
     }
 

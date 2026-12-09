@@ -116,6 +116,10 @@ class SpaceportLaunchSim {
 
   // --- Spaceport & Mission Picker Modal ------------------------------------
   openPicker(missionId = null) {
+    if (typeof window !== 'undefined' && window.HUDFocus) {
+      window.HUDFocus.closeModesMenu?.();
+      window.HUDFocus.closeKeyLegend?.();
+    }
     if (missionId) {
       const m = getMissionById(missionId);
       if (m) { this.selMissionId = m.id; this.selPortId = m.spaceport; }
@@ -234,6 +238,10 @@ class SpaceportLaunchSim {
 
   // --- Start 3D Launch Sequence --------------------------------------------
   startMission(missionId = 'apollo11', portId = null) {
+    if (typeof window !== 'undefined' && window.HUDFocus) {
+      window.HUDFocus.closeModesMenu?.();
+      window.HUDFocus.closeKeyLegend?.();
+    }
     if (G.state !== 'run') startVoyage(G.diff || 'medium');
     if (G.phase === 'surface') leaveSurfaceToSpace(true);
     if (typeof galaxyExplorer !== 'undefined' && galaxyExplorer.active) galaxyExplorer.exit(true);

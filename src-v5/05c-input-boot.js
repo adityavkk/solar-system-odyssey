@@ -60,6 +60,9 @@ function setTapFlyTo(worldPos, screenX = null, screenY = null) {
 let _lastTapHit = { key: '', t: 0 };
 const _surfPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
 function handleTap(x, y) {
+  if (performance.now() < (window.__v7DismissConsumeUntil || 0)) return;
+  if (window.HUDFocus?.modesOpen || window.HUDFocus?.legendOpen) return;
+  if (document.querySelector('#v7-modes-menu:not(.hidden), #v7-key-legend:not(.hidden), #v7-keys-pop:not(.hidden)')) return;
   if (G.state !== 'run' || G.challengeOpen || G.starChartOpen || LB.open) return;
   // Never let taps over HUD buttons/cards leak through as 3D canvas taps
   const topEl = document.elementFromPoint(x, y);
@@ -117,12 +120,15 @@ function handleTap(x, y) {
     if (hitPt) {
       const tx = clamp(hitPt.x, -116, 116), tz = clamp(hitPt.z, -116, 116);
       const ty = surface.getHeight(tx, tz);
-      if (typeof surface.setWalkTarget === 'function') surface.setWalkTarget(tx, tz);
-      else surface.walkTarget = new THREE.Vector3(tx, ty, tz);
-      surface._walkTargetFeature = null;
-      showTapRing(x, y);
-      surface.fx?.burst(new THREE.Vector3(tx, ty + 0.3, tz), { count: 8, speed: 2, size: 0.25, life: 0.4, colors: [0x6ee7ff, 0xffffff] });
-      audio.tone(540, { type: 'sine', dur: 0.08, vol: 0.045, slide: 720 });
+      const tapDist = Math.hypot(tx - surface.pos.x, tz - surface.pos.z);
+      if (tapDist >= 1.3) {
+        if (typeof surface.setWalkTarget === 'function') surface.setWalkTarget(tx, tz);
+        else surface.walkTarget = new THREE.Vector3(tx, ty, tz);
+        surface._walkTargetFeature = null;
+        showTapRing(x, y);
+        surface.fx?.burst(new THREE.Vector3(tx, ty + 0.3, tz), { count: 8, speed: 2, size: 0.25, life: 0.4, colors: [0x6ee7ff, 0xffffff] });
+        audio.tone(540, { type: 'sine', dur: 0.08, vol: 0.045, slide: 720 });
+      }
     }
     return;
   }
@@ -602,6 +608,10 @@ function tick() {
     updateRun(dt, simTime);
     updateV3Hud();
   } else {
+    if (typeof HUDFocus !== 'undefined' && (HUDFocus.modesOpen || HUDFocus.legendOpen)) {
+      HUDFocus.closeModesMenu?.();
+      HUDFocus.closeKeyLegend?.();
+    }
     pointer.syncControlsVisibility?.(false);
     applyLookInput(dt);
     world.update(dt, simTime, { active: false, freezeOrbits: false }, {});

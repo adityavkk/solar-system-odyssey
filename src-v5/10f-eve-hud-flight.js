@@ -3,7 +3,7 @@
 // (split from its predecessor in JS_FILES; shares the same global scope)
 // ============================================================================
 
-// Real gravitational parameters GM (km^3 / s^2) for truthful orbital velocities
+// Real gravitational parameters GM (km^3 / s^2) for truthful orbital velocities across every world
 const BODY_GM_KM3_S2 = {
   sun: 132712440018,
   mercury: 22032,
@@ -11,31 +11,103 @@ const BODY_GM_KM3_S2 = {
   earth: 398600.44,
   moon: 4904.87,
   mars: 42828.37,
+  phobos: 0.00071,
+  deimos: 0.000096,
+  vesta: 17.29,
   ceres: 62.63,
+  pallas: 13.6,
+  hygiea: 5.8,
   jupiter: 126686534,
   io: 5959.9,
   europa: 3202.7,
   ganymede: 9887.8,
   callisto: 7179.3,
   saturn: 37931187,
-  titan: 8978.1,
-  rhea: 153.9,
-  iapetus: 120.5,
-  dione: 73.1,
-  tethys: 41.2,
-  enceladus: 7.2,
   mimas: 2.5,
+  enceladus: 7.2,
+  tethys: 41.2,
+  dione: 73.1,
+  rhea: 153.9,
+  titan: 8978.1,
+  hyperion: 0.37,
+  iapetus: 120.5,
+  chiron: 0.32,
+  chariklo: 0.47,
   uranus: 5793939,
-  titania: 226.9,
-  oberon: 205.3,
+  miranda: 4.4,
   ariel: 83.5,
   umbriel: 85.1,
+  titania: 226.9,
+  oberon: 205.3,
   neptune: 6836529,
+  proteus: 2.9,
   triton: 1428.5,
+  nereid: 2.1,
   pluto: 869.6,
   charon: 105.9,
-  eris: 1108.0
+  orcus: 42.5,
+  vanth: 5.8,
+  haumea: 267.4,
+  hiiaka: 1.2,
+  namaka: 0.12,
+  quaoar: 80.1,
+  weywot: 0.12,
+  makemake: 206.8,
+  mk2: 0.13,
+  eris: 1108.0,
+  dysnomia: 5.5,
+  gonggong: 116.8,
+  xiangliu: 0.2,
+  sedna: 66.7,
+  planet_nine: 2000000,
+  comet: 0.000015
 };
+
+// Shared truthful local orbital / station-keeping speed (km/s) used by both OrbitPilot HUD & WarpDrive decel
+function computeOrbitSpeedKmS(targetRef, shipPos, worldObj, sigsObj, boostMul = 1.0) {
+  if (!targetRef) return 1.0 * boostMul;
+  const w = worldObj || (typeof world !== 'undefined' ? world : null);
+  const s = sigsObj || (typeof signatures !== 'undefined' ? signatures : null);
+
+  if (targetRef.kind === 'sig') {
+    if (targetRef.id === 'halley_core') return 0.6 * boostMul;
+    const it = s && typeof s.get === 'function' ? s.get(targetRef.id) : null;
+    const linked = it?.def?.linkedBody;
+    if (linked === 'comet') return 0.6 * boostMul;
+    if (linked && BODY_GM_KM3_S2[linked] && w?.bodies && shipPos && typeof computeSpaceGapKm === 'function') {
+      const lRec = w.bodies.get(linked);
+      if (lRec && lRec.worldPos) {
+        const dUnits = shipPos.distanceTo(lRec.worldPos);
+        const soiLim = lRec.parentId
+          ? (typeof _moonCloseOuterUnits === 'function' ? _moonCloseOuterUnits(lRec) : 28)
+          : (typeof getBodySoiUnits === 'function' ? getBodySoiUnits(lRec) : 140);
+        if (dUnits <= soiLim) {
+          const altKm = computeSpaceGapKm(shipPos, lRec.worldPos, lRec.radius, lRec, w);
+          const rKm = ((typeof REAL_BODY_RADIUS_KM !== 'undefined' && REAL_BODY_RADIUS_KM[linked]) || 500) + altKm;
+          const vGrav = Math.sqrt(BODY_GM_KM3_S2[linked] / Math.max(rKm, 10));
+          return Math.max(0.2, Math.min(vGrav, 450)) * boostMul;
+        }
+      }
+    }
+    return 0.4 * boostMul; // Deep-space probe / asteroid station-keeping flyby
+  }
+
+  const id = targetRef.id;
+  if (id === 'comet') return 0.6 * boostMul; // Realistic Halley's Comet local inspection / station-keeping speed
+  const gm = BODY_GM_KM3_S2[id];
+  if (gm > 0 && w?.bodies && shipPos && typeof computeSpaceGapKm === 'function' && typeof REAL_BODY_RADIUS_KM !== 'undefined') {
+    const orbRec = w.bodies.get(id);
+    if (orbRec && orbRec.worldPos) {
+      const altKm = computeSpaceGapKm(shipPos, orbRec.worldPos, orbRec.radius, orbRec, w);
+      const rKm = (REAL_BODY_RADIUS_KM[id] || 500) + altKm;
+      const vGrav = Math.sqrt(gm / Math.max(rKm, 10));
+      // Ultra-low-gravity asteroids/small moons (Phobos, Deimos, Chiron, etc.) use gentle thruster station-keeping
+      const minLocal = gm < 5 ? 0.2 : 0.1;
+      return Math.max(minLocal, vGrav) * boostMul;
+    }
+  }
+  return 0.5 * boostMul;
+}
 
 Object.assign(EveHud.prototype, {
   _isCinematicBusy() {
@@ -177,8 +249,8 @@ Object.assign(EveHud.prototype, {
     if (!document.getElementById('ov-scale-note')) {
       const note = document.createElement('div');
       note.id = 'ov-scale-note';
-      note.textContent = 'Visual sizes enlarged · Distances & speeds true-scale';
-      note.style.cssText = 'padding:5px 9px 6px;font-size:9.5px;line-height:1.25;letter-spacing:0.015em;color:rgba(165,205,235,0.68);border-top:1px solid rgba(110,190,255,0.14);background:rgba(5,12,24,0.45);text-align:center;flex:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;';
+      note.textContent = 'Visual scale · True km & speeds';
+      note.style.cssText = 'padding:5px 9px 6px;font-size:10px;line-height:1.25;letter-spacing:0.015em;color:rgba(165,205,235,0.68);border-top:1px solid rgba(110,190,255,0.14);background:rgba(5,12,24,0.45);text-align:center;flex:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;';
       ov.appendChild(note);
     }
   },
@@ -200,6 +272,9 @@ Object.assign(EveHud.prototype, {
       this._emaSpeedKms = 0;
       this._lastSpeedFrameT = -1;
       this._lastWarpStage = 'idle';
+      this._prevWarpGapKm = null;
+      this._prevWarpTargetKey = '';
+      this._decelFromWarp = false;
       this._lastTrueSpeedKms = 0;
       this._lastTrueSpeedFmt = { val: '0.0', unit: 'km/s' };
     }
@@ -215,11 +290,27 @@ Object.assign(EveHud.prototype, {
     const dt = clamp(G.frameDt || 0.016, 0.001, 0.1);
     const curFrameT = typeof GLOBAL_TIME !== 'undefined' ? GLOBAL_TIME.value : -1;
 
-    // Reset warp EMA cleanly on every warpDrive.stage transition (align -> spool -> warp -> decel -> idle)
+    // Smooth warp stage transitions: reset cleanly on fresh align/idle, carry EMA & radial gap
+    // seamlessly across spool -> warp -> decel so frame 1 never drops and decel never spikes!
     const curWarpStage = warpDrive.active ? warpDrive.stage : 'idle';
     if (curWarpStage !== this._lastWarpStage) {
-      this._emaSpeedKms = 0;
+      const prevStage = this._lastWarpStage;
       this._lastWarpStage = curWarpStage;
+      if (curWarpStage === 'idle' || curWarpStage === 'align') {
+        this._emaSpeedKms = 0;
+        this._prevWarpGapKm = null;
+        this._prevWarpTargetKey = '';
+        this._decelFromWarp = false;
+      } else if (curWarpStage === 'decel') {
+        this._decelFromWarp = (prevStage === 'warp');
+        if (!this._decelFromWarp) {
+          this._emaSpeedKms = 0;
+          this._prevWarpGapKm = null;
+          this._prevWarpTargetKey = '';
+        }
+      } else {
+        this._decelFromWarp = false;
+      }
     }
 
     let velNum = '0.0';
@@ -235,84 +326,30 @@ Object.assign(EveHud.prototype, {
       velNum = '0.0';
       velUnit = 'km/s';
     } else if (warpDrive.active) {
-      if (!this._hasPrevShipPos) {
-        this._prevShipPos.copy(G.pos);
-        this._hasPrevShipPos = true;
-        this._lastSpeedFrameT = curFrameT;
-      } else {
-        const dUnitsSq = this._prevShipPos.distanceToSquared(G.pos);
-        const isDupFrame = curFrameT >= 0 && curFrameT === this._lastSpeedFrameT && dUnitsSq <= 1e-10;
-        if (!isDupFrame) {
-          let targetPos = warpDrive.endPos;
-          let targetR = 0;
-          let targetRef = null;
-          if (warpDrive.target?.kind === 'world' && world?.bodies) {
-            const wRec = world.bodies.get(warpDrive.target.id);
-            if (wRec && wRec.worldPos) {
-              targetPos = wRec.worldPos;
-              targetR = wRec.radius || 0;
-              targetRef = wRec;
-            }
-          } else if (warpDrive.target?.kind === 'sig' && typeof signatures !== 'undefined') {
-            const sIt = signatures.get(warpDrive.target.id);
-            if (sIt && sIt.worldPos) targetPos = sIt.worldPos;
-          }
-
-          let instWarpKms = 0;
-          if (targetPos && typeof computeSpaceGapKm === 'function') {
-            const prevGapKm = computeSpaceGapKm(this._prevShipPos, targetPos, targetR, targetRef);
-            const curGapKm = computeSpaceGapKm(G.pos, targetPos, targetR, targetRef);
-            instWarpKms = Math.abs(curGapKm - prevGapKm) / dt;
-            // On wide Sun-avoidance interplanetary arcs, preserve true 3D arc velocity
-            if (warpDrive._sunArcAmp > 0 && prevGapKm > 2.5e6 && curGapKm > 2.5e6 && typeof computeTrueSpeed === 'function') {
-              const arcKms = computeTrueSpeed(this._prevShipPos, G.pos, dt, world, targetRef ? targetRef.id : null);
-              if (arcKms > instWarpKms) instWarpKms = arcKms;
-            }
-          } else if (typeof computeTrueSpeed === 'function') {
-            instWarpKms = computeTrueSpeed(this._prevShipPos, G.pos, dt, world, null);
-          }
-
-          if (instWarpKms > 0.05) {
-            if (this._emaSpeedKms <= 0.1) {
-              this._emaSpeedKms = instWarpKms;
-            } else {
-              // Scale-invariant tight responsive log-space EMA tracking analytic warp S-curve,
-              // SOI scale crossings, and decel cleanly within <10% of |d(km)/dt|
-              const logDiff = Math.abs(Math.log(instWarpKms) - Math.log(this._emaSpeedKms));
-              const baseA = clamp(dt * 30, 0.48, 0.82);
-              const alphaW = logDiff > 0.06
-                ? clamp(Math.max(baseA, 0.72 + logDiff * 1.4), 0.48, 0.995)
-                : baseA;
-              this._emaSpeedKms = Math.exp(
-                Math.log(this._emaSpeedKms) * (1 - alphaW) + Math.log(instWarpKms) * alphaW
-              );
-            }
-          } else {
-            this._emaSpeedKms *= Math.exp(-dt * 14);
-            if (this._emaSpeedKms < 0.05) this._emaSpeedKms = 0;
-          }
-          this._prevShipPos.copy(G.pos);
-          this._lastSpeedFrameT = curFrameT;
-        }
-      }
-      trueSpeedKms = this._emaSpeedKms;
+      // Smooth, continuous analytic warp speedometer driven directly by WarpDrive.displaySpeedKmS:
+      // monotonic ease-in during spool, single smooth peak during warp, smooth log-geometric
+      // deceleration down to vOrb during decel (zero frame-delta noise, zero frozen plateaus!).
+      const analyticSpd = (typeof warpDrive.displaySpeedKmS === 'number' && isFinite(warpDrive.displaySpeedKmS) && warpDrive.displaySpeedKmS >= 0)
+        ? warpDrive.displaySpeedKmS
+        : Math.max(0, (warpDrive.auPerSec || 0) * (typeof KM_PER_AU !== 'undefined' ? KM_PER_AU : 149597870.7));
+      trueSpeedKms = analyticSpd;
+      this._emaSpeedKms = trueSpeedKms;
+      this._prevShipPos.copy(G.pos);
+      this._hasPrevShipPos = true;
+      this._lastSpeedFrameT = curFrameT;
       const fmt = typeof fmtTrueSpeed === 'function'
         ? fmtTrueSpeed(trueSpeedKms)
-        : { val: trueSpeedKms < 0.1 ? '0.0' : String(Math.round(trueSpeedKms)), unit: 'km/s' };
+        : { val: trueSpeedKms < 0.05 ? '0.0' : String(Math.round(trueSpeedKms)), unit: 'km/s' };
       velNum = fmt.val;
       velUnit = fmt.unit;
-    } else if (orbitPilot.active && orbitPilot.target?.kind === 'world' && BODY_GM_KM3_S2[orbitPilot.target.id] && typeof computeSpaceGapKm === 'function' && typeof REAL_BODY_RADIUS_KM !== 'undefined') {
-      const orbRec = world.bodies.get(orbitPilot.target.id);
-      const gm = BODY_GM_KM3_S2[orbitPilot.target.id];
-      if (orbRec) {
-        const altKm = computeSpaceGapKm(G.pos, orbRec.worldPos, orbRec.radius, orbRec);
-        const rKm = (REAL_BODY_RADIUS_KM[orbitPilot.target.id] || 6371) + altKm;
-        const boostMul = G.boostT > 0 ? 1.32 : 1.0;
-        const vOrb = Math.sqrt(gm / Math.max(rKm, 50)) * boostMul;
-        trueSpeedKms = vOrb;
-        velNum = vOrb < 10 ? vOrb.toFixed(1) : Math.round(vOrb).toLocaleString();
-        velUnit = 'km/s';
-      }
+    } else if (orbitPilot.active && orbitPilot.target) {
+      const boostMul = G.boostT > 0 ? 1.32 : 1.0;
+      trueSpeedKms = computeOrbitSpeedKmS(orbitPilot.target, G.pos, world, signatures, boostMul);
+      const fmt = typeof fmtTrueSpeed === 'function'
+        ? fmtTrueSpeed(trueSpeedKms)
+        : { val: trueSpeedKms < 10 ? trueSpeedKms.toFixed(1) : Math.round(trueSpeedKms).toLocaleString(), unit: 'km/s' };
+      velNum = fmt.val;
+      velUnit = fmt.unit;
       this._prevShipPos.copy(G.pos);
       this._hasPrevShipPos = true;
       this._emaSpeedKms = trueSpeedKms;
@@ -331,20 +368,28 @@ Object.assign(EveHud.prototype, {
           // Ignore one-frame teleports (e.g. warp snap / respawn / followComet)
           const maxStepU = Math.max(280, Math.abs(G.speed || 0) * dt * 8 + 100);
           if (dUnits <= maxStepU) {
-            // If ship is co-moving inside a planet's SOI (parked or gently hovering), remove host planet orbital drift
+            // If ship is co-moving inside a planet, moon, or comet's local zone, remove that body's orbital drift
             this._adjPrevPos.copy(this._prevShipPos);
             if (dUnits > 1e-6 && world?.bodies && typeof getBodySoiUnits === 'function') {
-              let hostP = null;
+              let hostBody = null;
               let hostD = Infinity;
+              let hostPriority = 2; // 0 = moon/comet close local, 1 = parent planet SOI
               for (const rec of world.bodies.values()) {
-                if (!rec || !rec.worldPos || !rec._prevWorldPos || rec.parentId || rec.id === 'sun' || rec.id === 'comet') continue;
+                if (!rec || !rec.worldPos || !rec._prevWorldPos || rec.id === 'sun') continue;
                 const d = G.pos.distanceTo(rec.worldPos);
-                if (d <= getBodySoiUnits(rec) && d < hostD) { hostD = d; hostP = rec; }
+                if (rec.id === 'comet') {
+                  if (d <= 48 && (hostPriority > 0 || d < hostD)) { hostPriority = 0; hostD = d; hostBody = rec; }
+                } else if (rec.parentId) {
+                  const mLim = typeof _moonCloseOuterUnits === 'function' ? _moonCloseOuterUnits(rec) : 28;
+                  if (d <= mLim && (hostPriority > 0 || d < hostD)) { hostPriority = 0; hostD = d; hostBody = rec; }
+                } else if (hostPriority >= 1) {
+                  if (d <= getBodySoiUnits(rec) && d < hostD) { hostPriority = 1; hostD = d; hostBody = rec; }
+                }
               }
-              if (hostP) {
-                const dxP = hostP.worldPos.x - hostP._prevWorldPos.x;
-                const dyP = hostP.worldPos.y - hostP._prevWorldPos.y;
-                const dzP = hostP.worldPos.z - hostP._prevWorldPos.z;
+              if (hostBody) {
+                const dxP = hostBody.worldPos.x - hostBody._prevWorldPos.x;
+                const dyP = hostBody.worldPos.y - hostBody._prevWorldPos.y;
+                const dzP = hostBody.worldPos.z - hostBody._prevWorldPos.z;
                 const pStepSq = dxP * dxP + dyP * dyP + dzP * dzP;
                 if (pStepSq > 1e-12 && pStepSq < 100) {
                   const rx = (G.pos.x - this._prevShipPos.x) - dxP;
@@ -387,7 +432,7 @@ Object.assign(EveHud.prototype, {
       trueSpeedKms = this._emaSpeedKms;
       const fmt = typeof fmtTrueSpeed === 'function'
         ? fmtTrueSpeed(trueSpeedKms)
-        : { val: trueSpeedKms < 0.1 ? '0.0' : String(Math.round(trueSpeedKms)), unit: 'km/s' };
+        : { val: trueSpeedKms < 0.05 ? '0.0' : String(Math.round(trueSpeedKms)), unit: 'km/s' };
       velNum = fmt.val;
       velUnit = fmt.unit;
     }
@@ -747,6 +792,10 @@ const SIG_QUICK_TRIVIA = {
 
 function showSignatureCard(item, isNew) {
   if (typeof window !== 'undefined' && (window.CameraDirector?.busy || window.FirstLight?.active)) return;
+  // Mutual exclusivity: opening #sig-card always closes #photo-card
+  if (typeof closePhotoCard === 'function') closePhotoCard();
+  else if (typeof hidePhotoCard === 'function') hidePhotoCard();
+  else if (typeof show === 'function') show('photo-card', false);
   const d = item.def;
   const el = $('sig-card');
   if (!el) return;

@@ -25,8 +25,9 @@ function updateRoam(dt, t) {
   }
 
   // 3-zone smooth manual cruise envelope (ship-relative camera eliminates lag at all speeds!):
-  //   1) Near planets/moons/stations: nimble 44 u/s (fast) / 28 u/s (cruise)
-  //   2) Open interplanetary space: controlled 86 u/s (fast) / 52 u/s (cruise)
+  //   1) Near planets/moons/cislunar zone: gentle 20 u/s (fast) / 14 u/s (cruise) for crisp 250ms/1s hand-flight
+  //   2) Smooth geometric ramp into open interplanetary space: 112 u/s (fast) / 72 u/s (cruise), paired with
+  //      10a's C2-tail scale blend so holding W continuously produces strictly non-decreasing displayed speed!
   //   3) Beyond Oort Cloud or high above ecliptic: Interstellar Cruise up to 1,650 u/s!
   let nearSurfD = 99999;
   for (const rec of world.bodies.values()) {
@@ -34,14 +35,14 @@ function updateRoam(dt, t) {
     const d = G.pos.distanceTo(rec.worldPos) - (rec.radius || 0);
     if (d < nearSurfD) nearSurfD = d;
   }
-  const _st = clamp((nearSurfD - 36) / 170, 0, 1);
+  const _st = clamp((nearSurfD - 52) / 145, 0, 1);
   const openSpaceT = _st * _st * (3 - 2 * _st);
   const r3 = G.pos.length();
   const _it = clamp((r3 - 5200) / 5800, 0, 1);
   const _ht = clamp((Math.abs(G.pos.y) - 380) / 2400, 0, 1);
   const deepT = Math.max(_it * _it * (3 - 2 * _it), _ht * _ht * (3 - 2 * _ht) * 0.85);
-  const localFast = lerp(44, 86, openSpaceT);
-  const localCruise = lerp(28, 52, openSpaceT);
+  const localFast = 20 * Math.pow(112 / 20, openSpaceT);
+  const localCruise = 14 * Math.pow(72 / 14, openSpaceT);
   const baseMaxSpd = G.speedMode === 'fast'
     ? lerp(localFast, 1650, deepT)
     : lerp(localCruise, 850, deepT);
@@ -80,12 +81,8 @@ function updateRoam(dt, t) {
       const wCenter = wRec ? world.getBodyWorldPos(wt.id, _orbCenter) : warpDrive.endPos;
       const wDistLbl = fmtSpaceGap(G.pos, wCenter, wRec?.radius || 0, wRec || null);
       const wFmt = eveHud?._lastTrueSpeedFmt;
-      const wSpdLbl = (wFmt && wFmt.val && Number(wFmt.val) > 0)
-        ? `${wFmt.val} ${wFmt.unit}`
-        : (typeof fmtTrueSpeed === 'function'
-            ? (() => { const f = fmtTrueSpeed(Math.max(5000, (warpDrive.auPerSec || 0) * 149597870.7)); return `${f.val} ${f.unit}`; })()
-            : `${warpDrive.auPerSec.toFixed(1)} AU/s`);
-      setText($('ap-label'), `WARP → ${nm} · ${wSpdLbl} · ${wDistLbl}`);
+      const wSpdPart = (wFmt && wFmt.val && Number(String(wFmt.val).replace(/,/g, '')) > 0) ? ` · ${wFmt.val} ${wFmt.unit}` : '';
+      setText($('ap-label'), `WARP → ${nm}${wSpdPart} · ${wDistLbl}`);
     }
     else if (warpDrive.stage === 'decel') setText($('ap-label'), `DECELERATING → ${nm} ORBIT`);
     show('autopilot-hud', warpDrive.active);
@@ -1249,12 +1246,8 @@ function updateOverlays(dt) {
     const wCenter = wRec ? world.getBodyWorldPos(wt.id, _orbCenter) : warpDrive.endPos;
     const wDistLbl = fmtSpaceGap(G.pos, wCenter, wRec?.radius || 0, wRec || null);
     const wFmt = eveHud?._lastTrueSpeedFmt;
-    const wSpdLbl = (wFmt && wFmt.val && Number(wFmt.val) > 0)
-      ? `${wFmt.val} ${wFmt.unit}`
-      : (typeof fmtTrueSpeed === 'function'
-          ? (() => { const f = fmtTrueSpeed(Math.max(5000, (warpDrive.auPerSec || 0) * 149597870.7)); return `${f.val} ${f.unit}`; })()
-          : `${warpDrive.auPerSec.toFixed(1)} AU/s`);
-    setText($('ap-label'), `WARP → ${nm} · ${wSpdLbl} · ${wDistLbl}`);
+    const wSpdPart = (wFmt && wFmt.val && Number(String(wFmt.val).replace(/,/g, '')) > 0) ? ` · ${wFmt.val} ${wFmt.unit}` : '';
+    setText($('ap-label'), `WARP → ${nm}${wSpdPart} · ${wDistLbl}`);
   } else if (orbitPilot.active && orbitPilot.target && !warpDrive.active) {
     const tg = orbitPilot.target;
     const tName = tg.kind === 'sig' ? (signatures.get(tg.id)?.def.shortName || '') : getBodyMeta(tg.id).name;

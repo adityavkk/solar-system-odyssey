@@ -822,6 +822,48 @@ class GalaxyExplorer {
     return sp;
   }
 
+  _makeMilkyWayPinTag(text, colHex = '#6ee7ff', baseH = 4.6) {
+    const cv = document.createElement('canvas');
+    cv.width = 832; cv.height = 128;
+    const ctx = cv.getContext('2d');
+    ctx.font = '700 58px system-ui, -apple-system, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    const maxTextW = 756;
+    const tw = Math.min(maxTextW, ctx.measureText(text).width);
+    const boxW = Math.min(812, Math.max(300, tw + 64));
+    const boxH = 104;
+    const rx = (832 - boxW) * 0.5;
+    const ry = (128 - boxH) * 0.5;
+    const rad = 18;
+    ctx.fillStyle = 'rgba(3, 8, 22, 0.86)';
+    ctx.beginPath();
+    if (ctx.roundRect) ctx.roundRect(rx, ry, boxW, boxH, rad);
+    else ctx.rect(rx, ry, boxW, boxH);
+    ctx.fill();
+    ctx.strokeStyle = colHex;
+    ctx.lineWidth = 4.5;
+    ctx.stroke();
+    ctx.fillStyle = '#f6fbff';
+    ctx.fillText(text, 416, 66, maxTextW);
+    const tex = new THREE.CanvasTexture(cv);
+    tex.minFilter = tex.magFilter = THREE.LinearFilter;
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: tex, transparent: true, depthTest: false, depthWrite: false
+    }));
+    const aspect = 128 / 832;
+    const baseW = baseH / aspect;
+    sp.scale.set(baseW, baseH, 1);
+    sp.renderOrder = 20;
+    sp.frustumCulled = false;
+    sp.userData.pillFrac = boxW / 832;
+    sp.userData.boxHFrac = boxH / 128;
+    sp.userData.fontFrac = 58 / 128;
+    sp.userData.aspect = aspect;
+    sp.userData.baseH = baseH;
+    return sp;
+  }
+
   _getSoftCloudTex() {
     if (this._softCloudTex) return this._softCloudTex;
     const S = 128;
@@ -1082,20 +1124,20 @@ class GalaxyExplorer {
 
     // Real astronomical Deep-Sky Wonder coordinates at ~528 ly/unit relative to Sol [28, 0.8, 42]:
     //  - Sgr A* Core: [0, 0, 0] (~26,670 ly from Sol)
-    //  - Orion Nebula M42: ~1,344 ly (2.54 u < 2.6 u) from Sol toward outer Orion Spur [30.1, 0.5, 43.4]
+    //  - Orion Nebula M42: ~1,344 ly (closest deep-sky neighbor on outer Orion Spur [31.2, 0.78, 44.0], 3.77 u vs 12.29 u for M16/M1)
     //  - Pillars of Creation M16: ~6,500 ly (12.29 u) from Sol toward Sagittarius Arm / Core [18.5, 0.9, 34.2]
     //  - Crab Pulsar M1: ~6,500 ly (12.29 u) from Sol outward toward Perseus/Anticenter [35.8, 0.6, 51.5]
     const pins = [
-      { id: 'sgra', pos: [0, 0, 0],         pref: 'top',   prio: 4, label: 'SGR A* · CORE',          col: '#ffae42', sc: 17,   r: 2.8  },
-      { id: 'sol',  pos: [28, 0.8, 42],     pref: 'left',  prio: 0, label: '☀ SOL SYSTEM (YOU)',     col: '#6ee7ff', sc: 17,   r: 2.0  },
-      { id: 'm42',  pos: [30.1, 0.5, 43.4], pref: 'right', prio: 1, label: 'ORION M42 · 1,344 ly',   col: '#f472b6', sc: 14.5, r: 1.35 },
-      { id: 'm16',  pos: [18.5, 0.9, 34.2], pref: 'left',  prio: 2, label: 'PILLARS M16 · 6,500 ly', col: '#4ad69a', sc: 14.5, r: 1.7  },
-      { id: 'm1',   pos: [35.8, 0.6, 51.5], pref: 'right', prio: 3, label: 'CRAB M1 · 6,500 ly',     col: '#60a5fa', sc: 14.5, r: 1.7  }
+      { id: 'sgra', pos: [0, 0, 0],          pref: 'top',   prio: 4, label: 'SGR A* · CORE',          col: '#ffae42', baseH: 4.6,  r: 2.55, tube: 0.13 },
+      { id: 'sol',  pos: [28, 0.8, 42],      pref: 'left',  prio: 0, label: '☀ SOL SYSTEM (YOU)',     col: '#6ee7ff', baseH: 4.6,  r: 1.22, tube: 0.11 },
+      { id: 'm42',  pos: [31.2, 0.78, 44.0], pref: 'right', prio: 1, label: 'ORION M42 · 1,344 ly',   col: '#f472b6', baseH: 4.25, r: 0.82, tube: 0.10 },
+      { id: 'm16',  pos: [18.5, 0.9, 34.2],  pref: 'left',  prio: 2, label: 'PILLARS M16 · 6,500 ly', col: '#4ad69a', baseH: 4.25, r: 1.40, tube: 0.12 },
+      { id: 'm1',   pos: [35.8, 0.6, 51.5],  pref: 'right', prio: 3, label: 'CRAB M1 · 6,500 ly',     col: '#60a5fa', baseH: 4.25, r: 1.40, tube: 0.12 }
     ];
     this._mwPins = [];
     for (const p of pins) {
       const ring = new THREE.Mesh(
-        new THREE.TorusGeometry(p.r, 0.14, 8, 28),
+        new THREE.TorusGeometry(p.r, p.tube, 8, 28),
         new THREE.MeshBasicMaterial({ color: p.col, transparent: true, opacity: 0.94 })
       );
       ring.rotation.x = Math.PI / 2;
@@ -1110,16 +1152,12 @@ class GalaxyExplorer {
       stem.renderOrder = 14;
       stem.frustumCulled = false;
 
-      const tag = this._makeTagSprite(p.label, p.col, p.sc);
-      tag.material.depthTest = false;
-      tag.material.depthWrite = false;
-      tag.renderOrder = 20;
-      tag.frustumCulled = false;
+      const tag = this._makeMilkyWayPinTag(p.label, p.col, p.baseH);
       tag.position.set(p.pos[0], p.pos[1] + 4.0, p.pos[2]);
 
       this.root.add(stem, tag);
       this._mwPins.push({
-        id: p.id, pref: p.pref, prio: p.prio, r: p.r, sc: p.sc,
+        id: p.id, pref: p.pref, prio: p.prio, r: p.r, tube: p.tube, baseH: p.baseH, sc: p.baseH / (128 / 832),
         ring, stem, tag,
         _ringW: new THREE.Vector3(),
         _w0: new THREE.Vector3(),
@@ -2344,9 +2382,17 @@ class GalaxyExplorer {
       const rx = (vNdc.x * 0.5 + 0.5) * W;
       const ry = (-vNdc.y * 0.5 + 0.5) * H;
       const pxU = (H * 0.5) / Math.max(1, zEye * tanHalfFov);
-      const ringPxR = clamp(p.r * pxU + 4, 11, 44);
-      const boxW = clamp(p.sc * pxU * 0.96, 86, 224);
-      const boxH = clamp(p.sc * 0.22 * pxU * 0.86, 20, 52);
+      const aspect = p.tag.userData.aspect || (128 / 832);
+      const pillFrac = p.tag.userData.pillFrac || 0.88;
+      const boxHFrac = p.tag.userData.boxHFrac || 0.8125;
+      const distK = clamp(Math.pow(zEye / 148, 0.88), 0.60, 1.48);
+      const vpK = H < 820 ? clamp(820 / Math.max(540, H), 1.0, 1.18) : 1.0;
+      const effH = (p.baseH || 4.4) * distK * vpK;
+      const effW = effH / aspect;
+      p.tag.scale.set(effW, effH, 1);
+      const ringPxR = clamp((p.r + (p.tube || 0.12)) * pxU + 3, 9, 44);
+      const boxW = clamp(effW * pillFrac * pxU, 72, 260);
+      const boxH = clamp(effH * boxHFrac * pxU, 20, 52);
       items.push({ p, rx, ry, ndcZ: vNdc.z, ringPxR, boxW, boxH, sx: rx, sy: ry });
     }
     if (!items.length) return;
@@ -2396,16 +2442,24 @@ class GalaxyExplorer {
         farRightUp:  [ (hw + rr + gap + 26), -(hh + 26)],
         farTop:      [ 0, -(hh + rr + gap + 28)],
         farBottom:   [ 0,  (hh + rr + gap + 28)],
+        farTopLeft:  [-(hw * 0.9), -(hh + rr + gap + 28)],
+        farTopRight: [ (hw * 0.9), -(hh + rr + gap + 28)],
+        farBotLeft:  [-(hw * 0.9),  (hh + rr + gap + 28)],
+        farBotRight: [ (hw * 0.9),  (hh + rr + gap + 28)],
         wideLeft:    [-(hw + rr + gap + 48), 0],
         wideRight:   [ (hw + rr + gap + 48), 0],
-        wideTop:     [ 0, -(hh + rr + gap + 52)],
-        wideBottom:  [ 0,  (hh + rr + gap + 52)]
+        wideLeftUp:  [-(hw + rr + gap + 52), -(hh + 34)],
+        wideLeftDn:  [-(hw + rr + gap + 52),  (hh + 34)],
+        wideRightUp: [ (hw + rr + gap + 52), -(hh + 34)],
+        wideRightDn: [ (hw + rr + gap + 52),  (hh + 34)],
+        wideTop:     [ 0, -(hh + rr + gap + 56)],
+        wideBottom:  [ 0,  (hh + rr + gap + 56)]
       };
       const orderKeys = it.p.pref === 'left'
-        ? ['left', 'leftFlat', 'leftUp', 'leftDown', 'topLeft', 'bottomLeft', 'top', 'bottom', 'right', 'rightUp', 'rightDown', 'topRight', 'bottomRight', 'farLeftUp', 'farLeftDown', 'farRightUp', 'farRightDown', 'farTop', 'farBottom', 'wideLeft', 'wideRight', 'wideTop', 'wideBottom']
+        ? ['left', 'leftFlat', 'leftUp', 'leftDown', 'topLeft', 'bottomLeft', 'top', 'bottom', 'right', 'rightUp', 'rightDown', 'topRight', 'bottomRight', 'farLeftUp', 'farLeftDown', 'farTopLeft', 'farBotLeft', 'farRightUp', 'farRightDown', 'farTop', 'farBottom', 'farTopRight', 'farBotRight', 'wideLeft', 'wideLeftUp', 'wideLeftDn', 'wideRight', 'wideRightUp', 'wideRightDn', 'wideTop', 'wideBottom']
         : it.p.pref === 'right'
-          ? ['right', 'rightDown', 'rightUp', 'bottomRight', 'topRight', 'bottom', 'top', 'left', 'leftDown', 'leftUp', 'bottomLeft', 'topLeft', 'farRightDown', 'farRightUp', 'farLeftDown', 'farLeftUp', 'farBottom', 'farTop', 'wideRight', 'wideLeft', 'wideBottom', 'wideTop']
-          : ['top', 'topLeft', 'topRight', 'leftUp', 'rightUp', 'left', 'right', 'bottom', 'bottomLeft', 'bottomRight', 'leftDown', 'rightDown', 'farTop', 'farLeftUp', 'farRightUp', 'farBottom', 'farLeftDown', 'farRightDown', 'wideTop', 'wideBottom', 'wideLeft', 'wideRight'];
+          ? ['right', 'rightDown', 'rightUp', 'bottomRight', 'topRight', 'bottom', 'top', 'left', 'leftDown', 'leftUp', 'bottomLeft', 'topLeft', 'farRightDown', 'farRightUp', 'farBotRight', 'farTopRight', 'farLeftDown', 'farLeftUp', 'farBottom', 'farTop', 'farBotLeft', 'farTopLeft', 'wideRight', 'wideRightDn', 'wideRightUp', 'wideLeft', 'wideLeftDn', 'wideLeftUp', 'wideBottom', 'wideTop']
+          : ['top', 'topLeft', 'topRight', 'leftUp', 'rightUp', 'left', 'right', 'bottom', 'bottomLeft', 'bottomRight', 'leftDown', 'rightDown', 'farTop', 'farTopLeft', 'farTopRight', 'farLeftUp', 'farRightUp', 'farBottom', 'farBotLeft', 'farBotRight', 'farLeftDown', 'farRightDown', 'wideTop', 'wideBottom', 'wideLeft', 'wideRight', 'wideLeftUp', 'wideRightUp', 'wideLeftDn', 'wideRightDn'];
 
       let bestX = clamp(it.rx + slots[orderKeys[0]][0], minX, maxX);
       let bestY = clamp(it.ry + slots[orderKeys[0]][1], minY, maxY);
@@ -2450,8 +2504,14 @@ class GalaxyExplorer {
       placed.push(it);
     }
 
-    // Final pairwise label de-overlap safety pass (beacon vs beacon & beacon vs spiral-arm pills)
-    for (let iter = 0; iter < 14; iter++) {
+    // Final pairwise label de-overlap safety pass (beacon vs beacon, beacon vs spiral-arm pills, beacon vs rings)
+    const anyRingHit = (nx, ny, bw, bh, pad = 2) => {
+      for (const rIt of items) {
+        if (circleHitsRect(rIt.rx, rIt.ry, rIt.ringPxR + pad, nx, ny, bw, bh)) return rIt;
+      }
+      return null;
+    };
+    for (let iter = 0; iter < 18; iter++) {
       let moved = false;
       for (let i = 0; i < placed.length; i++) {
         const a = placed[i];
@@ -2477,23 +2537,43 @@ class GalaxyExplorer {
           if (!rectsOverlap(a.sx, a.sy, a.boxW, a.boxH, ab.x, ab.y, ab.w, ab.h, 6, 4)) continue;
           const ovX = (a.boxW + ab.w) * 0.5 + 6 - Math.abs(a.sx - ab.x);
           const ovY = (a.boxH + ab.h) * 0.5 + 4 - Math.abs(a.sy - ab.y);
-          let nx = a.sx, ny = a.sy;
+          const dirY = a.sy >= ab.y ? 1 : -1;
+          const dirX = a.sx >= ab.x ? 1 : -1;
+          const tries = ovY <= ovX
+            ? [
+                [a.sx, clamp(a.sy + dirY * (ovY + 1), a._minY, a._maxY)],
+                [clamp(a.sx + dirX * (ovX + 1), a._minX, a._maxX), a.sy],
+                [a.sx, clamp(ab.y - dirY * ((a.boxH + ab.h) * 0.5 + 7), a._minY, a._maxY)],
+                [clamp(ab.x - dirX * ((a.boxW + ab.w) * 0.5 + 7), a._minX, a._maxX), a.sy]
+              ]
+            : [
+                [clamp(a.sx + dirX * (ovX + 1), a._minX, a._maxX), a.sy],
+                [a.sx, clamp(a.sy + dirY * (ovY + 1), a._minY, a._maxY)],
+                [clamp(ab.x - dirX * ((a.boxW + ab.w) * 0.5 + 7), a._minX, a._maxX), a.sy],
+                [a.sx, clamp(ab.y - dirY * ((a.boxH + ab.h) * 0.5 + 7), a._minY, a._maxY)]
+              ];
+          for (const [nx, ny] of tries) {
+            if (!anyRingHit(nx, ny, a.boxW, a.boxH, 2)) {
+              a.sx = nx;
+              a.sy = ny;
+              moved = true;
+              break;
+            }
+          }
+        }
+        const hitR = anyRingHit(a.sx, a.sy, a.boxW, a.boxH, 2);
+        if (hitR) {
+          const padR = hitR.ringPxR + 4;
+          const ovX = a.boxW * 0.5 + padR - Math.abs(a.sx - hitR.rx);
+          const ovY = a.boxH * 0.5 + padR - Math.abs(a.sy - hitR.ry);
           if (ovY <= ovX) {
-            const dir = a.sy >= ab.y ? 1 : -1;
-            ny = clamp(a.sy + dir * (ovY + 1), a._minY, a._maxY);
+            const dir = a.sy >= hitR.ry ? 1 : -1;
+            a.sy = clamp(a.sy + dir * (ovY + 1), a._minY, a._maxY);
           } else {
-            const dir = a.sx >= ab.x ? 1 : -1;
-            nx = clamp(a.sx + dir * (ovX + 1), a._minX, a._maxX);
+            const dir = a.sx >= hitR.rx ? 1 : -1;
+            a.sx = clamp(a.sx + dir * (ovX + 1), a._minX, a._maxX);
           }
-          let hitsRing = false;
-          for (const rIt of items) {
-            if (circleHitsRect(rIt.rx, rIt.ry, rIt.ringPxR + 2, nx, ny, a.boxW, a.boxH)) { hitsRing = true; break; }
-          }
-          if (!hitsRing) {
-            a.sx = nx;
-            a.sy = ny;
-            moved = true;
-          }
+          moved = true;
         }
       }
       if (!moved) break;

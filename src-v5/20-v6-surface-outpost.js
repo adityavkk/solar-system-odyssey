@@ -70,7 +70,7 @@ const OUTPOST_MOD_MAP = Object.fromEntries(OUTPOST_MODULES.map(m => [m.kind, m])
 
 const SurfaceOutpost = {
   MAX_PER_WORLD: 8,
-  PLACE_DIST: 4.5,
+  PLACE_DIST: 8.5,
   SOLAR_INTERVAL_SEC: 45,
   SOLAR_STEP_CRYSTALS: 5,
   SOLAR_CLAIM_CAP: 40,
@@ -504,13 +504,100 @@ const SurfaceOutpost = {
     this._lastUpdateT = -1;
   },
 
+  _isSpotBlocked(surface, x, z, modR) {
+    const feats = surface?.spec?.features;
+    if (Array.isArray(feats)) {
+      for (let i = 0; i < feats.length; i++) {
+        const f = feats[i];
+        if (!f || typeof f.x !== 'number' || typeof f.z !== 'number') continue;
+        const d = Math.hypot(x - f.x, z - f.z);
+        if (f.kind === 'lake') {
+          const ang = Math.atan2(z - f.z, x - f.x);
+          const rMod = typeof surface._lakeShapeMod === 'function' ? surface._lakeShapeMod(f, ang) : 1.0;
+          const clearR = (f.r || 12) * rMod + modR + 1.2;
+          if (d < clearR) return true;
+        } else {
+          const clearR = Math.max(f.ringR || 4.5, 4.0) + modR;
+          if (d < clearR) return true;
+        }
+      }
+    }
+    if (surface?.shipPos && Math.hypot(x - surface.shipPos.x, z - surface.shipPos.z) < 4.8 + modR) return true;
+    if (surface?.basePos && Math.hypot(x - surface.basePos.x, z - surface.basePos.z) < 4.8 + modR) return true;
+    for (let i = 0; i < this._entries.length; i++) {
+      const rec = this._entries[i]?.rec;
+      if (!rec) continue;
+      const otherR = OUTPOST_MOD_MAP[rec.kind]?.radius || 2.0;
+      if (Math.hypot(x - rec.x, z - rec.z) < otherR + modR + 0.8) return true;
+    }
+    return false;
+  },
+
   _getPlacementSpot(surface) {
-    const yaw = surface?.yaw ?? Math.PI;
-    const x = clamp((surface?.pos?.x || 0) + Math.sin(yaw) * this.PLACE_DIST, -112, 112);
-    const z = clamp((surface?.pos?.z || 0) + Math.cos(yaw) * this.PLACE_DIST, -112, 112);
-    const y = this._heightOf(surface, x, z);
-    const onDeck = surface?.spec?.mode !== 'clouddeck' || typeof surface._onDeck !== 'function' || surface._onDeck(x, z);
-    return { x, y, z, yaw: yaw + Math.PI, onDeck };
+    const px = surface?.pos?.x || 0;
+    const pz = surface?.pos?.z || 0;
+    // Place cleanly 8.5 m ahead along camera facing (or astronaut yaw fallback) so the dome
+    // materializes in front of the astronaut instead of encapsulating them!
+    const dirYaw = typeof surface?.camYaw === 'number'
+      ? (surface.camYaw + Math.PI)
+      : (surface?.yaw ?? Math.PI);
+    const mod = OUTPOST_MOD_MAP[this.selected] || OUTPOST_MODULES[0];
+    const modR = mod.radius || 2.35;
+    const isCloud = surface?.spec?.mode === 'clouddeck';
+    const checkDeck = (x, z) => !isCloud || typeof surface?._onDeck !== 'function' || surface._onDeck(x, z);
+
+    const offsets = [0, 0.35, -0.35, 0.72, -0.72, 1.15, -1.15, 1.65, -1.65, Math.PI];
+    const dists = isCloud ? [this.PLACE_DIST, 6.2] : [this.PLACE_DIST, 11.0];
+    const minFromPlayer = Math.max(5.2, modR + 2.6);
+
+    let best = null;
+    for (let di = 0; di < dists.length && !best; di++) {
+      const dist = dists[di];
+      for (let oi = 0; oi < offsets.length; oi++) {
+        const a = dirYaw + offsets[oi];
+        const cx = clamp(px + Math.sin(a) * dist, -112, 112);
+        const cz = clamp(pz + Math.cos(a) * dist, -112, 112);
+        if (Math.hypot(cx - px, cz - pz) < minFromPlayer) continue;
+        if (!checkDeck(cx, cz)) continue;
+        if (this._isSpotBlocked(surface, cx, cz, modR)) continue;
+        best = { x: cx, z: cz, onDeck: true };
+        break;
+      }
+    }
+
+    if (!best) {
+      let cx = clamp(px + Math.sin(dirYaw) * this.PLACE_DIST, -112, 112);
+      let cz = clamp(pz + Math.cos(dirYaw) * this.PLACE_DIST, -112, 112);
+      // If clamped at world edge too close to astronaut, push cleanly inward
+      if (Math.hypot(cx - px, cz - pz) < minFromPlayer) {
+        cx = clamp(px - Math.sin(dirYaw) * this.PLACE_DIST, -112, 112);
+        cz = clamp(pz - Math.cos(dirYaw) * this.PLACE_DIST, -112, 112);
+      }
+      // Push radially outside any lake if needed
+      const feats = surface?.spec?.features;
+      if (Array.isArray(feats)) {
+        for (let i = 0; i < feats.length; i++) {
+          const f = feats[i];
+          if (!f || f.kind !== 'lake') continue;
+          const dx = cx - f.x, dz = cz - f.z;
+          const d = Math.hypot(dx, dz);
+          const ang = d > 1e-4 ? Math.atan2(dz, dx) : 0;
+          const rMod = typeof surface._lakeShapeMod === 'function' ? surface._lakeShapeMod(f, ang) : 1.0;
+          const clearR = (f.r || 12) * rMod + modR + 1.2;
+          if (d < clearR) {
+            const ux = d > 1e-4 ? dx / d : Math.sin(dirYaw);
+            const uz = d > 1e-4 ? dz / d : Math.cos(dirYaw);
+            cx = clamp(f.x + ux * clearR, -112, 112);
+            cz = clamp(f.z + uz * clearR, -112, 112);
+          }
+        }
+      }
+      best = { x: cx, z: cz, onDeck: checkDeck(cx, cz) };
+    }
+
+    const y = this._heightOf(surface, best.x, best.z);
+    const faceYaw = Math.atan2(px - best.x, pz - best.z);
+    return { x: best.x, y, z: best.z, yaw: faceYaw, onDeck: best.onDeck };
   },
 
   selectModule(kind) {

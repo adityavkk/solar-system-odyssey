@@ -453,12 +453,13 @@ Object.assign(PlanetSurfaceWorld.prototype, {
     if (this.bodyId !== 'sun') {
       const isAirless = AIRLESS_SURFACE_WORLDS.has(this.bodyId);
       const rng = makeRng(this.bodyId.charCodeAt(0) * 91);
+      const starR = 620; // strictly beyond all sky planets (max extent ~495) so opaque planets 100% occlude stars
       const n = isAirless ? 1550 : 1100, pos = new Float32Array(n * 3);
       for (let i = 0; i < n; i++) {
         const th = rng() * Math.PI * 2, ph = Math.asin(rng()) * 0.98;
-        pos[i * 3] = Math.cos(th) * Math.cos(ph) * 250;
-        pos[i * 3 + 1] = Math.sin(ph) * 250 + 4;
-        pos[i * 3 + 2] = Math.sin(th) * Math.cos(ph) * 250;
+        pos[i * 3] = Math.cos(th) * Math.cos(ph) * starR;
+        pos[i * 3 + 1] = Math.sin(ph) * starR + 4;
+        pos[i * 3 + 2] = Math.sin(th) * Math.cos(ph) * starR;
       }
       const g = new THREE.BufferGeometry();
       g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
@@ -466,7 +467,7 @@ Object.assign(PlanetSurfaceWorld.prototype, {
       const dimSky = ['jupiter', 'saturn', 'uranus', 'neptune'].includes(this.bodyId);
       const dayOp = isAirless ? 1.0 : dayHidden ? 0.0 : dimSky ? 0.42 : 0.9;
       this._dayStarOp = dayOp;
-      const pts = new THREE.Points(g, new THREE.PointsMaterial({ color: 0xf0f6ff, size: isAirless ? 1.75 : 1.5, map: TEX_DOT, transparent: true, opacity: dayOp, depthWrite: false, fog: false }));
+      const pts = new THREE.Points(g, new THREE.PointsMaterial({ color: 0xf0f6ff, size: (isAirless ? 1.75 : 1.5) * (starR / 250), map: TEX_DOT, transparent: true, opacity: dayOp, depthTest: true, depthWrite: false, fog: false }));
       pts.renderOrder = -9;
       pts.visible = dayOp > 0.01;
       this.skyStars = pts;
@@ -525,18 +526,35 @@ Object.assign(PlanetSurfaceWorld.prototype, {
     this.worldGroup.add(new THREE.Mesh(geo, mat));
   },
 
-  // frontLit: light the body mostly from behind the viewer (tilted toward the
-  // real sun) so a hero sky body in front of a low sun reads as a bright
-  // gibbous disc instead of a black silhouette.
+  // frontLit: light the body brightly on its viewer-facing hemisphere (true => ~87% gibbous,
+  // 'full' => ~92% full-gibbous Blue Marble) so hero sky worlds never turn into dark silhouettes.
   _skyPlanet(id, pos, scale, { clouds = false, atmo = null, rings = null, spin = 0.05, frontLit = false, rotY = 1.2 } = {}) {
     const g = new THREE.Group();
     g.position.copy(pos);
     let sun = this.skySun;
     if (frontLit) {
-      const L = pos.clone().normalize().multiplyScalar(-0.9).addScaledVector(this.sunDir, 0.6).add(new THREE.Vector3(0, 0.2, 0)).normalize();
+      const toV = pos.clone().normalize().negate();
+      // Project real sun direction orthogonal to view-to-planet line so phase stays brightly lit
+      // even when the Sun sits nearly behind the sky planet (e.g. Earth in the Moon's sky).
+      const side = this.sunDir.clone().addScaledVector(toV, -this.sunDir.dot(toV));
+      if (side.lengthSq() < 0.08) {
+        const up = new THREE.Vector3(0, 1, 0);
+        const right = new THREE.Vector3().crossVectors(pos, up).normalize();
+        const camUp = new THREE.Vector3().crossVectors(right, pos).normalize();
+        side.copy(right).multiplyScalar(-0.72).addScaledVector(camUp, 0.69).normalize();
+      } else {
+        side.normalize();
+      }
+      const frontW = frontLit === 'full' ? 0.88 : 0.78;
+      const sideW = frontLit === 'full' ? 0.44 : 0.58;
+      const L = toV.multiplyScalar(frontW).addScaledVector(side, sideW).add(new THREE.Vector3(0, 0.14, 0)).normalize();
       sun = { value: new THREE.Vector4(L.x, L.y, L.z, 0) };
     }
-    const mesh = new THREE.Mesh(GEO.sphereHi, makePlanetMaterial(id, { sun, radius: scale, ringTex: rings ? rings.tex : null, ringR: rings ? [rings.inner, rings.outer] : null }));
+    const pMat = makePlanetMaterial(id, { sun, radius: scale, ringTex: rings ? rings.tex : null, ringR: rings ? [rings.inner, rings.outer] : null });
+    pMat.transparent = false;
+    pMat.depthTest = true;
+    pMat.depthWrite = true;
+    const mesh = new THREE.Mesh(GEO.sphereHi, pMat);
     mesh.scale.setScalar(scale);
     g.add(mesh);
     if (clouds) { const c = new THREE.Mesh(GEO.sphereHi, makeCloudMaterial(sun)); c.scale.setScalar(scale * 1.018); g.add(c); this.skyAnims.push({ obj: c, spinY: spin * 1.2 }); }
@@ -568,11 +586,12 @@ Object.assign(PlanetSurfaceWorld.prototype, {
     };
     this.phobos = null;
     if (p === 'earthRise') {
-      this._skyPlanet('earth', at(-26, 13, 230), 24, { clouds: true, atmo: 0x5aa8ff, spin: 0.03 });
+      // Brightly sunlit full-gibbous NASA Blue Marble Earth in the Moon's sky (iconically lit ~92%, zero stars bleeding through!)
+      this._skyPlanet('earth', at(-26, 13, 230), 24, { clouds: true, atmo: 0x5aa8ff, spin: 0.03, frontLit: 'full', rotY: 1.2 });
     } else if (p === 'jupiterBig') {
       // Jupiter fills half of Europa's horizon
       this._skyPlanet('jupiter', at(14, 9, 300), 112, { atmo: 0xf0c08a, spin: 0.02 });
-      this._skyPlanet('io', at(-40, 34, 240), 7, { spin: 0.05 });
+      this._skyPlanet('io', at(-40, 34, 240), 7, { spin: 0.05, frontLit: true });
     } else if (p === 'jupiterSky') {
       // Sunlit banded Jupiter looming over Io (closest), Ganymede (mid), or Callisto (outermost Galilean moon)
       if (this.bodyId === 'io') {
@@ -828,7 +847,7 @@ Object.assign(PlanetSurfaceWorld.prototype, {
       const nepGrp = this._skyPlanet('neptune', at(-14, 12.5, 355), 74, { atmo: 0x70b4ff, spin: 0.022, frontLit: true, rotY: -2.57 });
       nepGrp.rotation.set(-0.18, 0, 0.24);
     } else if (p === 'charonBig') {
-      this._skyPlanet('charon', at(-28, 14, 230), 28, { spin: 0.01 });
+      this._skyPlanet('charon', at(-28, 14, 230), 28, { spin: 0.01, frontLit: true });
     } else if (p === 'saturnHaze') {
       if (this.spec.skyBodyVisibility === 0 || this.spec.opaqueHaze) {
         // Titan (F11): thick photochemical orange-amber methane haze completely hides
@@ -878,12 +897,12 @@ Object.assign(PlanetSurfaceWorld.prototype, {
       ring.rotation.set(p === 'uranusVerticalRings' ? 0.12 : -1.2, p === 'uranusVerticalRings' ? 0.5 : 0.15, 0.2);
       ring.renderOrder = -6;
       this.worldGroup.add(ring);
-      if (p === 'saturnRingsOverhead') this._skyPlanet('titan', at(40, 26, 240), 9, { atmo: 0xffb04a });
+      if (p === 'saturnRingsOverhead') this._skyPlanet('titan', at(40, 26, 240), 9, { atmo: 0xffb04a, frontLit: true });
     } else if (p === 'aurora') {
       this._buildAurora();
-      this._skyPlanet('moon', at(-50, 32, 240), 9, { spin: 0.0 });
+      this._skyPlanet('moon', at(-50, 32, 240), 9, { spin: 0.0, frontLit: true });
     } else if (p === 'dysnomiaSky' || p === 'mk2Sky') {
-      this._skyPlanet(p === 'mk2Sky' ? 'mk2' : 'dysnomia', at(-30, 15, 240), 12, { spin: 0.02 });
+      this._skyPlanet(p === 'mk2Sky' ? 'mk2' : 'dysnomia', at(-30, 15, 240), 12, { spin: 0.02, frontLit: true });
     } else if (p === 'martianMoons') {
       // High-altitude orbital Martian moons: sculpted pale cratered lunar sheen + sunlit crescent
       // with daytime Martian atmospheric sky-veil on the night side so Phobos unmistakably reads as
@@ -1011,8 +1030,8 @@ Object.assign(PlanetSurfaceWorld.prototype, {
       this._skyPlanet('europa', at(18, 7, 260), 16, { atmo: 0xcfe6ff, spin: 0.02, frontLit: true });
       this.lightningT = 3;
     }
-    if (this.bodyId === 'neptune') this._skyPlanet('triton', at(34, 28, 240), 10);
-    if (this.bodyId === 'uranus') this._skyPlanet('titania', at(-38, 24, 240), 8);
+    if (this.bodyId === 'neptune') this._skyPlanet('triton', at(34, 28, 240), 10, { frontLit: true });
+    if (this.bodyId === 'uranus') this._skyPlanet('titania', at(-38, 24, 240), 8, { frontLit: true });
     this._syncAtmoBadge?.(this.bodyId === 'titan' && (this.spec.skyBodyVisibility === 0 || this.spec.opaqueHaze));
   },
 
@@ -1240,7 +1259,7 @@ Object.assign(PlanetSurfaceWorld.prototype, {
           gl_FragColor = vec4(col * bulge * horiz, 1.0);
         }`
     });
-    const mwDome = new THREE.Mesh(new THREE.SphereGeometry(262, 36, 20), mat);
+    const mwDome = new THREE.Mesh(new THREE.SphereGeometry(640, 36, 20), mat);
     mwDome.renderOrder = -8;
     this.worldGroup.add(mwDome);
 
@@ -1248,6 +1267,7 @@ Object.assign(PlanetSurfaceWorld.prototype, {
     const gN = new THREE.Vector3(0.46, 0.72, 0.52).normalize();
     const gU = new THREE.Vector3(0, 1, 0).cross(gN).normalize();
     const gV = new THREE.Vector3().crossVectors(gN, gU);
+    const mwR = 600;
     const n = 720;
     const pos = new Float32Array(n * 3);
     const p = new THREE.Vector3();
@@ -1258,14 +1278,14 @@ Object.assign(PlanetSurfaceWorld.prototype, {
       const cl = Math.cos(l), sl = Math.sin(l), cb = Math.cos(spread), sb = Math.sin(spread);
       p.set(0, 0, 0).addScaledVector(gU, cl * cb).addScaledVector(gV, sl * cb).addScaledVector(gN, sb);
       if (p.y < 0.03) continue;
-      pos[w * 3] = p.x * 252;
-      pos[w * 3 + 1] = p.y * 252;
-      pos[w * 3 + 2] = p.z * 252;
+      pos[w * 3] = p.x * mwR;
+      pos[w * 3 + 1] = p.y * mwR;
+      pos[w * 3 + 2] = p.z * mwR;
       w++;
     }
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos.subarray(0, w * 3), 3));
-    const pts = new THREE.Points(g, new THREE.PointsMaterial({ color: 0xf4efff, size: 1.35, map: TEX_DOT, transparent: true, opacity: 0.78, depthWrite: false, fog: false }));
+    const pts = new THREE.Points(g, new THREE.PointsMaterial({ color: 0xf4efff, size: 1.35 * (mwR / 252), map: TEX_DOT, transparent: true, opacity: 0.78, depthTest: true, depthWrite: false, fog: false }));
     pts.renderOrder = -8;
     this.worldGroup.add(pts);
   },

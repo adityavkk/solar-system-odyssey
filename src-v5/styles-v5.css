@@ -643,7 +643,60 @@ body.touch-pad-stick #eva-tools, body.touch-pad-arrows #eva-tools {
   padding: 4px 5px;
 }
 #autopilot-hud {
-  max-width: min(640px, calc(100vw - 420px));
+  max-width: min(680px, calc(100vw - 360px));
+}
+body.touch-ui .tb-item {
+  width: 44px !important;
+  height: 44px !important;
+  min-width: 44px !important;
+  min-height: 44px !important;
+  margin: -22px 0 0 -22px !important;
+}
+body.touch-ui .tb-item .tb-tag { left: 36px; }
+body.touch-ui .tb-item.sel .tb-tag { left: 40px; }
+body.touch-ui .ov-dscan-cta {
+  min-height: 44px !important;
+  padding: 8px 10px !important;
+  box-sizing: border-box;
+}
+body.touch-ui #v7-target-chip {
+  bottom: calc(106px + var(--safe-b, 0px));
+  min-height: 44px !important;
+  padding: 8px 16px !important;
+  box-sizing: border-box;
+}
+body.touch-ui #btn-pad-toggle,
+body.touch-ui #v7fl-act,
+body.touch-ui #v7fl-skip,
+body.touch-ui #v7-cam-release,
+body.touch-ui #space-trivia-pill,
+body.touch-ui #v6-comet-pill button,
+body.touch-ui .v7-mm-item,
+body.touch-ui #btn-v7-kl-close,
+body.touch-ui #p10-bar button,
+body.touch-ui #galaxy-hud button,
+body.touch-ui #starchart button {
+  min-height: 44px !important;
+  min-width: 44px !important;
+  box-sizing: border-box;
+}
+body.touch-ui #btn-pad-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8px 14px;
+}
+@media (pointer: coarse) {
+  .tb-item { width: 44px !important; height: 44px !important; min-width: 44px !important; min-height: 44px !important; margin: -22px 0 0 -22px !important; }
+  .tb-item .tb-tag { left: 36px; }
+  .tb-item.sel .tb-tag { left: 40px; }
+  .ov-dscan-cta { min-height: 44px !important; padding: 8px 10px !important; box-sizing: border-box; }
+  #v7-target-chip { bottom: calc(106px + var(--safe-b, 0px)); min-height: 44px !important; padding: 8px 16px !important; box-sizing: border-box; }
+  #btn-pad-toggle, #v7fl-act, #v7fl-skip, #v7-cam-release, #space-trivia-pill,
+  #v6-comet-pill button, .v7-mm-item, #btn-v7-kl-close, #p10-bar button,
+  #galaxy-hud button, #starchart button {
+    min-height: 44px !important; min-width: 44px !important; box-sizing: border-box;
+  }
 }
 @media (max-width: 680px) {
   body.touch-pad-stick.state-run.phase-roam #vstick.resting { width: 88px; height: 88px; left: 10px; bottom: calc(84px + var(--safe-b, 0px)); }
@@ -1123,6 +1176,8 @@ body.phase-descent #v7-caption-bar,
 body.v7-quiz-open #v7-caption-bar,
 body:has(#descent-quiz:not(.hidden)) #v7-caption-bar,
 body:has(#v52-quick-card:not(.hidden)) #v7-caption-bar,
+body:has(#v52-quick-card:not(.hidden)) #surf-prompt,
+body:has(#v52-quick-card:not(.hidden)) #v7-trivia-pill,
 body:has(#challenge-modal:not(.hidden)) #v7-caption-bar {
   display: none !important;
   opacity: 0 !important;
@@ -1288,13 +1343,17 @@ body.touch-ui #btn-ov-open {
 }
 body.touch-ui #eve-overview .ov-act {
   justify-content: center;
-  padding: 6px 4px;
+  padding: 6px 3px;
+  min-width: 0;
 }
 body.touch-ui #eve-overview .ov-tab {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  padding: 6px 4px;
+  gap: 3px;
+  padding: 6px 3px;
+  min-width: 0;
+  font-size: 9.5px;
 }
 body.touch-ui #eve-overview .ov-col-btn {
   min-width: 44px;
@@ -1302,6 +1361,12 @@ body.touch-ui #eve-overview .ov-col-btn {
   width: 44px;
   height: 44px;
   font-size: 14px;
+}
+body.touch-ui #eve-overview .ov-sel-thumb {
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
 }
 body.touch-ui #eve-overview .ov-row {
   min-height: 44px;
@@ -1365,7 +1430,7 @@ body.touch-ui #eve-overview {
   bottom: calc(262px + var(--safe-b, 0px));
   max-height: calc(100% - 318px);
   height: auto;
-  width: 274px;
+  width: 288px;
 }
 @media (max-width: 680px) {
   body.touch-ui #eve-overview {
@@ -1475,9 +1540,10 @@ body.touch-ui #eve-overview {
     min-width: 44px;
     box-sizing: border-box;
   }
-  #eve-overview .ov-act { justify-content: center; padding: 6px 4px; }
-  #eve-overview .ov-tab { display: inline-flex; align-items: center; justify-content: center; padding: 6px 4px; }
+  #eve-overview .ov-act { justify-content: center; padding: 6px 3px; min-width: 0; }
+  #eve-overview .ov-tab { display: inline-flex; align-items: center; justify-content: center; gap: 3px; padding: 6px 3px; min-width: 0; font-size: 9.5px; }
   #eve-overview .ov-col-btn { min-width: 44px; min-height: 44px; width: 44px; height: 44px; font-size: 14px; }
+  #eve-overview .ov-sel-thumb { width: 44px; height: 44px; min-width: 44px; min-height: 44px; }
   #eve-overview .ov-row { min-height: 44px; }
   #btn-ov-open { top: calc(56px + var(--safe-t, 0px)); display: inline-flex; align-items: center; justify-content: center; }
   body #mission-tracker,
@@ -1516,7 +1582,7 @@ body.touch-ui #eve-overview {
     bottom: calc(262px + var(--safe-b, 0px));
     max-height: calc(100% - 318px);
     height: auto;
-    width: 274px;
+    width: 288px;
   }
 }
 
@@ -1693,4 +1759,678 @@ body.touch-ui #eve-overview {
   font-size: 10.5px;
   letter-spacing: 0.6px;
   text-transform: uppercase;
+}
+/* Crisp dark glass readability for Rocket Launchpad top-right controls against daytime Florida sky */
+#launch-hud .ap-btn {
+  background: rgba(8, 16, 30, 0.78);
+  border-color: rgba(132, 188, 226, 0.36);
+  color: #f2f8ff;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.32);
+}
+#launch-hud .ap-btn.land {
+  background: rgba(24, 18, 8, 0.80);
+  border-color: rgba(233, 180, 76, 0.62);
+  color: #ffe29a;
+}
+
+/* ==========================================================================
+   v7.1 Complete iPad 44x44 Touch Targets & Star Chart Orrery Fit
+   Strictly scoped to body.touch-ui / @media (pointer: coarse) so Desktop
+   (1440x900) stays 100% sleek, compact, and untouched!
+   ========================================================================== */
+
+/* 1. Scale Lens Pill (#hud-scale-lens) — clear of #ship-hud, #v7-target-chip,
+      #eve-overview, and #space-touch-btns */
+body.touch-ui #ship-hud .ship-arc-wrap #hud-scale-lens-box {
+  left: calc(100% + 14px) !important;
+  bottom: 72px !important;
+}
+body.touch-ui #hud-scale-lens,
+body.touch-ui #hud-scale-lens-box button {
+  min-height: 44px !important;
+  min-width: 44px !important;
+  padding: 6px 11px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  box-sizing: border-box !important;
+}
+
+/* 2. Global Modal Round Close Buttons & Utility Controls on Touch */
+body.touch-ui .round-btn,
+body.touch-ui #btn-cm-close,
+body.touch-ui #lp-close,
+body.touch-ui #btn-sc-close {
+  width: 44px !important;
+  height: 44px !important;
+  min-width: 44px !important;
+  min-height: 44px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  font-size: 16px !important;
+  box-sizing: border-box !important;
+}
+
+/* 3. Trivia Quiz / Challenge Modal (#challenge-modal), Diffpick, Descent & Station */
+body.touch-ui #challenge-modal button,
+body.touch-ui #challenge-modal .cm-tab,
+body.touch-ui #challenge-modal .ch-diff-btn,
+body.touch-ui #challenge-modal .v5-tr-chip,
+body.touch-ui #challenge-modal .ch-cat,
+body.touch-ui #challenge-modal .ch-diff,
+body.touch-ui #challenge-modal .ch-pill,
+body.touch-ui #challenge-modal .ops-read,
+body.touch-ui #challenge-modal .ops-tile,
+body.touch-ui #challenge-modal .v5-hint-btn,
+body.touch-ui #challenge-modal .ch-next-btn,
+body.touch-ui #diffpick .v5-tr-chip,
+body.touch-ui #descent-quiz button,
+body.touch-ui #station-modal button,
+body.touch-ui #codex button,
+body.touch-ui #eva-lab-card button,
+body.touch-ui #cockpit-tour-hud button {
+  min-height: 44px !important;
+  min-width: 44px !important;
+  box-sizing: border-box !important;
+}
+body.touch-ui #challenge-modal .cm-tab,
+body.touch-ui #challenge-modal .ch-diff-btn,
+body.touch-ui #challenge-modal .v5-tr-chip,
+body.touch-ui #challenge-modal .ops-read,
+body.touch-ui #challenge-modal .v5-hint-btn,
+body.touch-ui #diffpick .v5-tr-chip {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  padding: 8px 12px !important;
+}
+body.touch-ui #challenge-modal .ch-diffs {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+body.touch-ui #challenge-modal .v5-tracks-wrap {
+  gap: 7px;
+}
+body.touch-ui #challenge-modal input[type="range"],
+body.touch-ui #galaxy-hud input[type="range"] {
+  min-height: 44px !important;
+}
+
+/* 4. Rocket Lab Picker (#launch-picker) & Custom 44x44 Auto-Guidance Checkbox */
+body.touch-ui #launch-picker button,
+body.touch-ui #launch-picker .gx-chip,
+body.touch-ui #launch-picker .lp-ms,
+body.touch-ui #lp-launch-btn {
+  min-height: 44px !important;
+  min-width: 44px !important;
+  box-sizing: border-box !important;
+}
+body.touch-ui #launch-picker .gx-chip {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  padding: 6px 11px !important;
+}
+body.touch-ui #lp-launch-btn {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  padding: 10px 18px !important;
+}
+body.touch-ui .lp-auto {
+  min-height: 44px;
+  gap: 10px;
+}
+body.touch-ui #lp-auto-chk,
+body.touch-ui #title input[type="checkbox"] {
+  -webkit-appearance: none !important;
+  appearance: none !important;
+  position: relative;
+  width: 44px !important;
+  height: 44px !important;
+  min-width: 44px !important;
+  min-height: 44px !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  flex-shrink: 0;
+  border-radius: 10px;
+  border: 1.5px solid rgba(110, 231, 255, 0.52);
+  background: rgba(12, 26, 48, 0.85);
+  cursor: pointer;
+  display: inline-flex !important;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box !important;
+  transition: background 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+}
+body.touch-ui #lp-auto-chk:checked,
+body.touch-ui #title input[type="checkbox"]:checked {
+  background: rgba(34, 134, 196, 0.42);
+  border-color: #6ee7ff;
+  box-shadow: 0 0 12px rgba(110, 231, 255, 0.28);
+}
+body.touch-ui #lp-auto-chk::after,
+body.touch-ui #title input[type="checkbox"]::after {
+  content: '';
+  width: 10px;
+  height: 17px;
+  border-right: 3px solid transparent;
+  border-bottom: 3px solid transparent;
+  transform: rotate(42deg) translate(-1px, -2px);
+  transition: border-color 0.12s ease;
+}
+body.touch-ui #lp-auto-chk:checked::after,
+body.touch-ui #title input[type="checkbox"]:checked::after {
+  border-right-color: #aef4ff;
+  border-bottom-color: #aef4ff;
+}
+
+/* 5. Rocket Pad & Transfer HUD (#launch-hud) */
+body.touch-ui #launch-hud {
+  padding-top: calc(58px + var(--safe-t, 0px));
+}
+body.touch-ui #launch-hud .lh-acts {
+  gap: 8px;
+}
+body.touch-ui #launch-hud button,
+body.touch-ui #lh-cockpit,
+body.touch-ui #lh-pick,
+body.touch-ui #lh-exit,
+body.touch-ui #lh-auto,
+body.touch-ui #lh-sep,
+body.touch-ui #lh-fair,
+body.touch-ui #lh-exit2,
+body.touch-ui #lh-t-burn,
+body.touch-ui #lh-t-auto {
+  min-height: 44px !important;
+  min-width: 44px !important;
+  box-sizing: border-box !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+}
+body.touch-ui #launch-hud button:not(.big-btn),
+body.touch-ui #lh-cockpit,
+body.touch-ui #lh-pick,
+body.touch-ui #lh-exit,
+body.touch-ui #lh-auto,
+body.touch-ui #lh-sep,
+body.touch-ui #lh-fair,
+body.touch-ui #lh-exit2,
+body.touch-ui #lh-t-burn,
+body.touch-ui #lh-t-auto {
+  padding: 8px 12px !important;
+}
+body.touch-ui #launch-hud input[type="range"],
+body.touch-ui #lh-thr {
+  min-height: 44px !important;
+}
+
+/* 6. Star Chart Inputs & Buttons + Title Screen Secondary Buttons */
+body.touch-ui #sc-date-pick,
+body.touch-ui #starchart input,
+body.touch-ui #starchart button {
+  min-height: 44px !important;
+  min-width: 44px !important;
+  box-sizing: border-box !important;
+}
+body.touch-ui #sc-date-pick {
+  height: 44px !important;
+  padding: 6px 10px !important;
+  font-size: 12px !important;
+}
+body.touch-ui #sc-orrery-overlook,
+body.touch-ui #sc-orrery-detail .era-chip {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+}
+body.touch-ui #sc-orrery-overlook {
+  padding: 8px 14px !important;
+}
+body.touch-ui #title button,
+body.touch-ui #title .sub-cta,
+body.touch-ui #title .t-btn,
+body.touch-ui #title .sec-btn,
+body.touch-ui #title .pill-btn,
+body.touch-ui #title .ap-btn,
+body.touch-ui #title select,
+body.touch-ui #title input[type="text"],
+body.touch-ui #title .grownups summary {
+  min-height: 44px !important;
+  min-width: 44px !important;
+  box-sizing: border-box !important;
+}
+body.touch-ui #title .sub-cta,
+body.touch-ui #title .grownups summary {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  padding: 10px 15px !important;
+}
+
+/* 7. Star Chart Unclipped Orrery Layout on iPad (1024x768) & Compact Viewports */
+body.touch-ui #starchart {
+  padding: 8px !important;
+}
+body.touch-ui #starchart .sc-wrap {
+  width: min(1008px, calc(100vw - 16px)) !important;
+  max-height: calc(100dvh - 16px) !important;
+  padding: 10px 14px !important;
+  display: flex !important;
+  flex-direction: column !important;
+}
+body.touch-ui #starchart .sc-wrap:has(.sc-orrery-wrap) {
+  height: calc(100dvh - 16px) !important;
+}
+body.touch-ui #starchart .sc-head {
+  margin-bottom: 4px !important;
+  padding-bottom: 2px !important;
+}
+body.touch-ui #starchart .sc-head .sc-eyebrow {
+  margin-bottom: 1px !important;
+  font-size: 9px !important;
+}
+body.touch-ui #starchart .sc-head h2 {
+  font-size: 18px !important;
+  line-height: 1.15 !important;
+}
+body.touch-ui #sc-command-deck {
+  padding: 0 0 6px !important;
+  margin-bottom: 6px !important;
+  gap: 4px !important;
+}
+body.touch-ui #sc-command-deck .sc-era-bar {
+  flex-wrap: nowrap !important;
+  overflow-x: auto !important;
+  scrollbar-width: none;
+  padding: 4px 7px !important;
+  gap: 4px !important;
+}
+body.touch-ui #sc-command-deck .sc-era-bar::-webkit-scrollbar {
+  display: none;
+}
+body.touch-ui #sc-command-deck .era-chip {
+  padding: 0 8px !important;
+  font-size: 10.5px !important;
+  white-space: nowrap !important;
+  flex-shrink: 0 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+}
+body.touch-ui #sc-command-deck #sc-date-pick {
+  flex-shrink: 0 !important;
+}
+@media (min-width: 820px) {
+  body.touch-ui #starchart .sc-body:has(.sc-orrery-wrap) {
+    flex: 1 1 0 !important;
+    min-height: 0 !important;
+    overflow: hidden !important;
+    display: flex !important;
+    flex-direction: column !important;
+    padding-right: 0 !important;
+  }
+  body.touch-ui #starchart .sc-orrery-wrap {
+    flex: 1 1 0 !important;
+    min-height: 0 !important;
+    height: 100% !important;
+    max-height: 100% !important;
+    gap: 10px !important;
+  }
+  body.touch-ui #starchart .sc-orrery-wrap > div:first-child {
+    min-height: 0 !important;
+    height: 100% !important;
+    max-height: 100% !important;
+  }
+  body.touch-ui #starchart #sc-orrery-canvas {
+    position: absolute !important;
+    inset: 0 !important;
+    width: 100% !important;
+    height: 100% !important;
+  }
+  body.touch-ui #starchart #sc-orrery-detail {
+    min-height: 0 !important;
+    height: 100% !important;
+    max-height: 100% !important;
+    overflow-y: auto !important;
+    gap: 8px !important;
+    padding: 10px !important;
+  }
+  body.touch-ui #starchart #sc-orrery-detail > * {
+    flex-shrink: 0;
+  }
+  body.touch-ui #starchart #sc-orrery-detail img {
+    height: 96px !important;
+  }
+}
+
+/* Mirror all v7.1 touch expansions under @media (pointer: coarse) for real iPad/tablets */
+@media (pointer: coarse) {
+  body #ship-hud .ship-arc-wrap #hud-scale-lens-box {
+    left: calc(100% + 14px) !important;
+    bottom: 72px !important;
+  }
+  body #hud-scale-lens,
+  body #hud-scale-lens-box button {
+    min-height: 44px !important;
+    min-width: 44px !important;
+    padding: 6px 11px !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    box-sizing: border-box !important;
+  }
+  body .round-btn,
+  body #btn-cm-close,
+  body #lp-close,
+  body #btn-sc-close {
+    width: 44px !important;
+    height: 44px !important;
+    min-width: 44px !important;
+    min-height: 44px !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    font-size: 16px !important;
+    box-sizing: border-box !important;
+  }
+  body #challenge-modal button,
+  body #challenge-modal .cm-tab,
+  body #challenge-modal .ch-diff-btn,
+  body #challenge-modal .v5-tr-chip,
+  body #challenge-modal .ch-cat,
+  body #challenge-modal .ch-diff,
+  body #challenge-modal .ch-pill,
+  body #challenge-modal .ops-read,
+  body #challenge-modal .ops-tile,
+  body #challenge-modal .v5-hint-btn,
+  body #challenge-modal .ch-next-btn,
+  body #diffpick .v5-tr-chip,
+  body #descent-quiz button,
+  body #station-modal button,
+  body #codex button,
+  body #eva-lab-card button,
+  body #cockpit-tour-hud button {
+    min-height: 44px !important;
+    min-width: 44px !important;
+    box-sizing: border-box !important;
+  }
+  body #challenge-modal .cm-tab,
+  body #challenge-modal .ch-diff-btn,
+  body #challenge-modal .v5-tr-chip,
+  body #challenge-modal .ops-read,
+  body #challenge-modal .v5-hint-btn,
+  body #diffpick .v5-tr-chip {
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    padding: 8px 12px !important;
+  }
+  body #challenge-modal .ch-diffs { flex-wrap: wrap; gap: 8px; }
+  body #challenge-modal .v5-tracks-wrap { gap: 7px; }
+  body #challenge-modal input[type="range"],
+  body #galaxy-hud input[type="range"] { min-height: 44px !important; }
+  body #launch-picker button,
+  body #launch-picker .gx-chip,
+  body #launch-picker .lp-ms,
+  body #lp-launch-btn {
+    min-height: 44px !important;
+    min-width: 44px !important;
+    box-sizing: border-box !important;
+  }
+  body #launch-picker .gx-chip {
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    padding: 6px 11px !important;
+  }
+  body #lp-launch-btn {
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    padding: 10px 18px !important;
+  }
+  body .lp-auto { min-height: 44px; gap: 10px; }
+  body #lp-auto-chk,
+  body #title input[type="checkbox"] {
+    -webkit-appearance: none !important;
+    appearance: none !important;
+    position: relative;
+    width: 44px !important;
+    height: 44px !important;
+    min-width: 44px !important;
+    min-height: 44px !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    flex-shrink: 0;
+    border-radius: 10px;
+    border: 1.5px solid rgba(110, 231, 255, 0.52);
+    background: rgba(12, 26, 48, 0.85);
+    cursor: pointer;
+    display: inline-flex !important;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box !important;
+    transition: background 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+  }
+  body #lp-auto-chk:checked,
+  body #title input[type="checkbox"]:checked {
+    background: rgba(34, 134, 196, 0.42);
+    border-color: #6ee7ff;
+    box-shadow: 0 0 12px rgba(110, 231, 255, 0.28);
+  }
+  body #lp-auto-chk::after,
+  body #title input[type="checkbox"]::after {
+    content: '';
+    width: 10px;
+    height: 17px;
+    border-right: 3px solid transparent;
+    border-bottom: 3px solid transparent;
+    transform: rotate(42deg) translate(-1px, -2px);
+    transition: border-color 0.12s ease;
+  }
+  body #lp-auto-chk:checked::after,
+  body #title input[type="checkbox"]:checked::after {
+    border-right-color: #aef4ff;
+    border-bottom-color: #aef4ff;
+  }
+  body #launch-hud { padding-top: calc(58px + var(--safe-t, 0px)); }
+  body #launch-hud .lh-acts { gap: 8px; }
+  body #launch-hud button,
+  body #lh-cockpit,
+  body #lh-pick,
+  body #lh-exit,
+  body #lh-auto,
+  body #lh-sep,
+  body #lh-fair,
+  body #lh-exit2,
+  body #lh-t-burn,
+  body #lh-t-auto {
+    min-height: 44px !important;
+    min-width: 44px !important;
+    box-sizing: border-box !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+  }
+  body #launch-hud button:not(.big-btn),
+  body #lh-cockpit,
+  body #lh-pick,
+  body #lh-exit,
+  body #lh-auto,
+  body #lh-sep,
+  body #lh-fair,
+  body #lh-exit2,
+  body #lh-t-burn,
+  body #lh-t-auto {
+    padding: 8px 12px !important;
+  }
+  body #launch-hud input[type="range"],
+  body #lh-thr { min-height: 44px !important; }
+  body #sc-date-pick,
+  body #starchart input,
+  body #starchart button {
+    min-height: 44px !important;
+    min-width: 44px !important;
+    box-sizing: border-box !important;
+  }
+  body #sc-date-pick {
+    height: 44px !important;
+    padding: 6px 10px !important;
+    font-size: 12px !important;
+  }
+  body #sc-orrery-overlook,
+  body #sc-orrery-detail .era-chip {
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+  }
+  body #sc-orrery-overlook {
+    padding: 8px 14px !important;
+  }
+  body #title button,
+  body #title .sub-cta,
+  body #title .t-btn,
+  body #title .sec-btn,
+  body #title .pill-btn,
+  body #title .ap-btn,
+  body #title select,
+  body #title input[type="text"],
+  body #title .grownups summary {
+    min-height: 44px !important;
+    min-width: 44px !important;
+    box-sizing: border-box !important;
+  }
+  body #title .sub-cta,
+  body #title .grownups summary {
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    padding: 10px 15px !important;
+  }
+  body #starchart { padding: 8px !important; }
+  body #starchart .sc-wrap {
+    width: min(1008px, calc(100vw - 16px)) !important;
+    max-height: calc(100dvh - 16px) !important;
+    padding: 10px 14px !important;
+    display: flex !important;
+    flex-direction: column !important;
+  }
+  body #starchart .sc-wrap:has(.sc-orrery-wrap) { height: calc(100dvh - 16px) !important; }
+  body #starchart .sc-head { margin-bottom: 4px !important; padding-bottom: 2px !important; }
+  body #starchart .sc-head .sc-eyebrow { margin-bottom: 1px !important; font-size: 9px !important; }
+  body #starchart .sc-head h2 { font-size: 18px !important; line-height: 1.15 !important; }
+  body #sc-command-deck { padding: 0 0 6px !important; margin-bottom: 6px !important; gap: 4px !important; }
+  body #sc-command-deck .sc-era-bar {
+    flex-wrap: nowrap !important;
+    overflow-x: auto !important;
+    scrollbar-width: none;
+    padding: 4px 7px !important;
+    gap: 4px !important;
+  }
+  body #sc-command-deck .sc-era-bar::-webkit-scrollbar { display: none; }
+  body #sc-command-deck .era-chip {
+    padding: 0 8px !important;
+    font-size: 10.5px !important;
+    white-space: nowrap !important;
+    flex-shrink: 0 !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+  }
+  body #sc-command-deck #sc-date-pick { flex-shrink: 0 !important; }
+}
+@media (pointer: coarse) and (min-width: 820px) {
+  body #starchart .sc-body:has(.sc-orrery-wrap) {
+    flex: 1 1 0 !important;
+    min-height: 0 !important;
+    overflow: hidden !important;
+    display: flex !important;
+    flex-direction: column !important;
+    padding-right: 0 !important;
+  }
+  body #starchart .sc-orrery-wrap {
+    flex: 1 1 0 !important;
+    min-height: 0 !important;
+    height: 100% !important;
+    max-height: 100% !important;
+    gap: 10px !important;
+  }
+  body #starchart .sc-orrery-wrap > div:first-child {
+    min-height: 0 !important;
+    height: 100% !important;
+    max-height: 100% !important;
+  }
+  body #starchart #sc-orrery-canvas {
+    position: absolute !important;
+    inset: 0 !important;
+    width: 100% !important;
+    height: 100% !important;
+  }
+  body #starchart #sc-orrery-detail {
+    min-height: 0 !important;
+    height: 100% !important;
+    max-height: 100% !important;
+    overflow-y: auto !important;
+    gap: 8px !important;
+    padding: 10px !important;
+  }
+  body #starchart #sc-orrery-detail > * { flex-shrink: 0; }
+  body #starchart #sc-orrery-detail img { height: 96px !important; }
+}
+
+/* Compact viewport height safeguard (e.g. 1024x768 / 1280x800) for Star Chart Orrery —
+   keeps J2000 EPHEMERIS + Interstellar Overlook 100% unclipped WITHOUT enlarging desktop buttons */
+@media (max-height: 820px) and (min-width: 820px) {
+  #starchart { padding: 8px !important; }
+  #starchart .sc-wrap {
+    max-height: calc(100dvh - 16px) !important;
+    padding: 10px 14px !important;
+    display: flex !important;
+    flex-direction: column !important;
+  }
+  #starchart .sc-wrap:has(.sc-orrery-wrap) { height: calc(100dvh - 16px) !important; }
+  #starchart .sc-head { margin-bottom: 4px !important; padding-bottom: 2px !important; }
+  #starchart .sc-head h2 { font-size: 19px !important; line-height: 1.15 !important; }
+  #sc-command-deck { padding: 0 0 6px !important; margin-bottom: 6px !important; gap: 4px !important; }
+  #starchart .sc-body:has(.sc-orrery-wrap) {
+    flex: 1 1 0 !important;
+    min-height: 0 !important;
+    overflow: hidden !important;
+    display: flex !important;
+    flex-direction: column !important;
+    padding-right: 0 !important;
+  }
+  #starchart .sc-orrery-wrap {
+    flex: 1 1 0 !important;
+    min-height: 0 !important;
+    height: 100% !important;
+    max-height: 100% !important;
+    gap: 10px !important;
+  }
+  #starchart .sc-orrery-wrap > div:first-child {
+    min-height: 0 !important;
+    height: 100% !important;
+    max-height: 100% !important;
+  }
+  #starchart #sc-orrery-canvas {
+    position: absolute !important;
+    inset: 0 !important;
+    width: 100% !important;
+    height: 100% !important;
+  }
+  #starchart #sc-orrery-detail {
+    min-height: 0 !important;
+    height: 100% !important;
+    max-height: 100% !important;
+    overflow-y: auto !important;
+    gap: 8px !important;
+    padding: 10px !important;
+  }
+  #starchart #sc-orrery-detail > * { flex-shrink: 0; }
+  #starchart #sc-orrery-detail img { height: 96px !important; }
 }

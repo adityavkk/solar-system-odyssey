@@ -108,6 +108,10 @@ function beginWarpTo(ref, { autoLand = false, autoOrbit = true } = {}) {
   if (G.starChartOpen) toggleStarChart(false);
   if (scope.state !== 'idle') { scope.cancel(); showViewfinder(false); }
   if (signatures.scanState) { signatures.cancelScan(); showViewfinder(false); }
+  hidePhotoCard();
+  hideSignatureCard();
+  if (typeof speech !== 'undefined') speech.stop();
+  window.ComfortUI?.clearCaption?.(true);
   const wasDirectLandable = ref.kind === 'world' && isWithinDirectLandRange(ref.id);
   clearAutopilot();
   orbitPilot.stop();
@@ -173,6 +177,7 @@ function stopOrbit() {
   G.speed = 0;
   if (typeof V5Flight !== 'undefined' && V5Flight.vel3) V5Flight.vel3.set(0, 0, 0);
   assists?.notifyAutoExit?.(4.5);
+  hideBanner();
   show('autopilot-hud', false);
   setText($('ap-label'), '');
   eveHud?.renderSelected(true);
@@ -341,6 +346,10 @@ function warpToWorld(bodyId, autoLand = true) {
   const base = findBaseByBody(bodyId);
   if (!base) return;
   if (G.phase === 'surface') surface.exit();
+  hidePhotoCard();
+  hideSignatureCard();
+  if (typeof speech !== 'undefined') speech.stop();
+  window.ComfortUI?.clearCaption?.(true);
   resetTransient();
 
   const arr = computeArrivalPose(world, signatures, { kind: 'world', id: bodyId });
@@ -380,6 +389,10 @@ function warpToSignature(sigId) {
   const it = signatures.get(sigId);
   if (!it) return;
   if (G.phase === 'surface') surface.exit();
+  hidePhotoCard();
+  hideSignatureCard();
+  if (typeof speech !== 'undefined') speech.stop();
+  window.ComfortUI?.clearCaption?.(true);
   resetTransient();
   SAVE.discoveredSigs = SAVE.discoveredSigs || {};
   SAVE.discoveredSigs[sigId] = SAVE.discoveredSigs[sigId] || Date.now();

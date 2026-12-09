@@ -171,12 +171,16 @@ function renderNavigators() {
         const inp = eb.querySelector('#sc-date-pick');
         if (inp && LivingCosmos.currentDateStr) inp.value = LivingCosmos.currentDateStr;
         eb.querySelector('#sc-date-today')?.classList.add('on');
+        if ((G.starChartView || 'orrery') === 'orrery') _orreryRefreshDetail?.();
+        else renderNavigators();
       }
     };
     eb.querySelector('#sc-date-pick').onchange = (ev) => {
       if (ev.target.value && typeof LivingCosmos !== 'undefined') {
         LivingCosmos.setRealDate(ev.target.value);
         eb.querySelector('#sc-date-today')?.classList.add('on');
+        if ((G.starChartView || 'orrery') === 'orrery') _orreryRefreshDetail?.();
+        else renderNavigators();
       }
     };
     eb.querySelector('#sc-tog-orbits').onclick = (ev) => {
@@ -253,7 +257,7 @@ function renderNavigators() {
           ${WORLD_PHOTOS[id] ? `<button class="sc-thumb photo-open" data-photo="${id}" aria-label="View ${meta.name} photo"><img src="${photoUrl(id)}" alt="" decoding="async" /></button>` : `<div class="sc-dot" style="background:#${(meta.color || 0x6ee7ff).toString(16).padStart(6, '0')}"></div>`}
           <div class="sc-info">
             <b>${meta.name}</b>
-            <small>${meta.au} · ${meta.landmark}</small>
+            <small>${esc(_liveHelioAuLabel(id, meta))} · ${meta.landmark}</small>
           </div>
           <span class="sc-stamps" title="Landmarks scanned · challenge">${p.scans}/${p.total} · ${p.quiz ? '✓' : '○'}</span>
         </div>
@@ -339,6 +343,32 @@ function renderNavigators() {
 
 let _orreryRaf = 0;
 let _orrerySelId = 'earth';
+let _orreryRefreshDetail = null;
+
+function _liveHelioAuLabel(id, meta) {
+  if (id === 'sun') return meta?.au || '0 AU';
+  const rec = (typeof world !== 'undefined' && world?.bodies) ? world.bodies.get(id) : null;
+  const parRec = (rec?.parentId && world?.bodies) ? world.bodies.get(rec.parentId) : null;
+  const helioAU = (rec?.trueHelioAU > 0 && isFinite(rec.trueHelioAU))
+    ? rec.trueHelioAU
+    : (parRec?.trueHelioAU > 0 && isFinite(parRec.trueHelioAU))
+      ? parRec.trueHelioAU
+      : 0;
+  if (helioAU > 0) {
+    const auStr = helioAU < 10
+      ? `${helioAU.toFixed(2)} AU`
+      : helioAU < 100
+        ? `${helioAU.toFixed(1)} AU`
+        : `${Math.round(helioAU).toLocaleString()} AU`;
+    if (rec?.parentId) {
+      const parName = parRec?.def?.name || getBodyMeta(rec.parentId)?.name || rec.parentId;
+      if (id === 'moon') return `${auStr} (Orbits Earth · 384,400 km)`;
+      return `${auStr} (Orbits ${parName})`;
+    }
+    return auStr;
+  }
+  return meta?.au || '';
+}
 
 function _stopOrreryLoop() {
   if (_orreryRaf) { cancelAnimationFrame(_orreryRaf); _orreryRaf = 0; }
@@ -357,14 +387,23 @@ function _layoutOrreryLabels(nodes, w, h) {
     y: n.py,
     r: n.id === 'sun' ? n.sz + 3 : n.sz + (n.selected ? 6 : 3)
   }));
+  const ringRects = nodes
+    .filter(n => n.ring || n.id === 'saturn')
+    .map(n => ({
+      id: n.id,
+      x0: n.px - n.sz * 2.4,
+      y0: n.py - n.sz * 1.15,
+      x1: n.px + n.sz * 2.4,
+      y1: n.py + n.sz * 1.15
+    }));
   const circleHitsBox = (cx, cy, r, bx, by, bw, bh) => {
     const dx = Math.max(0, Math.abs(cx - bx) - bw * 0.5);
     const dy = Math.max(0, Math.abs(cy - by) - bh * 0.5);
     return dx * dx + dy * dy < r * r;
   };
-  const rectHitsUi = (bx, by, bw, bh, r) =>
-    (bx + bw * 0.5) > r.x0 && (bx - bw * 0.5) < r.x1 &&
-    (by + bh * 0.5) > r.y0 && (by - bh * 0.5) < r.y1;
+  const rectHitsUi = (bx, by, bw, bh, r, pad = 0) =>
+    (bx + bw * 0.5) > (r.x0 - pad) && (bx - bw * 0.5) < (r.x1 + pad) &&
+    (by + bh * 0.5) > (r.y0 - pad) && (by - bh * 0.5) < (r.y1 + pad);
   const boxesOverlap = (a, b, padX = 4, padY = 3) =>
     Math.abs(a.lx - b.lx) < (a.w + b.w) * 0.5 + padX &&
     Math.abs(a.ly - b.ly) < (a.h + b.h) * 0.5 + padY;
@@ -380,7 +419,8 @@ function _layoutOrreryLabels(nodes, w, h) {
     const maxY = Math.max(minY, h - 24 - n.h * 0.5);
     const cands = [];
     if (n.id === 'sun') {
-      const oppX = -Math.cos(mercAng), oppY = -Math.sin(mercAng);
+      // Ecliptic-North CCW projection: Mercury sits at (+cos(mercAng), -sin(mercAng)), so opposite is (-cos, +sin)
+      const oppX = -Math.cos(mercAng), oppY = Math.sin(mercAng);
       cands.push(
         [n.px, n.py - n.sz - 11],
         [n.px + oppX * (n.sz + n.w * 0.28 + 12), n.py + oppY * (n.sz + 13)],
@@ -396,8 +436,10 @@ function _layoutOrreryLabels(nodes, w, h) {
       );
     } else {
       const dY = n.sz + (n.selected ? 14 : 12);
-      const dX = n.sz + n.w * 0.5 + (n.selected ? 9 : 7);
-      const ca = Math.cos(n.ang), sa = Math.sin(n.ang);
+      const ringHalfX = (n.ring || n.id === 'saturn') ? n.sz * 2.4 : n.sz;
+      const dX = ringHalfX + n.w * 0.5 + (n.selected ? 9 : 7);
+      // Outward radial unit vector in Ecliptic-North CCW canvas coordinates: (+cos(ang), -sin(ang))
+      const ca = Math.cos(n.ang), sa = -Math.sin(n.ang);
       const outX = n.px + ca * (n.sz + n.w * 0.35 + 10);
       const outY = n.py + sa * (n.sz + 13);
       if (n.id === 'mercury') {
@@ -426,6 +468,8 @@ function _layoutOrreryLabels(nodes, w, h) {
         [n.px, n.py - dY - 15],
         [n.px + dX + 14, n.py + 12],
         [n.px - dX - 14, n.py - 12],
+        [n.px + dX + 24, n.py],
+        [n.px - dX - 24, n.py],
         [n.px, n.py + dY + 30],
         [n.px, n.py - dY - 30],
         [n.px + ca * (n.sz + n.w * 0.45 + 24), n.py + sa * (n.sz + 28)],
@@ -449,6 +493,11 @@ function _layoutOrreryLabels(nodes, w, h) {
       for (const d of discs) {
         if (circleHitsBox(d.x, d.y, d.r, cx0, cy0, n.w, n.h)) {
           score += d.id === 'sun' ? 420 : 300;
+        }
+      }
+      for (const rr of ringRects) {
+        if (rectHitsUi(cx0, cy0, n.w, n.h, rr, 2)) {
+          score += 620;
         }
       }
       for (const u of uiRects) {
@@ -491,6 +540,28 @@ function _layoutOrreryLabels(nodes, w, h) {
           const push = ovX + 1.0;
           a.lx = clampVal(a.lx - dir * push * aShare, a._minX, a._maxX);
           b.lx = clampVal(b.lx + dir * push * bShare, b._minX, b._maxX);
+        }
+      }
+      for (const rr of ringRects) {
+        const rcx = (rr.x0 + rr.x1) * 0.5;
+        const rcy = (rr.y0 + rr.y1) * 0.5;
+        const rw = rr.x1 - rr.x0;
+        const rh = rr.y1 - rr.y0;
+        const ovX = (a.w + rw) * 0.5 + 2 - Math.abs(a.lx - rcx);
+        const ovY = (a.h + rh) * 0.5 + 2 - Math.abs(a.ly - rcy);
+        if (ovX > 0 && ovY > 0) {
+          anyOverlap = true;
+          if (ovY <= ovX) {
+            const dir = a.ly >= rcy ? 1 : -1;
+            const nextY = clampVal(a.ly + dir * (ovY + 1.0), a._minY, a._maxY);
+            if (Math.abs(nextY - a.ly) > 0.5) a.ly = nextY;
+            else a.ly = clampVal(rcy - dir * ((a.h + rh) * 0.5 + 3.0), a._minY, a._maxY);
+          } else {
+            const dir = a.lx >= rcx ? 1 : -1;
+            const nextX = clampVal(a.lx + dir * (ovX + 1.0), a._minX, a._maxX);
+            if (Math.abs(nextX - a.lx) > 0.5) a.lx = nextX;
+            else a.lx = clampVal(rcx - dir * ((a.w + rw) * 0.5 + 3.0), a._minX, a._maxX);
+          }
         }
       }
     }
@@ -567,7 +638,7 @@ function _renderInteractiveOrrery(sc) {
           <b style="font-size:17px;color:#f0f8ff;">${esc(meta.name)}</b>
           <span style="font-size:11px;color:#7ee7ff;font-weight:700;">${p.scans}/${p.total} Sites${hasBase ? ' · ⛺ Base' : ''}</span>
         </div>
-        <div style="font-size:12px;color:#9fc0e0;margin-top:2px;">${esc(meta.au || '')}${meta.diameter ? ' · ' + esc(meta.diameter) : ''}</div>
+        <div style="font-size:12px;color:#9fc0e0;margin-top:2px;">${esc(_liveHelioAuLabel(id, meta))}${meta.diameter ? ' · ' + esc(meta.diameter) : ''}</div>
         <div style="font-size:12px;color:#cde4fb;margin-top:6px;line-height:1.4;">${esc(meta.landmark || '')}</div>
       </div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:4px;">
@@ -598,6 +669,7 @@ function _renderInteractiveOrrery(sc) {
       b.onclick = () => { renderDetail(b.dataset.pick); audio?.tick(); };
     });
   };
+  _orreryRefreshDetail = () => { if (detailEl.isConnected) renderDetail(_orrerySelId); };
   renderDetail(_orrerySelId);
 
   const canvas = wrap.querySelector('#sc-orrery-canvas');
@@ -637,7 +709,7 @@ function _renderInteractiveOrrery(sc) {
       const rec = world.bodies.get(item.id);
       const ang = rec?.angle ?? 0;
       const px = item.rFrac === 0 ? cx : cx + Math.cos(ang) * rr;
-      const py = item.rFrac === 0 ? cy : cy + Math.sin(ang) * rr;
+      const py = item.rFrac === 0 ? cy : cy - Math.sin(ang) * rr;
       if (rr > 0) {
         ctx.strokeStyle = item.id === _orrerySelId ? 'rgba(110,231,255,0.44)' : 'rgba(130,185,245,0.16)';
         ctx.lineWidth = item.id === _orrerySelId ? 1.4 : 0.9;
@@ -654,7 +726,7 @@ function _renderInteractiveOrrery(sc) {
       if (item.ring) {
         ctx.save();
         ctx.translate(px, py);
-        ctx.rotate(-0.35);
+        ctx.rotate(0.35);
         ctx.strokeStyle = 'rgba(240,218,165,0.72)';
         ctx.lineWidth = 2.0;
         ctx.beginPath(); ctx.ellipse(0, 0, item.sz * 1.9, item.sz * 0.65, 0, 0, Math.PI * 2); ctx.stroke();
@@ -681,6 +753,7 @@ function _renderInteractiveOrrery(sc) {
         px, py,
         sz: item.sz,
         ang,
+        ring: !!item.ring,
         selected: item.id === _orrerySelId,
         w: tw + 8,
         h: 14

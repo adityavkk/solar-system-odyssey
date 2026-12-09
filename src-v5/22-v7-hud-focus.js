@@ -42,7 +42,7 @@ const HUDFocus = (() => {
   ];
   const _tmpVec = typeof THREE !== 'undefined' ? new THREE.Vector3() : null;
 
-  let _inited = false, _mode = '', _modesOpen = false, _legendOpen = false;
+  let _inited = false, _mode = '', _lastPhase = '', _modesOpen = false, _legendOpen = false;
   let _ovIdleTimer = 0, _ovHover = false, _ovPinned = false, _shipHudWrapped = false;
   let _modesBtn = null, _modesMenu = null, _keysBtn = null, _legendEl = null;
   let _targetChip = null, _targetTxtEl = null, _scopeLblEl = null, _beaconPillEl = null;
@@ -233,6 +233,10 @@ const HUDFocus = (() => {
       for (const id of ids) {
         const node = _el(id);
         if (node && node.parentNode !== host) { node.classList.add('v7-mm-item'); host.appendChild(node); }
+        if (node && !node.dataset.v7MenuBound) {
+          node.dataset.v7MenuBound = '1';
+          node.addEventListener('click', () => closeModesMenu());
+        }
       }
     };
     reparent(MODE_EXP_IDS, expHost);
@@ -248,7 +252,11 @@ const HUDFocus = (() => {
     }
 
     btn.addEventListener('click', e => { e.stopPropagation(); toggleModesMenu(); });
-    menu.addEventListener('click', e => { if (e.target.closest('button')) setTimeout(closeModesMenu, 0); });
+    // Capture-phase delegated listener fires synchronously BEFORE any button handler
+    // (including bindBtn handlers that call e.stopPropagation() in target/bubble phase).
+    menu.addEventListener('click', e => {
+      if (e.target?.closest?.('.v7-mm-item, button')) closeModesMenu();
+    }, true);
   }
 
   function _positionModesMenu() {
@@ -307,7 +315,11 @@ const HUDFocus = (() => {
         `<div class="v7-kl-grid">${KEY_ROWS.map(([k, v]) => `<div class="v7-kl-row"><kbd>${k}</kbd><span>${v}</span></div>`).join('')}</div>` +
         '<div class="v7-kl-foot">Press <kbd>?</kbd> anytime to toggle · Drag sky to look · Tap world to fly</div>';
       document.body.appendChild(el);
-      el.querySelector('#btn-v7-kl-close')?.addEventListener('click', e => { e.stopPropagation(); closeKeyLegend(); });
+      el.querySelector('#btn-v7-kl-close')?.addEventListener('click', e => {
+        e.stopPropagation();
+        if (typeof window !== 'undefined') window.__v7DismissConsumeUntil = performance.now() + 350;
+        closeKeyLegend();
+      });
     }
     _legendEl = el;
   }
@@ -420,11 +432,39 @@ const HUDFocus = (() => {
     if (typeof MutationObserver !== 'undefined') new MutationObserver(hoistBars).observe(body, { childList: true });
   }
 
+  function _shouldForceCloseMenus(g) {
+    const phase = g?.phase || '';
+    const phaseChanged = !!(_lastPhase && phase && phase !== _lastPhase);
+    if (phase) _lastPhase = phase;
+    if (phaseChanged) return true;
+    if (g && g.state && g.state !== 'run') return true;
+    if (phase && phase !== 'roam' && phase !== 'surface') return true;
+    if ((typeof galaxyExplorer !== 'undefined' && galaxyExplorer?.active) || window.__cosmicGame?.galaxyExplorer?.active) return true;
+    if ((typeof launchSim !== 'undefined' && (launchSim?.active || launchSim?.pickerOpen)) || window.__cosmicGame?.launchSim?.active || window.__cosmicGame?.launchSim?.pickerOpen) return true;
+    if ((typeof PhotoStudio !== 'undefined' && PhotoStudio?.active) || window.PhotoStudio?.active || document.body?.classList.contains('v6-studio-on')) return true;
+    if (typeof document !== 'undefined' && document.querySelector('#starchart:not(.hidden), #hangar:not(.hidden), #codex:not(.hidden), #photo-studio:not(.hidden), #v6-studio-bar:not(.hidden), #launch-picker:not(.hidden), #station-modal:not(.hidden), #challenge-modal:not(.hidden)')) return true;
+    return false;
+  }
+
   function _bindGlobalDismiss() {
-    document.addEventListener('pointerdown', e => {
-      if (_modesOpen && _modesMenu && !_modesMenu.contains(e.target) && e.target !== _modesBtn && !_modesBtn?.contains(e.target)) closeModesMenu();
-      if (_legendOpen && _legendEl && !_legendEl.contains(e.target) && e.target !== _keysBtn && !_keysBtn?.contains(e.target)) closeKeyLegend();
-    }, true);
+    const dismissOutside = e => {
+      const target = e.target;
+      let dismissed = false;
+      if (_modesOpen && _modesMenu && !_modesMenu.contains(target) && target !== _modesBtn && !_modesBtn?.contains(target)) {
+        closeModesMenu();
+        dismissed = true;
+      }
+      if (_legendOpen && _legendEl && !_legendEl.contains(target) && target !== _keysBtn && !_keysBtn?.contains(target)) {
+        closeKeyLegend();
+        dismissed = true;
+      }
+      if (dismissed) {
+        if (typeof window !== 'undefined') window.__v7DismissConsumeUntil = performance.now() + 350;
+        e.stopPropagation();
+      }
+    };
+    document.addEventListener('pointerdown', dismissOutside, true);
+    document.addEventListener('click', dismissOutside, true);
     window.addEventListener('resize', () => { if (_modesOpen) _positionModesMenu(); });
     window.addEventListener('keydown', e => {
       if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
@@ -447,18 +487,30 @@ const HUDFocus = (() => {
   function update(gArg, ctx) {
     if (!_inited && typeof document !== 'undefined' && document.body) init();
     if (!_shipHudWrapped) _wrapShipHudOnce();
-    const next = computeMode(gArg, ctx);
+    const g = _getGame(gArg);
+    const next = computeMode(g, ctx);
     if (next !== _mode) {
       _mode = next;
       if (document.body) document.body.dataset.hud = next;
-      if (_modesOpen && (next === 'cinematic' || next === 'photo')) closeModesMenu();
+      if (next === 'cinematic' || next === 'photo') {
+        if (_modesOpen) closeModesMenu();
+        if (_legendOpen) closeKeyLegend();
+      }
+    }
+    const menuVis = !!(_modesOpen || (_modesMenu && !_modesMenu.classList.contains('hidden')));
+    const legendVis = !!(_legendOpen || (_legendEl && !_legendEl.classList.contains('hidden')));
+    if ((menuVis || legendVis) && _shouldForceCloseMenus(g)) {
+      closeModesMenu();
+      closeKeyLegend();
+    } else if (g?.phase) {
+      _lastPhase = g.phase;
     }
     if (next === 'cockpit' || next === 'cinematic' || next === 'photo') {
       window.__collapseActiveTriviaToPill?.(next === 'cockpit' ? 'cockpit' : 'cinematic');
     }
     _lockConsistentScopeLabel();
     _updateTargetChip();
-    _syncOverlaySlots(gArg);
+    _syncOverlaySlots(g);
     _sanitizeBeaconUnitPill();
     return _mode;
   }
@@ -468,9 +520,9 @@ const HUDFocus = (() => {
     get modesOpen() { return _modesOpen; },
     get legendOpen() { return _legendOpen; },
     get overviewPinned() { return _ovPinned; },
-    init, update, computeMode,
+    init, update, sync: update, computeMode,
     openModesMenu, closeModesMenu, toggleModesMenu,
-    openKeyLegend, closeKeyLegend, toggleKeyLegend,
+    openKeyLegend, closeKeyLegend, closeKeysLegend: closeKeyLegend, toggleKeyLegend,
     noteOverviewInteract, cancelOverviewIdle, setOverviewPinned, toggleOverview
   };
 
