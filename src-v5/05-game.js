@@ -26,9 +26,9 @@ const composer = new CinematicComposer(renderer);
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x050a18);
-scene.fog = new THREE.Fog(0x050a18, 5000, 9800);
+scene.fog = new THREE.Fog(0x050a18, 16500, 29000);
 
-const camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.25, 10500);
+const camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.25, 32000);
 
 const hemiLight = new THREE.HemisphereLight(0xd4e8ff, 0x2d4368, 1.48);
 scene.add(hemiLight);
@@ -103,7 +103,7 @@ const orbitPilot = new OrbitPilot();
 const tacticalOverlay = new TacticalOverlay(scene);
 const launchSim = new SpaceportLaunchSim();
 const orbitalStation = new OrbitalStation(world, scene);
-const constellationSky = new ConstellationSky(scene, 3600);
+const constellationSky = new ConstellationSky(scene, 13400);
 constellationSky.setVisible(SAVE.constellationsOn === true);
 const galaxyExplorer = new GalaxyExplorer();
 const solarExtras = new SolarExtras(world, scene);
@@ -118,7 +118,7 @@ scene.add(astronaut.root);
 
 // Hairline manual-waypoint ring (only shown when clicking open space)
 const waypointRing = new THREE.Mesh(
-  new THREE.TorusGeometry(2.2, 0.04, 8, 48),
+  new THREE.TorusGeometry(1.2, 0.03, 8, 48),
   new THREE.MeshBasicMaterial({ color: 0x6ee7ff, transparent: true, opacity: 0.45, depthWrite: false })
 );
 waypointRing.rotation.x = Math.PI / 2;
@@ -196,7 +196,7 @@ const G = {
   camReady: false,
   camAz: 0,             // world-space azimuth around ship (unlimited 360°)
   camEl: 0.24,          // elevation radians (-1.18 .. +1.18)
-  camDist: 15.5,        // distance from ship (4.8 .. 46)
+  camDist: 7.4,         // distance from ship (2.8 .. 120)
   camIdleT: 0,          // seconds since the pilot last dragged the camera
   camAzVel: 0,
   camElVel: 0,
@@ -289,6 +289,7 @@ function resumeRunFromOverlay() {
   codex.close();
   G.state = 'run';
   show('hud', true);
+  ship.root.scale.setScalar(typeof SPACE_SHIP_SCALE !== 'undefined' ? SPACE_SHIP_SCALE : 0.40);
   if (G.phase === 'roam') {
     ship.root.position.copy(G.pos);
     ship.root.rotation.set(0, G.heading, 0);
@@ -352,20 +353,25 @@ function resetTransient() {
 
 // Hero showcase pose beside Earth's dramatic sunlit/night-city-lights terminator
 function placeHomeShowcase() {
+  const inHangar = G.state === 'hangar';
+  const _shipScale = typeof SPACE_SHIP_SCALE !== 'undefined' ? SPACE_SHIP_SCALE : 0.40;
+  ship.root.scale.setScalar(inHangar ? 1.0 : _shipScale);
+
   const earthPos = world.getBodyWorldPos('earth');
+  const earthR = world.bodies.get('earth')?.radius || 12.07;
+  const dist = inHangar ? earthR + 24 : earthR * 2.02;
   const sunAng = Math.atan2(-earthPos.z, -earthPos.x);
   const a = sunAng + 1.48;
   const dockPos = new THREE.Vector3(
-    earthPos.x + Math.cos(a) * 10.6,
-    earthPos.y + 0.9,
-    earthPos.z + Math.sin(a) * 10.6
+    earthPos.x + Math.cos(a) * dist,
+    earthPos.y + (inHangar ? 1.2 : 1.6),
+    earthPos.z + Math.sin(a) * dist
   );
   ship.root.position.copy(dockPos);
   const toEarthH = Math.atan2(earthPos.x - dockPos.x, earthPos.z - dockPos.z);
   ship.root.rotation.set(0, toEarthH + 0.65, 0);
-  ship.setPilotVisible(G.state !== 'hangar');
+  ship.setPilotVisible(!inHangar);
 
-  const inHangar = G.state === 'hangar';
   astronaut.root.visible = inHangar;
   if (inHangar) {
     astronaut.root.position.copy(dockPos).add(new THREE.Vector3(2.9, 0.05, 1.4));
@@ -506,11 +512,12 @@ function openCodex(tab = null) {
 // Space camera framing. The frigate sits small in the lower third while the
 // target world / probe fills the frame beside it (never hidden behind the hull).
 const CAM_FRAME_AZ = -0.46;
-const CAM_DIST = { world: 15.5, sig: 13.5, sun: 19, warp: 14 };
+const CAM_DIST = { world: 7.4, sig: 6.2, giant: 9.0, sun: 10.5, warp: 6.8 };
 function camDistFor(ref) {
   if (!ref) return CAM_DIST.world;
   if (ref.kind === 'sig') return CAM_DIST.sig;
-  return ref.id === 'sun' ? CAM_DIST.sun : CAM_DIST.world;
+  const r = world.bodies.get(ref.id)?.radius || 12;
+  return clamp(6.2 + Math.sqrt(r) * 0.38, 6.4, 11.2);
 }
 
 // Close targets need a wider side angle or the hull hides them (~20 deg clear).

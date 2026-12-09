@@ -51,7 +51,7 @@ function triggerBoost() {
   G.boostCD = gt.boostCD;
   G.shake = Math.max(G.shake, 0.28);
   audio.boost();
-  fx.burst(ship.getExhaustWorld(), { count: 20, speed: 6.5, size: 0.36, life: 0.55, colors: resolveLook(SAVE.look).thruster.colors });
+  fx.burst(ship.getExhaustWorld(), { count: 20, speed: 5.5, size: 0.22, life: 0.55, colors: resolveLook(SAVE.look).thruster.colors });
 }
 
 function toggleAltitude() {
@@ -137,7 +137,7 @@ function applyLookInput(dt) {
   }
 
   if (zoom !== 1) {
-    G.camDist = clamp(G.camDist * zoom, 4.8, 46.0);
+    G.camDist = clamp(G.camDist * zoom, 2.8, 120.0);
   }
 }
 

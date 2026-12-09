@@ -7,7 +7,7 @@
 const SOLAR_BODIES = [
   {
     id: 'sun', name: 'The Sun', icon: '☀️', kind: 'G-Type Star', category: 'star',
-    orbitR: 0, radius: 14, tilt: 7.25, rotSpeed: 0.14, orbitSpeed: 0,
+    orbitR: 0, radius: 138, tilt: 7.25, rotSpeed: 0.14, orbitSpeed: 0,
     color: 0xffb830, accent: 0xff6a00,
     au: '0 AU', diameter: '1,392,700 km', moonsCount: '8 Planets, 5 Dwarf Planets',
     dayLen: '25 Earth days', yearLen: '230M yr (Galactic)', gravity: '27.9g', temp: '5,500 °C',
@@ -16,7 +16,7 @@ const SOLAR_BODIES = [
   },
   {
     id: 'mercury', name: 'Mercury', icon: '☿️', kind: 'Rocky Planet', category: 'planet',
-    orbitR: 34, radius: 2.3, tilt: 0.03, rotSpeed: 0.18, orbitSpeed: 0.042, startAngle: 0.7,
+    orbitR: 34, radius: 6.87, tilt: 0.03, rotSpeed: 0.18, orbitSpeed: 0.042, startAngle: 0.7,
     color: 0x9c9994, accent: 0x6f6c68,
     au: '0.39 AU', diameter: '4,879 km', moonsCount: '0',
     dayLen: '59 Earth days', yearLen: '88 Earth days', gravity: '0.38g', temp: '-180 to 430 °C',
@@ -25,7 +25,7 @@ const SOLAR_BODIES = [
   },
   {
     id: 'venus', name: 'Venus', icon: '🟡', kind: 'Rocky Planet', category: 'planet',
-    orbitR: 50, radius: 3.4, tilt: 177.4, rotSpeed: -0.09, orbitSpeed: 0.031, startAngle: 2.15,
+    orbitR: 52, radius: 11.71, tilt: 177.4, rotSpeed: -0.09, orbitSpeed: 0.031, startAngle: 2.15,
     color: 0xe8c47a, accent: 0xd49642,
     au: '0.72 AU', diameter: '12,104 km', moonsCount: '0',
     dayLen: '243 Earth days (retrograde)', yearLen: '225 Earth days', gravity: '0.90g', temp: '465 °C',
@@ -34,7 +34,7 @@ const SOLAR_BODIES = [
   },
   {
     id: 'earth', name: 'Earth', icon: '🌍', kind: 'Rocky Planet', category: 'planet',
-    orbitR: 70, radius: 3.7, tilt: 23.4, rotSpeed: 0.45, orbitSpeed: 0.024, startAngle: -0.65,
+    orbitR: 74, radius: 12.07, tilt: 23.4, rotSpeed: 0.45, orbitSpeed: 0.024, startAngle: -0.65,
     color: 0x2d8be6, accent: 0x45b864,
     au: '1.00 AU', diameter: '12,742 km', moonsCount: '1 (The Moon)',
     dayLen: '24 hours', yearLen: '365.25 days', gravity: '1.00g', temp: '15 °C avg',
@@ -43,7 +43,7 @@ const SOLAR_BODIES = [
     moons: [
       {
         id: 'moon', name: 'The Moon', icon: '🌙', kind: 'Natural Satellite', category: 'moon',
-        dist: 7.4, radius: 1.15, orbitSpeed: 0.36, startAngle: 0.8,
+        dist: 17.5, radius: 5.66, orbitSpeed: 0.36, startAngle: 0.8,
         color: 0xc8ccd4, accent: 0x8e939e,
         au: '1.00 AU (384,400 km from Earth)', diameter: '3,474 km', moonsCount: '0',
         dayLen: '27.3 days', yearLen: '27.3 days', gravity: '0.165g', temp: '-130 to 120 °C',
@@ -54,7 +54,7 @@ const SOLAR_BODIES = [
   },
   {
     id: 'mars', name: 'Mars', icon: '🔴', kind: 'Rocky Planet', category: 'planet',
-    orbitR: 92, radius: 2.9, tilt: 25.2, rotSpeed: 0.43, orbitSpeed: 0.019, startAngle: 0.95,
+    orbitR: 98, radius: 8.32, tilt: 25.2, rotSpeed: 0.43, orbitSpeed: 0.019, startAngle: 0.95,
     color: 0xd95f36, accent: 0xa63c1e,
     au: '1.52 AU', diameter: '6,779 km', moonsCount: '2 (Phobos & Deimos)',
     dayLen: '24.6 hours', yearLen: '687 Earth days', gravity: '0.38g', temp: '-65 °C avg',
@@ -63,7 +63,7 @@ const SOLAR_BODIES = [
     moons: [
       {
         id: 'phobos', name: 'Phobos', icon: '🪨', kind: 'Martian Moon', category: 'moon',
-        dist: 5.4, radius: 0.65, orbitSpeed: 0.62, startAngle: 1.2, potato: true,
+        dist: 6.2, radius: 1.35, orbitSpeed: 0.62, startAngle: 1.2, potato: true,
         color: 0x99877a, accent: 0x6e5f55,
         au: '1.52 AU (Orbits Mars)', diameter: '22.5 km avg', moonsCount: '0',
         dayLen: '7.66 hours', yearLen: '7.66 hours', gravity: '0.0006g', temp: '-4 to -112 °C',
@@ -72,7 +72,7 @@ const SOLAR_BODIES = [
       },
       {
         id: 'deimos', name: 'Deimos', icon: '🪨', kind: 'Martian Moon', category: 'moon',
-        dist: 7.1, radius: 0.4, orbitSpeed: 0.38, startAngle: 3.9, potato: true,
+        dist: 9.2, radius: 1.33, orbitSpeed: 0.38, startAngle: 3.9, potato: true,
         color: 0xa89a8e, accent: 0x7c7066,
         au: '1.52 AU (Orbits Mars)', diameter: '12.4 km avg', moonsCount: '0',
         dayLen: '30.3 hours', yearLen: '30.3 hours', gravity: '0.0003g', temp: '-40 °C avg',
@@ -83,7 +83,7 @@ const SOLAR_BODIES = [
   },
   {
     id: 'vesta', name: '4 Vesta', icon: '🪨', kind: 'Giant Protoplanet (Main Asteroid Belt)', category: 'dwarf',
-    orbitR: 107, radius: 1.58, ellipsoid: [1.14, 0.90, 1.08], tilt: 29, rotSpeed: 0.92, orbitSpeed: 0.0165, startAngle: 1.9,
+    orbitR: 114, radius: 2.21, ellipsoid: [1.14, 0.90, 1.08], tilt: 29, rotSpeed: 0.92, orbitSpeed: 0.0165, startAngle: 1.9,
     color: 0xbab3aa, accent: 0x7d766e,
     au: '2.36 AU', diameter: '525 km', moonsCount: '0',
     dayLen: '5.34 hours', yearLen: '3.63 Earth years', gravity: '0.025g', temp: '-85 °C',
@@ -92,7 +92,7 @@ const SOLAR_BODIES = [
   },
   {
     id: 'ceres', name: 'Ceres', icon: '🪨', kind: 'Dwarf Planet (Main Asteroid Belt)', category: 'dwarf',
-    orbitR: 115, radius: 1.85, tilt: 4.0, rotSpeed: 0.55, orbitSpeed: 0.015, startAngle: -1.75,
+    orbitR: 122, radius: 2.84, tilt: 4.0, rotSpeed: 0.55, orbitSpeed: 0.015, startAngle: -1.75,
     color: 0x8d8f94, accent: 0xd9eef5,
     au: '2.77 AU', diameter: '940 km', moonsCount: '0',
     dayLen: '9 hours', yearLen: '4.6 Earth years', gravity: '0.03g', temp: '-105 °C',
@@ -101,7 +101,7 @@ const SOLAR_BODIES = [
   },
   {
     id: 'pallas', name: '2 Pallas', icon: '🪨', kind: 'Tilted Protoplanet (Main Asteroid Belt)', category: 'dwarf',
-    orbitR: 122, radius: 1.38, ellipsoid: [1.1, 0.96, 0.92], tilt: 34.8, rotSpeed: 0.72, orbitSpeed: 0.0142, startAngle: -0.35,
+    orbitR: 130, radius: 2.19, ellipsoid: [1.1, 0.96, 0.92], tilt: 34.8, rotSpeed: 0.72, orbitSpeed: 0.0142, startAngle: -0.35,
     color: 0x9b9ca4, accent: 0x6b6d76,
     au: '2.77 AU', diameter: '512 km', moonsCount: '0',
     dayLen: '7.8 hours', yearLen: '4.62 Earth years', gravity: '0.021g', temp: '-109 °C',
@@ -110,7 +110,7 @@ const SOLAR_BODIES = [
   },
   {
     id: 'hygiea', name: '10 Hygiea', icon: '🌑', kind: 'Dwarf Candidate (Main Asteroid Belt)', category: 'dwarf',
-    orbitR: 128, radius: 1.28, tilt: 3.8, rotSpeed: 0.48, orbitSpeed: 0.0131, startAngle: 0.85,
+    orbitR: 138, radius: 2.06, tilt: 3.8, rotSpeed: 0.48, orbitSpeed: 0.0131, startAngle: 0.85,
     color: 0x686b73, accent: 0x42444c,
     au: '3.14 AU', diameter: '434 km', moonsCount: '0',
     dayLen: '13.8 hours', yearLen: '5.57 Earth years', gravity: '0.018g', temp: '-109 °C',
@@ -119,7 +119,7 @@ const SOLAR_BODIES = [
   },
   {
     id: 'jupiter', name: 'Jupiter', icon: '🟠', kind: 'Gas Giant', category: 'planet',
-    orbitR: 146, radius: 8.6, tilt: 3.1, rotSpeed: 0.85, orbitSpeed: 0.011, startAngle: 2.75,
+    orbitR: 172, radius: 50.53, tilt: 3.1, rotSpeed: 0.85, orbitSpeed: 0.011, startAngle: 2.75,
     color: 0xd9a878, accent: 0xc45a36,
     au: '5.20 AU', diameter: '139,820 km', moonsCount: '97 known',
     dayLen: '9.9 hours', yearLen: '11.9 Earth years', gravity: '2.53g', temp: '-110 °C clouds',
@@ -128,7 +128,7 @@ const SOLAR_BODIES = [
     moons: [
       {
         id: 'io', name: 'Io', icon: '🌋', kind: 'Volcanic Moon', category: 'moon',
-        dist: 12.6, radius: 0.95, orbitSpeed: 0.52, startAngle: 0.4, color: 0xf0d658, accent: 0xd96b27,
+        dist: 25, radius: 5.81, orbitSpeed: 0.52, startAngle: 0.4, color: 0xf0d658, accent: 0xd96b27,
         au: '5.20 AU (Orbits Jupiter)', diameter: '3,643 km', moonsCount: '0',
         dayLen: '1.77 days', yearLen: '1.77 days', gravity: '0.183g', temp: '-143 °C (lava 1,600 °C)',
         landmark: 'Loki Patera Lava Lake & Pele Plume',
@@ -136,7 +136,7 @@ const SOLAR_BODIES = [
       },
       {
         id: 'europa', name: 'Europa', icon: '🧊', kind: 'Icy Ocean Moon', category: 'moon',
-        dist: 15.8, radius: 1.1, orbitSpeed: 0.38, startAngle: 2.1, color: 0xdcebf5, accent: 0xa66f53,
+        dist: 32, radius: 5.33, orbitSpeed: 0.38, startAngle: 2.1, color: 0xdcebf5, accent: 0xa66f53,
         au: '5.20 AU (Orbits Jupiter)', diameter: '3,121 km', moonsCount: '0',
         dayLen: '3.55 days', yearLen: '3.55 days', gravity: '0.13g', temp: '-160 °C',
         landmark: 'Cracked Ice Crust & Hidden Ocean',
@@ -144,7 +144,7 @@ const SOLAR_BODIES = [
       },
       {
         id: 'ganymede', name: 'Ganymede', icon: '🧲', kind: 'Largest Moon', category: 'moon',
-        dist: 19.2, radius: 1.35, orbitSpeed: 0.27, startAngle: 4.3, color: 0xa69c92, accent: 0x7a7066,
+        dist: 40.5, radius: 7.19, orbitSpeed: 0.27, startAngle: 4.3, color: 0xa69c92, accent: 0x7a7066,
         au: '5.20 AU (Orbits Jupiter)', diameter: '5,268 km', moonsCount: '0',
         dayLen: '7.15 days', yearLen: '7.15 days', gravity: '0.146g', temp: '-163 °C',
         landmark: 'Galileo Regio & Grooved Ice Bands',
@@ -152,7 +152,7 @@ const SOLAR_BODIES = [
       },
       {
         id: 'callisto', name: 'Callisto', icon: '🌑', kind: 'Ancient Cratered Moon', category: 'moon',
-        dist: 23.2, radius: 1.25, orbitSpeed: 0.19, startAngle: 5.5, color: 0x6e6862, accent: 0x45403c,
+        dist: 49, radius: 6.83, orbitSpeed: 0.19, startAngle: 5.5, color: 0x6e6862, accent: 0x45403c,
         au: '5.20 AU (Orbits Jupiter)', diameter: '4,821 km', moonsCount: '0',
         dayLen: '16.7 days', yearLen: '16.7 days', gravity: '0.126g', temp: '-139 °C',
         landmark: 'Valhalla Multi-Ring Impact Basin',
@@ -162,9 +162,9 @@ const SOLAR_BODIES = [
   },
   {
     id: 'saturn', name: 'Saturn', icon: '🪐', kind: 'Gas Giant', category: 'planet',
-    orbitR: 186, radius: 7.3, tilt: 26.7, rotSpeed: 0.78, orbitSpeed: 0.0085, startAngle: -0.25,
+    orbitR: 236, radius: 45.28, tilt: 26.7, rotSpeed: 0.78, orbitSpeed: 0.0085, startAngle: -0.25,
     color: 0xe8d094, accent: 0xc7a362,
-    rings: { inner: 9.2, outer: 16.5, color: 0xe8d8b0 },
+    rings: { inner: 56.1, outer: 106, color: 0xe8d8b0 },
     au: '9.58 AU', diameter: '116,460 km', moonsCount: '274 known',
     dayLen: '10.7 hours', yearLen: '29.5 Earth years', gravity: '1.07g', temp: '-140 °C clouds',
     landmark: 'Cassini Division Icy Rings',
@@ -172,7 +172,7 @@ const SOLAR_BODIES = [
     moons: [
       {
         id: 'mimas', name: 'Mimas', icon: '⚪', kind: 'Icy Cratered Moon', category: 'moon',
-        dist: 17.0, radius: 0.62, orbitSpeed: 0.54, startAngle: 2.3, color: 0xd0d6de, accent: 0x8f96a0,
+        dist: 36.5, radius: 2, orbitSpeed: 0.54, startAngle: 2.3, color: 0xd0d6de, accent: 0x8f96a0,
         au: '9.58 AU (Orbits Saturn)', diameter: '396 km', moonsCount: '0',
         dayLen: '22.6 hours', yearLen: '22.6 hours', gravity: '0.006g', temp: '-200 °C',
         landmark: 'Herschel Crater (130 km Wide)',
@@ -180,7 +180,7 @@ const SOLAR_BODIES = [
       },
       {
         id: 'enceladus', name: 'Enceladus', icon: '❄️', kind: 'Icy Geyser Moon', category: 'moon',
-        dist: 18.2, radius: 0.75, orbitSpeed: 0.44, startAngle: 4.5, color: 0xf0f8ff, accent: 0x8cc9f0,
+        dist: 40.5, radius: 2.17, orbitSpeed: 0.44, startAngle: 4.5, color: 0xf0f8ff, accent: 0x8cc9f0,
         au: '9.58 AU (Orbits Saturn)', diameter: '504 km', moonsCount: '0',
         dayLen: '1.37 days', yearLen: '1.37 days', gravity: '0.011g', temp: '-198 °C',
         landmark: 'South Polar Tiger Stripes & Plumes',
@@ -188,7 +188,7 @@ const SOLAR_BODIES = [
       },
       {
         id: 'tethys', name: 'Tethys', icon: '🧊', kind: 'Pure-Ice Cratered Moon', category: 'moon',
-        dist: 19.5, radius: 0.72, orbitSpeed: 0.39, startAngle: 0.5, color: 0xe2eaf2, accent: 0x9aa9b8,
+        dist: 45, radius: 3.01, orbitSpeed: 0.39, startAngle: 0.5, color: 0xe2eaf2, accent: 0x9aa9b8,
         au: '9.58 AU (Orbits Saturn)', diameter: '1,062 km', moonsCount: '0',
         dayLen: '1.89 days', yearLen: '1.89 days', gravity: '0.015g', temp: '-187 °C',
         landmark: 'Odysseus Crater & Ithaca Chasma',
@@ -196,7 +196,7 @@ const SOLAR_BODIES = [
       },
       {
         id: 'dione', name: 'Dione', icon: '❄️', kind: 'Wispy Ice-Cliff Moon', category: 'moon',
-        dist: 20.8, radius: 0.74, orbitSpeed: 0.35, startAngle: 3.1, color: 0xd8e0e8, accent: 0x8793a0,
+        dist: 49.5, radius: 3.09, orbitSpeed: 0.35, startAngle: 3.1, color: 0xd8e0e8, accent: 0x8793a0,
         au: '9.58 AU (Orbits Saturn)', diameter: '1,123 km', moonsCount: '0',
         dayLen: '2.74 days', yearLen: '2.74 days', gravity: '0.024g', temp: '-186 °C',
         landmark: 'Eurotas Chasmata Bright Ice Cliffs',
@@ -204,7 +204,7 @@ const SOLAR_BODIES = [
       },
       {
         id: 'rhea', name: 'Rhea', icon: '⚪', kind: 'Giant Icy Moon', category: 'moon',
-        dist: 22.2, radius: 0.86, orbitSpeed: 0.31, startAngle: 5.7, color: 0xd4dbe3, accent: 0x8c949e,
+        dist: 54.5, radius: 3.61, orbitSpeed: 0.31, startAngle: 5.7, color: 0xd4dbe3, accent: 0x8c949e,
         au: '9.58 AU (Orbits Saturn)', diameter: '1,528 km', moonsCount: '0',
         dayLen: '4.52 days', yearLen: '4.52 days', gravity: '0.027g', temp: '-174 to -220 °C',
         landmark: 'Tirawa Basin & Wispy Ice Canyons',
@@ -212,7 +212,7 @@ const SOLAR_BODIES = [
       },
       {
         id: 'titan', name: 'Titan', icon: '🌫️', kind: 'Hazy Giant Moon', category: 'moon',
-        dist: 24.0, radius: 1.32, orbitSpeed: 0.28, startAngle: 1.4, color: 0xe0a148, accent: 0xb87628,
+        dist: 61, radius: 7.09, orbitSpeed: 0.28, startAngle: 1.4, color: 0xe0a148, accent: 0xb87628,
         au: '9.58 AU (Orbits Saturn)', diameter: '5,150 km', moonsCount: '0',
         dayLen: '15.9 days', yearLen: '15.9 days', gravity: '0.14g', temp: '-179 °C',
         landmark: 'Kraken Mare Liquid Methane Sea',
@@ -220,7 +220,7 @@ const SOLAR_BODIES = [
       },
       {
         id: 'hyperion', name: 'Hyperion', icon: '🧽', kind: 'Chaotic Sponge Moon', category: 'moon',
-        dist: 25.6, radius: 0.50, orbitSpeed: 0.22, startAngle: 3.9, potato: true, color: 0xc8b89f, accent: 0x6e5c46,
+        dist: 66.5, radius: 1.78, orbitSpeed: 0.22, startAngle: 3.9, potato: true, color: 0xc8b89f, accent: 0x6e5c46,
         au: '9.58 AU (Orbits Saturn)', diameter: '270 km avg', moonsCount: '0',
         dayLen: 'Chaotic tumbling!', yearLen: '21.3 days', gravity: '0.002g', temp: '-180 °C',
         landmark: 'Deep Sponge-Like Porous Craters',
@@ -228,7 +228,7 @@ const SOLAR_BODIES = [
       },
       {
         id: 'iapetus', name: 'Iapetus', icon: '🌗', kind: 'Two-Tone Icy Moon', category: 'moon',
-        dist: 27.2, radius: 0.88, orbitSpeed: 0.18, startAngle: 5.1, color: 0xd8dce0, accent: 0x3b2c26,
+        dist: 72, radius: 3.54, orbitSpeed: 0.18, startAngle: 5.1, color: 0xd8dce0, accent: 0x3b2c26,
         au: '9.58 AU (Orbits Saturn)', diameter: '1,469 km', moonsCount: '0',
         dayLen: '79.3 days', yearLen: '79.3 days', gravity: '0.023g', temp: '-163 °C',
         landmark: 'Equatorial Ridge & Two-Tone Hemispheres',
@@ -238,9 +238,9 @@ const SOLAR_BODIES = [
   },
   {
     id: 'chiron', name: '2060 Chiron', icon: '☄️', kind: 'Ringed Comet-Centaur', category: 'dwarf',
-    orbitR: 207, radius: 1.05, tilt: 19, rotSpeed: 0.96, orbitSpeed: 0.0076, startAngle: -1.85,
+    orbitR: 274, radius: 1.67, tilt: 19, rotSpeed: 0.96, orbitSpeed: 0.0076, startAngle: -1.85,
     color: 0x768594, accent: 0x4a5562,
-    rings: { inner: 2.1, outer: 2.8, color: 0xbcd8ee, faint: true },
+    rings: { inner: 3.4, outer: 4.5, color: 0xbcd8ee, faint: true },
     au: '13.7 AU', diameter: '210 km', moonsCount: '0 known',
     dayLen: '5.92 hours', yearLen: '50.7 Earth years', gravity: '0.003g', temp: '-198 °C',
     landmark: 'Evolving Icy Ring Disc & Cometary Coma',
@@ -248,9 +248,9 @@ const SOLAR_BODIES = [
   },
   {
     id: 'chariklo', name: '10199 Chariklo', icon: '🪐', kind: 'Ringed Centaur Asteroid', category: 'dwarf',
-    orbitR: 212, radius: 1.15, tilt: 23, rotSpeed: 0.88, orbitSpeed: 0.0072, startAngle: 0.55,
+    orbitR: 286, radius: 1.74, tilt: 23, rotSpeed: 0.88, orbitSpeed: 0.0072, startAngle: 0.55,
     color: 0x857f7a, accent: 0x5c5753,
-    rings: { inner: 2.3, outer: 3.1, color: 0xd0e8f5, faint: true },
+    rings: { inner: 3.6, outer: 4.8, color: 0xd0e8f5, faint: true },
     au: '15.8 AU', diameter: '250 km', moonsCount: '0 known',
     dayLen: '7.0 hours', yearLen: '63 Earth years', gravity: '0.004g', temp: '-203 °C',
     landmark: 'Oiapoque & Chuí Twin Icy Rings',
@@ -258,9 +258,9 @@ const SOLAR_BODIES = [
   },
   {
     id: 'uranus', name: 'Uranus', icon: '🩵', kind: 'Ice Giant', category: 'planet',
-    orbitR: 224, radius: 5.1, tilt: 97.8, rotSpeed: -0.58, orbitSpeed: 0.0062, startAngle: 1.75,
+    orbitR: 310, radius: 27.52, tilt: 97.8, rotSpeed: -0.58, orbitSpeed: 0.0062, startAngle: 1.75,
     color: 0x7de0ea, accent: 0x52b8cc,
-    rings: { inner: 6.8, outer: 9.1, color: 0x9ce8f2, faint: true },
+    rings: { inner: 38, outer: 51.7, color: 0x9ce8f2, faint: true },
     au: '19.2 AU', diameter: '50,724 km', moonsCount: '29 known',
     dayLen: '17.2 hours', yearLen: '84 Earth years', gravity: '0.89g', temp: '-195 °C',
     landmark: '98° Sideways Vertical Rings',
@@ -268,7 +268,7 @@ const SOLAR_BODIES = [
     moons: [
       {
         id: 'ariel', name: 'Ariel', icon: '🧊', kind: 'Bright Canyon Moon', category: 'moon',
-        dist: 7.4, radius: 0.64, orbitSpeed: 0.58, startAngle: 1.7, color: 0xd8e2ea, accent: 0x9aa8b4,
+        dist: 22.8, radius: 3.14, orbitSpeed: 0.58, startAngle: 1.7, color: 0xd8e2ea, accent: 0x9aa8b4,
         au: '19.2 AU (Orbits Uranus)', diameter: '1,158 km', moonsCount: '0',
         dayLen: '2.52 days', yearLen: '2.52 days', gravity: '0.025g', temp: '-213 °C',
         landmark: 'Kachina Chasmata Ice Valleys',
@@ -276,7 +276,7 @@ const SOLAR_BODIES = [
       },
       {
         id: 'miranda', name: 'Miranda', icon: '🏔️', kind: 'Fractured Icy Moon', category: 'moon',
-        dist: 9.2, radius: 0.56, orbitSpeed: 0.48, startAngle: 3.8, color: 0xbac3ca, accent: 0x768089,
+        dist: 19.2, radius: 2.12, orbitSpeed: 0.48, startAngle: 3.8, color: 0xbac3ca, accent: 0x768089,
         au: '19.2 AU (Orbits Uranus)', diameter: '472 km', moonsCount: '0',
         dayLen: '1.41 days', yearLen: '1.41 days', gravity: '0.008g', temp: '-213 °C',
         landmark: 'Verona Rupes (20-km Ice Cliff)',
@@ -284,16 +284,16 @@ const SOLAR_BODIES = [
       },
       {
         id: 'umbriel', name: 'Umbriel', icon: '🌑', kind: 'Dark Cratered Moon', category: 'moon',
-        dist: 10.6, radius: 0.66, orbitSpeed: 0.40, startAngle: 2.6, color: 0x707782, accent: 0x454a54,
+        dist: 26.6, radius: 3.15, orbitSpeed: 0.40, startAngle: 2.6, color: 0x707782, accent: 0x454a54,
         au: '19.2 AU (Orbits Uranus)', diameter: '1,169 km', moonsCount: '0',
         dayLen: '4.14 days', yearLen: '4.14 days', gravity: '0.025g', temp: '-198 °C',
         landmark: 'Wunda Bright Frost-Ring Crater',
         fact: 'Umbriel is the darkest, oldest-looking major moon of Uranus — reflecting only half as much light as bright neighbor Ariel, yet crowned by Wunda, a mysterious 131-km crater glowing with a crisp ring of bright ice!'
       },
-      { id: 'titania', name: 'Titania', kind: 'Uranian Moon', dist: 12.0, radius: 0.85, orbitSpeed: 0.34, startAngle: 0.9, color: 0xbec7cc, accent: 0x899299 },
+      { id: 'titania', name: 'Titania', kind: 'Uranian Moon', dist: 30.8, radius: 3.67, orbitSpeed: 0.34, startAngle: 0.9, color: 0xbec7cc, accent: 0x899299 },
       {
         id: 'oberon', name: 'Oberon', icon: '🌑', kind: 'Outer Uranian Moon', category: 'moon',
-        dist: 13.6, radius: 0.78, orbitSpeed: 0.22, startAngle: 5.0, color: 0xa69c99, accent: 0x695f5c,
+        dist: 35.2, radius: 3.6, orbitSpeed: 0.22, startAngle: 5.0, color: 0xa69c99, accent: 0x695f5c,
         au: '19.2 AU (Orbits Uranus)', diameter: '1,523 km', moonsCount: '0',
         dayLen: '13.5 days', yearLen: '13.5 days', gravity: '0.036g', temp: '-200 °C',
         landmark: 'Hamlet Crater & Dark-Floored Basins',
@@ -303,7 +303,7 @@ const SOLAR_BODIES = [
   },
   {
     id: 'neptune', name: 'Neptune', icon: '🔵', kind: 'Ice Giant', category: 'planet',
-    orbitR: 258, radius: 4.9, tilt: 28.3, rotSpeed: 0.62, orbitSpeed: 0.0048, startAngle: -2.35,
+    orbitR: 348, radius: 27.04, tilt: 28.3, rotSpeed: 0.62, orbitSpeed: 0.0048, startAngle: -2.35,
     color: 0x3866f2, accent: 0x1d3db5,
     au: '30.1 AU', diameter: '49,244 km', moonsCount: '16 known',
     dayLen: '16.1 hours', yearLen: '165 Earth years', gravity: '1.14g', temp: '-200 °C',
@@ -312,7 +312,7 @@ const SOLAR_BODIES = [
     moons: [
       {
         id: 'proteus', name: 'Proteus', icon: '🪨', kind: 'Irregular Dark Moon', category: 'moon',
-        dist: 7.6, radius: 0.54, orbitSpeed: 0.65, startAngle: 0.4, potato: true, color: 0x6f737a, accent: 0x45484e,
+        dist: 15, radius: 2.03, orbitSpeed: 0.65, startAngle: 0.4, potato: true, color: 0x6f737a, accent: 0x45484e,
         au: '30.1 AU (Orbits Neptune)', diameter: '420 km avg', moonsCount: '0',
         dayLen: '26.9 hours', yearLen: '26.9 hours', gravity: '0.007g', temp: '-222 °C',
         landmark: 'Pharos Crater (255 km Wide)',
@@ -320,7 +320,7 @@ const SOLAR_BODIES = [
       },
       {
         id: 'triton', name: 'Triton', icon: '🧊', kind: 'Retrograde Icy Moon', category: 'moon',
-        dist: 10.6, radius: 0.95, orbitSpeed: -0.35, startAngle: 2.7, color: 0xd9c7d4, accent: 0x998499,
+        dist: 22, radius: 4.92, orbitSpeed: -0.35, startAngle: 2.7, color: 0xd9c7d4, accent: 0x998499,
         au: '30.1 AU (Orbits Neptune)', diameter: '2,707 km', moonsCount: '0',
         dayLen: '5.88 days (retrograde)', yearLen: '5.88 days', gravity: '0.079g', temp: '-235 °C',
         landmark: 'Cantaloupe Terrain & Nitrogen Geysers',
@@ -328,7 +328,7 @@ const SOLAR_BODIES = [
       },
       {
         id: 'nereid', name: 'Nereid', icon: '🪨', kind: 'Eccentric Outer Moon', category: 'moon',
-        dist: 15.2, radius: 0.48, orbitSpeed: 0.08, startAngle: 4.9, color: 0x9ea3ad, accent: 0x626770,
+        dist: 32, radius: 1.93, orbitSpeed: 0.08, startAngle: 4.9, color: 0x9ea3ad, accent: 0x626770,
         au: '30.1 AU (Orbits Neptune)', diameter: '357 km', moonsCount: '0',
         dayLen: '11.6 hours', yearLen: '360.1 days', gravity: '0.007g', temp: '-223 °C',
         landmark: 'Wildly Stretched 0.75-Eccentricity Orbit',
@@ -339,7 +339,7 @@ const SOLAR_BODIES = [
   // ---- ALL 5 IAU DWARF PLANETS (Ceres above + Pluto, Haumea, Makemake, Eris below!) ----
   {
     id: 'pluto', name: 'Pluto', icon: '🤍', kind: 'Dwarf Planet (Kuiper Belt)', category: 'dwarf',
-    orbitR: 290, radius: 2.15, tilt: 122.5, rotSpeed: -0.25, orbitSpeed: 0.0036, startAngle: 0.45,
+    orbitR: 380, radius: 4.58, tilt: 122.5, rotSpeed: -0.25, orbitSpeed: 0.0036, startAngle: 0.45,
     color: 0xd8c3b0, accent: 0x8f6956,
     au: '39.5 AU', diameter: '2,377 km', moonsCount: '5 (Charon + 4)',
     dayLen: '6.4 Earth days', yearLen: '248 Earth years', gravity: '0.06g', temp: '-229 °C',
@@ -348,7 +348,7 @@ const SOLAR_BODIES = [
     moons: [
       {
         id: 'charon', name: 'Charon', icon: '🌑', kind: 'Binary Partner Moon', category: 'moon',
-        dist: 5.5, radius: 1.0, orbitSpeed: 0.35, startAngle: 3.1, color: 0x9e9794, accent: 0x735952,
+        dist: 6, radius: 3.21, orbitSpeed: 0.35, startAngle: 3.1, color: 0x9e9794, accent: 0x735952,
         au: '39.5 AU (Orbits Pluto)', diameter: '1,212 km', moonsCount: '0',
         dayLen: '6.4 Earth days', yearLen: '6.4 Earth days', gravity: '0.029g', temp: '-220 °C',
         landmark: 'Mordor Macula & Serenity Chasma',
@@ -358,7 +358,7 @@ const SOLAR_BODIES = [
   },
   {
     id: 'orcus', name: '90482 Orcus', icon: '🪨', kind: 'Dwarf Candidate (Kuiper Belt)', category: 'dwarf',
-    orbitR: 304, radius: 1.48, tilt: 20.6, rotSpeed: 0.46, orbitSpeed: 0.0034, startAngle: -2.65,
+    orbitR: 396, radius: 2.79, tilt: 20.6, rotSpeed: 0.46, orbitSpeed: 0.0034, startAngle: -2.65,
     color: 0xc2ccd6, accent: 0x83909e,
     au: '39.4 AU', diameter: '910 km', moonsCount: '1 (Vanth)',
     dayLen: '10.5 hours', yearLen: '245 Earth years', gravity: '0.028g', temp: '-229 °C',
@@ -367,7 +367,7 @@ const SOLAR_BODIES = [
     moons: [
       {
         id: 'vanth', name: 'Vanth', icon: '🌑', kind: 'Binary Partner Moon', category: 'moon',
-        dist: 4.5, radius: 0.62, orbitSpeed: 0.42, startAngle: 1.1, color: 0x9b867a, accent: 0x625148,
+        dist: 4.5, radius: 2.07, orbitSpeed: 0.42, startAngle: 1.1, color: 0x9b867a, accent: 0x625148,
         au: '39.4 AU (Orbits Orcus)', diameter: '443 km', moonsCount: '0',
         dayLen: '9.54 days', yearLen: '9.54 days', gravity: '0.011g', temp: '-229 °C',
         landmark: 'Reddish-Gray Cratered Plains',
@@ -377,23 +377,23 @@ const SOLAR_BODIES = [
   },
   {
     id: 'haumea', name: 'Haumea', icon: '🥚', kind: 'Dwarf Planet (Kuiper Belt)', category: 'dwarf',
-    orbitR: 320, radius: 1.95, ellipsoid: [1.55, 0.85, 1.05], tilt: 28, rotSpeed: 2.4, orbitSpeed: 0.0031, startAngle: 2.4,
+    orbitR: 414, radius: 3.74, ellipsoid: [1.55, 0.85, 1.05], tilt: 28, rotSpeed: 2.4, orbitSpeed: 0.0031, startAngle: 2.4,
     color: 0xe6f0f7, accent: 0xb85244,
-    rings: { inner: 3.6, outer: 4.35, color: 0xd9f2ff, faint: true },
+    rings: { inner: 7.7, outer: 9.3, color: 0xd9f2ff, faint: true },
     au: '43.1 AU', diameter: '1,632 km avg (oval!)', moonsCount: '2 (Hiʻiaka & Namaka)',
     dayLen: '3.9 hours (fastest!)', yearLen: '284 Earth years', gravity: '0.04g', temp: '-241 °C',
     landmark: 'Rapid-Spin Icy Ring & Red Spot',
     fact: 'Haumea spins so fast — once every 3.9 hours — that gravity stretched it into a giant cosmic egg! It is also the first Kuiper Belt object found with a ring.',
     moons: [
-      { id: 'hiiaka', name: 'Hiʻiaka', kind: 'Icy Moon', dist: 6.2, radius: 0.45, orbitSpeed: 0.48, startAngle: 0.7, color: 0xe8f5ff, accent: 0xaaccdd },
-      { id: 'namaka', name: 'Namaka', kind: 'Inner Icy Moon', dist: 4.8, radius: 0.32, orbitSpeed: 0.72, startAngle: 3.4, color: 0xd4e8f5, accent: 0x8eaabb }
+      { id: 'hiiaka', name: 'Hiʻiaka', kind: 'Icy Moon', dist: 8.4, radius: 1.86, orbitSpeed: 0.48, startAngle: 0.7, color: 0xe8f5ff, accent: 0xaaccdd },
+      { id: 'namaka', name: 'Namaka', kind: 'Inner Icy Moon', dist: 6, radius: 1.6, orbitSpeed: 0.72, startAngle: 3.4, color: 0xd4e8f5, accent: 0x8eaabb }
     ]
   },
   {
     id: 'quaoar', name: '50000 Quaoar', icon: '🪐', kind: 'Ringed Dwarf Planet (Kuiper Belt)', category: 'dwarf',
-    orbitR: 334, radius: 1.62, tilt: 14, rotSpeed: 0.41, orbitSpeed: 0.0029, startAngle: -0.45,
+    orbitR: 430, radius: 3.05, tilt: 14, rotSpeed: 0.41, orbitSpeed: 0.0029, startAngle: -0.45,
     color: 0xb88672, accent: 0x7a4e3e,
-    rings: { inner: 3.8, outer: 4.55, color: 0xdceeff, faint: true },
+    rings: { inner: 7.6, outer: 9.1, color: 0xdceeff, faint: true },
     au: '43.7 AU', diameter: '1,090 km', moonsCount: '1 (Weywot)',
     dayLen: '17.7 hours', yearLen: '288 Earth years', gravity: '0.036g', temp: '-230 °C',
     landmark: 'Beyond-Roche Distant Icy Ring',
@@ -401,7 +401,7 @@ const SOLAR_BODIES = [
     moons: [
       {
         id: 'weywot', name: 'Weywot', icon: '⚪', kind: 'Outer Kuiper Moon', category: 'moon',
-        dist: 5.4, radius: 0.36, orbitSpeed: 0.32, startAngle: 2.8, color: 0xa89288, accent: 0x6c5a52,
+        dist: 6, radius: 1.6, orbitSpeed: 0.32, startAngle: 2.8, color: 0xa89288, accent: 0x6c5a52,
         au: '43.7 AU (Orbits Quaoar)', diameter: '170 km', moonsCount: '0',
         dayLen: '12.4 days', yearLen: '12.4 days', gravity: '0.004g', temp: '-230 °C',
         landmark: 'Frost-Dusted Impact Fragment',
@@ -411,31 +411,31 @@ const SOLAR_BODIES = [
   },
   {
     id: 'makemake', name: 'Makemake', icon: '🤎', kind: 'Dwarf Planet (Kuiper Belt)', category: 'dwarf',
-    orbitR: 350, radius: 1.85, tilt: 29, rotSpeed: 0.38, orbitSpeed: 0.0026, startAngle: -1.15,
+    orbitR: 446, radius: 3.49, tilt: 29, rotSpeed: 0.38, orbitSpeed: 0.0026, startAngle: -1.15,
     color: 0xc97b59, accent: 0x8c472e,
     au: '45.8 AU', diameter: '1,430 km', moonsCount: '1 (MK 2)',
     dayLen: '22.8 hours', yearLen: '306 Earth years', gravity: '0.05g', temp: '-243 °C',
     landmark: 'Frozen Methane & Ethane Plains',
     fact: 'Named after the Rapa Nui creator god of Easter Island, Makemake glows reddish-brown from frozen methane snow baked by cosmic rays!',
     moons: [
-      { id: 'mk2', name: 'MK 2', kind: 'Dark Charcoal Moon', dist: 5.0, radius: 0.34, orbitSpeed: 0.42, startAngle: 1.9, color: 0x524b48, accent: 0x332e2c }
+      { id: 'mk2', name: 'MK 2', kind: 'Dark Charcoal Moon', dist: 4.6, radius: 1.61, orbitSpeed: 0.42, startAngle: 1.9, color: 0x524b48, accent: 0x332e2c }
     ]
   },
   {
     id: 'eris', name: 'Eris', icon: '⚪', kind: 'Dwarf Planet (Scattered Disc)', category: 'dwarf',
-    orbitR: 382, radius: 2.1, tilt: 44, rotSpeed: 0.3, orbitSpeed: 0.0021, startAngle: 1.1,
+    orbitR: 476, radius: 4.52, tilt: 44, rotSpeed: 0.3, orbitSpeed: 0.0021, startAngle: 1.1,
     color: 0xf0f4fa, accent: 0xb9c7db,
     au: '67.8 AU', diameter: '2,326 km', moonsCount: '1 (Dysnomia)',
     dayLen: '25.9 hours', yearLen: '559 Earth years', gravity: '0.08g', temp: '-243 °C',
     landmark: 'Bright Methane Frost Ridge',
     fact: 'Eris is the most massive dwarf planet — its discovery in 2005 inspired astronomers to create the official "Dwarf Planet" category! Its icy surface reflects 96% of sunlight.',
     moons: [
-      { id: 'dysnomia', name: 'Dysnomia', kind: 'Icy Moon of Eris', dist: 5.8, radius: 0.58, orbitSpeed: 0.36, startAngle: 2.6, color: 0x9aa4b5, accent: 0x6b7485 }
+      { id: 'dysnomia', name: 'Dysnomia', kind: 'Icy Moon of Eris', dist: 5.5, radius: 2.48, orbitSpeed: 0.36, startAngle: 2.6, color: 0x9aa4b5, accent: 0x6b7485 }
     ]
   },
   {
     id: 'gonggong', name: '225088 Gonggong', icon: '🔴', kind: 'Dwarf Planet (Scattered Disc)', category: 'dwarf',
-    orbitR: 398, radius: 1.72, tilt: 31, rotSpeed: 0.24, orbitSpeed: 0.0019, startAngle: -1.95,
+    orbitR: 494, radius: 3.23, tilt: 31, rotSpeed: 0.24, orbitSpeed: 0.0019, startAngle: -1.95,
     color: 0xb05442, accent: 0x6b281e,
     au: '67.4 AU', diameter: '1,230 km', moonsCount: '1 (Xiangliu)',
     dayLen: '22.4 hours', yearLen: '554 Earth years', gravity: '0.047g', temp: '-243 °C',
@@ -444,7 +444,7 @@ const SOLAR_BODIES = [
     moons: [
       {
         id: 'xiangliu', name: 'Xiangliu', icon: '🌑', kind: 'Icy Moon of Gonggong', category: 'moon',
-        dist: 5.2, radius: 0.34, orbitSpeed: 0.29, startAngle: 0.6, color: 0x7d655e, accent: 0x4c3b36,
+        dist: 4.5, radius: 1.47, orbitSpeed: 0.29, startAngle: 0.6, color: 0x7d655e, accent: 0x4c3b36,
         au: '67.4 AU (Orbits Gonggong)', diameter: '100 km', moonsCount: '0',
         dayLen: '25.2 days', yearLen: '25.2 days', gravity: '0.002g', temp: '-243 °C',
         landmark: 'Tidal-Brake Dark Cratered Crust',
@@ -454,7 +454,7 @@ const SOLAR_BODIES = [
   },
   {
     id: 'sedna', name: 'Sedna', icon: '🔴', kind: 'Inner Oort Cloud Dwarf Candidate', category: 'dwarf',
-    orbitR: 418, radius: 1.65, tilt: 12, rotSpeed: 0.42, orbitSpeed: 0.0014, startAngle: -0.95,
+    orbitR: 516, radius: 2.91, tilt: 12, rotSpeed: 0.42, orbitSpeed: 0.0014, startAngle: -0.95,
     color: 0xb84632, accent: 0x6e2018,
     au: '84.0 AU', diameter: '995 km', moonsCount: '0 known',
     dayLen: '10.3 hours', yearLen: '11,400 Earth years', gravity: '0.03g', temp: '-261 °C',
@@ -463,7 +463,7 @@ const SOLAR_BODIES = [
   },
   {
     id: 'planet_nine', name: 'Planet Nine? (Hypothetical)', icon: '🌌', kind: 'Hypothetical Distant Super-Earth', category: 'candidate',
-    orbitR: 568, radius: 4.4, tilt: 18, rotSpeed: 0.52, orbitSpeed: 0.0005, startAngle: 1.85,
+    orbitR: 636, radius: 23.15, tilt: 18, rotSpeed: 0.52, orbitSpeed: 0.0005, startAngle: 1.85,
     color: 0x4b74c8, accent: 0x8ab4ff,
     au: '280 AU (Hypothetical)', diameter: '~38,000 km (est.)', moonsCount: 'Unknown',
     dayLen: '~15 hours (est.)', yearLen: '~4,700 Earth years (est.)', gravity: '~1.4g (est.)', temp: '-226 °C (est.)',
@@ -473,11 +473,12 @@ const SOLAR_BODIES = [
 ];
 
 
-// Grand Frontier v5.4 layout: even vaster interplanetary spacing while planet
-// radii stay dramatic and every moon orbits cleanly outside planetary rings.
-const ORBIT_SCALE = 4.2;
-const MOON_SCALE = 2.55;
-const WORLD_EDGE = 590 * ORBIT_SCALE + 80; // 2558.0 — outer frontier including Voyagers, Oort Cloud & Planet Nine?
+// Monumental Planetary Scale Overhaul: realistic power-law body hierarchy,
+// vast interplanetary distances, and moons orbiting cleanly outside planetary rings.
+const ORBIT_SCALE = 11.0;
+const MOON_SCALE = 3.6;
+const WORLD_EDGE = 660 * ORBIT_SCALE + 160; // 7420.0 — outer frontier including Voyagers, Oort Cloud & Planet Nine?
+const SPACE_SHIP_SCALE = 0.40;
 for (const def of SOLAR_BODIES) {
   def.orbitR = (def.orbitR || 0) * ORBIT_SCALE;
   for (const m of def.moons || []) m.dist *= MOON_SCALE;

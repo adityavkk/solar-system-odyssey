@@ -156,8 +156,8 @@ class SpaceTriviaBeacons {
     if (this.initialized || typeof scene === 'undefined') return;
     this.initialized = true;
 
-    const coreGeo = markShared(new THREE.OctahedronGeometry(0.92, 0));
-    const ringGeo = markShared(new THREE.TorusGeometry(1.65, 0.085, 8, 28));
+    const coreGeo = markShared(new THREE.OctahedronGeometry(0.52, 0));
+    const ringGeo = markShared(new THREE.TorusGeometry(0.95, 0.048, 8, 28));
     const coreMat = markShared(sciFiMat(0xffd166, { roughness: 0.25, metalness: 0.45, emissive: 0x6b4408, rimColor: 0x5be4ff, rimStrength: 0.72 }));
     const ringMat = markShared(new THREE.MeshBasicMaterial({
       color: 0x5be4ff, transparent: true, opacity: 0.78,
@@ -176,7 +176,7 @@ class SpaceTriviaBeacons {
         blending: THREE.AdditiveBlending, depthWrite: false
       });
       const glow = new THREE.Sprite(glowMat);
-      glow.scale.set(5.4, 5.4, 1);
+      glow.scale.set(3.0, 3.0, 1);
       grp.add(core, ring, glow);
       scene.add(grp);
       this.pool.push({
@@ -228,17 +228,18 @@ class SpaceTriviaBeacons {
     if (typeof G === 'undefined') return;
     const hdg = G.heading || 0;
     const ang = hdg + (Math.random() - 0.5) * 2.1;
-    const dist = 24 + Math.random() * 24;
+    const dist = 28 + Math.random() * 36;
     const px = G.pos.x + Math.sin(ang) * dist;
     const pz = G.pos.z + Math.cos(ang) * dist;
-    const py = clamp((G.pos.y || 0) + (Math.random() - 0.5) * 6.5, -10, 10);
+    const py = clamp((G.pos.y || 0) + (Math.random() - 0.5) * 8.0, -200, 200);
     this._tmpPos.set(px, py, pz);
 
-    // Keep safely outside any planet or the Sun
+    // Keep safely outside any planet, rings, moon, or the Sun
     if (typeof world !== 'undefined' && world?.bodies) {
       world.bodies.forEach((rec) => {
         if (!rec?.worldPos) return;
-        const minClear = (rec.radius || 3) + 9.5;
+        const maxR = Math.max(rec.radius || 3, rec.def?.rings?.outer || 0);
+        const minClear = maxR + 12;
         const d = this._tmpPos.distanceTo(rec.worldPos);
         if (d < minClear) {
           const push = this._tmpPos.clone().sub(rec.worldPos);
@@ -249,7 +250,7 @@ class SpaceTriviaBeacons {
       });
     }
     // Keep within Solar System outer boundary
-    const maxEdge = (typeof WORLD_EDGE !== 'undefined' ? WORLD_EDGE : 480) - 18;
+    const maxEdge = (typeof WORLD_EDGE !== 'undefined' ? WORLD_EDGE : 7420) - 18;
     const rr = Math.hypot(this._tmpPos.x, this._tmpPos.z);
     if (rr > maxEdge) {
       this._tmpPos.x *= maxEdge / rr;
@@ -278,7 +279,7 @@ class SpaceTriviaBeacons {
     updateHudReadouts?.();
     audio?.crystal?.(true);
     if (typeof fx !== 'undefined' && fx?.burst) {
-      fx.burst(pos, { count: 22, speed: 5.2, size: 0.34, life: 0.7, colors: [0xffd166, 0x5be4ff, 0xffffff] });
+      fx.burst(pos, { count: 22, speed: 4.5, size: 0.22, life: 0.7, colors: [0xffd166, 0x5be4ff, 0xffffff] });
     }
 
     if (typeof window.__openQuickTrivia === 'function') {
@@ -328,7 +329,7 @@ class SpaceTriviaBeacons {
 
       // Despawn & recycle cleanly if player warped/flew far away
       const d = G.pos.distanceTo(b.grp.position);
-      if (d > 115) {
+      if (d > 220) {
         b.active = false;
         b.grp.visible = false;
         b.cooldown = 3.0;
@@ -340,10 +341,10 @@ class SpaceTriviaBeacons {
       b.core.rotation.x = Math.sin(t * 1.1 + b.phase) * 0.35;
       b.ring.rotation.z = -t * 1.6 + b.phase;
       const pulse = 0.85 + 0.18 * Math.sin(t * 3.4 + b.phase);
-      b.glow.scale.setScalar(5.0 * pulse);
+      b.glow.scale.setScalar(3.0 * pulse);
       b.glowMat.opacity = 0.42 + 0.20 * Math.sin(t * 3.4 + b.phase);
 
-      if (d < 5.5 && this.globalCooldown <= 0) {
+      if (d < 5.0 && this.globalCooldown <= 0) {
         this._collect(b);
         return;
       }

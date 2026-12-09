@@ -51,6 +51,7 @@ function startVoyage(diff) {
   G.inTail = false;
   G.curBase = null;
   G.heading = arr.heading + 0.95; // sleek 3/4 tangential orbital flyby profile
+  ship.root.scale.setScalar(typeof SPACE_SHIP_SCALE !== 'undefined' ? SPACE_SHIP_SCALE : 0.40);
   ship.root.position.copy(G.pos);
   ship.root.rotation.set(0, G.heading, 0);
   ship.setPilotVisible(true);
@@ -106,6 +107,7 @@ function beginWarpTo(ref, { autoLand = false, autoOrbit = true } = {}) {
   if (signatures.scanState) { signatures.cancelScan(); showViewfinder(false); }
   clearAutopilot();
   orbitPilot.stop();
+  ship.root.scale.setScalar(typeof SPACE_SHIP_SCALE !== 'undefined' ? SPACE_SHIP_SCALE : 0.40);
   ship.setPilotVisible(true);
   astronaut.root.visible = false;
 
@@ -213,12 +215,20 @@ function toggleTacticalOverlay(force) {
   }
 }
 
+function landRangeFor(rec) {
+  if (!rec) return 28;
+  const r = rec.radius || 4;
+  const ringExt = rec.def?.rings ? Math.max(0, rec.def.rings.outer - r) : 0;
+  return Math.max(28, ringExt + r * 2.4 + 14);
+}
+
 function triggerLandTarget(bodyId) {
   const base = findBaseByBody(bodyId);
   if (!base) return;
   const rec = world.bodies.get(bodyId);
   const d = rec ? G.pos.distanceTo(rec.worldPos) - rec.radius : Infinity;
-  if (d < 34 || G.pos.distanceTo(base.root.position) < 28) {
+  const maxLandD = landRangeFor(rec);
+  if (d < maxLandD || G.pos.distanceTo(base.root.position) < Math.max(28, maxLandD * 0.45)) {
     beginAtmosphericDescent(base);
   } else {
     beginWarpTo({ kind: 'world', id: bodyId }, { autoLand: true, autoOrbit: false });
@@ -287,6 +297,7 @@ function warpToWorld(bodyId, autoLand = true) {
   G.alt = G.pos.y;
   G.heading = arr ? arr.heading + 0.85 : Math.atan2(-outDir.x, -outDir.z);
   G.speed = 8;
+  ship.root.scale.setScalar(typeof SPACE_SHIP_SCALE !== 'undefined' ? SPACE_SHIP_SCALE : 0.40);
   ship.root.position.copy(G.pos);
   ship.root.rotation.set(0, G.heading, 0);
   ship.setPilotVisible(true);
@@ -319,6 +330,7 @@ function warpToSignature(sigId) {
   G.alt = G.pos.y;
   G.heading = arr.heading + 0.72;
   G.speed = 4;
+  ship.root.scale.setScalar(typeof SPACE_SHIP_SCALE !== 'undefined' ? SPACE_SHIP_SCALE : 0.40);
   ship.root.position.copy(G.pos);
   ship.root.rotation.set(0, G.heading, 0);
   ship.setPilotVisible(true);
@@ -384,13 +396,14 @@ function leaveSurfaceToSpace(instant = false) {
   const fade = $('entry-flash');
   fade.classList.remove('go'); void fade.offsetWidth; fade.classList.add('go');
 
+  ship.root.scale.setScalar(typeof SPACE_SHIP_SCALE !== 'undefined' ? SPACE_SHIP_SCALE : 0.40);
   if (G.curBase) {
     const arr = computeArrivalPose(world, signatures, { kind: 'world', id: G.curBase.bodyId });
     if (arr) {
       G.pos.copy(arr.pos);
       G.alt = arr.pos.y;
       G.heading = arr.heading + 0.9;
-      frameSpaceCameraOn(arr.center, CAM_DIST.world, 0.22);
+      frameSpaceCameraOn(arr.center, camDistFor({ kind: 'world', id: G.curBase.bodyId }), G.curBase.bodyId === 'saturn' ? 0.30 : 0.22);
     }
     ship.root.position.copy(G.pos);
     ship.root.rotation.set(0, G.heading, 0);

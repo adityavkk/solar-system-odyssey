@@ -292,8 +292,9 @@ function buildPsycheModel() {
   return g;
 }
 
-function buildEnceladusPlumeFX() {
+function buildEnceladusPlumeFX(encR = 2.17) {
   const g = new THREE.Group();
+  const s = encR / 0.75;
   const count = 420;
   const pos = new Float32Array(count * 3);
   const seed = new Float32Array(count * 4);
@@ -308,19 +309,23 @@ function buildEnceladusPlumeFX() {
   geo.setAttribute('aSeed', new THREE.BufferAttribute(seed, 4));
   const mat = new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-    uniforms: { uTime: GLOBAL_TIME, uScale: { value: window.innerHeight * 0.5 } },
+    uniforms: {
+      uTime: GLOBAL_TIME,
+      uScale: { value: window.innerHeight * 0.5 * Math.sqrt(s) },
+      uPlumeScale: { value: s }
+    },
     vertexShader: `
       attribute vec4 aSeed;
-      uniform float uTime, uScale;
+      uniform float uTime, uScale, uPlumeScale;
       varying float vA;
       void main() {
         float u = fract(aSeed.x + uTime * 0.18 * aSeed.w);
-        float y = -u * 4.6;
-        float spread = (0.14 + u * 1.45) * aSeed.z;
+        float y = -u * 4.6 * uPlumeScale;
+        float spread = (0.14 + u * 1.45) * aSeed.z * uPlumeScale;
         vec3 p = vec3(cos(aSeed.y) * spread, y, sin(aSeed.y) * spread);
         vec4 mv = modelViewMatrix * vec4(p, 1.0);
         vA = smoothstep(0.0, 0.08, u) * pow(1.0 - u, 1.35) * (1.0 - aSeed.z * 0.4);
-        gl_PointSize = clamp((0.8 + u * 1.8) * uScale / max(1.0, -mv.z), 1.5, 42.0);
+        gl_PointSize = clamp((0.8 + u * 1.8) * uScale / max(1.0, -mv.z), 1.5, 48.0);
         gl_Position = projectionMatrix * mv;
       }`,
     fragmentShader: `
@@ -333,9 +338,9 @@ function buildEnceladusPlumeFX() {
   });
   const pts = new THREE.Points(geo, mat);
   pts.frustumCulled = false;
-  pts.position.y = -0.68; // south pole of Enceladus (radius 0.75)
+  pts.position.y = -encR * 0.91; // south-pole cryovolcano vents on Enceladus
   g.add(pts);
-  const ring = addPart(g, GEO.torusThin, holoRingMat(0x8ef2ff), [0, -1.6, 0], { scale: 1.05, rot: [Math.PI / 2, 0, 0] });
+  const ring = addPart(g, GEO.torusThin, holoRingMat(0x8ef2ff), [0, -encR * 0.91 - 0.92 * s, 0], { scale: 1.05 * s, rot: [Math.PI / 2, 0, 0] });
   ring.material.uniforms.uAlpha.value = 0.25;
   g.userData.anim = (t) => {
     ring.rotation.z = t * 0.35;

@@ -10,8 +10,8 @@
 // ============================================================================
 
 // --- Gravity assists -------------------------------------------------------
-const ASSIST_BAND = 2.4;      // half-width of the sweet spot (world units)
-const ASSIST_SHOW = 34;       // arc fades in within this distance of the band
+const ASSIST_BAND = 4.5;      // half-width of the sweet spot (world units)
+const ASSIST_SHOW = 85;       // arc fades in within this distance of the band
 const ASSIST_COOLDOWN = 25;   // seconds before the same planet can assist again
 
 class GravityAssists {
@@ -19,15 +19,15 @@ class GravityAssists {
     this.items = [];
     for (const rec of world.bodies.values()) {
       if (rec.parentId || rec.def.category !== 'planet') continue;
-      const rs = rec.radius + (rec.def.rings ? 12.5 : 5.5) + 7; // outside the base pad
+      const rs = (rec.def?.rings ? rec.def.rings.outer : rec.radius) + clamp(rec.radius * 0.45, 7, 26) + 8; // outside rings & base pad
       const mat = new THREE.MeshBasicMaterial({
         color: 0xffc94a, transparent: true, opacity: 0, side: THREE.DoubleSide,
         depthWrite: false, blending: THREE.AdditiveBlending, fog: false
       });
-      const arc = new THREE.Mesh(new THREE.RingGeometry(rs - 0.55, rs + 0.55, 56, 1, -0.8, 1.6), mat);
+      const arc = new THREE.Mesh(new THREE.RingGeometry(rs - 1.1, rs + 1.1, 64, 1, -0.8, 1.6), mat);
       arc.rotation.x = -Math.PI / 2;
       const edgeMat = mat.clone();
-      const edge = new THREE.Mesh(new THREE.RingGeometry(rs - ASSIST_BAND, rs + ASSIST_BAND, 56, 1, -0.8, 1.6), edgeMat);
+      const edge = new THREE.Mesh(new THREE.RingGeometry(rs - ASSIST_BAND, rs + ASSIST_BAND, 64, 1, -0.8, 1.6), edgeMat);
       edge.rotation.x = -Math.PI / 2;
       const pivot = new THREE.Group();
       pivot.add(arc, edge);
@@ -47,7 +47,8 @@ class GravityAssists {
       const dx = ship.pos.x - c.x, dz = ship.pos.z - c.z;
       const d = Math.hypot(dx, dz);
       const off = Math.abs(d - it.rs);
-      const show = ship.manual && it.cd === 0 && off < ASSIST_SHOW;
+      const nearPlane = Math.abs(ship.pos.y - c.y) < it.rs * 0.85;
+      const show = ship.manual && it.cd === 0 && nearPlane && off < ASSIST_SHOW;
       const inBand = show && off < ASSIST_BAND;
       const want = show ? clamp(1 - (off - ASSIST_BAND) / (ASSIST_SHOW - ASSIST_BAND), 0, 1) : 0;
       it.glow = damp(it.glow, want, 5, dt);
@@ -89,7 +90,7 @@ class TelescopeCapture {
     this.ids = WORLD_MISSIONS.map(m => m.bodyId);
   }
 
-  range(rec) { return Math.max(48, rec.radius * 6) * gearTuning().scopeRange; }
+  range(rec) { return Math.max(60, Math.max(rec.radius, rec.def?.rings?.outer || 0) * 5.2) * gearTuning().scopeRange; }
 
   // Prefer worlds not yet photographed: the nearest new world in range wins
   // over a closer one already in the Space Log (v2 always took the nearest).

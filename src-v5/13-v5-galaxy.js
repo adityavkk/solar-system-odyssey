@@ -57,7 +57,7 @@ class GalaxyExplorer {
     this.flyCockpit = false;
     this.flyCamAz = 0.0;
     this.flyCamEl = 0.24;
-    this.flyCamDist = 11.5;
+    this.flyCamDist = 4.4;
     this._flyCamIdle = 0;
     this._flyGroup = null;
     this._flyShip = null;
@@ -75,7 +75,7 @@ class GalaxyExplorer {
     this._flybyCard = null; // { key, title, badge, fact, bodyId, timer }
     this._inlineTrivia = null;
     this._triviaIdx = {};
-    this._shipPos = new THREE.Vector3(0, 2.4, 24);
+    this._shipPos = new THREE.Vector3(0, 3.2, 48);
     this._shipVel = new THREE.Vector3();
     this._shipHeading = Math.PI;
     this._shipSpeed = 0;
@@ -320,7 +320,8 @@ class GalaxyExplorer {
       this.subId = subId || (EXOPLANET_SYSTEMS.some(e => e.id === this.subId) ? this.subId : 'trappist1');
       this._buildExoplanetSystem(this.subId);
       this.camAz = 0.45; this.camEl = 0.36;
-      this.camDist = this.subId === 'betelgeuse' ? 48 : this.subId === 'hr_8799' ? 52 : this.subId === 'tau_ceti' ? 46 : 38;
+      const baseDist = this.subId === 'betelgeuse' ? 48 : this.subId === 'hr_8799' ? 52 : this.subId === 'tau_ceti' ? 46 : 38;
+      this.camDist = Math.round(baseDist * 1.85);
       SAVE.visitedStars = SAVE.visitedStars || {};
       SAVE.visitedStars[this.subId] = true;
       persistSave();
@@ -394,10 +395,10 @@ class GalaxyExplorer {
     this._flyGroup = new THREE.Group();
     this.root.add(this._flyGroup);
 
-    const starR = this._exoStar ? this._exoStar.r : 4;
+    const starR = this._exoStar ? this._exoStar.r : 5.5;
     const maxPlanetD = this._exoBodies.length ? Math.max(...this._exoBodies.map(b => b.dist)) : 0;
-    const spawnZ = this._exoSys.id === 'betelgeuse' ? 28 : Math.max(starR + 14, maxPlanetD > 22 ? maxPlanetD + 7.0 : 24);
-    this._shipPos.set(0, 2.6, spawnZ);
+    const spawnZ = this._exoSys.id === 'betelgeuse' ? 46 : Math.max(starR + 22, maxPlanetD > 32 ? maxPlanetD + 12.0 : 38);
+    this._shipPos.set(0, 2.2, spawnZ);
     this._shipVel.set(0, 0, 0);
     this._shipHeading = Math.PI; // facing inward toward the star & inner worlds
     this._shipSpeed = 0;
@@ -407,12 +408,14 @@ class GalaxyExplorer {
     this._shipBoost = false;
     this._starHeat = 0;
     this.flyCamAz = 0; // behind ship (+Z) looking inward toward the star & orbiting worlds
-    this.flyCamEl = 0.24;
-    this.flyCamDist = 11.5;
+    this.flyCamEl = 0.20;
+    this.flyCamDist = 3.6;
+    this._flySnap = true;
     this._flyCamIdle = 2.0;
     this._autopilot = null;
 
     this._flyShip = this._buildMiniShip();
+    this._flyShip.group.scale.setScalar(0.32);
     this._flyShip.group.position.copy(this._shipPos);
     this._flyShip.group.rotation.y = this._shipHeading;
     this._flyGroup.add(this._flyShip.group);
@@ -428,7 +431,7 @@ class GalaxyExplorer {
         color: flameHex, transparent: true, opacity: 0,
         side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false
       });
-      const ring = new THREE.Mesh(new THREE.RingGeometry(0.16, 0.34, 18), mat);
+      const ring = new THREE.Mesh(new THREE.RingGeometry(0.06, 0.13, 18), mat);
       ring.visible = false;
       this._flyGroup.add(ring);
       this._flyTrail.push({ mesh: ring, mat, life: 0, maxLife: 0.45 });
@@ -547,7 +550,7 @@ class GalaxyExplorer {
 
   _buildSpeedDust() {
     const count = 220;
-    const span = 46;
+    const span = 68;
     const rng = makeRng(77411);
     const pos = new Float32Array(count * 3);
     const col = new Float32Array(count * 3);
@@ -565,7 +568,7 @@ class GalaxyExplorer {
     const attr = new THREE.Float32BufferAttribute(pos, 3);
     geo.setAttribute('position', attr);
     geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-    const mat = this._softPointMat(0.82, 0.55);
+    const mat = this._softPointMat(0.65, 0.55);
     const points = new THREE.Points(geo, mat);
     points.frustumCulled = false;
     return { points, attr, span, half: span * 0.5 };
@@ -574,7 +577,9 @@ class GalaxyExplorer {
   _flyToBody(bodyOrStar) {
     if (!this.flyMode || !bodyOrStar) return;
     const isStar = bodyOrStar === this._exoStar;
-    const stopDist = isStar ? bodyOrStar.r + 7.5 : bodyOrStar.r * 3.8 + 2.8;
+    const stopDist = isStar
+      ? bodyOrStar.r + (this._exoSys?.id === 'betelgeuse' ? 9.5 : 6.5)
+      : bodyOrStar.r + 3.2;
     const pos = isStar ? new THREE.Vector3(0, 0, 0) : bodyOrStar.pm.position.clone();
     this._autopilot = { kind: isStar ? 'star' : 'body', body: bodyOrStar, pos, stopDist };
     audio?.tone(460, { type: 'sine', dur: 0.14, vol: 0.06, slide: 640 });
@@ -613,7 +618,7 @@ class GalaxyExplorer {
     const pt = new THREE.Vector3();
     if (this._ray.ray.intersectPlane(this._tapPlane, pt)) {
       const r = Math.hypot(pt.x, pt.z);
-      if (r > 90) { pt.x *= 90 / r; pt.z *= 90 / r; }
+      if (r > 200) { pt.x *= 200 / r; pt.z *= 200 / r; }
       this._autopilot = { kind: 'point', label: 'Waypoint', pos: pt, stopDist: 2.0 };
       audio?.tone(420, { type: 'sine', dur: 0.1, vol: 0.05, slide: 540 });
     }
@@ -915,7 +920,7 @@ class GalaxyExplorer {
     this._exoBodies = [];
     const isBetel = sys.id === 'betelgeuse';
     const isPulsar = !!sys.isPulsar;
-    const starR = sys.starR || (isBetel ? 10.5 : clamp(2.8 + Math.log10(Math.max(0.1, sys.radiusSun) + 1) * 3.0, 2.2, 5.2));
+    const starR = sys.starR || (isBetel ? 15.22 : clamp(2.8 + Math.log10(Math.max(0.1, sys.radiusSun) + 1) * 3.0, 2.2, 5.2) * 1.45);
     // Animated boiling plasma GPU star shader (or blazing violet-cyan neutron star shader for pulsars)
     const starMat = isPulsar
       ? new THREE.ShaderMaterial({
@@ -959,9 +964,9 @@ class GalaxyExplorer {
       const pulsarSpin = new THREE.Group();
       const magTilt = new THREE.Group();
       magTilt.rotation.z = 0.64; // tilted magnetic dipole axis (~37 deg)
-      const beamLen = 28;
+      const beamLen = 50;
       const poleOff = starR * 0.46;
-      const beamGeo = new THREE.CylinderGeometry(3.15, 0.16, beamLen, 24, 1, true);
+      const beamGeo = new THREE.CylinderGeometry(5.2, 0.24, beamLen, 24, 1, true);
       const beamMat = this._makePulsarBeamMat(0x7c3aed, 0x38e8ff, 0xf8f4ff, 18.0);
       const b1 = new THREE.Mesh(beamGeo, beamMat);
       b1.position.y = beamLen * 0.5 + poleOff;
@@ -974,7 +979,7 @@ class GalaxyExplorer {
       const cap2 = this._makeCloudSprite(starR * 1.95, 0x99f6ff, 0.72);
       cap2.position.y = -starR * 0.92;
       const magRing = new THREE.Mesh(
-        new THREE.TorusGeometry(starR * 1.75, 0.13, 12, 56),
+        new THREE.TorusGeometry(starR * 1.75, 0.18, 12, 56),
         new THREE.MeshBasicMaterial({ color: 0x9b8cff, transparent: true, opacity: 0.24, blending: THREE.AdditiveBlending, depthWrite: false })
       );
       magRing.rotation.x = Math.PI / 2;
@@ -1009,7 +1014,7 @@ class GalaxyExplorer {
     // Betelgeuse: equatorial cutaway plane (y = 0) comparing Earth (1 AU), Mars (1.5 AU) & Jupiter (5.2 AU)
     if (isBetel && this.compareSun) {
       const cutDisc = new THREE.Mesh(
-        new THREE.RingGeometry(0.25, starR * 0.99, 72),
+        new THREE.RingGeometry(0.45, starR * 0.99, 72),
         new THREE.MeshBasicMaterial({
           color: 0xffc68a, transparent: true, opacity: 0.07,
           side: THREE.DoubleSide, depthTest: false, depthWrite: false, blending: THREE.AdditiveBlending
@@ -1021,22 +1026,22 @@ class GalaxyExplorer {
 
       // Tiny reference Sun dot right at the center of the cutaway scale diagram
       const sunDot = new THREE.Mesh(
-        new THREE.SphereGeometry(0.24, 12, 10),
+        new THREE.SphereGeometry(0.45, 12, 10),
         new THREE.MeshBasicMaterial({ color: 0xfff6c4, depthTest: false, depthWrite: false })
       );
       sunDot.renderOrder = 5;
       this.root.add(sunDot);
 
       const orbDefs = [
-        { rad: 3.2,  lbl: 'EARTH ORBIT (1 AU)',    col: '#38bdf8', ang: 0.0,  ly: 1.2, sc: 7.4, inner: true },
-        { rad: 4.9,  lbl: 'MARS ORBIT (1.5 AU)',   col: '#f97316', ang: 2.2,  ly: 2.6, sc: 7.4, inner: true },
-        { rad: 16.0, lbl: 'JUPITER ORBIT (5.2 AU)', col: '#ffd166', ang: -0.7, ly: 1.4, sc: 8.6, inner: false }
+        { rad: 7.2,  lbl: 'EARTH ORBIT (1 AU)',    col: '#38bdf8', ang: 0.0,  ly: 2.4, sc: 13.5, inner: true },
+        { rad: 11.0, lbl: 'MARS ORBIT (1.5 AU)',   col: '#f97316', ang: 2.2,  ly: 4.8, sc: 13.5, inner: true },
+        { rad: 36.0, lbl: 'JUPITER ORBIT (5.2 AU)', col: '#ffd166', ang: -0.7, ly: 2.8, sc: 15.8, inner: false }
       ];
       for (const od of orbDefs) {
         const ringMat = od.inner
           ? new THREE.ShaderMaterial({
               transparent: true, depthTest: false, depthWrite: false, blending: THREE.AdditiveBlending,
-              uniforms: { uCol: { value: new THREE.Color(od.col) }, uDash: { value: od.rad * 5.5 } },
+              uniforms: { uCol: { value: new THREE.Color(od.col) }, uDash: { value: od.rad * 3.0 } },
               vertexShader: `varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
               fragmentShader: `
                 uniform vec3 uCol; uniform float uDash; varying vec2 vUv;
@@ -1047,7 +1052,7 @@ class GalaxyExplorer {
                 }`
             })
           : new THREE.MeshBasicMaterial({ color: od.col, transparent: true, opacity: 0.88, depthWrite: false });
-        const rg = new THREE.Mesh(new THREE.TorusGeometry(od.rad, od.inner ? 0.11 : 0.1, 8, 96), ringMat);
+        const rg = new THREE.Mesh(new THREE.TorusGeometry(od.rad, od.inner ? 0.20 : 0.19, 8, 96), ringMat);
         rg.rotation.x = Math.PI / 2;
         rg.position.y = 0;
         if (od.inner) rg.renderOrder = 4;
@@ -1056,10 +1061,10 @@ class GalaxyExplorer {
         const lz = Math.sin(od.ang) * od.rad;
         // Subtle vertical tick connecting staggered label cleanly down to its equatorial orbit ring
         const stem = new THREE.Mesh(
-          new THREE.CylinderGeometry(0.032, 0.032, Math.max(0.2, od.ly - 0.5), 6),
+          new THREE.CylinderGeometry(0.06, 0.06, Math.max(0.4, od.ly - 0.9), 6),
           new THREE.MeshBasicMaterial({ color: od.col, transparent: true, opacity: 0.72, depthTest: !od.inner, depthWrite: false })
         );
-        stem.position.set(lx, (od.ly - 0.5) * 0.5, lz);
+        stem.position.set(lx, (od.ly - 0.9) * 0.5, lz);
         if (od.inner) stem.renderOrder = 5;
 
         const tg = this._makeTagSprite(od.lbl, od.col, od.sc);
@@ -1075,10 +1080,11 @@ class GalaxyExplorer {
     // Habitable zone translucent emerald annulus if any habitable world present
     const habs = (sys.planets || []).filter(p => p.habitable);
     if (habs.length) {
-      const rIn = Math.min(...habs.map(p => p.dist)) - 1.3;
-      const rOut = Math.max(...habs.map(p => p.dist)) + 1.3;
+      const hzPad = Math.max(2.6, Math.max(...habs.map(p => p.r)) * 1.45);
+      const rIn = Math.min(...habs.map(p => p.dist)) - hzPad;
+      const rOut = Math.max(...habs.map(p => p.dist)) + hzPad;
       const hz = new THREE.Mesh(
-        new THREE.RingGeometry(Math.max(starR + 0.6, rIn), rOut, 72),
+        new THREE.RingGeometry(Math.max(starR + 1.2, rIn), rOut, 72),
         new THREE.MeshBasicMaterial({ color: 0x34d399, transparent: true, opacity: 0.16, side: THREE.DoubleSide, depthWrite: false })
       );
       hz.rotation.x = -Math.PI / 2;
@@ -1088,7 +1094,7 @@ class GalaxyExplorer {
     const orbs = [];
     (sys.planets || []).forEach((p, idx) => {
       const track = new THREE.Mesh(
-        new THREE.TorusGeometry(p.dist, 0.048, 6, 80),
+        new THREE.TorusGeometry(p.dist, 0.085, 6, 96),
         new THREE.MeshBasicMaterial({ color: p.habitable ? 0x4ad69a : p.hot ? 0xfb923c : 0x7fb4dc, transparent: true, opacity: p.habitable ? 0.62 : 0.34 })
       );
       track.rotation.x = Math.PI / 2;
@@ -1130,7 +1136,7 @@ class GalaxyExplorer {
         pm.add(halo);
       }
       const tag = this._makeTagSprite(p.name.replace(/ \(.*\)/, '') + (p.habitable ? ' ★HZ' : ''), p.habitable ? '#4ad69a' : '#cde8ff', 4.6);
-      tag.position.y = p.r + 1.25;
+      tag.position.y = p.r + 1.45;
       pm.add(tag);
       this._scaledTags.push(tag);
       this.root.add(pm);
@@ -1960,7 +1966,7 @@ class GalaxyExplorer {
       for (const sp of this._scaledTags) {
         sp.getWorldPosition(wp);
         const d = camera.position.distanceTo(wp);
-        const sc = clamp(d * (this.flyMode ? 0.13 : 0.145), 1.8, 6.0);
+        const sc = clamp(d * (this.flyMode ? 0.115 : 0.13), 1.8, 7.8);
         sp.scale.set(sc, sc * 0.22, 1);
       }
     }
@@ -2017,7 +2023,7 @@ class GalaxyExplorer {
         while (diff > Math.PI) diff -= Math.PI * 2;
         while (diff < -Math.PI) diff += Math.PI * 2;
         desiredTurn = clamp(-diff * 1.8, -1, 1);
-        const speedFrac = clamp((dist - ap.stopDist) / 14, 0.25, 1.0);
+        const speedFrac = clamp((dist - ap.stopDist) / 22, 0.25, 1.0);
         desiredThrust = Math.cos(clamp(diff, -Math.PI * 0.5, Math.PI * 0.5)) * speedFrac;
         desiredClimb = clamp((ap.pos.y - this._shipPos.y) * 0.35, -1, 1);
       }
@@ -2031,20 +2037,20 @@ class GalaxyExplorer {
     // Smooth starship steering & velocity physics
     const turnRate = boost ? 2.0 : 2.35;
     this._shipHeading -= desiredTurn * turnRate * dt;
-    const maxSpd = boost ? 27 : 14.5;
-    const targetSpd = desiredThrust >= 0 ? desiredThrust * maxSpd : desiredThrust * 7.5;
+    const maxSpd = boost ? 48 : 24;
+    const targetSpd = desiredThrust >= 0 ? desiredThrust * maxSpd : desiredThrust * 12;
     this._shipSpeed = damp(this._shipSpeed, targetSpd, desiredThrust !== 0 ? 4.2 : 3.2, dt);
 
     const fx = Math.sin(this._shipHeading), fz = Math.cos(this._shipHeading);
-    const vyTarget = desiredClimb * (boost ? 12.5 : 8.2);
+    const vyTarget = desiredClimb * (boost ? 20 : 12.5);
     this._shipVel.x = damp(this._shipVel.x, fx * this._shipSpeed, 5.5, dt);
     this._shipVel.z = damp(this._shipVel.z, fz * this._shipSpeed, 5.5, dt);
     this._shipVel.y = damp(this._shipVel.y, vyTarget, 5.0, dt);
     this._shipPos.addScaledVector(this._shipVel, dt);
 
     // Safe central star collision push-out + warm star proximity glow
-    const starR = this._exoStar ? this._exoStar.r : 3.5;
-    const minStarD = starR + 2.6;
+    const starR = this._exoStar ? this._exoStar.r : 5.0;
+    const minStarD = starR + 2.8;
     const starDist = this._shipPos.length();
     if (starDist < minStarD) {
       if (starDist < 0.001) this._shipPos.set(0, 0, minStarD);
@@ -2058,7 +2064,7 @@ class GalaxyExplorer {
         this._shipVel.z -= nz * vn * 1.15;
       }
     }
-    this._starHeat = clamp(1 - (starDist - minStarD) / (starR * 2.2 + 7), 0, 1);
+    this._starHeat = clamp(1 - (starDist - minStarD) / (starR * 2.2 + 10), 0, 1);
 
     // Safe planet collision push-out + automatic close-flyby discovery
     let nearestBody = this._exoStar;
@@ -2067,34 +2073,34 @@ class GalaxyExplorer {
       const bp = b.pm.position;
       const dx = this._shipPos.x - bp.x, dy = this._shipPos.y - bp.y, dz = this._shipPos.z - bp.z;
       const d = Math.hypot(dx, dy, dz);
-      const minD = b.r + 1.6;
+      const minD = b.r + 1.5;
       if (d < minD) {
         const inv = 1 / Math.max(0.001, d);
         this._shipPos.set(bp.x + dx * inv * minD, bp.y + dy * inv * minD, bp.z + dz * inv * minD);
       }
       const surfD = Math.max(0, d - b.r);
       if (surfD < nearestDist) { nearestDist = surfD; nearestBody = b; }
-      const flybyR = b.r * 5.2 + 4.5;
+      const flybyR = b.r + 4.5;
       if (d <= flybyR) this._triggerFlyby(b, false);
     }
     // Star flyby (especially exciting for Betelgeuse or skimming Sirius A / Proxima!)
-    if (this._exoStar && starDist <= starR + (this._exoBodies.length ? 4.8 : 7.8)) {
+    if (this._exoStar && starDist <= starR + (this._exoBodies.length ? 8.5 : 12.0)) {
       this._triggerFlyby(this._exoStar, true);
     }
 
-    // Generous outer boundary (maxR ~ 95) & vertical bounds
+    // Generous outer boundary (maxR = 210) & vertical bounds
     const horizR = Math.hypot(this._shipPos.x, this._shipPos.z);
-    if (horizR > 95) {
-      const pull = 95 / horizR;
+    if (horizR > 210) {
+      const pull = 210 / horizR;
       this._shipPos.x *= pull;
       this._shipPos.z *= pull;
     }
-    this._shipPos.y = clamp(this._shipPos.y, -42, 42);
+    this._shipPos.y = clamp(this._shipPos.y, -75, 75);
 
     // Animate mini frigate banking, pitching, pulsing thruster plumes & star heat aura
     this._shipBank = damp(this._shipBank, clamp(-desiredTurn * 0.52, -0.58, 0.58), 7.5, dt);
     this._shipPitch = damp(this._shipPitch, clamp(-desiredClimb * 0.34, -0.4, 0.4), 7.0, dt);
-    this._shipThrust = clamp(Math.abs(this._shipSpeed) / 14.5 + (boost ? 0.35 : 0), 0.12, 1.35);
+    this._shipThrust = clamp(Math.abs(this._shipSpeed) / 24 + (boost ? 0.35 : 0), 0.12, 1.35);
     this._shipBoost = boost && Math.abs(this._shipSpeed) > 3;
 
     const sh = this._flyShip;
@@ -2122,16 +2128,16 @@ class GalaxyExplorer {
       this._flyTrailIdx++;
       tr.life = tr.maxLife;
       tr.mesh.visible = true;
-      tr.mesh.position.set(this._shipPos.x - fx * 1.25, this._shipPos.y, this._shipPos.z - fz * 1.25);
+      tr.mesh.position.set(this._shipPos.x - fx * 0.45, this._shipPos.y, this._shipPos.z - fz * 0.45);
       tr.mesh.rotation.set(0, this._shipHeading, 0);
-      tr.mesh.scale.setScalar(this._shipBoost ? 1.15 : 0.75);
+      tr.mesh.scale.setScalar(this._shipBoost ? 1.1 : 0.75);
     }
     for (const tr of this._flyTrail) {
       if (tr.life > 0) {
         tr.life -= dt;
         const u = clamp(tr.life / tr.maxLife, 0, 1);
         tr.mat.opacity = u * (this._shipBoost ? 0.52 : 0.30);
-        tr.mesh.scale.addScalar(dt * 2.2);
+        tr.mesh.scale.addScalar(dt * 0.9);
         if (tr.life <= 0) tr.mesh.visible = false;
       }
     }
@@ -2167,8 +2173,8 @@ class GalaxyExplorer {
       if (Math.abs(look.dx) > 0.01 || Math.abs(look.dy) > 0.01) {
         CockpitRide.rig.addLook?.(look.dx, look.dy);
       }
-      camera.position.set(this._shipPos.x + fx * 0.4, this._shipPos.y + 0.35, this._shipPos.z + fz * 0.4);
-      camera.lookAt(this._shipPos.x + fx * 30, this._shipPos.y + this._shipPitch * 12, this._shipPos.z + fz * 30);
+      camera.position.set(this._shipPos.x + fx * 0.15, this._shipPos.y + 0.12, this._shipPos.z + fz * 0.15);
+      camera.lookAt(this._shipPos.x + fx * 30, this._shipPos.y + 0.12 + this._shipPitch * 12, this._shipPos.z + fz * 30);
       CockpitRide.rig.attachToScene?.(this.scene);
       CockpitRide.rig.syncCamera?.(camera, dt, t, {
         pos: this._shipPos,
@@ -2201,18 +2207,23 @@ class GalaxyExplorer {
           this.flyCamEl = damp(this.flyCamEl, 0.24, 1.8, dt);
         }
       }
-      if (zoom !== 1) this.flyCamDist = clamp(this.flyCamDist * zoom, 5.5, 36);
+      if (zoom !== 1) this.flyCamDist = clamp(this.flyCamDist * zoom, 2.2, 16);
       const ce = Math.cos(this.flyCamEl);
       const desiredCam = this._tmpV2.set(
         this._shipPos.x + Math.sin(this.flyCamAz) * ce * this.flyCamDist,
-        this._shipPos.y + Math.sin(this.flyCamEl) * this.flyCamDist + 0.65,
+        this._shipPos.y + Math.sin(this.flyCamEl) * this.flyCamDist + 0.35,
         this._shipPos.z + Math.cos(this.flyCamAz) * ce * this.flyCamDist
       );
-      camera.position.lerp(desiredCam, clamp(dt * 8.5, 0, 1));
+      if (this._flySnap) {
+        camera.position.copy(desiredCam);
+        this._flySnap = false;
+      } else {
+        camera.position.lerp(desiredCam, clamp(dt * 8.5, 0, 1));
+      }
       const lookAtPt = this._tmpV3.set(
-        this._shipPos.x + fx * 2.4,
-        this._shipPos.y + 0.35,
-        this._shipPos.z + fz * 2.4
+        this._shipPos.x + fx * 1.4,
+        this._shipPos.y + 0.18,
+        this._shipPos.z + fz * 1.4
       );
       camera.lookAt(lookAtPt);
     }
@@ -2285,8 +2296,8 @@ class GalaxyExplorer {
             pillsHtml += `<button type="button" class="gx-wpill" data-fly-orb="${midR}:${esc(bLbl)}">${s.id === 'hr_8799' ? '❄️' : '💫'} ${esc(bLbl)}</button>`;
           }
         } else if (s.id === 'betelgeuse') {
-          pillsHtml += `<button type="button" class="gx-wpill" data-fly-orb="13.5:Earth/Mars Rim">🔥 Rim</button>` +
-            `<button type="button" class="gx-wpill" data-fly-orb="16.5:Jupiter Orbit">♃ Jupiter Orbit</button>`;
+          pillsHtml += `<button type="button" class="gx-wpill" data-fly-orb="20.5:Earth/Mars Rim">🔥 Rim</button>` +
+            `<button type="button" class="gx-wpill" data-fly-orb="36.0:Jupiter Orbit">♃ Jupiter Orbit</button>`;
         }
         const hintStr = (typeof pointer !== 'undefined' && pointer?.touchUI)
           ? 'Stick / Arrows · Tap world to fly'

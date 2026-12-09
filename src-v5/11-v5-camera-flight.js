@@ -196,21 +196,22 @@ const V5Flight = {
     this.rcsTimer -= dt;
     if (this.rcsTimer > 0) return;
     this.rcsTimer = 0.065 / Math.max(0.4, quality.tier.particles);
+    const ss = typeof SPACE_SHIP_SCALE !== 'undefined' ? SPACE_SHIP_SCALE : 0.40;
     const fx_ = Math.sin(G.heading), fz = Math.cos(G.heading);
     const rx = Math.cos(G.heading), rz = -Math.sin(G.heading);
     const side = steer >= 0 ? -1 : 1;
     const p = new THREE.Vector3(
-      G.pos.x + fx_ * 1.15 + rx * side * 0.42,
-      G.pos.y + 0.56 + (climb > 0.2 ? -0.18 : climb < -0.2 ? 0.18 : 0),
-      G.pos.z + fz * 1.15 + rz * side * 0.42
+      G.pos.x + fx_ * 1.15 * ss + rx * side * 0.42 * ss,
+      G.pos.y + 0.55 * ss + (climb > 0.2 ? -0.18 : climb < -0.2 ? 0.18 : 0) * ss,
+      G.pos.z + fz * 1.15 * ss + rz * side * 0.42 * ss
     );
     fx.spawn(p, {
       color: 0xe2f4ff,
-      size: 0.15,
+      size: 0.075,
       life: 0.24,
       opacity: 0.52,
       drag: 3.4,
-      vel: new THREE.Vector3(rx * side * 3.8, -climb * 3.2, rz * side * 3.8)
+      vel: new THREE.Vector3(rx * side * 3.8 * ss, -climb * 3.2 * ss, rz * side * 3.8 * ss)
     });
   },
 

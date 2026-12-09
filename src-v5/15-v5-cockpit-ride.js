@@ -229,9 +229,16 @@ class CockpitRig {
       let da = Math.atan2(odx, odz) + 0.06 - Math.atan2(this._fwd.x, this._fwd.z);
       while (da > Math.PI) da -= Math.PI * 2;
       while (da < -Math.PI) da += Math.PI * 2;
-      const targetPitch = clamp(Math.atan2(ody, Math.max(0.01, Math.hypot(odx, odz))) + 0.04, -0.28, 0.28);
+      const curPitch = Math.asin(clamp(this._fwd.y, -1, 1));
+      const elToTarget = Math.atan2(ody, Math.max(0.01, Math.hypot(odx, odz)));
+      // Pitch slightly below target elevation (-0.06 rad) so both giant worlds & snug spacecraft sit squarely
+      // in the open upper-center windshield above the -13.7° dashboard glare shield!
+      const targetPitch = clamp(elToTarget - 0.06 - curPitch, -0.62, 0.42);
       this._orbitBlend = first ? 1 : damp(this._orbitBlend, 1, 3.8, step);
-      this._orbitYaw = first ? da : damp(this._orbitYaw, da, 6.2, step);
+      let yawErr = da - this._orbitYaw;
+      while (yawErr > Math.PI) yawErr -= Math.PI * 2;
+      while (yawErr < -Math.PI) yawErr += Math.PI * 2;
+      this._orbitYaw = first ? da : this._orbitYaw + yawErr * (1 - Math.exp(-6.2 * step));
       this._orbitPitch = first ? targetPitch : damp(this._orbitPitch || 0, targetPitch, 5.0, step);
     } else {
       this._orbitBlend = first ? 0 : damp(this._orbitBlend, 0, 5.0, step);
@@ -319,12 +326,14 @@ class CockpitRig {
       c.strokeStyle = 'rgba(91,228,255,0.54)'; c.beginPath(); c.moveTo(cx, cy); c.lineTo(cx + Math.cos(sw) * R, cy + Math.sin(sw) * R); c.stroke();
       let cnt = 0;
       if (!info.isLaunch && info.world?.bodies && info.pos) {
+        const edge = typeof WORLD_EDGE !== 'undefined' ? WORLD_EDGE : 7420;
+        const logEdge = Math.log1p(edge / 55);
         info.world.bodies.forEach((rec, id) => {
           if (!rec?.worldPos) return;
           cnt++;
           const dx = rec.worldPos.x - info.pos.x, dz = rec.worldPos.z - info.pos.z, d = Math.hypot(dx, dz);
           const lx = dx * this._right.x + dz * this._right.z, lf = dx * this._fwd.x + dz * this._fwd.z;
-          const rn = d > 0.01 ? clamp(Math.log1p(d / 24) / Math.log1p(2450 / 24), 0.08, 0.94) : 0;
+          const rn = d > 0.01 ? clamp(Math.log1p(d / 55) / logEdge, 0.08, 0.94) : 0;
           const px = cx + (d > 0.01 ? (lx / d) * rn * R : 0), py = cy - (d > 0.01 ? (lf / d) * rn * R : 0);
           const sel = id === info.selId, sun = id === 'sun';
           c.fillStyle = sel ? '#ffd166' : sun ? '#ffb830' : _cpHex(rec.def?.color, '#7fd8ff');
@@ -491,7 +500,8 @@ const CockpitRide = {
       }
     }
     const arr = typeof computeArrivalPose === 'function' ? computeArrivalPose(world, signatures, ref) : null;
-    if (arr && G.pos.distanceTo(arr.center) <= arr.orbitR * 2.8) {
+    const closeThresh = arr ? Math.min(arr.orbitR * 2.8, arr.orbitR + 90) : 0;
+    if (arr && G.pos.distanceTo(arr.center) <= closeThresh) {
       if (silentIfClose && orbitPilot.active && orbitPilot.target?.kind === ref.kind && orbitPilot.target?.id === ref.id) selectTarget(ref.kind, ref.id, true);
       else beginOrbit(ref);
     } else beginWarpTo(ref, { autoLand: false, autoOrbit: true });

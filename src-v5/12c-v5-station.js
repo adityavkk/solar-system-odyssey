@@ -25,9 +25,10 @@ class OrbitalStation {
     this.parts = {};
     this.ringMesh = null;
     this.dishMesh = null;
+    const earth = world?.bodies?.get?.('earth');
     this.orbitAngle = 1.92;
-    this.orbitDist = 5.95;
-    this.orbitElev = 1.35;
+    this.orbitDist = (earth?.radius || 12.07) + 4.8;
+    this.orbitElev = 2.4;
     this.worldPos = new THREE.Vector3();
     this.inspectMode = false;
     this._exitBtn = null;
@@ -43,8 +44,8 @@ class OrbitalStation {
     const cyan = new THREE.MeshBasicMaterial({ color: 0x6ee7ff });
     const amber = new THREE.MeshBasicMaterial({ color: 0xffd166 });
 
-    // Scale generously so solar wings & rotating centrifuge ring shine beside Earth
-    const s = 0.56;
+    // Scale crisply (2.65 u max span = 1.38× frigate, 11% of Earth's 24.1 u diameter)
+    const s = 0.25;
     const grp = new THREE.Group();
     grp.scale.setScalar(s);
     this.root.add(grp);
@@ -169,11 +170,13 @@ class OrbitalStation {
     }
     const earth = this.world.bodies.get('earth');
     if (!earth) { this._syncFlybyBtn(); return; }
+    const orbitDist = (earth?.radius || 12.07) + 4.8;
+    this.orbitDist = orbitDist;
     const dAng = dt * 0.16;
     this.orbitAngle += dAng;
-    const x = earth.worldPos.x + Math.cos(this.orbitAngle) * this.orbitDist;
+    const x = earth.worldPos.x + Math.cos(this.orbitAngle) * orbitDist;
     const y = earth.worldPos.y + Math.sin(this.orbitAngle * 1.0) * this.orbitElev;
-    const z = earth.worldPos.z + Math.sin(this.orbitAngle) * this.orbitDist;
+    const z = earth.worldPos.z + Math.sin(this.orbitAngle) * orbitDist;
     this.root.position.set(x, y, z);
     this.worldPos.set(x, y, z);
     this.root.lookAt(earth.worldPos);
@@ -217,7 +220,7 @@ class OrbitalStation {
     const wp = this.worldPos;
     const ep = earth.worldPos;
     const cosEl = Math.cos(G.camEl), sinEl = Math.sin(G.camEl);
-    const d = clamp(G.camDist || 9.4, 6.2, 18);
+    const d = clamp(G.camDist || 4.8, 3.0, 14);
     camera.position.set(
       wp.x + Math.sin(G.camAz) * cosEl * d,
       wp.y + sinEl * d,
@@ -253,8 +256,8 @@ class OrbitalStation {
     const tang = new THREE.Vector3(-out.z, 0, out.x).normalize();
     // Park frigate well below-left & rotated obliquely outside the camera-to-station sightline
     // so the 6-module Orbital Station sits dead-center in front of Blue Marble Earth unobstructed!
-    G.pos.copy(wp).addScaledVector(out, 7.6).addScaledVector(tang, -9.2);
-    G.pos.y = wp.y - 4.4;
+    G.pos.copy(wp).addScaledVector(out, 4.5).addScaledVector(tang, -5.5);
+    G.pos.y = wp.y - 2.2;
     G.alt = G.pos.y;
     G.heading = Math.atan2(wp.x - G.pos.x, wp.z - G.pos.z) + 0.42;
     ship.root.position.copy(G.pos);
@@ -264,7 +267,7 @@ class OrbitalStation {
     this.inspectMode = true;
     G.camAz = Math.atan2(out.x, out.z) + 0.32;
     G.camEl = 0.24;
-    G.camDist = 9.4;
+    G.camDist = 4.8;
     G.camAzVel = 0;
     G.camElVel = 0;
     G.camReady = false;

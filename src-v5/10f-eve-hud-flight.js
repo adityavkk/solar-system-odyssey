@@ -7,7 +7,7 @@ Object.assign(EveHud.prototype, {
   updateShipHud() {
     // 1. Velocity readout
     const inWarp = warpDrive.stage === 'warp' || (warpDrive.stage === 'decel' && warpDrive.auPerSec > 0.08);
-    const velNum = inWarp ? warpDrive.auPerSec.toFixed(1) : String(Math.round(Math.abs(G.speed) * 2.4));
+    const velNum = inWarp ? warpDrive.auPerSec.toFixed(1) : String(Math.round(Math.abs(G.speed) * 1.4));
     const velUnit = inWarp ? 'AU/s' : 'km/s';
     setText($('ship-vel-val'), velNum);
     setText($('ship-vel-unit'), velUnit);
@@ -43,7 +43,7 @@ Object.assign(EveHud.prototype, {
     if (outerArc) {
       const frac = warpDrive.active
         ? clamp(warpDrive.spoolFrac, 0, 1)
-        : clamp(Math.abs(G.speed) / (G.speedMode === 'fast' ? 66 : 38), 0, 1) * 0.72;
+        : clamp(Math.abs(G.speed) / (G.speedMode === 'fast' ? 220 : 95), 0, 1) * 0.72;
       outerArc.style.strokeDashoffset = String((264 * (1 - frac)).toFixed(1));
       outerArc.classList.toggle('warp', warpDrive.active);
     }
@@ -84,7 +84,8 @@ Object.assign(EveHud.prototype, {
     setRing('mod-scope', scope.state === 'framing' ? scope.progress : signatures.scanState ? signatures.scanState.t / signatures.scanState.dur : 0);
 
     const ml = $('mod-land');
-    const landReady = !!G.landCandidate || (this.selected?.kind === 'world' && this._distToWorld(this.selected.id) < 28);
+    const selRec = this.selected?.kind === 'world' ? world.bodies.get(this.selected.id) : null;
+    const landReady = !!G.landCandidate || (!!selRec && (typeof landRangeFor === 'function' ? this._distToWorld(this.selected.id) < landRangeFor(selRec) : this._distToWorld(this.selected.id) < 28));
     const isSigOnly = this.selected?.kind === 'sig' && !signatures.get(this.selected.id)?.def.linkedBody && !G.landCandidate;
     ml?.classList.toggle('ready', landReady || (isSigOnly && !!nearSig));
     ml?.classList.toggle('dim', isSigOnly && !nearSig);
@@ -137,7 +138,7 @@ Object.assign(EveHud.prototype, {
       if (!signatures.isDiscovered(it.id)) continue;
       if (this.selected?.kind === 'sig' && this.selected.id === it.id) continue;
       const d = G.pos.distanceTo(it.worldPos);
-      if (it.justPinged > 0 || d < 180 || tacticalOverlay.enabled) {
+      if (it.justPinged > 0 || d < 340 || tacticalOverlay.enabled) {
         extras.push({
           kind: 'sig', id: it.id, pos: it.worldPos, name: it.def.shortName, dist: d,
           selected: false, pinged: it.justPinged > 0,
@@ -147,7 +148,7 @@ Object.assign(EveHud.prototype, {
         });
       }
     }
-    const worldRange = tacticalOverlay.enabled ? 280 : 120;
+    const worldRange = tacticalOverlay.enabled ? 680 : 300;
     for (const m of WORLD_MISSIONS) {
       if (this.selected?.kind === 'world' && this.selected.id === m.bodyId) continue;
       const rec = world.bodies.get(m.bodyId);
@@ -186,7 +187,7 @@ Object.assign(EveHud.prototype, {
         (tacticalOverlay.enabled ? ' tac' : '') +
         (c.selected && warpDrive.active ? ' warp' : '') +
         (c.selected && orbitPilot.active ? ' orbit' : '');
-      const showLbl = c.selected || c.pinged || (tacticalOverlay.enabled && c.dist < 220);
+      const showLbl = c.selected || c.pinged || (tacticalOverlay.enabled && c.dist < 420);
       setText(b.nameEl, showLbl ? c.name : '');
       setText(b.distEl, showLbl ? fmtSpaceGap(G.pos, c.pos, c.radius || 0) : '');
       b.vis = true;

@@ -372,7 +372,7 @@ void main() {
   // Spacecraft solar-visor auto-exposure: dial glare down smoothly when flying close
   // so boiling granulation, dark sunspots and active filaments stay crisp at full scale.
   float camD = length(cameraPosition - vWorldPos);
-  float closeFilter = smoothstep(14.0, 95.0, camD);
+  float closeFilter = smoothstep(140.0, 460.0, camD);
   float gran = fbm(p * 22.0 + vec3(0.0, t * 0.08, 0.0), 3);
   float cells = 1.0 - abs(snoise(p * 42.0 + t * 0.12));
   float act = smoothstep(0.08, 0.48, fbm(p * 3.2 + t * 0.012, 4));

@@ -73,8 +73,8 @@ class SpaceBaseEncounter {
     this.t = Math.random() * 10;
     this.root = new THREE.Group();
 
-    // Scale harmoniously relative to its host world (compact around small moons & dwarfs)
-    const sc = clamp(0.28 + Math.sqrt(Math.max(0.8, bodyRadius)) * 0.16, 0.38, 0.86);
+    // Scale harmoniously relative to its host world & 0.40x ship (compact around moons & dwarfs)
+    const sc = clamp(0.24 + Math.sqrt(Math.max(1.2, bodyRadius)) * 0.055, 0.28, 0.52);
     const pivot = new THREE.Group();
     pivot.scale.setScalar(sc);
     this.root.add(pivot);

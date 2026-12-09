@@ -43,7 +43,7 @@ function clearTapFly() {
 function setTapFlyTo(worldPos, screenX = null, screenY = null) {
   if (!worldPos || warpDrive.active) return;
   const pt = worldPos.clone();
-  pt.y = clamp(pt.y, -44, 44);
+  pt.y = clamp(pt.y, -200, 200);
   const r = Math.hypot(pt.x, pt.z);
   if (r > WORLD_EDGE - 10) {
     pt.x *= (WORLD_EDGE - 10) / r;
@@ -136,7 +136,7 @@ function handleTap(x, y) {
     const isDbl = _lastTapHit.key === k && now - _lastTapHit.t < 480;
     _lastTapHit = { key: k, t: now };
     const dist = targetPos ? G.pos.distanceTo(targetPos) : 0;
-    if ((isDbl || (alreadySel && dist > 34)) && !warpDrive.active) {
+    if ((isDbl || (alreadySel && dist > Math.max(34, standoff * 2.2))) && !warpDrive.active) {
       clearTapFly();
       selectTarget(kind, id);
       beginWarpTo({ kind, id });
@@ -155,18 +155,18 @@ function handleTap(x, y) {
 
   // Hit-test discovered Cosmic Signatures
   for (const it of signatures.items) {
-    if (!signatures.isDiscovered(it.id) && G.pos.distanceTo(it.worldPos) > 40) continue;
+    if (!signatures.isDiscovered(it.id) && G.pos.distanceTo(it.worldPos) > 70) continue;
     if (raycaster.intersectObject(it.group, true).length > 0) {
       SAVE.discoveredSigs = SAVE.discoveredSigs || {};
       SAVE.discoveredSigs[it.id] = SAVE.discoveredSigs[it.id] || Date.now();
-      pick('sig', it.id, it.worldPos, 10);
+      pick('sig', it.id, it.worldPos, Math.max(5.5, (it.def.orbitRadius || 5) * 1.1));
       return;
     }
   }
   // Hit-test Earth Orbital Station
   if (typeof orbitalStation !== 'undefined' && orbitalStation?.root && orbitalStation.worldPos) {
     if (raycaster.intersectObject(orbitalStation.root, true).length > 0) {
-      setTapFlyTo(orbitalStation.worldPos.clone().add(new THREE.Vector3(0, 1.5, 9)), x, y);
+      setTapFlyTo(orbitalStation.worldPos.clone().add(new THREE.Vector3(0, 1.0, 5.2)), x, y);
       showBanner('Approaching <b>Odyssey Orbital Station</b>', 2.0);
       return;
     }
@@ -175,7 +175,8 @@ function handleTap(x, y) {
   for (const b of G.bases) {
     if (raycaster.intersectObject(b.root, true).length > 0) {
       const rec = world.bodies.get(b.bodyId);
-      pick('world', b.bodyId, b.root.position, (rec?.radius || 4) + 10);
+      const standoff = Math.max((rec?.def?.rings?.outer || rec?.radius || 4) * 1.45 + 6, (rec?.radius || 4) + 12);
+      pick('world', b.bodyId, rec?.worldPos || b.root.position, standoff);
       return;
     }
   }
@@ -186,14 +187,15 @@ function handleTap(x, y) {
   const hitP = raycaster.intersectObjects(planetMeshes, false)[0];
   if (hitP && hitP.object.userData.bodyId) {
     const rec = world.bodies.get(hitP.object.userData.bodyId);
-    pick('world', hitP.object.userData.bodyId, rec?.worldPos || hitP.point, (rec?.radius || 4) + 14);
+    const standoff = Math.max((rec?.def?.rings?.outer || rec?.radius || 4) * 1.45 + 6, (rec?.radius || 4) + 12);
+    pick('world', hitP.object.userData.bodyId, rec?.worldPos || hitP.point, standoff);
     return;
   }
 
-  // Single tap on open empty space: project 3D destination 225 units along camera ray and fly there!
+  // Single tap on open empty space: project 3D destination 380 units along camera ray and fly there!
   _lastTapHit = { key: 'empty', t: now };
   if (!warpDrive.active) {
-    const pt = raycaster.ray.origin.clone().addScaledVector(raycaster.ray.direction, 225);
+    const pt = raycaster.ray.origin.clone().addScaledVector(raycaster.ray.direction, 380);
     setTapFlyTo(pt, x, y);
   }
 }
@@ -584,7 +586,8 @@ function tick() {
     const sunDist = camera.position.distanceTo(FLARE_SUN_POS);
     // Spacecraft solar-visor auto-exposure near the Sun: keeps full monumental
     // scale & crisp granulation/sunspots without blowing out bloom or glare.
-    const sunFar = clamp((sunDist - 24) / 95, 0, 1);
+    const sunR = world.bodies.get('sun')?.radius || 138;
+    const sunFar = clamp((sunDist - sunR * 1.25) / (sunR * 2.2), 0, 1);
     composer.bloomStrength = lerp(0.30, 0.64, sunFar);
     if (world.sunCorona?.material?.uniforms?.uStrength) {
       world.sunCorona.material.uniforms.uStrength.value = lerp(0.32, 0.88, sunFar);
@@ -616,7 +619,7 @@ window.__cosmicGame = {
   COSMIC_SIGNATURES, signatures, warpTunnel, warpDrive, orbitPilot, tacticalOverlay, eveHud,
   selectTarget, beginWarpTo, cancelWarpDrive, beginOrbit, stopOrbit, toggleOrbitTarget,
   triggerDScan, toggleTacticalOverlay, frameSpaceCameraOn, showSignatureCard, hideSignatureCard,
-  computeArrivalPose, fmtSpaceDist,
+  computeArrivalPose, fmtSpaceDist, landRangeFor,
   opsState: () => CH,
   // v5 systems
   V5Flight, V5Learning, launchSim, orbitalStation, EARTH_SPACEPORTS, HISTORICAL_MISSIONS,

@@ -116,13 +116,14 @@ class EveHud {
       });
     }
     this._tacLabels = [];
-    const ringTags = ['24M km', '55M km', '96M km', '1.14 AU'];
-    for (let i = 0; i < ringTags.length; i++) {
+    const ringRadii = [36.4, 83.2, 145.6, 213.2];
+    for (let i = 0; i < ringRadii.length; i++) {
+      const r = ringRadii[i];
       const sp = document.createElement('span');
       sp.className = 'tac-ring-lbl hidden';
-      sp.textContent = ringTags[i];
+      sp.textContent = fmtSpaceDist(r);
       host.appendChild(sp);
-      this._tacLabels.push({ el: sp, r: [19.6, 44.8, 78.4, 114.8][i], vis: false });
+      this._tacLabels.push({ el: sp, r, vis: false });
     }
   }
 

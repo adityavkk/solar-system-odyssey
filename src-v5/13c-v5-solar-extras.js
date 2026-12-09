@@ -112,18 +112,25 @@ class SolarExtras {
 
     const mesh = new THREE.InstancedMesh(geo, this.ringMat, count);
     mesh.frustumCulled = false;
+    const rIn = sat.def?.rings?.inner || 56.1;
+    const rOut = sat.def?.rings?.outer || 106.0;
+    const rSpan = Math.max(1, rOut - rIn);
+    const rRef = rIn + rSpan * 0.25;
+    this.ringInner = rIn;
+    this.ringOuter = rOut;
     const rng = makeRng(77419);
     const palette = [0xf5f2ea, 0xe8dec8, 0xd8ecf7, 0xcebda0, 0xffffff, 0xc4d4e0];
     for (let i = 0; i < count; i++) {
-      // Skip Cassini Division gap (12.95 .. 13.75) for authentic astronomical band gap!
-      let r = 9.35 + rng() * 6.95;
-      if (r > 12.92 && r < 13.75) r = rng() < 0.5 ? 12.4 + rng() * 0.45 : 13.85 + rng() * 0.6;
+      // Match makeRingTexture Cassini Division gap (0.52 .. 0.60 of rSpan) accurately!
+      let u = 0.03 + rng() * 0.94;
+      if (u > 0.52 && u < 0.60) u = rng() < 0.5 ? (0.44 + rng() * 0.075) : (0.605 + rng() * 0.09);
+      const r = rIn + u * rSpan;
       const a = rng() * Math.PI * 2;
-      const y = (rng() - 0.5) * (0.28 + (r > 14.5 ? 0.14 : 0));
-      const sx = 0.045 + Math.pow(rng(), 2.6) * 0.26;
+      const y = (rng() - 0.5) * (0.45 + (u > 0.73 ? 0.22 : 0));
+      const sx = (0.045 + Math.pow(rng(), 2.6) * 0.26) * 1.6;
       const sy = sx * (0.55 + rng() * 0.65);
       const sz = sx * (0.7 + rng() * 0.7);
-      const spd = 0.055 * Math.pow(11 / r, 1.5); // Keplerian angular velocity!
+      const spd = 0.055 * Math.pow(rRef / r, 1.5); // Keplerian angular velocity!
       this.ringData.push({ r, a, y, sx, sy, sz, spd, rx: rng() * 6.28, ry: rng() * 6.28, spin: (rng() - 0.5) * 0.9 });
       this._col.setHex(palette[Math.floor(rng() * palette.length)]);
       mesh.setColorAt(i, this._col);
@@ -252,11 +259,12 @@ class SolarExtras {
       }
     }
 
-    // Saturn dense 3D ice ring chunks (activated smoothly when within 52 units of Saturn)
+    // Saturn dense 3D ice ring chunks (activated smoothly as camera approaches Saturn's rings)
     const sat = this.world.bodies.get('saturn');
     if (this.ringIce && sat && camPos) {
+      const rOut = this.ringOuter || sat.def?.rings?.outer || 106.0;
       const dist = camPos.distanceTo(sat.worldPos);
-      const alpha = clamp(1 - (dist - 30) / 26, 0, 1);
+      const alpha = clamp(1 - (dist - (rOut + 25)) / 55, 0, 1);
       this.ringMat.uniforms.uAlpha.value = alpha;
       this.ringIce.visible = alpha > 0.02;
       this.ringActive = this.ringIce.visible;

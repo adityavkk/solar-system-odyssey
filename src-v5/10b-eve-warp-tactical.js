@@ -17,7 +17,7 @@ class WarpTunnelFX {
     scene.add(this.root);
 
     // Outer & inner open-ended cylinders oriented along +z (ship forward axis)
-    const cylOuter = new THREE.CylinderGeometry(1.6, 15, 130, 48, 1, true);
+    const cylOuter = new THREE.CylinderGeometry(1.1, 11, 130, 48, 1, true);
     cylOuter.rotateX(Math.PI / 2);
     this.tunnelMat = new THREE.ShaderMaterial({
       transparent: true, depthWrite: false, side: THREE.BackSide, blending: THREE.AdditiveBlending, fog: false,
@@ -75,7 +75,7 @@ class WarpTunnelFX {
     const rng = makeRng(7713);
     for (let i = 0; i < streakCount; i++) {
       const a = rng() * Math.PI * 2;
-      const r = 3.2 + Math.pow(rng(), 0.75) * 14.5;
+      const r = 1.8 + Math.pow(rng(), 0.75) * 9.5;
       this._streakMeta.push({
         x: Math.cos(a) * r,
         y: Math.sin(a) * r,
@@ -113,8 +113,8 @@ class WarpTunnelFX {
         }`
     });
     this.bubble = new THREE.Mesh(GEO.sphereHi, this.bubbleMat);
-    this.bubble.scale.set(2.8, 1.85, 4.4);
-    this.bubble.position.set(0, 0.55, 0.1);
+    this.bubble.scale.set(1.25, 0.82, 1.95);
+    this.bubble.position.set(0, 0.22, 0.05);
     this.root.add(this.bubble);
 
     // Distant warp exit flash ring ahead along axis
@@ -175,9 +175,10 @@ function computeArrivalPose(world, sigs, ref) {
     const it = sigs.get(ref.id);
     if (!it) return null;
     center.copy(it.worldPos);
-    orbitR = it.def.orbitRadius || 6.2;
+    orbitR = it.def.orbitRadius || 4.5;
     standOff = orbitR;
-    elev = it.id === 'enceladus_plume' ? -0.9 : 1.1;
+    const elevMag = clamp(orbitR * 0.22, 0.9, 3.8);
+    elev = it.id === 'enceladus_plume' ? -elevMag : elevMag;
     incline = 0.14;
     // Place on sunlit 3/4 side looking back across the probe toward stars/sun flank
     const toSun = center.lengthSq() > 1 ? center.clone().negate().normalize() : new THREE.Vector3(1, 0, 0);
@@ -197,29 +198,29 @@ function computeArrivalPose(world, sigs, ref) {
   const hasRings = !!(rec.def && rec.def.rings);
 
   if (ref.id === 'sun') {
-    standOff = r * 2.95; // ~41 u: huge, rich granulation/sunspots via solar-visor auto-exposure!
+    standOff = r * 2.65; // ~365 u: monumental granulation/sunspots via solar-visor auto-exposure!
     orbitR = standOff;
-    elev = 3.2;
+    elev = 28;
     incline = 0.08;
   } else if (hasRings && ref.id === 'saturn') {
-    standOff = rec.def.rings.outer + 8.5;
+    standOff = rec.def.rings.outer + 40; // ~146 u
     orbitR = standOff;
-    elev = 6.2; // elevated above ring plane for breathtaking Cassini Division vista!
+    elev = 36; // elevated above ring plane for breathtaking Cassini Division vista!
     incline = 0.24;
   } else if (hasRings) {
-    standOff = rec.def.rings.outer + 5.8;
+    standOff = rec.def.rings.outer + clamp(r * 0.8, 5.5, 22);
     orbitR = standOff;
-    elev = 2.6;
+    elev = clamp(r * 0.5, 2.2, 14);
     incline = 0.16;
   } else if (ref.id === 'comet') {
-    standOff = 10.5;
-    orbitR = 11;
-    elev = 2.0;
+    standOff = 8.5;
+    orbitR = 8.5;
+    elev = 1.6;
     incline = 0.08;
   } else {
-    standOff = clamp(r * 3.15, 6.2, 24.5);
+    standOff = clamp(r * 2.75, 5.4, 155);
     orbitR = standOff;
-    elev = clamp(r * 0.36, 0.9, 3.6);
+    elev = clamp(r * 0.30, 0.9, 18);
     incline = 0.08;
   }
 
@@ -256,6 +257,66 @@ class WarpDrive {
     this.bubbleAmt = 0;
     this.spoolFrac = 0;
     this.arrival = null;
+    this._sunArcDir = new THREE.Vector3();
+    this._sunArcAmp = 0;
+    this._sunArcPow = 1;
+    this._warpFrac = 0.94;
+    this._prevPos = new THREE.Vector3();
+    this._tmpA = new THREE.Vector3();
+    this._tmpB = new THREE.Vector3();
+    this._tmpC = new THREE.Vector3();
+  }
+
+  _computeSunAvoidance(world) {
+    this._sunArcAmp = 0;
+    this._sunArcPow = 1;
+    this._sunArcDir.set(0, 1, 0);
+    // Keep decel handoff within ~28 u of target so long interplanetary warps never drop short inside the Sun
+    this._warpFrac = 1 - Math.min(0.06, 28 / Math.max(20, this.totalDist));
+    const sunRec = world && world.bodies ? world.bodies.get('sun') : null;
+    const sunR = (sunRec && sunRec.radius) ? sunRec.radius : 138;
+    const safeR = sunR + 28; // ~166 u clearance around giant Sun core
+
+    const ab = this._tmpA.subVectors(this.endPos, this.startPos);
+    const lenSq = ab.lengthSq();
+    if (lenSq < 1) return;
+
+    // Closest point on chord [startPos, endPos] to Sun origin (0, 0, 0)
+    const tClose = clamp(-this.startPos.dot(ab) / lenSq, 0, 1);
+    const closest = this._tmpB.copy(this.startPos).addScaledVector(ab, tClose);
+    const closestDist = closest.length();
+    if (closestDist >= safeR) return;
+
+    // Perpendicular lateral + vertical arch direction away from the Sun
+    const abHat = this._tmpC.copy(ab).divideScalar(Math.sqrt(lenSq));
+    const upPerp = new THREE.Vector3(0, 1, 0).addScaledVector(abHat, -abHat.y);
+    if (upPerp.lengthSq() > 1e-4) upPerp.normalize();
+    else upPerp.set(0, 1, 0);
+
+    const latPerp = new THREE.Vector3();
+    if (closestDist > 1.0) {
+      latPerp.copy(closest).addScaledVector(abHat, -closest.dot(abHat));
+    }
+    if (latPerp.lengthSq() > 1e-4) {
+      latPerp.normalize();
+    } else {
+      latPerp.set(-abHat.z, 0, abHat.x);
+      if (latPerp.lengthSq() > 1e-4) latPerp.normalize();
+      else latPerp.set(1, 0, 0);
+    }
+
+    // Blend lateral sweep with a graceful vertical arch, keeping dot(closest, arcDir) >= 0
+    const upSign = (closestDist > 1.0 && closest.dot(upPerp) < -0.5 * closestDist) ? -1 : 1;
+    this._sunArcDir.copy(latPerp).multiplyScalar(0.88).addScaledVector(upPerp, 0.47 * upSign);
+    this._sunArcDir.addScaledVector(abHat, -this._sunArcDir.dot(abHat));
+    if (this._sunArcDir.lengthSq() > 1e-4) this._sunArcDir.normalize();
+    else this._sunArcDir.copy(latPerp);
+
+    // Peak sinusoidal arch right at chord fraction tClose: sin(PI * t^p) = 1 when t = tClose
+    const tc = clamp(tClose, 0.01, 0.99);
+    this._sunArcPow = Math.log(0.5) / Math.log(tc);
+    const cosProj = closestDist > 1e-4 ? Math.max(0, closest.dot(this._sunArcDir) / closestDist) : 0;
+    this._sunArcAmp = Math.max(0, safeR - closestDist * cosProj) + 12;
   }
 
   get active() { return this.stage !== 'idle'; }
@@ -364,7 +425,8 @@ class WarpDrive {
         this.startPos.copy(out.pos);
         this.totalDist = Math.max(20, this.startPos.distanceTo(this.endPos));
         // Punchy, dramatic, never tedious: 1.5s for nearby worlds up to 3.6s across grand frontier
-        this.dur = clamp(1.35 + Math.sqrt(this.totalDist) * 0.044, 1.5, 3.6);
+        this.dur = clamp(1.35 + Math.sqrt(this.totalDist) * 0.028, 1.5, 3.6);
+        this._computeSunAvoidance(world);
         // Real heliocentric AU covered (scene is compressed) drives the AU/s readout
         this.realAU = Math.max(0.02, toRealAU(this.startPos, _realA).distanceTo(toRealAU(this.endPos, _realB)));
         evt = 'enter';
@@ -376,11 +438,22 @@ class WarpDrive {
         ? 4 * u * u * u
         : 1 - Math.pow(-2 * u + 2, 3) / 2;
       const bell = Math.sin(u * Math.PI);
-      out.pos.lerpVectors(this.startPos, this.endPos, s * 0.94);
-      // Gentle high-arc curve avoids slicing directly through the Sun's core
-      const midLift = Math.sin(u * Math.PI) * clamp(this.totalDist * 0.04, 2, 22);
-      out.pos.y += midLift;
-      this.warpHeading = Math.atan2(this.endPos.x - this.startPos.x, this.endPos.z - this.startPos.z);
+      const chordT = s * this._warpFrac;
+      this._prevPos.copy(out.pos);
+      out.pos.lerpVectors(this.startPos, this.endPos, chordT);
+      if (this._sunArcAmp > 0) {
+        // Sun-avoidance curved warp arc peaks right at closest solar approach so ship clears the 138 u core
+        const arch = chordT > 0 ? Math.sin(Math.PI * Math.pow(chordT, this._sunArcPow)) : 0;
+        out.pos.addScaledVector(this._sunArcDir, arch * this._sunArcAmp);
+      } else {
+        // Gentle subtle vertical arc on clear interplanetary chords
+        out.pos.y += bell * clamp(this.totalDist * 0.02, 2, 24);
+      }
+      const dx = out.pos.x - this._prevPos.x;
+      const dz = out.pos.z - this._prevPos.z;
+      this.warpHeading = (this._sunArcAmp > 0 && (dx * dx + dz * dz) > 1e-4)
+        ? Math.atan2(dx, dz)
+        : Math.atan2(this.endPos.x - this.startPos.x, this.endPos.z - this.startPos.z);
       out.heading = this.warpHeading;
       out.bank = Math.sin(u * Math.PI * 2) * 0.05;
       this.spoolFrac = 1;

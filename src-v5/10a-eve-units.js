@@ -7,19 +7,19 @@
 //   every label is continuous and monotonic instead of jumping 1000x.
 // ============================================================================
 
-const AU_UNITS = 70 * ORBIT_SCALE; // Earth's orbit radius in scene units
+const AU_UNITS = 74 * ORBIT_SCALE; // Earth's orbit radius in scene units (814 u at ORBIT_SCALE = 11)
 const KM_PER_AU = 149.6e6;
-const LOCAL_KM_PER_UNIT = 1220;
+const LOCAL_KM_PER_UNIT = 528; // 6371 km / 12.07 u (Earth radius)
 
 // [scene orbitR (pre ORBIT_SCALE), real semi-major axis AU]
 // Strictly monotonic in both scene radius and heliocentric AU.
 const REAL_AU_TABLE = [
-  [0, 0], [34, 0.39], [50, 0.72], [70, 1.0], [92, 1.52],
-  [107, 2.36], [115, 2.767], [122, 2.773],
-  [146, 5.2], [186, 9.58], [205, 15.8], [224, 19.2], [258, 30.07],
-  [290, 39.48], [304, 39.55], [320, 43.1], [334, 43.7], [350, 45.8],
-  [382, 67.7], [398, 67.9], [418, 84.0],
-  [485, 120.0], [520, 140.0], [548, 167.0], [568, 280.0]
+  [0, 0], [34, 0.39], [52, 0.72], [74, 1.0], [98, 1.52],
+  [114, 2.36], [122, 2.77], [130, 2.78], [138, 3.14],
+  [172, 5.2], [236, 9.58], [274, 13.7], [286, 15.8], [310, 19.2], [348, 30.1],
+  [380, 39.5], [396, 39.6], [414, 43.1], [430, 43.7], [446, 45.8],
+  [476, 67.8], [494, 68.5], [516, 84.0],
+  [538, 100.0], [558, 120.0], [572, 136.0], [590, 141.0], [608, 167.0], [636, 280.0]
 ].map(([r, au]) => [r * ORBIT_SCALE, au]);
 
 function sceneRadiusToRealAU(r) {
@@ -49,10 +49,10 @@ function fmtKm(km) {
   return `${au < 100 ? au.toFixed(2) : au.toFixed(1)} AU`;
 }
 
-// Log-space blend: 0 below 6 units (pure local km), 1 above 42 (pure real AU).
+// Log-space blend: 0 below 12 units (pure local km), 1 above 120 (pure real AU).
 function blendKm(u, farKm) {
   const localKm = Math.max(1, u * LOCAL_KM_PER_UNIT);
-  const s = clamp((u - 6) / 36, 0, 1);
+  const s = clamp((u - 12) / 108, 0, 1);
   const k = s * s * (3 - 2 * s);
   return Math.exp(Math.log(localKm) * (1 - k) + Math.log(Math.max(localKm, farKm)) * k);
 }

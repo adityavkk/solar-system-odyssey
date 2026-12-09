@@ -157,7 +157,7 @@ class CrystalField {
 }
 
 // --- Halley's Comet tails -----------------------------------------------------
-const COMET_TAIL_LEN = 46;
+const COMET_TAIL_LEN = 72;
 function cometTailRadius(z) { return 0.9 + z * 0.13; } // tail half-width at distance z
 
 function buildCometTail(kind = 'ion', count = 900) {

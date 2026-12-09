@@ -27,7 +27,7 @@ class OrbitPilot {
     this.incline = arr.incline;
     this.baseY = arr.elev * 0.55;
     this.angle = Math.atan2(shipPos.z - arr.center.z, shipPos.x - arr.center.x);
-    this.angularSpeed = clamp(8.5 / Math.max(5.5, this.radius), 0.11, 0.36);
+    this.angularSpeed = clamp(14 / Math.max(5.0, this.radius), 0.045, 0.34);
     this.dir = 1;
     return arr;
   }
@@ -102,7 +102,7 @@ class TacticalOverlay {
     scene.add(this.root);
 
     // Crisp GPU-antialiased concentric range rings & degree compass disc centered on ship
-    const size = 140;
+    const size = 260;
     const discGeo = new THREE.PlaneGeometry(size * 2, size * 2);
     discGeo.rotateX(-Math.PI / 2);
     this.discMat = new THREE.ShaderMaterial({
@@ -172,7 +172,7 @@ class TacticalOverlay {
     this.root.position.set(shipPos.x, shipPos.y - 0.15, shipPos.z);
 
     // Velocity vector length scales smoothly with speed
-    const vLen = clamp(6 + speed * 0.48, 6, 48);
+    const vLen = clamp(6 + speed * 0.36, 6, 84);
     this.velVec.rotation.y = heading;
     this.velVec.scale.set(1, 1, vLen);
 
@@ -183,7 +183,7 @@ class TacticalOverlay {
       this.tgtVec.visible = d > 4;
       if (this.tgtVec.visible) {
         this.tgtVec.rotation.y = Math.atan2(dx, dz);
-        this.tgtVec.scale.set(1, 1, Math.min(d, 138));
+        this.tgtVec.scale.set(1, 1, Math.min(d, 258));
       }
     } else {
       this.tgtVec.visible = false;

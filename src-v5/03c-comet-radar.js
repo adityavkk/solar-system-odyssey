@@ -9,7 +9,7 @@ Object.assign(SolarWorld.prototype, {
     const group = new THREE.Group();
     this.scene.add(group);
     const nucleus = addPart(group, GEO.dodeca, sciFiMat(0x403c3a, { roughness: 0.9, metalness: 0.05, rimColor: 0x9fe8ff, rimStrength: 0.35 }), [0, 0, 0], { scale: [0.62, 0.42, 0.8] });
-    const coma = makeCoronaSprite(9, 0x6fe6ff, 0.85);
+    const coma = makeCoronaSprite(12, 0x6fe6ff, 0.85);
     group.add(coma);
     this.cometTailPivot = new THREE.Group();
     group.add(this.cometTailPivot);
@@ -21,11 +21,11 @@ Object.assign(SolarWorld.prototype, {
     const shardMat = markShared(iceShardMat(0xa8f4ff));
     for (let i = 0; i < 9; i++) {
       const m = new THREE.Mesh(GEO_SHARD, shardMat);
-      const z = 8 + i * 3.8;
+      const z = 10 + i * 6.2;
       const a = i * 2.4, r = cometTailRadius(z) * 0.45;
       m.position.set(Math.cos(a) * r, Math.sin(a) * r * 0.3, z);
       m.userData.home = m.position.clone();
-      m.scale.setScalar(1.25);
+      m.scale.setScalar(0.85);
       this.cometTailPivot.add(m);
       this.cometShards.push({ mesh: m, taken: false, respawn: 0, k: i });
     }
@@ -40,7 +40,7 @@ Object.assign(SolarWorld.prototype, {
         gravity: '0.0001g', temp: '-70 to 77 °C',
         fact: 'Halley’s Comet is a cosmic snowball whose shimmering tails ALWAYS point directly away from the Sun, pushed by solar wind!'
       },
-      group, mesh: nucleus, angle: 0.65, radius: 1.4, worldPos: new THREE.Vector3()
+      group, mesh: nucleus, angle: 0.65, radius: 1.35, worldPos: new THREE.Vector3()
     };
     this.cometRec = rec;
     this.bodies.set('comet', rec);
@@ -57,14 +57,14 @@ Object.assign(SolarWorld.prototype, {
       const m = s.mesh;
       if (s.taken) {
         s.respawn -= dt;
-        if (s.respawn <= 0) { s.taken = false; m.visible = true; m.position.copy(m.userData.home); m.scale.setScalar(1.25); }
+        if (s.respawn <= 0) { s.taken = false; m.visible = true; m.position.copy(m.userData.home); m.scale.setScalar(0.85); }
         continue;
       }
       m.rotation.set(t * 1.3 + s.k, t * 0.9, t * 0.7 + s.k);
       const d = m.position.distanceTo(local);
       if (d < magnetR) m.position.lerp(local, clamp(dt * 6, 0, 1));
       else m.position.lerp(m.userData.home, clamp(dt * 1.5, 0, 1));
-      if (d < 3.4) {
+      if (d < 2.8) {
         s.taken = true; s.respawn = 22; m.visible = false;
         cb.onShard?.(piv.localToWorld(m.position.clone()));
       }
@@ -73,10 +73,10 @@ Object.assign(SolarWorld.prototype, {
   },
 
   getCometPos(angle) {
-    // Eccentric orbit sweeping from near Venus (perihelion 54 * ORBIT_SCALE = 183.6 >> Sun r=14)
-    // out past Neptune (aphelion 262 * ORBIT_SCALE = 890.8) across the vast solar system!
-    const x = (Math.cos(angle) * 158 - 104) * ORBIT_SCALE;
-    const z = Math.sin(angle) * 108 * ORBIT_SCALE;
+    // Eccentric orbit sweeping from near Venus (perihelion 54 * ORBIT_SCALE = 594 u >> Sun r=138)
+    // out to Uranus (aphelion 310 * ORBIT_SCALE = 3410 u) across the vast solar system!
+    const x = (Math.cos(angle) * 182 - 128) * ORBIT_SCALE;
+    const z = Math.sin(angle) * 132 * ORBIT_SCALE;
     const y = Math.sin(angle) * 4.5; // stays near the ecliptic so you can fly through its tails
     return new THREE.Vector3(x, y, z);
   },
@@ -103,8 +103,8 @@ Object.assign(SolarWorld.prototype, {
     const w = canvas.width, h = canvas.height;
     const cx = w / 2, cy = h / 2;
     // Square-root radial projection: Sedna, Voyagers & Planet Nine? fit while the
-    // inner planets (grand frontier v5.4 scale) stay crisp and readable.
-    const R = 540 * ORBIT_SCALE, Rpx = w * 0.46;
+    // inner planets stay crisp and readable.
+    const R = 640 * ORBIT_SCALE, Rpx = w * 0.46;
     const rr = r => Math.min(Math.sqrt(Math.max(0, r) / R), 1.02) * Rpx;
     const P = (x, z) => { const r = Math.hypot(x, z); const k = r > 0.001 ? rr(r) / r : 0; return [cx + x * k, cy + z * k]; };
     const u = w / 160; // design units (v1 was authored at 160px)
@@ -120,15 +120,15 @@ Object.assign(SolarWorld.prototype, {
       ctx.beginPath(); ctx.arc(cx, cy, rr(def.orbitR), 0, Math.PI * 2); ctx.stroke();
     }
     ctx.strokeStyle = 'rgba(195, 185, 165, 0.18)'; ctx.setLineDash([2 * u, 3 * u]);
-    ctx.beginPath(); ctx.arc(cx, cy, rr(116 * ORBIT_SCALE), 0, Math.PI * 2); ctx.stroke();
+    ctx.beginPath(); ctx.arc(cx, cy, rr(128 * ORBIT_SCALE), 0, Math.PI * 2); ctx.stroke();
     ctx.strokeStyle = 'rgba(155, 198, 232, 0.13)';
-    ctx.beginPath(); ctx.arc(cx, cy, rr(355 * ORBIT_SCALE), 0, Math.PI * 2); ctx.stroke();
+    ctx.beginPath(); ctx.arc(cx, cy, rr(445 * ORBIT_SCALE), 0, Math.PI * 2); ctx.stroke();
     ctx.setLineDash([]);
 
     for (const rec of this.bodies.values()) {
       if (rec.parentId || rec.id === 'comet') continue;
       ctx.fillStyle = '#' + rec.def.color.toString(16).padStart(6, '0');
-      const r = (rec.id === 'sun' ? 5.5 : Math.max(2.2, rec.radius * 0.36)) * u;
+      const r = (rec.id === 'sun' ? 5.5 : Math.max(2.0, Math.sqrt(rec.radius) * 0.72)) * u;
       const [px_, pz_] = P(rec.worldPos.x, rec.worldPos.z);
       ctx.beginPath(); ctx.arc(px_, pz_, r, 0, Math.PI * 2); ctx.fill();
     }
