@@ -15,35 +15,142 @@ const eclipticPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
 
 const pointer = new PointerRouter({
   el: renderer.domElement,
-  stickEl: $('vstick'),
-  knobEl: $('vstick-knob'),
-  canUseStick: () => G.state === 'run' && (G.phase === 'roam' || G.phase === 'surface') && !G.challengeOpen && !G.starChartOpen && !LB.open,
+  stickEl: $('vstick') || $('stick'),
+  knobEl: $('vstick-knob') || $('knob'),
+  canUseStick: () => G.state === 'run' && (G.phase === 'roam' || G.phase === 'surface' || (G.phase === 'galaxy' && typeof galaxyExplorer !== 'undefined' && !!galaxyExplorer?.flyMode)) && !G.challengeOpen && !G.starChartOpen && !LB.open,
   onTap: handleTap
 });
 
+G.tapFlyActive = false;
+G.tapFlyPos = null;
+
+function showTapRing(x, y) {
+  const ring = document.createElement('div');
+  ring.className = 'v52-tap-ring';
+  ring.style.left = `${x}px`;
+  ring.style.top = `${y}px`;
+  document.body.appendChild(ring);
+  setTimeout(() => ring.remove(), 580);
+}
+
+function clearTapFly() {
+  G.tapFlyActive = false;
+  G.tapFlyPos = null;
+  const ret = $('tap-fly-reticle');
+  if (ret) ret.classList.add('hidden');
+}
+
+function setTapFlyTo(worldPos, screenX = null, screenY = null) {
+  if (!worldPos || warpDrive.active) return;
+  const pt = worldPos.clone();
+  pt.y = clamp(pt.y, -44, 44);
+  const r = Math.hypot(pt.x, pt.z);
+  if (r > WORLD_EDGE - 10) {
+    pt.x *= (WORLD_EDGE - 10) / r;
+    pt.z *= (WORLD_EDGE - 10) / r;
+  }
+  if (orbitPilot.active) orbitPilot.stop();
+  if (G.targetPos) clearAutopilot();
+  G.tapFlyPos = pt;
+  G.tapFlyActive = true;
+  if (screenX !== null && screenY !== null) showTapRing(screenX, screenY);
+  audio.tone(620, { type: 'sine', dur: 0.11, vol: 0.06, slide: 860 });
+}
+
 let _lastTapHit = { key: '', t: 0 };
+const _surfPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
 function handleTap(x, y) {
   if (G.state !== 'run' || G.challengeOpen || G.starChartOpen || LB.open) return;
+  // Never let taps over HUD buttons/cards leak through as 3D canvas taps
+  const topEl = document.elementFromPoint(x, y);
+  if (topEl && topEl !== renderer.domElement && !topEl.closest?.('#game')) return;
+
   ndc.set((x / window.innerWidth) * 2 - 1, -(y / window.innerHeight) * 2 + 1);
   raycaster.setFromCamera(ndc, camera);
+
   if (G.phase === 'surface') {
-    const grounds = surface.worldGroup.children.filter(c => c.name === 'surface_ground');
-    const hit = raycaster.intersectObjects(grounds, false)[0];
+    if (surface.drone?.active) return;
+    // 1) Check direct landmark mesh hits first
+    let hitFeat = null;
+    if (Array.isArray(surface.features)) {
+      for (const f of surface.features) {
+        const grp = f.group || f.mesh;
+        if (grp && raycaster.intersectObject(grp, true).length > 0) { hitFeat = f; break; }
+      }
+    }
+    // 2) Raycast terrain mesh (terrainMesh + legacy surface_ground) with fallback plane
+    let hitPt = null;
+    const grounds = [];
+    if (surface.terrainMesh) grounds.push(surface.terrainMesh);
+    for (const c of surface.worldGroup.children) {
+      if (c.name === 'surface_ground' && !grounds.includes(c)) grounds.push(c);
+    }
+    const hit = grounds.length ? raycaster.intersectObjects(grounds, false)[0] : null;
     if (hit) {
-      surface.walkTarget = hit.point.clone();
-      surface.fx.burst(hit.point.clone().add(new THREE.Vector3(0, 0.3, 0)), { count: 8, speed: 2, size: 0.25, life: 0.4, colors: [0x6ee7ff, 0xffffff] });
+      hitPt = hit.point.clone();
+    } else {
+      _surfPlane.constant = -(surface.pos?.y || 0);
+      const fallback = new THREE.Vector3();
+      if (raycaster.ray.intersectPlane(_surfPlane, fallback)) {
+        fallback.y = surface.getHeight(fallback.x, fallback.z);
+        hitPt = fallback;
+      }
+    }
+    // 3) Check if tap is near any landmark (< 9m from ray hit)
+    if (!hitFeat && hitPt && Array.isArray(surface.features)) {
+      let bestD = 9.0;
+      for (const f of surface.features) {
+        const d = Math.hypot(f.pos.x - hitPt.x, f.pos.z - hitPt.z);
+        if (d < bestD) { bestD = d; hitFeat = f; }
+      }
+    }
+    if (hitFeat) {
+      const fx = clamp(hitFeat.pos.x, -116, 116), fz = clamp(hitFeat.pos.z, -116, 116);
+      if (typeof surface.setWalkTarget === 'function') surface.setWalkTarget(fx, fz, { feature: hitFeat });
+      else surface.walkTarget = hitFeat.pos.clone();
+      surface._walkTargetFeature = hitFeat;
+      showTapRing(x, y);
+      surface.fx?.burst(hitFeat.pos.clone().add(new THREE.Vector3(0, 0.5, 0)), { count: 10, speed: 2.2, size: 0.28, life: 0.45, colors: [0x6ee7ff, 0xffd166] });
+      audio.tone(660, { type: 'sine', dur: 0.1, vol: 0.055, slide: 880 });
+      return;
+    }
+    if (hitPt) {
+      const tx = clamp(hitPt.x, -116, 116), tz = clamp(hitPt.z, -116, 116);
+      const ty = surface.getHeight(tx, tz);
+      if (typeof surface.setWalkTarget === 'function') surface.setWalkTarget(tx, tz);
+      else surface.walkTarget = new THREE.Vector3(tx, ty, tz);
+      surface._walkTargetFeature = null;
+      showTapRing(x, y);
+      surface.fx?.burst(new THREE.Vector3(tx, ty + 0.3, tz), { count: 8, speed: 2, size: 0.25, life: 0.4, colors: [0x6ee7ff, 0xffffff] });
+      audio.tone(540, { type: 'sine', dur: 0.08, vol: 0.045, slide: 720 });
     }
     return;
   }
+
   if (G.phase !== 'roam') return;
 
   const now = performance.now();
-  const pick = (kind, id) => {
+  const pick = (kind, id, targetPos, standoff = 14) => {
     const k = `${kind}:${id}`;
-    const isDbl = _lastTapHit.key === k && now - _lastTapHit.t < 460;
+    const alreadySel = eveHud?.selected?.kind === kind && eveHud?.selected?.id === id;
+    const isDbl = _lastTapHit.key === k && now - _lastTapHit.t < 480;
     _lastTapHit = { key: k, t: now };
+    const dist = targetPos ? G.pos.distanceTo(targetPos) : 0;
+    if ((isDbl || (alreadySel && dist > 34)) && !warpDrive.active) {
+      clearTapFly();
+      selectTarget(kind, id);
+      beginWarpTo({ kind, id });
+      showTapRing(x, y);
+      return;
+    }
     selectTarget(kind, id);
-    if (isDbl) beginWarpTo({ kind, id });
+    if (targetPos && !warpDrive.active) {
+      const dir = G.pos.clone().sub(targetPos);
+      if (dir.lengthSq() > 0.01) dir.normalize();
+      else dir.set(0, 0, 1);
+      const approachPt = targetPos.clone().addScaledVector(dir, standoff);
+      setTapFlyTo(approachPt, x, y);
+    }
   };
 
   // Hit-test discovered Cosmic Signatures
@@ -52,13 +159,25 @@ function handleTap(x, y) {
     if (raycaster.intersectObject(it.group, true).length > 0) {
       SAVE.discoveredSigs = SAVE.discoveredSigs || {};
       SAVE.discoveredSigs[it.id] = SAVE.discoveredSigs[it.id] || Date.now();
-      pick('sig', it.id);
+      pick('sig', it.id, it.worldPos, 10);
+      return;
+    }
+  }
+  // Hit-test Earth Orbital Station
+  if (typeof orbitalStation !== 'undefined' && orbitalStation?.root && orbitalStation.worldPos) {
+    if (raycaster.intersectObject(orbitalStation.root, true).length > 0) {
+      setTapFlyTo(orbitalStation.worldPos.clone().add(new THREE.Vector3(0, 1.5, 9)), x, y);
+      showBanner('Approaching <b>Odyssey Orbital Station</b>', 2.0);
       return;
     }
   }
   // Hit-test orbital beacon rings
   for (const b of G.bases) {
-    if (raycaster.intersectObject(b.root, true).length > 0) { pick('world', b.bodyId); return; }
+    if (raycaster.intersectObject(b.root, true).length > 0) {
+      const rec = world.bodies.get(b.bodyId);
+      pick('world', b.bodyId, b.root.position, (rec?.radius || 4) + 10);
+      return;
+    }
   }
   // Hit-test planets & explorable moons
   const planetMeshes = [...world.bodies.values()]
@@ -66,19 +185,16 @@ function handleTap(x, y) {
     .map(r => r.mesh);
   const hitP = raycaster.intersectObjects(planetMeshes, false)[0];
   if (hitP && hitP.object.userData.bodyId) {
-    pick('world', hitP.object.userData.bodyId);
+    const rec = world.bodies.get(hitP.object.userData.bodyId);
+    pick('world', hitP.object.userData.bodyId, rec?.worldPos || hitP.point, (rec?.radius || 4) + 14);
     return;
   }
-  // Double-tap empty space sets a sleek manual approach vector; single tap keeps calm 360° framing
-  const isEmptyDbl = _lastTapHit.key === 'empty' && now - _lastTapHit.t < 380;
+
+  // Single tap on open empty space: project 3D destination 110 units along camera ray and fly there!
   _lastTapHit = { key: 'empty', t: now };
-  if (isEmptyDbl && !warpDrive.active) {
-    const pt = new THREE.Vector3();
-    if (raycaster.ray.intersectPlane(eclipticPlane, pt)) {
-      const r = Math.hypot(pt.x, pt.z);
-      if (r > WORLD_EDGE - 10) pt.multiplyScalar((WORLD_EDGE - 10) / r);
-      setAutopilotTo(pt, null);
-    }
+  if (!warpDrive.active) {
+    const pt = raycaster.ray.origin.clone().addScaledVector(raycaster.ray.direction, 110);
+    setTapFlyTo(pt, x, y);
   }
 }
 
@@ -103,6 +219,14 @@ window.addEventListener('keydown', e => {
   if ((G.state === 'hangar' || G.state === 'codex') && k === 'Escape') { goHome(); return; }
   if (G.state !== 'run') return;
 
+  if (k === 'Escape') {
+    const qc = $('v52-quick-card');
+    if (qc && !qc.classList.contains('hidden')) {
+      e.preventDefault();
+      qc.classList.add('hidden');
+      return;
+    }
+  }
   if (challengeKey(e, k)) { e.preventDefault(); return; }
   if (G.challengeOpen) return;
   if (G.starChartOpen && (k === 'Escape' || k === 'm')) { e.preventDefault(); toggleStarChart(false); return; }
@@ -152,7 +276,12 @@ window.addEventListener('keydown', e => {
     else if (k === 'e') {
       e.preventDefault();
       if (!e.repeat && (surface.toolMode === 2 || surface.toolMode === 3)) surface.useEvaTool?.();
-      else if (!e.repeat && !surface.drone?.active && (surface.scan || surface.nearFeature || surface.nearBase || surface.nearShip)) triggerSurfaceInteract();
+      else if (!e.repeat && !surface.drone?.active && surface.nearFeature) {
+        if (typeof window.__openFeatureDiscovery === 'function') window.__openFeatureDiscovery(surface.nearFeature);
+        else if (typeof surface.beginScan === 'function') surface.beginScan(onLandmarkScanned);
+        else triggerSurfaceInteract();
+      }
+      else if (!e.repeat && !surface.drone?.active && (surface.nearBase || surface.nearShip)) triggerSurfaceInteract();
       else keysDown.add('e');
     }
     return;
@@ -184,7 +313,7 @@ window.addEventListener('keydown', e => {
       audio.tick();
       showBanner(on ? '<b>Sky Constellations ON</b> · Press <b>G</b> for 3D Hipparcos Depth Lab' : 'Sky Constellations OFF', 2.2);
     }
-    else if (k === 'j') { e.preventDefault(); solarExtras.toggleScienceOverlay(); }
+    else if (k === 'j') { e.preventDefault(); }
     else if (k === 'e') { e.preventDefault(); triggerLandOrWarp(); }
     else if (k === 'r') { e.preventDefault(); toggleSpeedMode(); }
     else if (k === 't') { e.preventDefault(); triggerSignatureOrScope(); }
@@ -192,6 +321,7 @@ window.addEventListener('keydown', e => {
     else if (k === 'Escape') {
       if (warpDrive.active) cancelWarpDrive();
       else if (orbitPilot.active) stopOrbit();
+      else if (G.tapFlyActive) clearTapFly();
       else if (G.targetPos) clearAutopilot();
       else { hidePhotoCard(); hideSignatureCard(); }
     }
@@ -249,6 +379,7 @@ bindBtn('btn-cm-close', closeChallengeModal);
 bindBtn('btn-ap-cancel', () => {
   if (warpDrive.active) cancelWarpDrive();
   else if (orbitPilot.active) { stopOrbit(); showBanner('Orbit disengaged · Manual flight.', 1.8); }
+  else if (G.tapFlyActive) { clearTapFly(); showBanner('Waypoint cancelled · Manual flight.', 1.6); }
   else { clearAutopilot(); showBanner('Approach cancelled · Manual flight.', 1.8); }
 });
 bindBtn('btn-ap-land', () => {
@@ -280,7 +411,10 @@ bindHold('sc-jump', () => { G.surfJumpQueued = true; });
 bindHold('sc-jet', () => { G.surfJetHeld = true; }, () => { G.surfJetHeld = false; });
 bindHold('sc-rover', triggerRover);
 bindHold('sc-probe', triggerProbe);
-bindHold('sc-scan', triggerSurfaceInteract);
+bindHold('sc-scan', () => {
+  if (surface.nearFeature && typeof window.__openFeatureDiscovery === 'function') window.__openFeatureDiscovery(surface.nearFeature);
+  else triggerSurfaceInteract();
+});
 Missions.bind();
 
 // Initialize EVE Overview, Semicircular Ship HUD & Tactical Brackets
@@ -294,15 +428,14 @@ document.querySelectorAll('#diff button').forEach(btn => {
 // --- Settings ----------------------------------------------------------------
 function applyTouchMode() {
   const mode = SAVE.touchMode || 'auto';
-  pointer.autoTouch = mode === 'auto';
-  if (mode === 'on') pointer.setTouchUI(true);
-  else if (mode === 'off') pointer.setTouchUI(false);
-  else if (PLATFORM.touchPrimary) pointer.setTouchUI(true);
+  pointer.setTouchMode(mode, { persist: false });
 }
 
 function syncSettingsUI() {
-  const t = $('set-touch'), q = $('set-quality'), dq = $('set-descent-quiz');
-  if (t) t.value = SAVE.touchMode || 'auto';
+  const t = $('set-touch'), tm = $('set-touch-mode'), q = $('set-quality'), dq = $('set-descent-quiz');
+  const normTouch = SAVE.touchMode === 'on' ? 'stick' : (SAVE.touchMode || 'auto');
+  if (tm) tm.value = normTouch;
+  if (t) t.value = t.querySelector(`option[value="${normTouch}"]`) ? normTouch : (normTouch === 'off' ? 'off' : normTouch === 'auto' ? 'auto' : 'on');
   if (q) q.value = SAVE.quality || 'auto';
   if (dq) dq.checked = SAVE.descentQuizOn !== false;
   const info = $('set-voice-info');
@@ -314,7 +447,12 @@ function syncSettingsUI() {
 }
 
 $('set-touch')?.addEventListener('change', e => {
-  SAVE.touchMode = e.target.value; persistSave(); applyTouchMode();
+  pointer.setTouchMode(e.target.value, { persist: true });
+  syncSettingsUI();
+});
+$('set-touch-mode')?.addEventListener('change', e => {
+  pointer.setTouchMode(e.target.value, { persist: true });
+  syncSettingsUI();
 });
 $('set-descent-quiz')?.addEventListener('change', e => {
   SAVE.descentQuizOn = !!e.target.checked; persistSave();
@@ -389,6 +527,7 @@ function tick() {
     updateRun(dt, simTime);
     updateV3Hud();
   } else {
+    pointer.syncControlsVisibility?.(false);
     applyLookInput(dt);
     world.update(dt, simTime, { active: false, freezeOrbits: false }, {});
     signatures.update(dt, simTime, false);

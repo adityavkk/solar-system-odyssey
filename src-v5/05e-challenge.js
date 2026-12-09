@@ -41,8 +41,9 @@ function quizLog(bodyId) {
 function opsBest(bodyId) { return (SAVE.opsBest && SAVE.opsBest[bodyId]) || null; }
 function opsMult() { return 1 + Math.min(CH.run?.streak || 0, 4) * 0.5; }
 
-function openChallengeModal(tab = 'quiz') {
+function openChallengeModal(tab = 'quiz', { instant = false } = {}) {
   if (!G.curBase) return;
+  closeQuickCard();
   if (surface.scan) surface.cancelScan();
   pointer.reset();
   keysDown.clear();
@@ -54,10 +55,13 @@ function openChallengeModal(tab = 'quiz') {
   show('challenge-modal', true);
   show('surf-prompt', false);
   syncBodyClasses();
+  if (instant && tab === 'quiz' && G.curBase.mission) { startOpsRun(G.curBase.mission); return; }
   renderChallengeModal();
 }
 
 function closeChallengeModal() {
+  closeQuickCard();
+  if (G.challengeOpen) _stopSpeech();
   if (!G.challengeOpen && $('challenge-modal').classList.contains('hidden')) return;
   stopOpsTimer();
   if (typeof V5Learning !== 'undefined') V5Learning.stopGoldenAudio?.();
@@ -91,9 +95,10 @@ function renderChallengeModal() {
   const m = G.curBase?.mission;
   if (!m) return;
   const meta = getBodyMeta(m.bodyId);
-  $('cm-title').textContent = `${meta.name} · Mission Control Ops`;
-  $('cm-sub').textContent = `${meta.kind} · ${meta.au} · ${meta.landmark}`;
+  $('cm-title').textContent = `${meta.name} Quiz`;
+  $('cm-sub').textContent = meta.kind || '';
   document.querySelectorAll('.cm-tab').forEach(b => {
+    setText(b, b.dataset.tab === 'facts' ? 'Facts' : 'Quiz');
     const on = b.dataset.tab === G.challengeTab;
     b.classList.toggle('on', on);
     b.setAttribute('aria-selected', on ? 'true' : 'false');
@@ -102,6 +107,7 @@ function renderChallengeModal() {
   show('cm-pane-facts', G.challengeTab === 'facts');
   if (G.challengeTab === 'facts') {
     stopOpsTimer();
+    _stopSpeech();
     if (typeof V5Learning !== 'undefined') V5Learning.stopGoldenAudio?.();
     renderFactSheet(meta);
     return;
@@ -127,21 +133,15 @@ function renderOpsIntro(m) {
   const diffBar = ['easy', 'medium', 'hard', 'adult'].map(d =>
     `<button class="ch-diff-btn ${G.diff === d ? 'on' : ''}" data-d="${d}">${DIFF_CONFIG[d].label}</button>`).join('');
   $('cm-quiz-body').innerHTML = `
-    <div class="ops-intro">
-      <div class="ops-eyebrow">CROSS-SUBJECT RUN · 6 CARDS · ${OPS_TIME[G.diff] || 30}s EACH</div>
-      <h3>Play across science, Earth, math &amp; culture</h3>
-      <ul class="ops-rules">
-        <li><b>Tactile puzzles:</b> estimation sliders, scale duels, orbital Earth pinpoint, spectra &amp; Golden Record audio</li>
-        <li><b>Apollo-13 dilemmas</b> + classic narrated logs, gravity scales &amp; signal decoding</li>
-        <li><b>First-try answers</b> grow your streak multiplier up to <b>x3</b></li>
-      </ul>
-      <div class="ops-best">${best ? `Personal best <b>${best.score.toLocaleString()}</b> · grade <b>${best.grade}</b>` : 'No run logged on this world yet'}</div>
-      <div class="ch-diffs">${diffBar}</div>
+    <div class="ops-intro slim">
+      <h3>${esc(getBodyMeta(m.bodyId).name)} Quiz</h3>
+      <div class="ops-best">${best ? `Best ${best.score.toLocaleString()} · ${best.grade}` : '6 quick questions'}</div>
+      <div class="ch-next-row"><button class="ch-next-btn primary" id="btn-ops-start">Start</button></div>
       <div class="v5-tracks-wrap">
         <span id="ops-tracks" style="display:contents"></span>
-        <button type="button" class="v5-tr-chip ${dqOn ? 'on' : ''}" id="ops-descent-toggle" style="--tc:#6ee7ff" title="Toggle pre-landing Descent Clearance radio prompts"><span>📻</span><em>Descent Radio: ${dqOn ? 'ON' : 'OFF'}</em></button>
+        <button type="button" class="v5-tr-chip ${dqOn ? 'on' : ''}" id="ops-descent-toggle" style="--tc:#6ee7ff" title="Descent Radio quiz before landing"><span>📻</span><em>Radio ${dqOn ? 'On' : 'Off'}</em></button>
       </div>
-      <div class="ch-next-row"><button class="ch-next-btn primary" id="btn-ops-start">Start Run</button></div>
+      <div class="ch-diffs">${diffBar}</div>
     </div>`;
   if (typeof V5Learning !== 'undefined') V5Learning.renderTrackChips($('ops-tracks'));
   const dqBtn = $('ops-descent-toggle');
@@ -152,7 +152,7 @@ function renderOpsIntro(m) {
     audio?.tick();
     dqBtn.classList.toggle('on', on);
     const em = dqBtn.querySelector('em');
-    if (em) em.textContent = `Descent Radio: ${on ? 'ON' : 'OFF'}`;
+    if (em) em.textContent = `Radio ${on ? 'On' : 'Off'}`;
     const setCb = $('set-descent-quiz');
     if (setCb) setCb.checked = on;
   };
@@ -195,14 +195,21 @@ function renderOpsCard(m) {
   CH.misses = 0; CH.removed = new Set(); CH.answered = false; CH.picked = [];
   G.challengeAnswered = false;
   CH.timeLeft = OPS_TIME[G.diff] || 30;
+  const readBtn = '<button type="button" class="ops-read" id="btn-ops-read" aria-label="Read question aloud">🔊 Read</button>';
+  const bindRead = () => {
+    const rb = $('btn-ops-read');
+    if (rb) rb.onclick = e => { e.stopPropagation(); V5Learning?.stopGoldenAudio?.(); _speakQuestion(opsCardSpeech(c)); };
+  };
   if (typeof V5Learning !== 'undefined' && V5Learning.isV5Kind(c.kind)) {
     $('cm-quiz-body').innerHTML = `${opsHudHtml()}
-      <div class="ops-card"><div class="ops-badge">${c.badge} · CARD ${r.idx + 1} / ${r.cards.length}</div></div>
+      <div class="ops-card"><div class="ops-badge">${c.badge} · ${r.idx + 1}/${r.cards.length}${readBtn}</div></div>
       <div id="ch-feedback" class="ch-feedback hidden" aria-live="polite"></div>`;
     V5Learning.renderOpsCard(c, $('cm-quiz-body'), (how, misses = 0) => {
       CH.misses = misses;
       opsResolve(how);
     });
+    bindRead();
+    if (c.kind !== 'golden') _speakQuestion(opsCardSpeech(c)); // golden: 11c speaks, then plays the motif
     startOpsTimer();
     return;
   }
@@ -210,16 +217,15 @@ function renderOpsCard(m) {
   if (c.kind === 'choice') {
     CH.order = shuffled(c.options.map((_, i) => i));
     // field log stays encrypted until a miss, so the bank question is a real recall test
-    body = `${c.passage ? `<div class="ch-passage ops-log locked" id="ops-log"><b>Field Log</b> <em class="ops-log-tag">encrypted · decrypts after a miss</em><span class="ops-log-txt">${c.passage}</span></div>` : ''}
+    body = `${c.passage ? `<div class="ch-passage ops-log locked" id="ops-log"><b>Field Log</b> <em class="ops-log-tag">unlocks after a miss</em><span class="ops-log-txt">${c.passage}</span></div>` : ''}
       <div class="ch-question" id="ch-question">${c.q}</div>
       <div class="ch-options" role="group" aria-labelledby="ch-question">${CH.order.map((orig, slot) =>
-        `<button class="ch-opt" data-slot="${slot}"><span class="ch-let">${'ABCD'[slot]}</span><span>${c.options[orig]}</span></button>`).join('')}</div>
-      <div class="ch-keys">Keys 1-4 or A-D</div>`;
+        `<button class="ch-opt" data-slot="${slot}"><span class="ch-let">${'ABCD'[slot]}</span><span>${c.options[orig]}</span></button>`).join('')}</div>`;
   } else if (c.kind === 'rank') {
     body = `<div class="ch-question" id="ch-question">${c.q}</div>
       <div class="ops-rank">${c.items.map((it, i) =>
         `<button class="ops-rank-item" data-id="${it.id}"><span class="ch-let">${i + 1}</span><span>${it.name}</span><i class="ops-rank-n"></i></button>`).join('')}</div>
-      <div class="ch-keys">Tap in order · keys 1-4</div>`;
+      <div class="ch-keys">Tap in order</div>`;
   } else {
     const slots = c.word.split('').map((ch, i) => `<span class="ops-slot ${i < c.reveal ? 'fill pre' : ''}">${i < c.reveal ? ch : ''}</span>`).join('');
     CH.picked = c.word.slice(0, c.reveal).split('').map(() => -1);
@@ -227,11 +233,13 @@ function renderOpsCard(m) {
       <div class="ch-passage ops-clue">${c.clue}</div>
       <div class="ops-slots">${slots}</div>
       <div class="ops-tiles">${c.tiles.map((t, k) => `<button class="ops-tile" data-k="${k}">${t.ch}</button>`).join('')}</div>
-      <div class="ch-keys">Tap tiles or type the letters</div>`;
+      <div class="ch-keys">Tap or type letters</div>`;
   }
   $('cm-quiz-body').innerHTML = `${opsHudHtml()}
-    <div class="ops-card"><div class="ops-badge">${c.badge} · CARD ${r.idx + 1} / ${r.cards.length}</div>${body}</div>
+    <div class="ops-card"><div class="ops-badge">${c.badge} · ${r.idx + 1}/${r.cards.length}${readBtn}</div>${body}</div>
     <div id="ch-feedback" class="ch-feedback hidden" aria-live="polite"></div>`;
+  bindRead();
+  _speakQuestion(opsCardSpeech(c));
   const root = $('cm-quiz-body');
   root.querySelectorAll('.ch-opt').forEach(b => b.addEventListener('click', () => answerChallenge(Number(b.dataset.slot))));
   root.querySelectorAll('.ops-rank-item').forEach(b => b.addEventListener('click', () => opsRankTap(b.dataset.id)));
@@ -280,9 +288,9 @@ function answerChallenge(slot) {
   if (!btn || btn.disabled) return;
   if (CH.order[slot] !== c.ans) {
     btn.classList.add('wrong'); btn.disabled = true; CH.removed.add(slot);
-    opsMiss('Not quite. Streak reset, but you can still solve it.');
+    opsMiss('Not quite. Try again.');
     const log = $('ops-log');
-    if (log?.classList.contains('locked')) { log.classList.remove('locked'); $('ch-feedback').textContent = 'Not quite. Field log decrypted, read it and try again.'; }
+    if (log?.classList.contains('locked')) { log.classList.remove('locked'); $('ch-feedback').textContent = 'Not quite. Field log unlocked.'; }
     if (CH.misses === 2) {
       const wrong = CH.order.map((o, s) => s).filter(s => CH.order[s] !== c.ans && !CH.removed.has(s));
       if (wrong.length) {
@@ -290,7 +298,7 @@ function answerChallenge(slot) {
         CH.removed.add(s);
         const b = $('cm-quiz-body').querySelector(`.ch-opt[data-slot="${s}"]`);
         if (b) { b.classList.add('removed'); b.disabled = true; }
-        $('ch-feedback').textContent = 'Hint: one more wrong answer removed.';
+        $('ch-feedback').textContent = 'Hint: one wrong answer removed.';
       }
     }
     return;
@@ -410,9 +418,9 @@ function opsResolve(how) {
   }
   const failed = how === 'timeout' || how === 'wrong';
   const head = how === 'timeout' ? 'Time’s up.'
-    : how === 'wrong' ? (c.kind === 'dilemma' ? 'Mission lesson:' : 'Not quite —')
-    : res === 'first' ? `+${pts} · streak ${r.streak}${r.streak >= 2 ? ` (x${opsMult().toFixed(1)} next)` : ''}`
-    : `+${pts} · solved`;
+    : how === 'wrong' ? (c.kind === 'dilemma' ? 'Lesson:' : 'Not quite.')
+    : res === 'first' ? `+${pts}${r.streak >= 2 ? ` · x${opsMult().toFixed(1)}` : ''}`
+    : `+${pts}`;
   const hasMore = r.idx + 1 < r.cards.length;
   const fb = $('ch-feedback');
   fb.className = `ch-feedback ${failed ? 'try' : 'ok'}`;
@@ -420,6 +428,7 @@ function opsResolve(how) {
     <div class="ch-next-row"><button class="ch-next-btn primary" id="btn-ch-next">${hasMore ? 'Next Card' : 'Finish Run'}</button></div>`;
   $('btn-ch-next').onclick = () => {
     if (typeof V5Learning !== 'undefined') V5Learning.stopGoldenAudio?.();
+    _stopSpeech();
     r.idx++;
     renderChallengeModal();
   };
@@ -429,6 +438,7 @@ function opsResolve(how) {
 
 function renderOpsSummary(m) {
   stopOpsTimer();
+  _stopSpeech();
   if (typeof V5Learning !== 'undefined') V5Learning.stopGoldenAudio?.();
   const r = CH.run;
   if (CH.renderedSummary === r && $('cm-quiz-body')?.querySelector('.ops-summary')) return;
@@ -475,7 +485,7 @@ function renderOpsSummary(m) {
         <button class="ch-next-btn primary" id="btn-ch-replay">New Run</button>
         ${nextRank ? `<button class="ch-next-btn" id="btn-ch-up">Try ${DIFF_CONFIG[nextRank].label}</button>` : ''}
         ${wonder ? `<button class="ch-next-btn" id="btn-ch-wonder" style="border-color:rgba(110,231,255,0.52)">${wonder.label}</button>` : ''}
-        <button class="ch-next-btn" id="btn-ch-done">Back to Exploring</button>
+        <button class="ch-next-btn" id="btn-ch-done">Keep Exploring</button>
       </div>
     </div>`;
   $('btn-ch-replay').onclick = () => startOpsRun(m);
@@ -520,3 +530,399 @@ function challengeKey(e, k) {
   if (slot >= 0) { answerChallenge(slot); return true; }
   return false;
 }
+
+// ============================================================================
+// v5.2 Spoken trivia: read-aloud helpers + floating Feature Discovery / Quick
+// Trivia card (#v52-quick-card). Globals: showFeatureDiscovery,
+// openQuickTrivia, _speakQuestion (also window.__openFeatureDiscovery /
+// window.__openQuickTrivia for surface, galaxy and space modules).
+// ============================================================================
+function _qtClean(txt) {
+  return String(txt || '')
+    .replace(/<[^>]*>/g, ' ')
+    .replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#?\w+;/g, ' ')
+    .replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}\u{FE0F}\u{200D}◆◇◈◉◎●○▸▾◂⌖↻✓✕]/gu, ' ')
+    .replace(/\s+/g, ' ').trim();
+}
+
+// Speak one question/fact. `text` may be a string or an array of lines (arrays
+// keep exact Kokoro clip keys such as [name, fact]). Respects mute via speech.
+function _speakQuestion(text, { rate = 0.96, onend = null } = {}) {
+  const lines = (Array.isArray(text) ? text : [text]).map(_qtClean).filter(Boolean);
+  if (!lines.length || typeof speech === 'undefined' || !speech?.say) { onend?.(); return; }
+  try {
+    if (lines.length === 1 && typeof speech.speakQuestion === 'function') speech.speakQuestion(lines[0], { rate, onend, interrupt: true });
+    else speech.say(lines.length === 1 ? lines[0] : lines, { interrupt: true, rate, onend });
+  } catch { onend?.(); }
+}
+function _qtFirstSentence(s) {
+  const t = String(s || '').trim();
+  const m = t.match(/^[\s\S]*?[.!?](?=\s|$)/);
+  return m ? m[0] : t;
+}
+function _stopSpeech() { try { speech?.stop?.(); } catch {} }
+
+// Text read aloud for each Ops card kind (golden handled in 11c: speak, then play).
+function opsCardSpeech(c) {
+  if (!c) return '';
+  const d = c.data || {};
+  switch (c.kind) {
+    case 'estimate': return d.q;
+    case 'duel': case 'spectral': case 'golden': return d.prompt;
+    case 'earthmap': return `Find ${d.name}. ${d.clue || ''}`;
+    case 'dilemma': return `${d.title}. ${d.situation || ''}`;
+    default: return c.q;
+  }
+}
+
+const EXO_QUICK_TRIVIA = {
+  proxima: [
+    { q: 'How far away is Proxima Centauri, our closest neighbor star?', choices: ['About 4 light-years', 'About 400 light-years', 'About 4 light-minutes', 'About 40,000 light-years'], answer: 0, explain: 'Proxima is 4.24 light-years away. Its light left it over four years ago.' },
+    { q: 'What kind of star is Proxima Centauri?', choices: ['A red dwarf', 'A blue giant', 'A white dwarf', 'A neutron star'], answer: 0, explain: 'Proxima is a small, cool, flaring red dwarf star.' }
+  ],
+  trappist1: [
+    { q: 'How many Earth-sized planets circle TRAPPIST-1?', choices: ['Seven', 'Two', 'Twelve', 'One'], answer: 0, explain: 'TRAPPIST-1 has seven rocky Earth-sized planets, three in the habitable zone.' },
+    { q: 'All seven TRAPPIST-1 orbits would fit inside the orbit of which planet?', choices: ['Mercury', 'Jupiter', 'Neptune', 'Mars'], answer: 0, explain: 'The whole system is so compact it would fit inside Mercury’s orbit.' }
+  ],
+  sirius: [
+    { q: 'Sirius is famous for being what?', choices: ['The brightest star in our night sky', 'The closest star to Earth', 'The biggest star known', 'A black hole'], answer: 0, explain: 'Sirius A is the brightest star in Earth’s night sky, 8.6 light-years away.' },
+    { q: 'What kind of object is Sirius B?', choices: ['A white dwarf', 'A gas giant', 'A comet', 'A red giant'], answer: 0, explain: 'Sirius B is an Earth-sized white dwarf, the dense core of an old star.' }
+  ],
+  betelgeuse: [
+    { q: 'What is Betelgeuse expected to become someday?', choices: ['A supernova', 'A planet', 'A comet', 'A moon'], answer: 0, explain: 'Betelgeuse is a red supergiant that will one day explode as a supernova.' },
+    { q: 'Betelgeuse sits in which famous constellation?', choices: ['Orion', 'Ursa Minor', 'Cassiopeia', 'Leo'], answer: 0, explain: 'Betelgeuse is the reddish shoulder star of Orion the Hunter.' }
+  ],
+  pegasi51: [
+    { q: 'Why is 51 Pegasi b famous?', choices: ['First exoplanet found around a Sun-like star', 'It has the most moons', 'It is made of diamond', 'It orbits two stars'], answer: 0, explain: 'Found in 1995, it was the first planet discovered around a Sun-like star.' },
+    { q: 'How long is a year on the hot Jupiter 51 Pegasi b?', choices: ['About 4 days', 'About 4 years', 'About 400 days', 'About 40 years'], answer: 0, explain: 'It races around its star in just 4.2 Earth days.' }
+  ],
+  kepler186: [
+    { q: 'What made Kepler-186f special?', choices: ['First Earth-sized planet found in a habitable zone', 'It is the biggest planet known', 'It has rings like Saturn', 'It orbits our Sun'], answer: 0, explain: 'Kepler-186f was the first Earth-sized world confirmed in another star’s habitable zone.' },
+    { q: 'Kepler-186f gets about how much sunlight compared to Earth?', choices: ['About one third', 'Ten times more', 'Exactly the same', 'None at all'], answer: 0, explain: 'Its red dwarf star gives it about a third of Earth’s sunlight, like a forever sunset.' }
+  ]
+};
+
+// var (not const): closeChallengeModal may run from boot code bundled before this file.
+var QT = { el: null, opts: null, stage: null, q: null, answered: false, recent: [], count: 0, correct: 0, autoT: 0 };
+
+function _qtInjectStyle() {
+  if (document.getElementById('v52-qc-style')) return;
+  const st = document.createElement('style');
+  st.id = 'v52-qc-style';
+  st.textContent = `
+#v52-quick-card{position:fixed;left:50%;bottom:calc(96px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:60;width:min(440px,calc(100vw - 32px));
+  padding:14px 16px 14px;border-radius:16px;background:linear-gradient(180deg,rgba(14,26,46,.96),rgba(6,12,24,.97));border:1px solid rgba(110,231,255,.34);
+  box-shadow:0 18px 50px rgba(0,0,0,.55),0 0 0 1px rgba(255,255,255,.03) inset;color:#e8f4ff;font:500 15px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif;
+  animation:v52qcIn .26s cubic-bezier(.2,.9,.3,1.2)}
+#v52-quick-card.hidden,#v52-quick-card .hidden{display:none!important}
+@keyframes v52qcIn{from{opacity:0;transform:translate(-50%,16px) scale(.97)}to{opacity:1;transform:translate(-50%,0) scale(1)}}
+#v52-quick-card .qc-head{display:flex;align-items:center;gap:8px;margin-bottom:6px}
+#v52-quick-card .qc-tag{font:700 11px/1 system-ui,sans-serif;letter-spacing:.9px;color:#7fe9ff;text-transform:uppercase;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#v52-quick-card .qc-tag.new{color:#ffd666}
+#v52-quick-card .qc-ico{flex:none;min-width:34px;height:30px;border-radius:9px;border:1px solid rgba(110,231,255,.3);background:rgba(110,231,255,.08);color:#cfefff;font-size:13px;cursor:pointer;padding:0 8px}
+#v52-quick-card .qc-ico:hover{background:rgba(110,231,255,.18)}
+#v52-quick-card .qc-title{font:700 20px/1.2 system-ui,sans-serif;margin:2px 0 4px;color:#fff}
+#v52-quick-card .qc-text{color:#bcd6ec;font-size:14.5px;margin-bottom:12px}
+#v52-quick-card .qc-q{font:600 17px/1.35 system-ui,sans-serif;color:#fff;margin:2px 0 12px}
+#v52-quick-card .qc-opts{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px}
+#v52-quick-card .qc-opt{min-height:50px;padding:10px 12px;border-radius:12px;border:1px solid rgba(160,210,255,.26);background:rgba(255,255,255,.05);color:#eaf6ff;font:600 14.5px/1.25 system-ui,sans-serif;text-align:left;cursor:pointer;display:flex;gap:8px;align-items:center}
+#v52-quick-card .qc-opt b{flex:none;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;background:rgba(110,231,255,.16);color:#9feeff;font-size:12px}
+#v52-quick-card .qc-opt:hover:not(:disabled){background:rgba(110,231,255,.14);border-color:rgba(110,231,255,.6)}
+#v52-quick-card .qc-opt.ok{background:rgba(76,227,160,.22);border-color:#4ce3a0}
+#v52-quick-card .qc-opt.bad{background:rgba(255,96,96,.18);border-color:#ff7070}
+#v52-quick-card .qc-opt:disabled{cursor:default}
+#v52-quick-card .qc-fb{font-size:14px;color:#cfe6f7;margin:0 0 10px}
+#v52-quick-card .qc-fb b{color:#ffd666}
+#v52-quick-card .qc-fb.miss b{color:#9fd8ff}
+#v52-quick-card .qc-acts{display:flex;gap:8px;flex-wrap:wrap}
+#v52-quick-card .qc-btn{flex:1 1 auto;min-height:46px;padding:0 16px;border-radius:12px;border:1px solid rgba(160,210,255,.26);background:rgba(255,255,255,.05);color:#d9ecfb;font:600 14.5px/1 system-ui,sans-serif;cursor:pointer}
+#v52-quick-card .qc-btn.primary{flex:2 1 auto;background:linear-gradient(180deg,#3fd2ff,#1b8fd6);border-color:#7fe9ff;color:#03121f;font-weight:800}
+#v52-quick-card .qc-btn:hover{filter:brightness(1.1)}
+#v52-quick-card.burst{animation:v52qcPop .5s ease}
+@keyframes v52qcPop{0%{box-shadow:0 0 0 0 rgba(255,214,102,.7)}100%{box-shadow:0 0 0 26px rgba(255,214,102,0)}}
+@media (max-width:520px){#v52-quick-card .qc-opts{grid-template-columns:1fr}}
+.ops-read{margin-left:auto;min-height:28px;padding:0 10px;border-radius:8px;border:1px solid rgba(110,231,255,.32);background:rgba(110,231,255,.08);color:#cfefff;font:600 11px/1 system-ui,sans-serif;cursor:pointer}
+#challenge-modal .ops-badge{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+#challenge-modal .ch-opt,#challenge-modal .v5-dil-opt,#challenge-modal .v5-spec-opt,#challenge-modal .ops-rank-item,#descent-quiz .dq-opt{min-height:46px}
+#challenge-modal .ch-question{font-size:17px;line-height:1.35}
+.ops-intro.slim{display:flex;flex-direction:column;align-items:center;gap:12px;padding:10px 4px 6px;text-align:center}
+.ops-intro.slim h3{margin:0;font-size:22px}
+.ops-intro.slim .ops-best{opacity:.75;font-size:13px}
+.ops-intro.slim .ch-next-btn.primary{min-height:52px;min-width:220px;font-size:17px}
+.ops-intro.slim .v5-tracks-wrap,.ops-intro.slim .ch-diffs{justify-content:center}
+`;
+  document.head.appendChild(st);
+}
+
+function _qtCard() {
+  _qtInjectStyle();
+  let el = document.getElementById('v52-quick-card');
+  if (!el) {
+    el = document.createElement('div');
+    el.id = 'v52-quick-card';
+    el.className = 'hidden';
+    el.setAttribute('role', 'dialog');
+    el.setAttribute('aria-live', 'polite');
+    el.addEventListener('pointerdown', e => { e.stopPropagation(); QT.autoT && clearTimeout(QT.autoT); QT.autoT = 0; });
+    document.body.appendChild(el);
+    window.addEventListener('keydown', _qtKey, true);
+    document.addEventListener('pointerdown', e => {
+      if (!QT.stage || el.contains(e.target)) return;
+      // An unanswered question never closes on a stray tap (e.g. steering stick).
+      if (QT.stage === 'trivia' && !QT.answered) return;
+      closeQuickCard();
+    }, true);
+  }
+  QT.el = el;
+  return el;
+}
+
+function _qtWords(s) {
+  return new Set(_qtClean(s).toLowerCase().split(/[^a-z0-9]+/).filter(w => w.length > 4));
+}
+
+// Unified question pool for a body: world bank, descent micro bank, exo bank.
+function _qtPool(bodyId) {
+  const out = [];
+  const push = (id, q, choices, answer, explain) => {
+    if (!q || !Array.isArray(choices) || choices.length < 2 || answer == null) return;
+    out.push({ id, q, choices, answer, explain: explain || '' });
+  };
+  (EXO_QUICK_TRIVIA[bodyId] || []).forEach((x, i) => push(`exo:${bodyId}:${i}`, x.q, x.choices, x.answer, x.explain));
+  try {
+    if (typeof EXOPLANET_TRIVIA !== 'undefined') (EXOPLANET_TRIVIA[bodyId] || []).forEach((x, i) => push(`exot:${bodyId}:${i}`, x.q, x.options || x.choices, x.ans ?? x.answer, x.explain));
+  } catch {}
+  const m = (typeof WORLD_MISSIONS !== 'undefined') ? WORLD_MISSIONS.find(x => x.bodyId === bodyId) : null;
+  if (m?.challenges) {
+    for (const d of Object.keys(m.challenges)) {
+      (m.challenges[d] || []).forEach((x, i) => {
+        if (x.type === 'math' && x.q.length > 110) return; // long word problems read badly aloud
+        push(`wm:${bodyId}:${d}:${i}`, x.q, x.options, x.ans, x.explain);
+      });
+    }
+  }
+  try {
+    if (typeof DESCENT_MICRO_BANK !== 'undefined') {
+      DESCENT_MICRO_BANK.filter(x => x.body === bodyId).forEach(x => push(`dm:${x.id}`, x.q, x.options, x.ans, x.explain));
+    }
+  } catch {}
+  return out;
+}
+
+// Generated fallback so any body (or unknown id) still gets a fair question.
+function _qtGenerated(bodyId) {
+  try {
+    const meta = getBodyMeta(bodyId);
+    if (!meta || meta.id !== bodyId || typeof WORLD_MISSIONS === 'undefined') return null; // getBodyMeta falls back to Earth
+    const others = shuffled(WORLD_MISSIONS.map(x => getBodyMeta(x.bodyId)).filter(b => b && b.id !== meta.id && b.landmark)).slice(0, 3);
+    if (meta.landmark && others.length === 3) {
+      const choices = shuffled([meta.name, ...others.map(o => o.name)]);
+      return { id: `gen:lm:${meta.id}`, q: `Which world is home to ${meta.landmark.replace(/\s*\(.*\)\s*/, '')}?`, choices, answer: choices.indexOf(meta.name), explain: `${meta.landmark} is on ${meta.name}. ${meta.fact || ''}`.trim() };
+    }
+  } catch {}
+  return null;
+}
+
+function _qtPick(bodyId, topic = '') {
+  if (QT.opts?.customQ && !QT.usedCustom) {
+    QT.usedCustom = true;
+    const c = QT.opts.customQ;
+    const choices = c.choices || c.options || [];
+    const answer = typeof c.answer === 'number' ? c.answer : (c.ans ?? choices.indexOf(c.answer));
+    return { id: `custom:${c.q}`, q: c.q, choices, answer, explain: c.explain || '' };
+  }
+  const pool = _qtPool(bodyId);
+  const recent = new Set(QT.recent);
+  const kw = _qtWords(topic);
+  let cands = pool.filter(x => !recent.has(x.id));
+  if (!cands.length) { QT.recent = QT.recent.filter(id => !id.includes(`:${bodyId}`)); cands = pool.slice(); }
+  let pick = null;
+  if (cands.length) {
+    const scored = cands.map(x => {
+      let s = Math.random();
+      if (kw.size) for (const w of _qtWords(`${x.q} ${x.explain}`)) if (kw.has(w)) s += 2;
+      if (x.id.includes(`:${G.diff}:`)) s += 0.8;
+      return { x, s };
+    }).sort((a, b) => b.s - a.s);
+    pick = scored[0].x;
+  } else {
+    pick = _qtGenerated(bodyId);
+  }
+  if (!pick) return null;
+  QT.recent.push(pick.id);
+  if (QT.recent.length > 24) QT.recent.shift();
+  // Shuffle choices (max 4), tracking the answer.
+  const idx = shuffled(pick.choices.map((_, i) => i)).slice(0, 4);
+  if (!idx.includes(pick.answer)) idx[Math.floor(Math.random() * idx.length)] = pick.answer;
+  return { ...pick, choices: idx.map(i => pick.choices[i]), answer: idx.indexOf(pick.answer) };
+}
+
+function _qtHead(tag, isNew) {
+  return `<div class="qc-head"><span class="qc-tag ${isNew ? 'new' : ''}">${esc(tag)}</span>
+    <button type="button" class="qc-ico" data-qc="read" aria-label="Read aloud">🔊</button>
+    <button type="button" class="qc-ico" data-qc="close" aria-label="Close">✕</button></div>`;
+}
+
+function _qtBindCommon(el) {
+  el.querySelector('[data-qc="close"]')?.addEventListener('click', e => { e.stopPropagation(); closeQuickCard(); });
+  el.querySelector('[data-qc="read"]')?.addEventListener('click', e => { e.stopPropagation(); _qtSpeakStage(); });
+  el.querySelectorAll('[data-qc="keep"]').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); closeQuickCard(); }));
+}
+
+function _qtInfoSpeech(name, fact) {
+  if (!fact) return name || '';
+  const n = String(name || '').trim();
+  const f = String(fact || '').trim();
+  if (n && f.toLowerCase().startsWith(n.toLowerCase())) return f;
+  return n ? [n, f] : f;
+}
+
+function _qtSpeakStage() {
+  const o = QT.opts || {};
+  if (QT.stage === 'info') _speakQuestion(_qtInfoSpeech(o.name, o.fact));
+  else if (QT.stage === 'trivia' && QT.q) _speakQuestion(QT.answered ? QT.q.explain : QT.q.q);
+}
+
+function _qtWorldName(bodyId) {
+  try {
+    if (EXO_QUICK_TRIVIA[bodyId] && typeof EXOPLANET_SYSTEMS !== 'undefined') {
+      const ex = EXOPLANET_SYSTEMS.find(s => s.id === bodyId);
+      if (ex) return ex.name;
+    }
+  } catch {}
+  if (EXO_QUICK_TRIVIA[bodyId]) return bodyId;
+  try { return getBodyMeta(bodyId)?.name || ''; } catch { return ''; }
+}
+
+// Stage 1: discovery info. Caller awards any discovery crystals; `reward` is display only.
+const _qtPendingDiscoveries = [];
+function showFeatureDiscovery(arg = {}) {
+  // Accept a raw surface feature ({ def, scanned }) as well as the plain options object.
+  if (arg && arg.def && !arg.name) {
+    arg = { bodyId: arg.bodyId || surface?.bodyId, name: arg.def.name, fact: arg.def.fact, isNew: !arg.scanned, kind: arg.def.kind || 'landmark' };
+  }
+  // Never clobber an active unanswered trivia question (e.g. walking through a ? orb right before reaching a landmark)
+  if (QT.stage === 'trivia' && !QT.answered) {
+    if (!_qtPendingDiscoveries.some(p => p?.name === arg?.name)) _qtPendingDiscoveries.push(arg);
+    return false;
+  }
+  const { bodyId = surface?.bodyId, name, fact, isNew = false, kind = 'landmark', reward = 12, onDone = null } = arg || {};
+  const el = _qtCard();
+  const world = _qtWorldName(bodyId);
+  const short = _qtFirstSentence(fact);
+  QT.opts = { bodyId, name: name || world, fact: short, isNew, kind, onDone, worldName: world, topic: `${name || ''} ${fact || ''}` };
+  QT.usedCustom = false; QT.count = 0; QT.correct = 0;
+  QT.stage = 'info'; QT.q = null; QT.answered = false;
+  const tag = isNew ? `Discovered · +${reward} ◆` : (world || 'Discovery');
+  el.innerHTML = `${_qtHead(tag, isNew)}
+    <div class="qc-title">${esc(QT.opts.name)}</div>
+    ${short ? `<div class="qc-text">${esc(_qtClean(short))}</div>` : ''}
+    <div class="qc-acts">
+      <button type="button" class="qc-btn primary" data-qc="trivia">❓ Quick Trivia (+15 ◆) →</button>
+      <button type="button" class="qc-btn" data-qc="keep">Keep Exploring</button>
+    </div>`;
+  _qtBindCommon(el);
+  el.querySelector('[data-qc="trivia"]').addEventListener('click', e => { e.stopPropagation(); _qtRenderTrivia(); });
+  el.classList.remove('hidden', 'burst');
+  _speakQuestion(_qtInfoSpeech(QT.opts.name, short));
+  clearTimeout(QT.autoT);
+  QT.autoT = setTimeout(() => { if (QT.stage === 'info') closeQuickCard(); }, 18000);
+  return true;
+}
+
+// Opens straight into one spoken question (orbs, beacons, exoplanets, photo bonus).
+function openQuickTrivia({ bodyId, worldName, title, fact, customQ, onDone = null } = {}) {
+  _qtCard();
+  QT.opts = { bodyId, name: title || '', fact: fact || '', onDone, worldName: worldName || _qtWorldName(bodyId), customQ, topic: `${title || ''} ${fact || ''}` };
+  QT.usedCustom = false; QT.count = 0; QT.correct = 0;
+  return _qtRenderTrivia();
+}
+
+function _qtRenderTrivia() {
+  const el = _qtCard();
+  const o = QT.opts || {};
+  clearTimeout(QT.autoT); QT.autoT = 0;
+  const q = _qtPick(o.bodyId, o.topic);
+  if (!q) { closeQuickCard(); return false; }
+  QT.stage = 'trivia'; QT.q = q; QT.answered = false;
+  const tag = `Trivia${o.worldName ? ' · ' + o.worldName : ''} · +15 ◆`;
+  const header = o.name && QT.count === 0
+    ? `<div class="qc-title" style="font-size:15px;opacity:0.86;margin-bottom:4px">${esc(o.name)}</div>` : '';
+  el.innerHTML = `${_qtHead(tag, false)}${header}
+    <div class="qc-q">${esc(_qtClean(q.q))}</div>
+    <div class="qc-opts">${q.choices.map((c, i) => `<button type="button" class="qc-opt" data-i="${i}"><b>${i + 1}</b><span>${esc(_qtClean(c))}</span></button>`).join('')}</div>
+    <div class="qc-fb hidden"></div>
+    <div class="qc-acts hidden"><button type="button" class="qc-btn primary" data-qc="again">Another Question</button><button type="button" class="qc-btn" data-qc="keep">Keep Exploring</button></div>`;
+  _qtBindCommon(el);
+  el.querySelectorAll('.qc-opt').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); _qtAnswer(Number(b.dataset.i)); }));
+  el.querySelector('[data-qc="again"]').addEventListener('click', e => { e.stopPropagation(); _qtRenderTrivia(); });
+  el.classList.remove('hidden', 'burst');
+  _speakQuestion(q.q);
+  return true;
+}
+
+function _qtAnswer(i) {
+  const q = QT.q, el = QT.el;
+  if (!q || QT.answered || !el || i < 0 || i >= q.choices.length) return;
+  QT.answered = true;
+  QT.count++;
+  const ok = i === q.answer;
+  if (ok) QT.correct++;
+  el.querySelectorAll('.qc-opt').forEach((b, k) => {
+    b.disabled = true;
+    if (k === q.answer) b.classList.add('ok');
+    else if (k === i && !ok) b.classList.add('bad');
+  });
+  const pay = ok ? 15 : 5;
+  SAVE.crystals = (SAVE.crystals || 0) + pay;
+  persistSave();
+  try { updateHudReadouts(); } catch {}
+  if (ok) {
+    audio?.fanfare?.();
+    el.classList.remove('burst'); void el.offsetWidth; el.classList.add('burst');
+    try {
+      if (G.phase === 'surface' && surface?.astronaut && surface.fx) {
+        surface.fx.burst(surface.astronaut.root.position.clone().add(new THREE.Vector3(0, 2, 0)), { count: 40, speed: 8, size: 0.45, life: 1.1, colors: [0xffd24a, 0x4ce3a0, 0x55e2ff, 0xffffff] });
+      }
+    } catch {}
+  } else audio?.boop?.();
+  const exp = _qtClean(_qtFirstSentence(q.explain));
+  const fb = el.querySelector('.qc-fb');
+  fb.className = `qc-fb ${ok ? '' : 'miss'}`;
+  fb.innerHTML = `<b>${ok ? 'Correct! +15 ◆' : 'Nice try · +5 ◆'}</b> ${esc(exp)}`;
+  el.querySelector('.qc-acts').classList.remove('hidden');
+  el.querySelector('[data-qc="again"]')?.focus({ preventScroll: true });
+  _speakQuestion(ok ? `Correct. ${exp}` : exp);
+}
+
+function closeQuickCard() {
+  if (!QT || !QT.stage) return;
+  const o = QT.opts, res = { answered: QT.count, correct: QT.correct };
+  QT.stage = null; QT.q = null; QT.answered = false; QT.opts = null;
+  clearTimeout(QT.autoT); QT.autoT = 0;
+  _stopSpeech();
+  QT.el?.classList.add('hidden');
+  try { o?.onDone?.(res); } catch {}
+  if (_qtPendingDiscoveries.length && typeof G !== 'undefined' && G.state === 'run' && G.phase === 'surface') {
+    const next = _qtPendingDiscoveries.shift();
+    setTimeout(() => { if (!QT.stage && G.phase === 'surface') showFeatureDiscovery(next); }, 120);
+  }
+}
+
+function _qtKey(e) {
+  if (!QT.stage || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+  const k = e.key;
+  if (k === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); closeQuickCard(); return; }
+  if (QT.stage === 'trivia' && !QT.answered && /^[1-4]$/.test(k)) {
+    e.preventDefault(); e.stopImmediatePropagation(); _qtAnswer(Number(k) - 1); return;
+  }
+  if (k === 'Enter' && !(e.target instanceof HTMLButtonElement)) {
+    const b = QT.el?.querySelector(QT.stage === 'info' ? '[data-qc="trivia"]' : (QT.answered ? '[data-qc="again"]' : null));
+    if (b) { e.preventDefault(); e.stopImmediatePropagation(); b.click(); }
+  }
+}
+
+window.__openFeatureDiscovery = showFeatureDiscovery;
+window.__openQuickTrivia = openQuickTrivia;
+window.__closeQuickCard = closeQuickCard;

@@ -109,7 +109,7 @@ function applyLookInput(dt) {
     if (G.challengeOpen) return;
     surface.camYaw -= look.dx * 0.0065;
     surface.camPitch = clamp(surface.camPitch + look.dy * 0.005, 0.08, 0.88);
-    surface.camDist = clamp(surface.camDist * zoom, 6, 22);
+    surface.camDist = clamp(surface.camDist * zoom, 6, 36);
     return;
   }
 
@@ -173,11 +173,13 @@ function updateRun(dt, t) {
     if (G.discoveryTimer <= 0) show('discovery-card', false);
   }
   applyLookInput(dt);
+  pointer.syncControlsVisibility?.();
   if (typeof V5Flight !== 'undefined') V5Flight.pollGamepad(dt);
 
-  if (G.phase === 'launch') { launchSim.update(dt, t, camera); return; }
-  if (G.phase === 'galaxy') { galaxyExplorer.update(dt, t, camera); return; }
+  if (G.phase === 'launch') { document.body.classList.remove('drone-active'); launchSim.update(dt, t, camera); return; }
+  if (G.phase === 'galaxy') { document.body.classList.remove('drone-active'); galaxyExplorer.update(dt, t, camera); return; }
   if (G.phase === 'surface') { updateSurfacePhase(dt, t); return; }
+  document.body.classList.remove('drone-active');
 
   for (const base of G.bases) {
     if (G.phase === 'roam') {
@@ -217,24 +219,33 @@ function updateRun(dt, t) {
     GLOBAL_LIGHT_DIR.value.normalize();
   }
   GLOBAL_SKY_COL.value.setHex(0x7ca8d6);
-  GLOBAL_GROUND_COL.value.setHex(0x223452);
+  GLOBAL_GROUND_COL.value.setHex(0x2c4268);
 }
 
 function updateSurfacePhase(dt, t) {
   const canMove = !G.challengeOpen && !G.starChartOpen;
+  document.body.classList.toggle('drone-active', !!surface.drone?.active);
   if (canMove) {
     if (keysDown.has('q')) surface.camYaw += 2.0 * dt;
     if (keysDown.has('e') && !surface.nearFeature && !surface.nearBase && !surface.nearShip) surface.camYaw -= 2.0 * dt;
   }
   const mv = readMove();
+  const inMx = canMove ? mv.x : 0;
+  const inMy = canMove ? mv.y : 0;
+  // Clear walkTarget only on true manual stick/key input; 06b steers both walking and Hover-Rover tap-to-drive directly!
+  if (canMove && mv.mag > 0.12 && (surface.walkTarget || surface._walkTargetFeature)) {
+    surface.walkTarget = null;
+    surface._walkTargetFeature = null;
+  }
   const gpBoost = typeof V5Flight !== 'undefined' && V5Flight.gp.boost;
+  const climbIn = canMove ? clamp(((keysDown.has(' ') ? 1 : 0) - (keysDown.has('f') ? 1 : 0)) + (pointer.climbInput || 0), -1, 1) : 0;
   surface.lookHeld = pointer.dragging || (typeof V5Flight !== 'undefined' && V5Flight.pointerLocked);
   surface.update(dt, t, {
-    mx: canMove ? mv.x : 0,
-    my: canMove ? mv.y : 0,
+    mx: inMx,
+    my: inMy,
     jump: canMove && G.surfJumpQueued,
-    jetpack: canMove && (keysDown.has('Shift') || G.surfJetHeld || gpBoost),
-    climb: canMove ? ((keysDown.has(' ') ? 1 : 0) - (keysDown.has('f') ? 1 : 0)) : 0
+    jetpack: canMove && (keysDown.has('Shift') || G.surfJetHeld || gpBoost || !!pointer.boostHeld),
+    climb: climbIn
   }, {
     onSample: (taken, total) => {
       audio.crystal(true);
@@ -252,6 +263,14 @@ function updateSurfacePhase(dt, t) {
     onRoute: onSurveyRoute,
     onFell: () => showBanner('Cloud deck buoyancy exceeded · Returned to orbital platform.', 2.4)
   });
+  // Auto-open landmark discovery card upon arriving from a tap-to-walk landmark target
+  if (canMove && surface._walkTargetFeature && !surface.walkTarget && !surface.rover?.active) {
+    const feat = surface._walkTargetFeature;
+    if (Math.hypot(feat.pos.x - surface.pos.x, feat.pos.z - surface.pos.z) < 7.5) {
+      surface._walkTargetFeature = null;
+      if (typeof window.__openFeatureDiscovery === 'function') window.__openFeatureDiscovery(feat);
+    }
+  }
   G.surfJumpQueued = false;
   surface.updateCamera(camera, dt);
   updateSurfaceFrameHud();

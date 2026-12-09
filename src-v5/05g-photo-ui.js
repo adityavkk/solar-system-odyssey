@@ -92,21 +92,29 @@ function initLightbox() {
 // --- Telescope capture card ------------------------------------------------------
 function showPhotoCard(bodyId, isNew) {
   const meta = getBodyMeta(bodyId);
-  const f = WORLD_FACTS[bodyId];
+  const p = WORLD_PHOTOS[bodyId];
   const card = $('photo-card');
+  // Clean, low-text card: title, photo, one-line caption, tiny credit, bonus trivia.
+  const caption = p ? String(p.note || '').split(/[.!?](\s|$)/)[0] : '';
   card.innerHTML = `
     <div class="pc-head">
-      <span>${isNew ? 'TELESCOPE CAPTURE' : 'ALREADY IN YOUR SPACE LOG'} · ${esc(meta.name.toUpperCase())}</span>
+      <span>${esc(meta.name.toUpperCase())}${isNew ? ' · +15 ◆' : ''}</span>
       <button class="dc-close" id="btn-pc-close" aria-label="Close">✕</button>
     </div>
-    ${photoFigureHtml(bodyId, { cls: 'pc-fig' })}
-    ${f ? `<div class="pc-fact">${esc(f.records[0])}</div>` : ''}
-    ${isNew ? '<div class="dc-reward">+15 Star Crystals · Photo added to your Space Log</div>' : ''}
+    ${photoFigureHtml(bodyId, { cls: 'pc-fig', caption: false })}
+    ${caption ? `<div class="pc-fact">${esc(caption)}</div>` : ''}
+    ${p ? `<div class="pc-credit" style="font-size:10.5px;opacity:.6;margin-top:2px">${esc(p.by)} · ${p.year}</div>` : ''}
+    <button type="button" class="ch-next-btn primary" id="btn-pc-trivia" style="width:100%;min-height:44px;margin-top:8px">❓ Bonus Trivia (+15 ◆)</button>
   `;
   bindPhotoButtons(card);
   $('btn-pc-close').onclick = e => { e.stopPropagation(); hidePhotoCard(); };
+  $('btn-pc-trivia').onclick = e => {
+    e.stopPropagation();
+    hidePhotoCard();
+    if (typeof window.__openQuickTrivia === 'function') window.__openQuickTrivia({ bodyId, worldName: meta.name });
+  };
   show('photo-card', true);
-  G.photoCardT = 9;
+  G.photoCardT = 12;
 }
 
 function hidePhotoCard() {

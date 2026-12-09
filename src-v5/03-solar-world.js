@@ -2,7 +2,7 @@
 // 03-solar-world.js — Spacious 3D Solar System, belts, comet, collectibles & radar
 // ============================================================================
 
-const ORBIT_TRACK_OPACITY = { quiet: 0.10, tactical: 0.42, moonQuiet: 0.06, moonTactical: 0.30 };
+const ORBIT_TRACK_OPACITY = { quiet: 0.14, tactical: 0.44, moonQuiet: 0.09, moonTactical: 0.32 };
 
 class SolarWorld {
   constructor(scene) {
@@ -78,7 +78,7 @@ class SolarWorld {
       // Realistic magnitude distribution: thousands of faint pinpoints, select crisp hero stars
       const mag = Math.pow(rng(), 4.2);
       const isHero = i >= total - 95;
-      const bright = isHero ? (0.85 + rng() * 0.45) : (0.22 + mag * 0.88);
+      const bright = isHero ? (0.95 + rng() * 0.48) : (0.32 + mag * 0.95);
       const sc = starPalette[Math.floor(Math.pow(rng(), 0.88) * starPalette.length)];
       col[i * 3] = sc.r * bright;
       col[i * 3 + 1] = sc.g * bright;
@@ -117,7 +117,7 @@ class SolarWorld {
           vec2 d = gl_PointCoord - 0.5;
           float r = length(d);
           float core = exp(-r * r * 52.0);
-          float halo = exp(-r * 8.5) * 0.22;
+          float halo = exp(-r * 8.0) * 0.28;
           float spike = (exp(-abs(d.x) * 38.0) * exp(-abs(d.y) * 6.5) + exp(-abs(d.y) * 38.0) * exp(-abs(d.x) * 6.5)) * vHero * 0.42;
           float a = core + halo + spike;
           if (a < 0.01) discard;
@@ -192,7 +192,7 @@ class SolarWorld {
         group.add(halo);
       }
 
-      if (atmoMap[def.id]) group.add(createAtmosphereShell(def.radius, atmoMap[def.id], atmoStrMap[def.id] * 1.1));
+      if (atmoMap[def.id]) group.add(createAtmosphereShell(def.radius, atmoMap[def.id], atmoStrMap[def.id] * 0.95));
 
       // Planetary ring systems: lit by the sun, with the planet's shadow across them
       if (def.rings) {
@@ -291,9 +291,9 @@ class SolarWorld {
     };
 
     // Main Asteroid Belt between Mars & Jupiter (rocks 0.09..0.44 — properly much smaller than Ceres r=1.85!)
-    this.mainBelt = makeBelt(720, 105 * ORBIT_SCALE, 128 * ORBIT_SCALE, 12, [0x8c857d, 0xa39a90, 0x706a64, 0xb5aba0], 0.09, 0.44);
+    this.mainBelt = makeBelt(720, 105 * ORBIT_SCALE, 128 * ORBIT_SCALE, 12, [0xa09990, 0xb8afa4, 0x868079, 0xc8beb2], 0.09, 0.44);
     // Icy Kuiper Belt & Scattered Disc (objects 0.11..0.48 — properly smaller than Pluto/Eris/Haumea/Makemake!)
-    this.kuiperBelt = makeBelt(640, 276 * ORBIT_SCALE, 405 * ORBIT_SCALE, 24, [0x99b8cc, 0xc7d9e6, 0x7b98b0, 0xd4c7c0], 0.11, 0.48);
+    this.kuiperBelt = makeBelt(640, 276 * ORBIT_SCALE, 405 * ORBIT_SCALE, 24, [0xaecbe0, 0xd8e8f4, 0x90aec6, 0xe2d6cf], 0.11, 0.48);
 
     // Add Vesta & Pallas (2nd & 3rd largest real Main Belt asteroids, ~525 km — ~half Ceres's diameter!)
     for (const [name, ang, rad, sz, col] of [

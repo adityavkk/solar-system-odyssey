@@ -61,6 +61,8 @@ class NarrationPlayer {
     this._src = null;
     this._fallback = 0;
     this.primed = false;
+    this.lastSpoken = '';
+    this.speakCount = 0;
     this.mode = NARRATION_DATA ? 'embedded' : NARRATION_MAP ? 'sibling' : 'speech';
     this.siblingState = 'unknown'; // unknown | ok | missing
     this._buffers = new Map();     // url -> Promise<AudioBuffer> (small LRU)
@@ -246,10 +248,14 @@ class NarrationPlayer {
 
   say(lines, { rate = 0.94, pitch = 1.12, onend = null, interrupt = true } = {}) {
     if (!Array.isArray(lines)) lines = [lines];
+    const fullText = lines.map(x => typeof x === 'string' ? x : x.text).join(' ').trim();
+    if (!fullText) { onend?.(); return; }
+    this.lastSpoken = fullText;
+    this.speakCount++;
     if (this.muted) { onend?.(); return; }
+    const wasSpeaking = !!(this.synth && (this.synth.speaking || this.synth.pending));
     if (interrupt) this.stop();
     const seq = ++this._seq;
-    const fullText = lines.map(x => typeof x === 'string' ? x : x.text).join(' ');
     const finish = () => { if (seq === this._seq) { this.audio.duck(false); onend?.(); } };
 
     (async () => {
@@ -257,8 +263,28 @@ class NarrationPlayer {
       if (seq !== this._seq) return;
       if (SAVE.eleven?.enabled && await this._tryElevenLabs(fullText, seq)) return finish();
       if (seq !== this._seq) return;
-      this._sayWebSpeech(lines, { rate, pitch, onend: finish, seq });
+      if (wasSpeaking) {
+        setTimeout(() => { if (seq === this._seq) this._sayWebSpeech(lines, { rate, pitch, onend: finish, seq }); }, 35);
+      } else {
+        this._sayWebSpeech(lines, { rate, pitch, onend: finish, seq });
+      }
     })();
+  }
+
+  speakQuestion(rawText, opts = {}) {
+    const clean = String(rawText || '')
+      .replace(/<[^>]*>/g, ' ')
+      .replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, ' ')
+      .replace(/\bkm\/s\b/gi, 'kilometers per second')
+      .replace(/\bm\/s[²2]\b/gi, 'meters per second squared')
+      .replace(/\bkm\/h\b/gi, 'kilometers per hour')
+      .replace(/\b(\d+)\s*°\s*C\b/g, '$1 degrees Celsius')
+      .replace(/\b(\d+(?:\.\d+)?)\s*AU\b/g, '$1 astronomical units')
+      .replace(/[·•◆★▸→←]/g, ', ')
+      .replace(/\s+/g, ' ')
+      .trim();
+    if (!clean) return;
+    this.say(clean, { rate: opts.rate ?? 0.96, pitch: opts.pitch ?? 1.06, interrupt: opts.interrupt !== false, onend: opts.onend || null });
   }
 
   _sayWebSpeech(lines, { rate, pitch, onend, seq }) {

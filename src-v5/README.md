@@ -26,20 +26,21 @@ Prior versions (`src/`, `src-v2/`, `src-v3/`, `src-v4/`, and all `CosmicSpellExp
 - **Living Earth Orbital Station (`Station`):** Physically assembles up to 6 modular ISS/Gateway sections in LEO (Unity core, gold solar wings, Destiny lab, cupola, rotating centrifuge hab ring, deep-space dish) + Orbital Museum modal with mission patches, drilled rock cores, and Golden Record jukebox.
 
 ### 4. Seamless Galaxy Explorer, 3D Constellations, Solar Extras & 4-Tool EVA Lab (`13`, `13b`, `13c`, `14`)
-- **Galaxy Explorer (`G` / `Galaxy`):**
+- **Seamless Galaxy Explorer, 3D Constellations, Flyable Exoplanet Systems & EVA Lab (`13`, `13b`, `13c`, `14`):**
   - 16,000-star GPU barred-spiral **Milky Way** with glowing galactic bulge and waypoint markers.
   - **3D Constellation Depth Lab:** 7 real Hipparcos-distance constellations (*Orion, Ursa Major, Cassiopeia, Scorpius, Crux, Cygnus, Leo*) with a `0%–100%` 3D depth slider + 4 cultural sky-lore tabs (*Greek, Indian, Polynesian, Indigenous*). Also toggleable live overhead during spaceflight (`K`).
-  - **6 Nearby Exoplanet Systems:** *Proxima Centauri, TRAPPIST-1* (7 worlds + habitable zone), *Sirius A & B, Betelgeuse* (with Sol/Earth/Mars/Jupiter orbit scale overlay), *51 Pegasi b*, and *Kepler-186f*.
+  - **6 Flyable Exoplanet Star Systems (`F` Fly Ship / `V` 3D Cockpit):** Pilot your customized 3D frigate (keyboard, iPad joystick/arrows, or tap world pills!) around *Alpha / Proxima Centauri, TRAPPIST-1* (7 worlds + green habitable zone), *Sirius A & B, Betelgeuse* (with Sol orbit scale overlay), *51 Pegasi*, and *Kepler-186* — with automatic close-flyby discoveries (`+10 ◆`), spoken facts, and 12 bespoke exoplanet trivia questions.
   - **4 Volumetric Deep-Sky Wonders:** *Orion Nebula (M42), Pillars of Creation (M16), Crab Nebula (M1)* w/ spinning pulsar + audio beat, and *Sagittarius A\** custom GLSL gravitational-lensing black hole.
-- **Solar System Extras:** 960 instanced sunlit 3D **Saturn ring ice boulders** (honoring the Cassini Division gap), toggleable dipole **Magnetospheres & Sun–Earth Lagrange `L1–L5` markers (`J`)**, and **Orbital Era / Time Scrubber** inside Map (*Live, 1977 Grand Tour, 2061 Halley Return, Fast Orrery 20×*).
-- **4-Tool EVA Science Wheel (`1–4`) & Physics Lab (`B`):** `1` Resonance Scanner, `2` Stratigraphy Core Drill (4-layer world geological column), `3` Seismic Thumper (3D expanding shockwave + SVG interior cutaway), `4` Aerial Scout Drone (*Ingenuity* on Mars, *Dragonfly* on Titan, hover micro-drone elsewhere), plus live 3D **Hammer vs. Feather drop** and atmospheric Web Audio sound filter.
+- **Solar System Extras & Clean Space:** 960 instanced sunlit 3D **Saturn ring ice boulders** (honoring the Cassini Division gap), **Orbital Era / Time Scrubber** inside Map (*Live, 1977 Grand Tour, 2061 Halley Return, Fast Orrery 20×*), stumble-upon **Space Trivia Buoys**, and planetary magnetic-field clutter completely removed.
+- **Realistic 54 Landmarks, Walk-Up Auto-Discovery & Spoken Trivia:** Anisotropic terrain sculpting across all 18 worlds (86-unit stratified *Valles Marineris* canyon w/ overlook deck, broad *Olympus Mons* shield volcano w/ sunken 6.2m caldera & basal scarp, sunlit *Earth* ocean bay & snow-capped ridge, heart-shaped *Tombaugh Regio*, 6-sided *Saturn* hexagon storm, overhead *Sun* plasma coronal loops, Apollo LM, Huygens, Philae, Perseverance). Resonance Lock removed — walking up auto-discovers landmarks (`+12 ◆`) with a clean fact card → instant **spoken trivia** (every question read aloud via Kokoro/Web Speech with `🔊` replay), plus 3 glowing **`?` Knowledge Orbs** per world, alongside `Drill`, `Seismic`, `Drone`, and `Physics Lab`.
+- **Tablet / iPad Touch & Tap-to-Move Everywhere:** Visible resting virtual **Joystick** + switchable **4-Way Arrow D-Pad** (`🕹/✚`), vertical flight buttons (`UP / BOOST / DOWN`), and **tap/click-to-move** across both planetary surfaces (walking & Hover-Rover!) and open spaceflight.
 
 ## Key Controls
 
 | Context | Keys |
 | --- | --- |
 | **Spaceflight** | `WASD`/Arrows steer · `Space`/`F` climb/dive · `,`/`.` strafe · `Shift` boost · `V` camera mode · `H` drift (Flight Assist) · `B` snap cam behind ship · `Q`/`Enter` warp · `C` orbit · `X` D-Scan · `T` photo/scan · `E` land · `O` tactical overlay · `M` map & eras |
-| **v5 Modes** | `Y` 3D Cockpit Grand Tour (`Ride`) · `G` Galaxy Explorer · `N` Earth Spaceport Launch · `K` sky constellations · `J` magnetospheres & Lagrange `L1–L5` |
+| **v5 Modes** | `Y` 3D Cockpit Grand Tour (`Ride`) · `G` Galaxy & Flyable Exoplanet Systems (`F` fly, `V` cockpit) · `N` Earth Spaceport Launch · `K` sky constellations |
 | **Planetary Surface** | `WASD` walk/drive/fly drone · `Space` jump (or drone climb) · `F` drone dive · `Shift` jetpack/turbo · `1–4` EVA tools (Scan / Drill / Seismic / Drone) · `B` Physics & Sound Lab · `V` Hover-Rover · `P` drop-probe · `E` interact/scan |
 | **Descent Clearance** | `1–3` answer · `Enter`/`Esc` Land Now |
 | **Rocket Launch** | `W`/`S` throttle · `A`/`D` manual pitch · `Space` ignite / stage separation · `V` rocket cockpit camera · `Esc` return to Sol System |
@@ -51,11 +52,11 @@ Requires Node.js (plus macOS `afconvert` for `--embed-audio` portable AAC bundli
 ```bash
 # Standard build (loads 267 Kokoro audio clips from sibling narration-audio/)
 node src-v5/build.js
-# -> CosmicSpellExplorer-v5.html (3,111,809 B / 2.97 MB)
+# -> CosmicSpellExplorer-v5.html (3,284,831 B / 3.13 MB)
 
 # Fully standalone portable build (embeds all 267 AAC-compressed clips + 18 NASA/ESA photos)
 node src-v5/build.js --embed-audio
-# -> CosmicSpellExplorer-v5-portable.html (10,910,264 B / 10.40 MB)
+# -> CosmicSpellExplorer-v5-portable.html (11,083,286 B / 10.57 MB)
 ```
 
 Save state uses `localStorage` key `sso.save.v5` and automatically migrates existing saves from `sso.save.v4`, `sso.save.v2b`, and `cse.save.v2`.

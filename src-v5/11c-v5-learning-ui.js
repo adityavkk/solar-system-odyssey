@@ -348,10 +348,10 @@ const V5Learning = {
 
     el.innerHTML = `
       <div class="dq-top">
-        <span class="dq-tag" style="--tc:${tr.color}"><i>◉</i> DESCENT CLEARANCE · ${esc(meta.name.toUpperCase())}</span>
-        <span class="dq-track" style="--tc:${tr.color}">${tr.icon} ${tr.short}</span>
-        <button type="button" class="dq-auto" id="dq-toggle" title="Toggle pre-landing radio prompt">Auto: ${autoOn ? 'ON' : 'OFF'}</button>
-        <button type="button" class="dq-skip" id="dq-skip">Land Now ▸</button>
+        <span class="dq-tag" style="--tc:${tr.color}"><i>◉</i> DESCENT · ${esc(meta.name.toUpperCase())}</span>
+        <button type="button" class="dq-auto" id="dq-read" title="Read aloud" aria-label="Read question aloud">🔊</button>
+        <button type="button" class="dq-auto" id="dq-toggle" title="Descent Radio quiz before landing">Radio ${autoOn ? 'On' : 'Off'}</button>
+        <button type="button" class="dq-skip" id="dq-skip">Land ▸</button>
       </div>
       <div class="dq-bar"><i id="dq-fill" style="width:100%"></i></div>
       <div class="dq-q">${item.q}</div>
@@ -363,11 +363,13 @@ const V5Learning = {
 
     el.querySelectorAll('.dq-opt').forEach(b => b.addEventListener('click', () => this.answerDescent(Number(b.dataset.i))));
     $('dq-skip').onclick = () => this.finishDescent();
+    $('dq-read').onclick = () => _speakQuestion(item.q);
+    _speakQuestion(item.q);
     $('dq-toggle').onclick = () => {
       const on = SAVE.descentQuizOn === false;
       SAVE.descentQuizOn = on;
       persistSave();
-      $('dq-toggle').textContent = `Auto: ${on ? 'ON' : 'OFF'}`;
+      $('dq-toggle').textContent = `Radio ${on ? 'On' : 'Off'}`;
       const setCb = $('set-descent-quiz');
       if (setCb) setCb.checked = on;
     };
@@ -386,7 +388,7 @@ const V5Learning = {
       else if (i === idx && !ok) b.classList.add('bad');
     });
     const fb = $('dq-fb');
-    const skipHint = ' <span style="opacity:.72;font-size:10.5px;white-space:nowrap">· Press Enter or Land Now ▸</span>';
+    const exp = typeof _qtFirstSentence === 'function' ? _qtFirstSentence(d.item.explain) : d.item.explain;
     if (ok) {
       SAVE.crystals = (SAVE.crystals || 0) + 12;
       if (d.item.track) this.recordMastery(d.item.track);
@@ -394,11 +396,11 @@ const V5Learning = {
       updateHudReadouts();
       audio?.fanfare();
       fb.className = 'dq-fb ok';
-      fb.innerHTML = `<b>Pinpoint Clearance · +12 ◆</b> ${d.item.explain}${skipHint}`;
+      fb.innerHTML = `<b>Correct · +12 ◆</b> ${exp}`;
     } else {
       audio?.tick();
       fb.className = 'dq-fb note';
-      fb.innerHTML = `<b>Safe Landing Cleared ·</b> ${d.item.explain}${skipHint}`;
+      fb.innerHTML = `<b>Cleared ·</b> ${exp}`;
     }
     d.autoEnd = { easy: 4.4, medium: 3.6, hard: 3.2, adult: 3.2 }[G.diff] || 3.6;
   },
@@ -425,6 +427,7 @@ const V5Learning = {
   },
 
   clearDescentQuiz() {
+    if (this.descent && !this.descent.answered) _stopSpeech(); // cut an unanswered question mid-read
     this.descent = null;
     $('descent-quiz')?.classList.add('hidden');
   },
@@ -500,11 +503,8 @@ const V5Learning = {
 
   // --- Render any V5 interactive Ops card inside #cm-quiz-body -------------
   renderOpsCard(c, root, resolveCb) {
-    const tr = this.trackMeta(c.track);
-    const tagHtml = `<span class="v5-card-tr" style="--tc:${tr.color}">${tr.icon} ${tr.short}</span>`;
     const slot = root.querySelector('.ops-card');
     if (!slot) return;
-    slot.querySelector('.ops-badge')?.insertAdjacentHTML('beforeend', tagHtml);
 
     if (c.kind === 'estimate') {
       const d = c.data;
@@ -519,9 +519,8 @@ const V5Learning = {
             <input type="range" class="v5-slider" id="v5-est-rng" min="${d.min}" max="${d.max}" step="${d.step}" value="${start}" />
           </div>
           <div class="v5-est-ends"><span>${d.min}${u}</span><span>${d.max}${u}</span></div>
-          <button type="button" class="ch-next-btn primary" id="v5-est-lock">Lock Estimate</button>
-        </div>
-        <div class="ch-keys">Drag slider · press Enter to lock estimate</div>`);
+          <button type="button" class="ch-next-btn primary" id="v5-est-lock">Lock In</button>
+        </div>`);
       const rng = $('v5-est-rng'), valEl = $('v5-est-val'), btn = $('v5-est-lock');
       rng.addEventListener('input', () => { valEl.textContent = `${rng.value}${u}`; });
       rng.addEventListener('keydown', e => {
@@ -540,7 +539,7 @@ const V5Learning = {
           <i class="band pin" style="left:${pct(d.answer)}%" title="Exact: ${d.answer}${u}"></i>`;
         const err = Math.abs(guess - d.answer);
         const tier = err <= d.tolGreat ? 'GREAT' : err <= d.tolGood ? 'CLOSE' : 'MISS';
-        valEl.innerHTML = `You: <b>${guess}${u}</b> · Exact: <em class="v5-ans">${d.answer}${u}</em> (${tier})`;
+        valEl.innerHTML = `You <b>${guess}${u}</b> · Answer <em class="v5-ans">${d.answer}${u}</em>`;
         if (tier === 'MISS') CH.misses = 1;
         resolveCb(tier === 'MISS' ? 'wrong' : 'solved', tier === 'GREAT' ? 0 : 1);
       };
@@ -562,7 +561,7 @@ const V5Learning = {
             </button>`;
           }).join('')}
         </div>
-        <div class="ch-keys">Tap the larger ${d.metric.toLowerCase()} · keys 1 / 2</div>`);
+        <div class="ch-keys">Tap the bigger one</div>`);
       slot.querySelectorAll('.v5-duel-card').forEach(card => card.addEventListener('click', () => {
         if (CH.answered) return;
         const pick = card.dataset.side;
@@ -588,10 +587,10 @@ const V5Learning = {
     if (c.kind === 'earthmap') {
       const d = c.data;
       slot.insertAdjacentHTML('beforeend', `
-        <div class="ch-question">Locate: <b>${d.name}</b></div>
+        <div class="ch-question">Find <b>${d.name}</b></div>
         <div class="v5-map-clue">${d.clue} <button type="button" class="v5-hint-btn" id="v5-map-hint">Hint</button></div>
         <div class="v5-map-wrap"><canvas id="v5-earth-cv" width="600" height="270"></canvas></div>
-        <div class="ch-keys" id="v5-map-stat">Click or tap on Earth’s orbital map to drop your pin</div>`);
+        <div class="ch-keys" id="v5-map-stat">Tap the map to drop a pin</div>`);
       const cv = $('v5-earth-cv');
       drawEarthMapCanvas(cv);
       $('v5-map-hint').onclick = () => { $('v5-map-hint').outerHTML = `<em class="v5-hint-txt">(${d.hint})</em>`; };
@@ -605,7 +604,7 @@ const V5Learning = {
         drawEarthMapCanvas(cv, { guess, target: d });
         const exact = dist.deg <= d.radiusDeg;
         const near = dist.deg <= d.radiusDeg * 1.95;
-        $('v5-map-stat').innerHTML = `Pin distance: <b>${dist.km.toLocaleString()} km</b> (${dist.deg.toFixed(1)}°) — ${exact ? 'BULLSEYE!' : near ? 'CLOSE ORBIT!' : 'TARGET LOCKED'}`;
+        $('v5-map-stat').innerHTML = `<b>${dist.km.toLocaleString()} km</b> off · ${exact ? 'Bullseye!' : near ? 'Close!' : 'Too far'}`;
         if (!exact) CH.misses = 1;
         resolveCb(near ? 'solved' : 'wrong', exact ? 0 : 1);
       });
@@ -627,8 +626,7 @@ const V5Learning = {
             <canvas class="v5-spec-mini${blindSpec ? ' hidden' : ''}" data-ci="${i}" width="240" height="22"></canvas>
           </button>`;
           }).join('')}
-        </div>
-        <div class="ch-keys">Keys 1-4 or A-D</div>`);
+        </div>`);
       drawSpectralCanvas($('v5-spec-main'), d.lines, false);
       slot.querySelectorAll('.v5-spec-mini').forEach(cv => {
         drawSpectralCanvas(cv, c.choices[Number(cv.dataset.ci)].lines, true);
@@ -655,20 +653,21 @@ const V5Learning = {
         <div class="ch-question">${d.prompt}</div>
         <div class="v5-gr-player">
           <div class="v5-gr-disc" id="v5-gr-disc"><span>◉</span></div>
-          <div class="v5-gr-meta"><b>${d.title}</b><small>Voyager Golden Record · ${d.category}</small></div>
-          <button type="button" class="ch-next-btn primary" id="v5-gr-play">▶ Play Motif</button>
+          <div class="v5-gr-meta"><b>${d.title}</b><small>Golden Record</small></div>
+          <button type="button" class="ch-next-btn primary" id="v5-gr-play">▶ Play</button>
         </div>
         <div class="ch-options">
           ${d.options.map((o, i) => `<button type="button" class="ch-opt" data-gi="${i}"><span class="ch-let">${'ABCD'[i]}</span><span>${o}</span></button>`).join('')}
-        </div>
-        <div class="ch-keys">Press P to replay · keys 1-4 or A-D</div>`);
+        </div>`);
       const play = () => {
+        _stopSpeech(); // never talk over the record
         this.playGoldenClip(d);
         const disc = $('v5-gr-disc');
         if (disc) { disc.classList.add('spin'); setTimeout(() => disc.classList.remove('spin'), 2400); }
       };
       $('v5-gr-play').onclick = play;
-      play();
+      // Read the prompt first, then play the motif once (if this card is still up).
+      _speakQuestion(d.prompt, { onend: () => { if (CH.card === c && !CH.answered && G.challengeOpen && $('v5-gr-play')) play(); } });
       slot.querySelectorAll('.ch-opt').forEach(btn => btn.addEventListener('click', () => {
         if (CH.answered) return;
         this.stopGoldenAudio();
@@ -693,10 +692,10 @@ const V5Learning = {
         ${d.choices.map((ch, i) => `<button type="button" class="v5-dil-opt" data-di="${i}">
           <span class="ch-let">${i + 1}</span>
           <span class="v5-dil-lbl">${ch.label}</span>
-          <em class="v5-dil-tag hidden">${ch.tag} · ${ch.score}</em>
+          <em class="v5-dil-tag hidden">${ch.tag}</em>
         </button>`).join('')}
       </div>
-      <div class="ch-keys">Choose strategy · keys 1-3</div>`);
+      `);
     slot.querySelectorAll('.v5-dil-opt').forEach(btn => btn.addEventListener('click', () => {
       if (CH.answered) return;
       const i = Number(btn.dataset.di);

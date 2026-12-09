@@ -25,14 +25,14 @@ $('game').appendChild(renderer.domElement);
 const composer = new CinematicComposer(renderer);
 
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x02040a);
-scene.fog = new THREE.Fog(0x02040a, 1450, 3200);
+scene.background = new THREE.Color(0x050a18);
+scene.fog = new THREE.Fog(0x050a18, 1650, 3400);
 
 const camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.25, 3600);
 
-const hemiLight = new THREE.HemisphereLight(0xa6c8f0, 0x101828, 1.05);
+const hemiLight = new THREE.HemisphereLight(0xd4e8ff, 0x2d4368, 1.48);
 scene.add(hemiLight);
-const sunLight = new THREE.DirectionalLight(0xfff4dc, 2.35);
+const sunLight = new THREE.DirectionalLight(0xfff7e6, 2.85);
 sunLight.position.set(18, 28, 16);
 scene.add(sunLight);
 
@@ -75,8 +75,21 @@ const surface = new PlanetSurfaceWorld();
 const fx = new ParticleSystem(scene, 560);
 const audio = new SpaceAudio();
 const speech = new NarrationPlayer(audio);
+window.__speakTrivia = (txt, opts) => speech.speakQuestion(txt, opts);
 audio.setMuted(!!SAVE.muted);
 speech.muted = !!SAVE.muted;
+surface.onFeatureArrive = (f, info = {}) => {
+  if (typeof window.__openFeatureDiscovery === 'function') {
+    const d = f?.def || f || {};
+    window.__openFeatureDiscovery({
+      bodyId: info.bodyId || surface.bodyId,
+      name: d.name,
+      fact: d.fact,
+      isNew: info.isNew !== false,
+      kind: d.kind
+    });
+  }
+};
 
 const assists = new GravityAssists(world, scene);
 const scope = new TelescopeCapture(world);
@@ -91,7 +104,7 @@ const tacticalOverlay = new TacticalOverlay(scene);
 const launchSim = new SpaceportLaunchSim();
 const orbitalStation = new OrbitalStation(world, scene);
 const constellationSky = new ConstellationSky(scene, 1080);
-constellationSky.setVisible(SAVE.constellationsOn !== false);
+constellationSky.setVisible(SAVE.constellationsOn === true);
 const galaxyExplorer = new GalaxyExplorer();
 const solarExtras = new SolarExtras(world, scene);
 let eveHud = null;
@@ -254,6 +267,7 @@ const codex = new CodexUI({
 
 function pauseRunForOverlay() {
   if (surface.scan) surface.cancelScan();
+  window.__closeQuickCard?.();
   closeChallengeModal();
   if (G.starChartOpen) toggleStarChart(false);
   keysDown.clear();
@@ -264,7 +278,7 @@ function pauseRunForOverlay() {
     'hud', 'eve-overview', 'btn-ov-open', 'ship-hud', 'tactical-brackets',
     'surface-hud', 'surface-controls', 'compass', 'mission-tracker',
     'probe-hud', 'land-prompt', 'discovery-card', 'photo-card', 'sig-card',
-    'surf-prompt', 'autopilot-hud', 'target-pip', 'descent-quiz', 'launch-picker', 'launch-hud', 'station-modal', 'galaxy-hud', 'eva-tools', 'eva-lab-card', 'cockpit-tour-hud'
+    'surf-prompt', 'autopilot-hud', 'target-pip', 'tap-fly-reticle', 'descent-quiz', 'launch-picker', 'launch-hud', 'station-modal', 'galaxy-hud', 'eva-tools', 'eva-lab-card', 'cockpit-tour-hud', 'v52-quick-card'
   ]) show(id, false);
 }
 
@@ -299,9 +313,12 @@ function syncBodyClasses() {
 
 function resetTransient() {
   if (surface.scan) surface.cancelScan();
+  window.__closeQuickCard?.();
   closeChallengeModal();
   if (G.starChartOpen) toggleStarChart(false);
   clearAutopilot();
+  if (typeof clearTapFly === 'function') clearTapFly();
+  else { G.tapFlyActive = false; G.tapFlyPos = null; show('tap-fly-reticle', false); }
   warpDrive.cancel();
   orbitPilot.stop();
   warpTunnel.root.visible = false;
@@ -326,6 +343,8 @@ function resetTransient() {
   show('autopilot-hud', false);
   if (typeof launchSim !== 'undefined') launchSim.closePicker();
   show('station-modal', false);
+  window.__closeQuickCard?.();
+  show('v52-quick-card', false);
   if (typeof orbitalStation !== 'undefined') orbitalStation.exitFlyby?.(true);
   if (typeof V5Learning !== 'undefined') V5Learning.clearDescentQuiz();
   hideBanner();

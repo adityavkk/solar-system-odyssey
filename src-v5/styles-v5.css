@@ -483,3 +483,202 @@ body.touch-ui #eva-lab-card {
   .cmp-mark span { max-width: 72px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   #cockpit-tour-hud { max-width: calc(100vw - 24px); }
 }
+
+/* --- v5.2 Ergonomic Resting Touch Joystick, 4-Way Arrow D-Pad & Flight Pads --- */
+#vstick .vs-ch {
+  position: absolute; font-style: normal; font-size: 9px; line-height: 1;
+  color: rgba(160, 224, 255, 0.42); pointer-events: none; user-select: none;
+}
+#vstick .vs-ch.n { top: 6px; left: 50%; transform: translateX(-50%); }
+#vstick .vs-ch.s { bottom: 6px; left: 50%; transform: translateX(-50%); }
+#vstick .vs-ch.w { left: 7px; top: 50%; transform: translateY(-50%); }
+#vstick .vs-ch.e { right: 7px; top: 50%; transform: translateY(-50%); }
+
+body.touch-pad-stick.state-run #vstick.resting {
+  display: block !important; opacity: 0.62 !important;
+  left: calc(22px + var(--safe-l, 0px));
+  bottom: calc(28px + var(--safe-b, 0px));
+  top: auto !important;
+  margin: 0 !important;
+  transform: none !important;
+  width: 118px; height: 118px;
+  background: rgba(14, 28, 52, 0.46);
+  border: 2px solid rgba(120, 224, 255, 0.48);
+  box-shadow: 0 8px 24px rgba(0,0,0,0.34), inset 0 0 18px rgba(110,231,255,0.12);
+  backdrop-filter: blur(6px);
+  pointer-events: auto;
+  touch-action: none;
+}
+body.touch-pad-stick.state-run #vstick.active {
+  display: block !important; opacity: 0.94 !important;
+  border-color: rgba(120, 234, 255, 0.85);
+}
+body.modal-open #vstick, body.modal-open #touch-dpad, body.modal-open #btn-pad-toggle, body.modal-open #space-touch-btns,
+body.phase-launch #vstick, body.phase-launch #touch-dpad, body.phase-launch #btn-pad-toggle, body.phase-launch #space-touch-btns,
+body.phase-descent #vstick, body.phase-descent #touch-dpad, body.phase-descent #btn-pad-toggle, body.phase-descent #space-touch-btns {
+  display: none !important;
+}
+
+#touch-dpad {
+  position: fixed;
+  left: calc(18px + var(--safe-l, 0px));
+  bottom: calc(24px + var(--safe-b, 0px));
+  z-index: 15;
+  display: grid;
+  grid-template-columns: repeat(3, 46px);
+  grid-template-rows: repeat(3, 46px);
+  gap: 4px;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+#touch-dpad.hidden { display: none !important; }
+.dp-btn {
+  border-radius: 12px;
+  background: rgba(14, 30, 56, 0.68);
+  border: 1.5px solid rgba(120, 224, 255, 0.46);
+  color: #e6f6ff;
+  font-size: 15px; font-weight: 700;
+  display: flex; align-items: center; justify-content: center;
+  backdrop-filter: blur(8px);
+  box-shadow: 0 4px 14px rgba(0,0,0,0.32);
+  cursor: pointer; touch-action: none;
+}
+.dp-btn.on, .dp-btn:active {
+  background: rgba(46, 134, 200, 0.85);
+  border-color: #9ff0ff;
+  color: #fff;
+  transform: scale(0.95);
+}
+.dp-u { grid-column: 2; grid-row: 1; }
+.dp-l { grid-column: 1; grid-row: 2; }
+.dp-mid { grid-column: 2; grid-row: 2; border-radius: 50%; background: rgba(110,231,255,0.12); border: 1px solid rgba(110,231,255,0.22); }
+.dp-r { grid-column: 3; grid-row: 2; }
+.dp-d { grid-column: 2; grid-row: 3; }
+
+#btn-pad-toggle {
+  position: fixed;
+  left: calc(22px + var(--safe-l, 0px));
+  bottom: calc(158px + var(--safe-b, 0px));
+  z-index: 15;
+  padding: 4px 10px; border-radius: 99px;
+  font-size: 10px; font-weight: 600; letter-spacing: 0.25px;
+  background: rgba(12, 26, 48, 0.68);
+  border: 1px solid rgba(120, 215, 255, 0.36);
+  color: #cfeaff; cursor: pointer;
+  backdrop-filter: blur(6px);
+}
+#btn-pad-toggle.hidden { display: none !important; }
+body.touch-pad-arrows #btn-pad-toggle { bottom: calc(176px + var(--safe-b, 0px)); }
+
+#space-touch-btns {
+  position: fixed;
+  right: calc(18px + var(--safe-r, 0px));
+  bottom: calc(28px + var(--safe-b, 0px));
+  z-index: 15;
+  display: flex; flex-direction: column; gap: 8px;
+  touch-action: none; user-select: none; -webkit-user-select: none;
+}
+#space-touch-btns.hidden { display: none !important; }
+.stb {
+  width: 54px; height: 48px; border-radius: 13px;
+  background: rgba(14, 30, 56, 0.68);
+  border: 1.5px solid rgba(120, 224, 255, 0.44);
+  color: #e8f7ff; font-size: 13px; font-weight: 700;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
+  backdrop-filter: blur(8px); cursor: pointer; touch-action: none;
+}
+.stb span { font-size: 8px; letter-spacing: 0.45px; opacity: 0.85; font-family: var(--font-mono); }
+.stb.boost { border-color: rgba(255, 209, 102, 0.62); color: #ffe7a0; }
+.stb.on, .stb:active { background: rgba(46, 134, 200, 0.88); border-color: #a8f2ff; transform: scale(0.95); }
+.stb.boost.on, .stb.boost:active { background: rgba(196, 132, 28, 0.88); border-color: #ffe599; }
+
+/* Brief screen-space ripple feedback for Tap-to-Move / Tap-to-Fly */
+.v52-tap-ripple, .v52-tap-ring {
+  position: fixed; z-index: 9; width: 44px; height: 44px; margin: -22px 0 0 -22px;
+  border-radius: 50%; border: 2px solid #7ff0ff;
+  box-shadow: 0 0 14px rgba(110, 231, 255, 0.55);
+  pointer-events: none;
+  animation: v52Ripple 0.62s ease-out forwards;
+}
+#tap-fly-reticle {
+  position: fixed; z-index: 9; width: 26px; height: 26px; margin: -13px 0 0 -13px;
+  border-radius: 50%; border: 1.5px dashed rgba(120, 236, 255, 0.85);
+  box-shadow: 0 0 10px rgba(110, 231, 255, 0.45);
+  pointer-events: none;
+}
+@keyframes v52Ripple {
+  0% { transform: scale(0.35); opacity: 0.95; }
+  100% { transform: scale(1.65); opacity: 0; }
+}
+
+/* Lighter, calmer v5.2 UI surfaces & readable low-clutter touch targets */
+#surface-hud { max-width: 236px; background: rgba(12, 24, 46, 0.72) !important; }
+#surface-hud .sh-meta { font-size: 10.5px; color: #b8d8f2; }
+#surface-hud .sh-btn { min-height: 36px; }
+body.touch-ui #surface-controls .c-btn { min-width: 56px; min-height: 50px; font-size: 11px; }
+body.touch-ui #surface-controls .c-btn.big { min-width: 66px; min-height: 60px; }
+body.touch-ui #stick-hint { display: none !important; }
+body.touch-pad-stick #eva-tools, body.touch-pad-arrows #eva-tools {
+  left: 50%; transform: translateX(-50%);
+  bottom: calc(16px + var(--safe-b, 0px));
+  max-width: calc(100vw - 340px);
+}
+@media (max-width: 680px) {
+  body.touch-pad-stick.state-run.phase-roam #vstick.resting { width: 88px; height: 88px; left: 10px; bottom: calc(84px + var(--safe-b, 0px)); }
+  body.touch-pad-stick.state-run.phase-surface #vstick.resting,
+  body.touch-pad-stick.state-run.phase-galaxy #vstick.resting { width: 88px; height: 88px; left: 10px; bottom: calc(16px + var(--safe-b, 0px)); }
+  body.phase-roam #touch-dpad { bottom: calc(84px + var(--safe-b, 0px)); }
+  #touch-dpad { grid-template-columns: repeat(3, 34px); grid-template-rows: repeat(3, 34px); left: 10px; bottom: calc(16px + var(--safe-b, 0px)); }
+  #btn-pad-toggle { left: 10px; bottom: calc(112px + var(--safe-b, 0px)); font-size: 9px; padding: 3px 8px; }
+  body.phase-roam #btn-pad-toggle { bottom: calc(178px + var(--safe-b, 0px)); }
+  #space-touch-btns { right: 8px; bottom: calc(84px + var(--safe-b, 0px)); gap: 5px; }
+  .stb { width: 42px; height: 36px; font-size: 11px; }
+  #eve-overview { top: calc(92px + var(--safe-t)) !important; max-height: calc(100vh - 186px) !important; }
+  #banner, body.phase-roam #banner { top: calc(80px + var(--safe-t)) !important; max-width: calc(100vw - 24px) !important; }
+  #btn-ov-open { top: calc(46px + var(--safe-t)) !important; }
+  #surface-hud { max-width: 172px !important; top: calc(46px + var(--safe-t)) !important; padding: 6px !important; }
+  body.touch-pad-stick.phase-surface #eva-tools,
+  body.touch-pad-arrows.phase-surface #eva-tools {
+    left: 110px !important; right: 8px !important; bottom: calc(74px + var(--safe-b, 0px)) !important;
+    transform: none !important; max-width: none !important;
+  }
+}
+
+/* Keep Exoplanet 3D Cockpit MFDs & touch pads completely uncovered */
+#galaxy-hud.gx-cockpit-mode .gx-card {
+  position: fixed; left: 50%; top: calc(120px + var(--safe-t, 0px)); bottom: auto;
+  transform: translateX(-50%); width: auto; max-width: calc(100vw - 28px);
+  padding: 5px 10px; background: rgba(6, 14, 30, 0.72);
+}
+#galaxy-hud.gx-cockpit-mode .gx-flyby-toast {
+  position: fixed; left: 50%; top: calc(166px + var(--safe-t, 0px)); bottom: auto;
+  transform: translateX(-50%); margin: 0;
+}
+body.touch-pad-stick #galaxy-hud.gx-fly-active:not(.gx-cockpit-mode) .gx-card,
+body.touch-pad-arrows #galaxy-hud.gx-fly-active:not(.gx-cockpit-mode) .gx-card {
+  margin-left: auto; margin-right: auto;
+  max-width: min(500px, calc(100vw - 270px));
+}
+@media (max-width: 680px) {
+  body.touch-pad-stick #galaxy-hud.gx-fly-active:not(.gx-cockpit-mode) .gx-card,
+  body.touch-pad-arrows #galaxy-hud.gx-fly-active:not(.gx-cockpit-mode) .gx-card {
+    max-width: calc(100vw - 116px); margin-left: 106px; margin-right: 4px;
+    padding: 6px 8px;
+  }
+}
+
+/* Streamlined Feature Auto-Discovery + Inline Spoken Quick-Trivia Card */
+#v52-quick-card {
+  position: fixed; left: 50%; bottom: calc(86px + var(--safe-b, 0px));
+  transform: translateX(-50%); z-index: 36;
+  width: min(460px, calc(100vw - 28px));
+  background: rgba(12, 26, 50, 0.94);
+  border: 1.5px solid rgba(118, 226, 255, 0.56);
+  border-radius: 16px; padding: 16px 18px;
+  color: #f0f8ff;
+  box-shadow: 0 20px 56px rgba(0, 0, 0, 0.58), 0 0 0 1px rgba(255,255,255,0.06) inset;
+  backdrop-filter: blur(14px);
+}
+#v52-quick-card.hidden { display: none !important; }
+#v52-quick-card button { min-height: 42px; touch-action: manipulation; }

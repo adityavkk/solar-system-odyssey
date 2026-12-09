@@ -112,66 +112,117 @@ const CONSTELLATIONS = [
 const EXOPLANET_SYSTEMS = [
   { id: 'proxima', name: 'Alpha / Proxima Centauri', distLy: 4.24, spectral: 'M5.5Ve', tempK: 3042, radiusSun: 0.15,
     color: 0xff6e38, glowCol: 0xff9c48, flaring: true, galacticPos: [10, -1.5, 8],
-    summary: 'Our closest neighboring star — an active orange-amber flaring red dwarf hosting a rocky world right inside its habitable zone.',
+    summary: 'Our closest stellar neighbor — a flaring red dwarf with a rocky habitable-zone world.',
     facts: ['Even at 4.24 ly away, Voyager 1 would need over 70,000 years to reach it.', 'Huge magnetic superflares can abruptly brighten Proxima in minutes.', 'Orbits the bright twin stars Alpha Centauri A & B far in the distance.'],
     planets: [
-      { name: 'Proxima d', r: 0.56, dist:  7.4, speed: 1.18, color: 0xb05d42, accent: 0xff8c48, habitable: false, hot: true,  desc: 'Tiny scorching sub-Earth (0.26 Earth masses) racing around every 5.1 days.' },
-      { name: 'Proxima b', r: 0.94, dist: 12.4, speed: 0.62, color: 0x8d6e58, accent: 0x4b8aa6, habitable: true,  hot: false, desc: 'Nearest known habitable-zone exoplanet — tidally locked with an 11.2-day year.' } ] },
+      { name: 'Proxima d', r: 0.56, dist:  7.4, speed: 1.18, color: 0xb05d42, accent: 0xff8c48, habitable: false, hot: true,  desc: 'Tiny scorching sub-Earth racing around Proxima every 5.1 days.', fact: 'Proxima d is a tiny scorching world with a quarter of Earth\'s mass, zipping around its star every 5 days.' },
+      { name: 'Proxima b', r: 0.94, dist: 12.4, speed: 0.62, color: 0x8d6e58, accent: 0x4b8aa6, habitable: true,  hot: false, desc: 'Nearest habitable-zone exoplanet — tidally locked with an 11.2-day year.', fact: 'Proxima b is our closest habitable-zone exoplanet, tidally locked so one side always faces its red star.' } ] },
   { id: 'trappist1', name: 'TRAPPIST-1', distLy: 40.7, spectral: 'M8V', tempK: 2566, radiusSun: 0.12,
     color: 0xff5232, glowCol: 0xff7f50, galacticPos: [-22, -4.5, 16],
-    summary: 'An ultra-cool dwarf star packed with seven Earth-sized planets in resonant harmony — three right inside the habitable zone!',
+    summary: 'An ultra-cool dwarf star circled by seven Earth-sized worlds — three in the habitable zone!',
     facts: ['All 7 orbits would fit easily inside Mercury\'s orbit around our Sun.', 'From planet e, neighboring worlds appear larger in the sky than our full Moon!', 'Their orbits lock in a musical resonance chain, gently tugging each other in rhythm.'],
     planets: [
-      { name: 'TRAPPIST-1 b', r: 0.72, dist:  6.2, speed: 1.48, color: 0x9b4d38, accent: 0xff7e47, habitable: false, hot: true,  desc: 'Airless dark lava-rock inner world (1.5-day orbit).' },
-      { name: 'TRAPPIST-1 c', r: 0.70, dist:  8.1, speed: 1.12, color: 0xb8845a, accent: 0x7b563c, habitable: false, hot: true,  desc: 'Dense warm rocky planet observed by JWST.' },
-      { name: 'TRAPPIST-1 d', r: 0.56, dist: 10.2, speed: 0.84, color: 0xc89a6c, accent: 0x5c7c8a, habitable: false, hot: true,  desc: 'Compact twilight world grazing the inner habitable edge.' },
-      { name: 'TRAPPIST-1 e', r: 0.64, dist: 12.6, speed: 0.62, color: 0x3b7ea1, accent: 0x67b39e, habitable: true,  hot: false, desc: 'Iron-core habitable-zone world — prime liquid-water candidate.' },
-      { name: 'TRAPPIST-1 f', r: 0.69, dist: 15.2, speed: 0.47, color: 0x5d8eb0, accent: 0xcbe5f5, habitable: true,  hot: false, desc: 'Cool water-rich world in the central habitable zone.' },
-      { name: 'TRAPPIST-1 g', r: 0.74, dist: 18.0, speed: 0.36, color: 0x7192aa, accent: 0xbad4e8, habitable: true,  hot: false, desc: 'Largest planet in the system, orbiting the outer temperate zone.' },
-      { name: 'TRAPPIST-1 h', r: 0.54, dist: 21.2, speed: 0.27, color: 0x8ea6be, accent: 0xdbe9f6, habitable: false, hot: false, desc: 'Frozen snowball world completing a year every 18.8 days.' } ] },
+      { name: 'TRAPPIST-1 b', r: 0.72, dist:  6.2, speed: 1.48, color: 0x9b4d38, accent: 0xff7e47, habitable: false, hot: true,  desc: 'Airless dark lava-rock inner world (1.5-day orbit).', fact: 'TRAPPIST-1 b is a dark, scorching rocky world that completes a full year in just 36 hours.' },
+      { name: 'TRAPPIST-1 c', r: 0.70, dist:  8.1, speed: 1.12, color: 0xb8845a, accent: 0x7b563c, habitable: false, hot: true,  desc: 'Dense warm rocky planet observed by JWST.', fact: 'TRAPPIST-1 c is a dense rocky world studied by the James Webb Space Telescope for signs of air.' },
+      { name: 'TRAPPIST-1 d', r: 0.56, dist: 10.2, speed: 0.84, color: 0xc89a6c, accent: 0x5c7c8a, habitable: false, hot: true,  desc: 'Compact twilight world grazing the inner habitable edge.', fact: 'TRAPPIST-1 d sits right on the warm inner edge of the habitable zone, with a 4-day year.' },
+      { name: 'TRAPPIST-1 e', r: 0.64, dist: 12.6, speed: 0.62, color: 0x3b7ea1, accent: 0x67b39e, habitable: true,  hot: false, desc: 'Iron-core habitable-zone world — prime liquid-water candidate.', fact: 'TRAPPIST-1 e is an Earth-sized habitable-zone world where neighboring planets loom larger than our full Moon.' },
+      { name: 'TRAPPIST-1 f', r: 0.69, dist: 15.2, speed: 0.47, color: 0x5d8eb0, accent: 0xcbe5f5, habitable: true,  hot: false, desc: 'Cool water-rich world in the central habitable zone.', fact: 'TRAPPIST-1 f is a cool, possibly ocean-rich planet orbiting in the heart of the habitable zone.' },
+      { name: 'TRAPPIST-1 g', r: 0.74, dist: 18.0, speed: 0.36, color: 0x7192aa, accent: 0xbad4e8, habitable: true,  hot: false, desc: 'Largest planet in the system, orbiting the outer temperate zone.', fact: 'TRAPPIST-1 g is the largest of the seven siblings, cruising along the outer temperate edge.' },
+      { name: 'TRAPPIST-1 h', r: 0.54, dist: 21.2, speed: 0.27, color: 0x8ea6be, accent: 0xdbe9f6, habitable: false, hot: false, desc: 'Frozen snowball world completing a year every 18.8 days.', fact: 'TRAPPIST-1 h is an icy outer world that still finishes its orbit in less than 19 Earth days.' } ] },
   { id: 'sirius', name: 'Sirius A & B', distLy: 8.6, spectral: 'A1V + DA2', tempK: 9940, radiusSun: 1.71,
     color: 0xd8ecff, glowCol: 0x7cbcff, galacticPos: [-12, -2.5, -14],
-    summary: 'The brightest star in Earth\'s night sky — a blazing blue-white powerhouse orbited by Sirius B, a tiny Earth-sized white dwarf!',
+    summary: 'Earth\'s brightest night star — a blazing blue-white giant orbited by dense white dwarf Sirius B.',
     facts: ['Sirius A shines 25x brighter than our Sun just 8.6 light-years away.', 'One teaspoon of Sirius B\'s white-dwarf matter would weigh as much as an SUV!', 'Sirius B is the exposed 25,000 K core of an ancient star that shed its outer layers.'],
-    planets: [ { name: 'Sirius B', r: 0.42, dist: 15.5, speed: 0.38, color: 0xf4f9ff, accent: 0x8ccaff, habitable: false, hot: true, isWhiteDwarf: true, desc: 'Earth-sized ultra-dense white dwarf packing the entire mass of our Sun in a 50-year orbit.' } ] },
+    planets: [ { name: 'Sirius B', r: 0.42, dist: 15.5, speed: 0.38, color: 0xf4f9ff, accent: 0x8ccaff, habitable: false, hot: true, isWhiteDwarf: true, desc: 'Earth-sized ultra-dense white dwarf packing our Sun\'s mass.', fact: 'Sirius B is a tiny Earth-sized white dwarf so dense that one teaspoon of it weighs as much as an SUV!' } ] },
   { id: 'betelgeuse', name: 'Betelgeuse', distLy: 548, spectral: 'M1-2 Ia-ab', tempK: 3600, radiusSun: 764,
     color: 0xff6229, glowCol: 0xff9b54, compareSunOrbit: true, galacticPos: [-38, -5.0, -34],
-    summary: 'A colossal pulsating red supergiant in Orion\'s shoulder — roughly 764 times wider than our Sun and nearing its supernova finale.',
+    summary: 'Orion\'s colossal red supergiant — 764x wider than our Sun and big enough to swallow Mars\'s orbit!',
     facts: ['Placed at our Sun\'s spot, Betelgeuse would swallow Mercury, Venus, Earth, and Mars!', 'Boiling convection cells bigger than Earth\'s orbit churn across its glowing surface.', 'Expected to erupt as a dazzling supernova within roughly the next 100,000 years.'],
     planets: [] },
   { id: 'pegasi51', name: '51 Pegasi', distLy: 50.6, spectral: 'G2IV', tempK: 5793, radiusSun: 1.24,
     color: 0xffe49e, glowCol: 0xffbf5e, galacticPos: [26, -6.5, -18],
-    summary: 'A calm Sun-like star where astronomers found 51 Pegasi b in 1995 — the first exoplanet ever discovered around a Sun-like star!',
+    summary: 'Home to 51 Pegasi b — the first exoplanet ever discovered around a Sun-like star (1995)!',
     facts: ['Its Nobel Prize-winning discovery proved giant planets can migrate right next to their stars.', 'Orbits 20x closer to 51 Pegasi than Earth orbits the Sun.', 'Whipped by ~1,000 C winds across its permanent sunlit face.'],
-    planets: [ { name: '51 Pegasi b (Dimidium)', r: 1.85, dist: 8.6, speed: 1.28, color: 0xd47842, accent: 0xffb86c, habitable: false, hot: true, desc: 'Scorching tidally locked Hot Jupiter completing one full year in just 4.2 Earth days!' } ] },
+    planets: [ { name: '51 Pegasi b (Dimidium)', r: 1.85, dist: 8.6, speed: 1.28, color: 0xd47842, accent: 0xffb86c, habitable: false, hot: true, desc: 'Scorching Hot Jupiter completing one year in just 4.2 Earth days!', fact: '51 Pegasi b was the first exoplanet found around a Sun-like star, blazing around it every 4.2 days.' } ] },
   { id: 'kepler186', name: 'Kepler-186', distLy: 582, spectral: 'M1V', tempK: 3755, radiusSun: 0.52,
     color: 0xff844d, glowCol: 0xffad6e, galacticPos: [36, 7.5, 22],
-    summary: 'A cool Cygnus red dwarf circled by five rocky worlds, crowned by Kepler-186f — first validated Earth-sized planet in a distant habitable zone!',
+    summary: 'A Cygnus red dwarf with five rocky worlds, crowned by Earth-sized habitable-zone Kepler-186f.',
     facts: ['Kepler-186f receives about one-third Earth\'s sunlight — like a perpetual rich sunset.', 'Under reddish light, any plant life on 186f might evolve crimson or amber leaves!', 'Four inner siblings orbit tightly inside a warm corridor near the star.'],
     planets: [
-      { name: 'Kepler-186 b', r: 0.62, dist:  6.4, speed: 1.35, color: 0xa2543d, accent: 0xff8955, habitable: false, hot: true,  desc: 'Blistering inner rocky world (3.9-day orbit).' },
-      { name: 'Kepler-186 c', r: 0.68, dist:  8.6, speed: 0.98, color: 0xb67252, accent: 0x7c4a38, habitable: false, hot: true,  desc: 'Warm super-Earth circling every 7.3 days.' },
-      { name: 'Kepler-186 d', r: 0.76, dist: 11.2, speed: 0.72, color: 0xbe8d6b, accent: 0x87624c, habitable: false, hot: true,  desc: 'Largest inner rocky planet (13.3-day year).' },
-      { name: 'Kepler-186 e', r: 0.69, dist: 14.0, speed: 0.54, color: 0xa68978, accent: 0x6f5e56, habitable: false, hot: false, desc: 'Dusty transitional world inside the temperate belt.' },
-      { name: 'Kepler-186 f', r: 0.66, dist: 19.8, speed: 0.32, color: 0x9b5a4e, accent: 0x4d8999, habitable: true,  hot: false, desc: 'First validated Earth-sized world in a distant habitable zone (130-day orbit).' } ] }
+      { name: 'Kepler-186 b', r: 0.62, dist:  6.4, speed: 1.35, color: 0xa2543d, accent: 0xff8955, habitable: false, hot: true,  desc: 'Blistering inner rocky world (3.9-day orbit).', fact: 'Kepler-186 b is the innermost rocky sibling, racing around its red star in under 4 days.' },
+      { name: 'Kepler-186 c', r: 0.68, dist:  8.6, speed: 0.98, color: 0xb67252, accent: 0x7c4a38, habitable: false, hot: true,  desc: 'Warm super-Earth circling every 7.3 days.', fact: 'Kepler-186 c is a warm rocky world just slightly larger than Earth with a 7-day year.' },
+      { name: 'Kepler-186 d', r: 0.76, dist: 11.2, speed: 0.72, color: 0xbe8d6b, accent: 0x87624c, habitable: false, hot: true,  desc: 'Largest inner rocky planet (13.3-day year).', fact: 'Kepler-186 d is the biggest of the four hot inner worlds orbiting Kepler-186.' },
+      { name: 'Kepler-186 e', r: 0.69, dist: 14.0, speed: 0.54, color: 0xa68978, accent: 0x6f5e56, habitable: false, hot: false, desc: 'Dusty transitional world inside the temperate belt.', fact: 'Kepler-186 e orbits in 22 days, bridging the hot inner worlds and the cool outer zone.' },
+      { name: 'Kepler-186 f', r: 0.66, dist: 19.8, speed: 0.32, color: 0x9b5a4e, accent: 0x4d8999, habitable: true,  hot: false, desc: 'First validated Earth-sized world in a distant habitable zone.', fact: 'Kepler-186 f was the first Earth-sized planet discovered in another star\'s habitable zone!' } ] }
 ];
+
+const EXOPLANET_TRIVIA = {
+  proxima: [
+    { type: 'trivia', q: 'Why does one side of Proxima b always face its star?',
+      options: ['It is tidally locked by strong gravity', 'It has no gravity at all', 'It orbits backwards', 'It is made of solid diamond'],
+      ans: 0, explain: 'Because Proxima b orbits so close to its red dwarf star, gravity locks one side in permanent daylight and the other in night!' },
+    { type: 'trivia', q: 'About how far away is Proxima Centauri, our nearest star after the Sun?',
+      options: ['4.24 light-years', '420 light-years', '4.24 kilometers', '1 million light-years'],
+      ans: 0, explain: 'At 4.24 light-years away, even light takes over four years to travel from Proxima Centauri to Earth.' }
+  ],
+  trappist1: [
+    { type: 'trivia', q: 'How many Earth-sized planets orbit the ultra-cool dwarf star TRAPPIST-1?',
+      options: ['3 planets', '7 planets', '12 planets', '1 giant planet'],
+      ans: 1, explain: 'TRAPPIST-1 packs 7 Earth-sized rocky worlds into a compact system — and 3 of them sit in the habitable zone!' },
+    { type: 'trivia', q: 'How would neighboring planets look in the sky from TRAPPIST-1 e?',
+      options: ['Invisible without a telescope', 'Larger than our full Moon', 'Only visible at midnight', 'Smaller than stars'],
+      ans: 1, explain: 'Because all 7 worlds orbit so tightly together, neighboring planets can appear bigger than Earth\'s full Moon!' }
+  ],
+  sirius: [
+    { type: 'trivia', q: 'What kind of extreme cosmic object is Sirius B?',
+      options: ['A gas giant like Jupiter', 'An Earth-sized ultra-dense white dwarf', 'An icy comet', 'A black hole'],
+      ans: 1, explain: 'Sirius B squeezes roughly the mass of our entire Sun into a glowing white dwarf the size of Earth!' },
+    { type: 'trivia', q: 'About how much would one teaspoon of Sirius B\'s white-dwarf matter weigh?',
+      options: ['As much as a feather', 'As much as a heavy SUV (tons!)', 'As much as a soccer ball', 'Zero grams'],
+      ans: 1, explain: 'White-dwarf matter is packed so densely that a single teaspoon weighs several metric tons!' }
+  ],
+  betelgeuse: [
+    { type: 'trivia', q: 'If Betelgeuse replaced our Sun, which planet\'s orbit would it swallow?',
+      options: ['Only Mercury', 'Mercury, Venus, Earth, and Mars', 'Only Neptune', 'None — it is smaller than the Sun'],
+      ans: 1, explain: 'At ~764 times the Sun\'s width, Betelgeuse would engulf the orbits of Mercury, Venus, Earth, and Mars!' },
+    { type: 'trivia', q: 'How is the red supergiant Betelgeuse expected to end its life?',
+      options: ['Freeze into a comet', 'Explode as a dazzling supernova', 'Shrink into a planet', 'Drift into Earth\'s orbit'],
+      ans: 1, explain: 'Massive supergiants like Betelgeuse end in a core-collapse supernova bright enough to shine in Earth\'s daytime sky!' }
+  ],
+  pegasi51: [
+    { type: 'trivia', q: 'Why is 51 Pegasi b famous in astronomy history?',
+      options: ['It has rings made of gold', 'It was the first exoplanet found around a Sun-like star', 'It is the coldest world ever seen', 'Astronauts landed on it in 1995'],
+      ans: 1, explain: 'Discovered in 1995, 51 Pegasi b earned a Nobel Prize as the first confirmed exoplanet orbiting a Sun-like star!' },
+    { type: 'trivia', q: 'How long is one full year (orbit) on the Hot Jupiter 51 Pegasi b?',
+      options: ['4.2 Earth days', '365 Earth days', '12 Earth years', '100 Earth years'],
+      ans: 0, explain: '51 Pegasi b hugs its star 20x closer than Earth orbits the Sun, whipping around in just 4.2 days!' }
+  ],
+  kepler186: [
+    { type: 'trivia', q: 'What milestone made Kepler-186 f famous when it was discovered?',
+      options: ['First Earth-sized planet found in another star\'s habitable zone', 'Largest gas giant in the Milky Way', 'Closest planet to Jupiter', 'First planet with three moons'],
+      ans: 0, explain: 'Kepler-186 f was the first validated Earth-sized exoplanet discovered in the habitable zone of another star!' },
+    { type: 'trivia', q: 'Because Kepler-186 is a cool red dwarf, what color might plant leaves evolve on Kepler-186 f?',
+      options: ['Invisible glass', 'Red, orange, or dark crimson to absorb redder light', 'Bright neon silver', 'Pure white ice'],
+      ans: 1, explain: 'Under dimmer reddish starlight, photosynthetic life could evolve crimson or amber pigments to capture more energy!' }
+  ]
+};
 
 const DEEP_SKY_WONDERS = [
   { id: 'orion_neb', name: 'Orion Nebula', code: 'M42', distLy: 1344, kind: 'emission-nebula', color: 0xe85ba8, accent: 0x44d4c8,
     galacticPos: [-52, -10, -44],
-    summary: 'A glowing magenta, teal, and gold stellar nursery visible below Orion\'s Belt, lit from within by the young Trapezium cluster.',
+    summary: 'Closest massive stellar nursery to Earth — lit from within by the newborn Trapezium stars.',
     facts: ['24 light-years wide, sculpting over 700 newborn stars and baby planet disks.', 'Closest region of massive star formation to Earth.'] },
   { id: 'pillars', name: 'Pillars of Creation', code: 'M16', distLy: 6500, kind: 'pillars', color: 0x2ec4a6, accent: 0xd9924c,
     galacticPos: [48, 3, -52],
-    summary: 'Towering emerald-teal and bronze trunks of cool gas and cosmic dust inside the Eagle Nebula, incubating newborn stars at their tips.',
+    summary: 'Towering 5-light-year trunks of cool gas and cosmic dust incubating newborn stars in M16.',
     facts: ['The tallest left pillar stretches roughly 4 to 5 light-years from base to tip.', 'Ultraviolet winds from nearby young stars sculpt the glowing dusty edges.'] },
   { id: 'crab', name: 'Crab Nebula', code: 'M1', distLy: 6500, kind: 'pulsar-remnant', color: 0x58a6ff, accent: 0xff7052,
     galacticPos: [-64, -4, 18],
-    summary: 'The tangled wreck of the AD 1054 supernova, powered at its heart by a spinning 30 Hz pulsar sweeping twin flashing beams!',
+    summary: 'AD 1054 supernova remnant powered by a spinning 30 Hz pulsar sweeping twin flashing beams!',
     facts: ['Recorded worldwide in AD 1054 as a "guest star" visible in daylight for 23 days.', 'Its glowing filaments expand outward at over 1,500 km per second.'] },
   { id: 'sgr_a', name: 'Sagittarius A*', code: 'Sgr A*', distLy: 26670, kind: 'black-hole', color: 0xffa63a, accent: 0xff4c1f,
     galacticPos: [0, 0, -96],
-    summary: 'The Milky Way\'s 4.3-million-solar-mass supermassive black hole, framed by a gravitationally lensed accretion ring of superheated plasma.',
+    summary: 'The Milky Way\'s 4.3-million-solar-mass black hole framed by a lensed accretion ring.',
     facts: ['Directly imaged by the global Event Horizon Telescope in 2022.', 'Nearby star S2 whips past at nearly 3% the speed of light!'] }
 ];
 

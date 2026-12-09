@@ -11,29 +11,29 @@
 // az: degrees right of straight ahead (the hero landmark is ahead, at -z);
 // el: degrees above the horizon.
 const SURFACE_VISTA = {
-  mars: { az: 22, el: 10, sunCol: 0xfff0dc, glowCol: 0xa8c8ff, glow: 0.8, size: 0.022, flare: 0.8,
-    skyTop: 0x1c0d0a, skyMid: 0x7a3c22, skyHoriz: 0xd6a072, fogColor: 0xb27650, fogNear: 70, fogFar: 330, haze: 6 },
-  venus: { az: -20, el: 30, sunCol: 0xffe0a0, glowCol: 0xffc060, glow: 1.2, size: 0.06, flare: 0.0, clouds: 1,
-    skyTop: 0x3a1c06, skyMid: 0x9a5a18, skyHoriz: 0xe8b058, fogColor: 0xc98a38, fogNear: 45, fogFar: 230, haze: 3 },
-  ceres: { az: 35, el: 16, sunCol: 0xffffff, glowCol: 0xfff0d8, glow: 0.25, size: 0.012, flare: 1.0, fogNear: 110, fogFar: 380 },
-  moon: { az: -32, el: 14, sunCol: 0xffffff, glowCol: 0xfff6e0, glow: 0.22, size: 0.016, flare: 1.0, fogNear: 120, fogFar: 400 },
-  mercury: { az: 30, el: 18, sunCol: 0xffffff, glowCol: 0xffe9b0, glow: 0.6, size: 0.05, flare: 1.2, fogNear: 120, fogFar: 400 },
-  earth: { az: 40, el: 8, sunCol: 0xffd8a0, glowCol: 0xff9a5a, glow: 0.7, size: 0.02, flare: 0.6,
-    skyTop: 0x050f2a, skyMid: 0x16386a, skyHoriz: 0x5a88b0, fogColor: 0x2a4e78, fogNear: 80, fogFar: 330, haze: 5 },
-  pluto: { az: 30, el: 12, sunCol: 0xfff8ea, glowCol: 0x9cc4ff, glow: 0.3, size: 0.006, flare: 0.7, fogNear: 90, fogFar: 340, haze: 7 },
-  haumea: { az: -28, el: 15, sunCol: 0xffffff, glowCol: 0xd8eeff, glow: 0.2, size: 0.005, flare: 0.6, fogNear: 110, fogFar: 380 },
-  makemake: { az: 26, el: 14, sunCol: 0xfff4e8, glowCol: 0xffc8a0, glow: 0.2, size: 0.005, flare: 0.6, fogNear: 100, fogFar: 370 },
-  eris: { az: 30, el: 11, sunCol: 0xffffff, glowCol: 0xe0f0ff, glow: 0.15, size: 0.004, flare: 0.5, fogNear: 110, fogFar: 380 },
-  europa: { az: -125, el: 18, sunCol: 0xffffff, glowCol: 0xd8ecff, glow: 0.2, size: 0.009, flare: 0.8, fogNear: 110, fogFar: 380 },
-  titan: { az: 25, el: 22, sunCol: 0xffd690, glowCol: 0xffa840, glow: 1.0, size: 0.03, flare: 0.0,
-    skyTop: 0x3a1c06, skyMid: 0x9a5414, skyHoriz: 0xe8a040, fogColor: 0xc07a2a, fogNear: 50, fogFar: 240, haze: 3 },
-  jupiter: { az: 30, el: 18, sunCol: 0xfff0d8, glowCol: 0xffb060, glow: 0.8, size: 0.008, flare: 0.5,
-    skyTop: 0x2a1006, skyMid: 0xa04c1a, skyHoriz: 0xf2b068, fogColor: 0xb8622c, fogNear: 70, fogFar: 300 },
-  saturn: { az: -30, el: 16, sunCol: 0xfff4e0, glowCol: 0xffe0b0, glow: 0.45, size: 0.007, flare: 0.6, fogNear: 75, fogFar: 310 },
-  uranus: { az: 32, el: 20, sunCol: 0xf0fbff, glowCol: 0xb0f0ff, glow: 0.35, size: 0.005, flare: 0.5, fogNear: 75, fogFar: 310 },
-  neptune: { az: -30, el: 18, sunCol: 0xf4f8ff, glowCol: 0x9cb8ff, glow: 0.35, size: 0.004, flare: 0.5, fogNear: 70, fogFar: 300 },
-  sun: { az: 0, el: 70, sunCol: 0xffe8b0, glowCol: 0xff9a30, glow: 1.2, size: 0.0, flare: 0.0, fogNear: 70, fogFar: 300 },
-  comet: { az: 34, el: 15, sunCol: 0xffffff, glowCol: 0xc8f0ff, glow: 0.35, size: 0.02, flare: 1.0, fogNear: 110, fogFar: 380 }
+  mars: { az: 26, el: 28, sunCol: 0xfff5e4, glowCol: 0xffcfa3, glow: 0.75, size: 0.022, flare: 0.7,
+    skyTop: 0x8c553b, skyMid: 0xc97b55, skyHoriz: 0xe6a57a, fogColor: 0xd99268, fogNear: 78, fogFar: 340, haze: 5 },
+  venus: { az: -20, el: 34, sunCol: 0xffebc0, glowCol: 0xffd27a, glow: 1.1, size: 0.06, flare: 0.0, clouds: 1,
+    skyTop: 0x855014, skyMid: 0xd98f2b, skyHoriz: 0xfad478, fogColor: 0xe3a642, fogNear: 55, fogFar: 260, haze: 3 },
+  ceres: { az: 35, el: 26, sunCol: 0xffffff, glowCol: 0xfff4e0, glow: 0.28, size: 0.012, flare: 0.9, fogNear: 120, fogFar: 390 },
+  moon: { az: -32, el: 26, sunCol: 0xffffff, glowCol: 0xfff8e8, glow: 0.25, size: 0.016, flare: 0.9, fogNear: 130, fogFar: 410 },
+  mercury: { az: 30, el: 28, sunCol: 0xffffff, glowCol: 0xffefc2, glow: 0.6, size: 0.05, flare: 1.1, fogNear: 130, fogFar: 410 },
+  earth: { az: 36, el: 38, sunCol: 0xfff9eb, glowCol: 0xcceeff, glow: 0.65, size: 0.022, flare: 0.6,
+    skyTop: 0x2b7de9, skyMid: 0x5ea9f5, skyHoriz: 0xa9dcff, fogColor: 0x8ec9f5, fogNear: 110, fogFar: 380, haze: 4 },
+  pluto: { az: 30, el: 24, sunCol: 0xfffaf0, glowCol: 0xb5d6ff, glow: 0.35, size: 0.008, flare: 0.65, fogNear: 100, fogFar: 360, haze: 6 },
+  haumea: { az: -28, el: 25, sunCol: 0xffffff, glowCol: 0xe0f2ff, glow: 0.25, size: 0.007, flare: 0.6, fogNear: 120, fogFar: 390 },
+  makemake: { az: 26, el: 25, sunCol: 0xfff6eb, glowCol: 0xffd4b0, glow: 0.25, size: 0.007, flare: 0.6, fogNear: 110, fogFar: 380 },
+  eris: { az: 30, el: 24, sunCol: 0xffffff, glowCol: 0xe6f4ff, glow: 0.2, size: 0.006, flare: 0.5, fogNear: 120, fogFar: 390 },
+  europa: { az: -125, el: 26, sunCol: 0xffffff, glowCol: 0xe0f2ff, glow: 0.25, size: 0.01, flare: 0.75, fogNear: 120, fogFar: 390 },
+  titan: { az: 25, el: 30, sunCol: 0xffe4a8, glowCol: 0xffbe5c, glow: 0.95, size: 0.032, flare: 0.0,
+    skyTop: 0x784414, skyMid: 0xc97b28, skyHoriz: 0xf5be62, fogColor: 0xd9923b, fogNear: 60, fogFar: 270, haze: 3 },
+  jupiter: { az: 30, el: 26, sunCol: 0xfff4e0, glowCol: 0xffc478, glow: 0.8, size: 0.009, flare: 0.5,
+    skyTop: 0x5c2b14, skyMid: 0xc46b39, skyHoriz: 0xf7cfa0, fogColor: 0xc97a49, fogNear: 80, fogFar: 320 },
+  saturn: { az: -30, el: 25, sunCol: 0xfff7e6, glowCol: 0xffe8c0, glow: 0.5, size: 0.008, flare: 0.6, fogNear: 85, fogFar: 330 },
+  uranus: { az: 32, el: 28, sunCol: 0xf5fdff, glowCol: 0xc4f6ff, glow: 0.4, size: 0.006, flare: 0.5, fogNear: 85, fogFar: 330 },
+  neptune: { az: -30, el: 26, sunCol: 0xf7faff, glowCol: 0xb4cbff, glow: 0.4, size: 0.005, flare: 0.5, fogNear: 80, fogFar: 320 },
+  sun: { az: 0, el: 70, sunCol: 0xfff0c4, glowCol: 0xffae45, glow: 1.2, size: 0.0, flare: 0.0, fogNear: 80, fogFar: 320 },
+  comet: { az: 34, el: 25, sunCol: 0xffffff, glowCol: 0xd4f4ff, glow: 0.4, size: 0.02, flare: 0.9, fogNear: 120, fogFar: 390 }
 };
 
 const SKY_RING_TEX = {};
@@ -109,7 +109,7 @@ Object.assign(PlanetSurfaceWorld.prototype, {
     this.skyMat = mat;
     this.worldGroup.add(dome);
 
-    if (!['venus', 'titan', 'sun'].includes(this.bodyId)) {
+    if (!['venus', 'titan', 'sun', 'earth', 'mars'].includes(this.bodyId)) {
       const rng = makeRng(this.bodyId.charCodeAt(0) * 91);
       const n = 1100, pos = new Float32Array(n * 3);
       for (let i = 0; i < n; i++) {
@@ -120,8 +120,8 @@ Object.assign(PlanetSurfaceWorld.prototype, {
       }
       const g = new THREE.BufferGeometry();
       g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-      const dimSky = ['mars', 'earth', 'jupiter', 'saturn', 'uranus', 'neptune'].includes(this.bodyId);
-      const pts = new THREE.Points(g, new THREE.PointsMaterial({ color: 0xebf4ff, size: 1.5, map: TEX_DOT, transparent: true, opacity: dimSky ? 0.45 : 0.9, depthWrite: false, fog: false }));
+      const dimSky = ['jupiter', 'saturn', 'uranus', 'neptune'].includes(this.bodyId);
+      const pts = new THREE.Points(g, new THREE.PointsMaterial({ color: 0xebf4ff, size: 1.5, map: TEX_DOT, transparent: true, opacity: dimSky ? 0.42 : 0.9, depthWrite: false, fog: false }));
       pts.renderOrder = -9;
       this.worldGroup.add(pts);
       if (this.bodyId === 'haumea') this.skyAnims.push({ obj: pts, spinY: 0.14 });
@@ -168,9 +168,9 @@ Object.assign(PlanetSurfaceWorld.prototype, {
           vec3 V = normalize(cameraPosition - vW);
           float d = abs(dot(normalize(vN), uLightDir));
           float toSun = pow(max(dot(-V, uLightDir), 0.0), 5.0);
-          vec3 c = vC * (0.35 + d * 0.5);
-          c = mix(c, uFog, 0.35 + 0.25 * smoothstep(20.0, -2.0, vW.y));
-          c += uGlow * toSun * 0.35 * uGlowK;
+          vec3 c = vC * (0.58 + d * 0.55);
+          c = mix(c, uFog, 0.32 + 0.28 * smoothstep(20.0, -2.0, vW.y));
+          c += uGlow * toSun * 0.32 * uGlowK;
           gl_FragColor = vec4(c, 1.0);
         }`
     });
@@ -432,8 +432,8 @@ Object.assign(PlanetSurfaceWorld.prototype, {
         }
       }
       const avg = (sample(x + 3, z) + sample(x - 3, z) + sample(x, z + 3) + sample(x, z - 3)) * 0.25;
-      const ao = clamp(1 - (avg - y) * 0.12, 0.55, 1.08);
-      shade[i] = lit * 0.82 + 0.18;
+      const ao = clamp(1 - (avg - y) * 0.095, 0.68, 1.08);
+      shade[i] = lit * 0.65 + 0.35;
       shade[i] = shade[i] * ao;
     }
     geo.setAttribute('aShade', new THREE.BufferAttribute(shade, 1));

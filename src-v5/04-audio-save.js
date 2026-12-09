@@ -425,7 +425,7 @@ function defaultSave() {
     diff: 'medium',       // easy | medium | hard | adult
     speed: 'fast',
     muted: false,
-    touchMode: 'auto',    // auto | on | off
+    touchMode: 'auto',    // auto | stick | arrows | off
     quality: 'auto',      // auto | low | medium | high
     gear: {},             // hangar gear: id -> true
     photos: {},           // telescope captures: bodyId -> timestamp
@@ -437,7 +437,8 @@ function defaultSave() {
     camMode: 'chase',     // chase | cursor | cockpit | orbit
     clearVisor: false,    // toggleable translucent visor showing expressive EVA eyes
     constellationsOn: false,
-    scienceOverlay: false,  // boolean: toggle dipole magnetospheres & Lagrange L1–L5
+    scienceOverlay: false,  // magnetic field overlays removed in v5.2
+    exoVisited: {},         // visited exoplanets during star-system free-flight
     tracks: { astronomy: true, geography: true, physics: true, math: true, words: true, nature: true, culture: true },
     trackMastery: {},       // trackId -> first-try solve count
     descentQuizOn: true,
@@ -466,7 +467,9 @@ function loadSave() {
         gear: parsed.gear || {},
         discoveredSigs: parsed.discoveredSigs || {},
         scannedSigs: parsed.scannedSigs || {},
-        scienceOverlay: parsed.scienceOverlay === true,
+        touchMode: parsed.touchMode === 'on' ? 'stick' : (['auto', 'stick', 'arrows', 'off'].includes(parsed.touchMode) ? parsed.touchMode : 'auto'),
+        scienceOverlay: false,
+        exoVisited: parsed.exoVisited || {},
         tracks: Array.isArray(parsed.tracks) ? parsed.tracks : { ...defaultSave().tracks, ...(parsed.tracks || {}) },
         trackMastery: parsed.trackMastery || {},
         launchedMissions: parsed.launchedMissions || {},

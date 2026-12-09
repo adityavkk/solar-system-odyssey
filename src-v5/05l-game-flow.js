@@ -84,7 +84,7 @@ function startVoyage(diff) {
   audio.liftoff();
   const how = pointer?.touchUI
     ? 'Drag anywhere for 360° orbit camera · Tap <b>D-SCAN</b> for hidden signatures · Pick any world in Overview'
-    : 'Drag for <b>360° orbit camera</b> · <b>X</b> D-Scan hidden signatures · <b>Q</b> Warp · <b>O</b> Tactical rings';
+    : '<b>Tap anywhere</b> to fly · Drag to look · <b>Q</b> Warp';
   showBanner(how, 5.2);
 }
 
@@ -373,12 +373,8 @@ function enterPlanetSurface(base) {
   audio.land();
 
   const meta = getBodyMeta(base.bodyId);
-  const how = pointer?.touchUI
-    ? 'Left thumb walks · drag to look · tap ground to walk'
-    : 'WASD walk · Space jump · Shift jetpack · drag to look';
-  const extra = surface.canRover() ? (pointer?.touchUI ? ' · ROVER drives' : ' · V Hover-Rover') : (PROBE_PROFILES[base.bodyId] ? (pointer?.touchUI ? ' · PROBE dives' : ' · P Drop-Probe') : '');
-  showBanner(`Touchdown on <b>${meta.name}</b> · ${how}${extra}`, 4.8);
-  speech.say(`Touchdown on ${meta.name}. Explore ${meta.landmark} and scan the surface features!`, { pitch: 1.12 });
+  showBanner(`<b>${meta.name}</b> · Tap anywhere to explore`, 2.8);
+  speech.say(`Touchdown on ${meta.name}. Explore ${meta.landmark}!`, { pitch: 1.1 });
 }
 
 function leaveSurfaceToSpace(instant = false) {

@@ -54,9 +54,25 @@
   <div class="cr-dot" id="cr-dot"></div>
 </div>
 
-<!-- Floating virtual thumbstick (touch UI) -->
-<div id="vstick" aria-hidden="true"><div id="vstick-knob"></div></div>
-<div id="stick-hint" aria-hidden="true"><span>Drag here to steer</span></div>
+<!-- On-screen ergonomic virtual thumbstick & optional 4-way arrow D-pad (touch UI / toggleable) -->
+<div id="vstick" aria-hidden="true">
+  <i class="vs-ch n">▲</i><i class="vs-ch s">▼</i><i class="vs-ch w">◀</i><i class="vs-ch e">▶</i>
+  <div id="vstick-knob"></div>
+</div>
+<div id="touch-dpad" class="hidden" aria-label="Directional move pad">
+  <button type="button" class="dp-btn dp-u" data-dir="up" aria-label="Move forward">▲</button>
+  <button type="button" class="dp-btn dp-l" data-dir="left" aria-label="Move left">◀</button>
+  <span class="dp-mid" aria-hidden="true"></span>
+  <button type="button" class="dp-btn dp-r" data-dir="right" aria-label="Move right">▶</button>
+  <button type="button" class="dp-btn dp-d" data-dir="down" aria-label="Move back">▼</button>
+</div>
+<button type="button" id="btn-pad-toggle" class="hidden" title="Switch Joystick / Arrow Pad" aria-label="Switch touch pad style">✚ Arrows</button>
+<div id="space-touch-btns" class="hidden" aria-label="Flight controls">
+  <button type="button" class="stb" id="tb-up" aria-label="Climb up">▲<span>UP</span></button>
+  <button type="button" class="stb boost" id="tb-boost" aria-label="Boost">⚡<span>BOOST</span></button>
+  <button type="button" class="stb" id="tb-down" aria-label="Dive down">▼<span>DOWN</span></button>
+</div>
+<div id="stick-hint" aria-hidden="true"><span>Tap or steer</span></div>
 
 <!-- Slim Top EVE HUD Bar -->
 <div id="hud" class="hidden">
@@ -231,23 +247,23 @@
     <div class="sh-title" id="surf-world-name">Mars</div>
     <div class="sh-meta" id="surf-world-meta"></div>
     <div class="sh-progress" id="surf-progress"></div>
-    <div class="sh-section">Landmarks (tap to auto-walk)</div>
+    <div class="sh-section">Sites</div>
     <div id="surf-landmarks"></div>
     <div class="sh-actions">
-      <button class="sh-btn primary" id="btn-surf-challenges">Mission Control Ops</button>
-      <button class="sh-btn" id="btn-surf-facts">World Data</button>
-      <button class="sh-btn" id="btn-surf-next">Next World ▸</button>
-      <button class="sh-btn launch" id="btn-surf-launch">Launch to Orbit</button>
+      <button class="sh-btn primary" id="btn-surf-challenges">❓ Trivia Quiz</button>
+      <button class="sh-btn" id="btn-surf-facts">Facts</button>
+      <button class="sh-btn" id="btn-surf-next">Next ▸</button>
+      <button class="sh-btn launch" id="btn-surf-launch">Back to Ship</button>
     </div>
   </div>
 </div>
 
 <!-- Surface: jump / jetpack / rover / drop-probe -->
 <div id="surface-controls" class="hidden">
-  <span class="sc-hint" id="sc-hint">WASD move · Space jump · Shift jetpack · V rover · P probe · Drag to look · E scan</span>
+  <span class="sc-hint" id="sc-hint">WASD / Tap to move · Drag to look</span>
   <button class="c-btn v3 hidden" id="sc-probe" title="Launch atmospheric drop-probe (P)">PROBE</button>
   <button class="c-btn v3 hidden" id="sc-rover" title="Hover-Rover (V)">ROVER</button>
-  <button class="c-btn v3 hidden" id="sc-scan" title="Scan / interact (E)">SCAN</button>
+  <button class="c-btn v3 hidden" id="sc-scan" title="View landmark & trivia (E)">INFO</button>
   <button class="c-btn" id="sc-jet" title="Hold for jetpack / rover turbo (Shift)">JET</button>
   <button class="c-btn big" id="sc-jump" title="Jump (Space)">JUMP</button>
 </div>
@@ -296,8 +312,8 @@
       <button class="round-btn" id="btn-cm-close" aria-label="Close">✕</button>
     </div>
     <div class="cm-tabs" role="tablist">
-      <button class="cm-tab on" data-tab="quiz" role="tab">Mission Control Ops</button>
-      <button class="cm-tab" data-tab="facts" role="tab">Planetary Data Sheet</button>
+      <button class="cm-tab on" data-tab="quiz" role="tab">Trivia &amp; Challenges</button>
+      <button class="cm-tab" data-tab="facts" role="tab">Quick Facts</button>
     </div>
     <div id="cm-pane-quiz"><div id="cm-quiz-body"></div></div>
     <div id="cm-pane-facts" class="hidden"><div id="cm-facts-body"></div></div>
@@ -313,29 +329,30 @@
     <div class="pill" title="Cosmic signatures scanned"><b id="stat-sigs">0 / 8 SIG</b></div>
   </div>
   <div class="title-card">
-    <div class="title-eyebrow">SOL SYSTEM · DEEP-SPACE EXPLORATION</div>
+    <div class="title-eyebrow">SOL SYSTEM · GALAXY EXPLORER</div>
     <h1><span class="c1">SOLAR SYSTEM</span> <span class="c2">ODYSSEY</span></h1>
-    <p class="tag" id="tag">Command an exploration frigate across 18 real worlds, scan hidden cosmic signatures, and walk 54 3D planetary landmarks.</p>
+    <p class="tag" id="tag">Explore 18 worlds, fly to distant stars, and launch real rockets.</p>
     <div class="powers-row" id="powers-row"></div>
     <div class="home-row">
       <button id="btn-hangar" class="side-btn"><span class="si">⚙</span><span>Hangar</span></button>
-      <button id="btn-play" class="big-btn">Undock &amp; Launch</button>
+      <button id="btn-play" class="big-btn">Play</button>
       <button id="btn-codex" class="side-btn"><span class="si">✦</span><span>Space Log</span></button>
     </div>
     <div class="home-sub-row">
-      <button id="btn-title-ride" type="button" class="sub-cta">🪟 Ride in 3D Cockpit Tour</button>
-      <button id="btn-title-launch" type="button" class="sub-cta">🚀 Earth Rocket Launchpad</button>
+      <button id="btn-title-ride" type="button" class="sub-cta">🪟 3D Cockpit Tour</button>
+      <button id="btn-title-launch" type="button" class="sub-cta">🚀 Rocket Launch</button>
     </div>
     <details class="grownups">
-      <summary>Controls, Settings &amp; Voice</summary>
-      <div class="set-label kb-only">Space: WASD fly · Space/F climb-dive · ,/. strafe · V camera (Chase/Cursor/Bridge/Orbit) · H drift · G Galaxy · N Rocket Launch · K Constellations · J Magnetospheres · Q Warp · C Orbit · X D-Scan · T Photo · E Land · O Tactical · M Map</div>
-      <div class="set-label kb-only">Surface: WASD walk/drive · 1–4 EVA Tools (Scan/Drill/Seismic/Drone) · B Physics &amp; Sound Lab · V Hover-Rover · P Probe · Space jump · Shift jetpack · E scan</div>
-      <div class="set-label touch-only">Touch: Left thumb steers · Drag right/open sky to 360° orbit camera · Pinch zoom · Tap Overview row to select, tap Warp/Orbit/Photo/Land</div>
+      <summary>Settings &amp; Controls</summary>
+      <div class="set-label kb-only">Space: WASD / Arrows or click anywhere to fly · Space/F climb-dive · V camera · Y Cockpit Tour · G Galaxy &amp; Star Systems · N Rockets · Q Warp · E Land · M Map</div>
+      <div class="set-label kb-only">Surface: WASD or click ground to walk · Walk up to landmarks for facts &amp; spoken trivia · V Hover-Rover · Space jump · Shift jetpack</div>
+      <div class="set-label touch-only">Touch: Use bottom-left Joystick or Arrow Pad · Tap anywhere to move or fly · Drag to look · Pinch to zoom</div>
       <div class="set-grid">
-        <label>Touch controls
+        <label>Touch pad
           <select id="set-touch">
-            <option value="auto">Auto</option>
-            <option value="on">Always on</option>
+            <option value="auto">Auto (Joystick)</option>
+            <option value="stick">Always Joystick</option>
+            <option value="arrows">Always Arrows</option>
             <option value="off">Off</option>
           </select>
         </label>
@@ -374,16 +391,13 @@
 <!-- Difficulty picker -->
 <div id="diffpick" class="screen hidden">
   <div class="title-card">
-    <div class="title-eyebrow">EXPLORER CLEARANCE</div>
-    <h2>Select Explorer Rank</h2>
-    <div class="set-label" style="margin-bottom:4px">1. Mix &amp; match Knowledge Tracks (optional):</div>
+    <h2>Choose Level</h2>
     <div class="v5-tracks-wrap" id="diff-tracks"></div>
-    <div class="set-label" style="margin:10px 0 6px">2. Choose Explorer Rank to launch:</div>
-    <div class="diffpick-row" id="diff">
-      <button data-diff="easy"><span class="dp-i">I</span><b>Space Cadet</b><small>Accessible trivia &amp; space math</small></button>
-      <button data-diff="medium" class="dp-default"><span class="dp-i">II</span><b>Star Pilot</b><small>Field reading logs, trivia &amp; math</small></button>
-      <button data-diff="hard"><span class="dp-i">III</span><b>Commander</b><small>Deep planetary science &amp; orbital math</small></button>
-      <button data-diff="adult"><span class="dp-i">IV</span><b>Deep Dive</b><small>Adult Fermi physics, culture &amp; history</small></button>
+    <div class="diffpick-row" id="diff" style="margin-top:12px">
+      <button data-diff="easy"><span class="dp-i">I</span><b>Space Cadet</b><small>Easy &amp; fun</small></button>
+      <button data-diff="medium" class="dp-default"><span class="dp-i">II</span><b>Star Pilot</b><small>Balanced</small></button>
+      <button data-diff="hard"><span class="dp-i">III</span><b>Commander</b><small>Challenging</small></button>
+      <button data-diff="adult"><span class="dp-i">IV</span><b>Deep Dive</b><small>Expert</small></button>
     </div>
   </div>
 </div>

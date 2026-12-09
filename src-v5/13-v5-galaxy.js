@@ -25,10 +25,15 @@ class GalaxyExplorer {
     this.compareSun = true;
     this.root = new THREE.Group();
     this.scene.add(this.root);
-    this.scene.add(new THREE.HemisphereLight(0xc2dcff, 0x10182b, 0.9));
-    this.keyL = new THREE.DirectionalLight(0xfff4e0, 2.1);
+    this.hemiL = new THREE.HemisphereLight(0xd4e8ff, 0x1e2c48, 1.15);
+    this.scene.add(this.hemiL);
+    this.keyL = new THREE.DirectionalLight(0xfff4e0, 2.35);
     this.keyL.position.set(22, 18, 28);
     this.scene.add(this.keyL);
+    // Gentle cool opposite fill so night hemispheres of exoplanets stay vivid & readable up close
+    this.fillL = new THREE.DirectionalLight(0x7cc4ff, 0.82);
+    this.fillL.position.set(-24, -10, -22);
+    this.scene.add(this.fillL);
 
     this.camAz = 0.45;
     this.camEl = 0.56;
@@ -43,6 +48,49 @@ class GalaxyExplorer {
     this._bgStars = null;
     this._pulsarT = 0;
     this._pulsarAudio = false;
+
+    // --- Flyable Exoplanet Star Systems state (v5.2) ---
+    this.flyMode = false;
+    this.flyCockpit = false;
+    this.flyCamAz = 0.0;
+    this.flyCamEl = 0.24;
+    this.flyCamDist = 11.5;
+    this._flyCamIdle = 0;
+    this._flyGroup = null;
+    this._flyShip = null;
+    this._flyTrail = [];
+    this._flyTrailIdx = 0;
+    this._flyTrailT = 0;
+    this._speedDust = null;
+    this._autopilotRing = null;
+    this._autopilot = null; // { kind: 'body'|'point', body?, pos: Vector3, stopDist }
+    this._exoSys = null;
+    this._exoStar = null;   // { mesh, r, name, fact }
+    this._exoBodies = [];   // [{ id, p, pm, dist, speed, ang, r, name, fact }]
+    this._visitedExo = new Set();
+    this._flybyCooldown = new Map();
+    this._flybyCard = null; // { key, title, badge, fact, bodyId, timer }
+    this._inlineTrivia = null;
+    this._triviaIdx = {};
+    this._shipPos = new THREE.Vector3(0, 2.4, 24);
+    this._shipVel = new THREE.Vector3();
+    this._shipHeading = Math.PI;
+    this._shipSpeed = 0;
+    this._shipBank = 0;
+    this._shipPitch = 0;
+    this._shipThrust = 0;
+    this._shipBoost = false;
+    this._starHeat = 0;
+    this._keys = new Set();
+    this._ray = new THREE.Raycaster();
+    this._ndc = new THREE.Vector2();
+    this._tapPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+    this._tmpV1 = new THREE.Vector3();
+    this._tmpV2 = new THREE.Vector3();
+    this._tmpV3 = new THREE.Vector3();
+    this._inputWired = false;
+    this._tapDown = null;
+
     this._buildBackdrop();
   }
 
@@ -63,24 +111,156 @@ class GalaxyExplorer {
     this.scene.add(this._bgStars);
   }
 
+  _ensureFlyStyles() {
+    if (document.getElementById('gx-fly-styles')) return;
+    const st = document.createElement('style');
+    st.id = 'gx-fly-styles';
+    st.textContent = `
+      .gx-fly-btn {
+        padding: 5px 12px; border-radius: 99px; font-size: 11.5px; font-weight: 700; cursor: pointer;
+        background: linear-gradient(135deg, rgba(16,185,129,0.28), rgba(56,189,248,0.34));
+        border: 1px solid rgba(110,231,255,0.78); color: #eefaff;
+        box-shadow: 0 0 14px rgba(56,189,248,0.38); transition: transform 0.12s, box-shadow 0.12s;
+      }
+      .gx-fly-btn:hover { transform: translateY(-1px); box-shadow: 0 0 18px rgba(110,231,255,0.62); }
+      .gx-fly-btn.on {
+        background: linear-gradient(135deg, rgba(245,158,11,0.35), rgba(56,189,248,0.38));
+        border-color: #ffd166; color: #fff8dc; box-shadow: 0 0 16px rgba(255,209,102,0.45);
+      }
+      .gx-flyby-toast {
+        pointer-events: auto; align-self: center; margin: 6px auto 0;
+        max-width: min(440px, calc(100vw - 28px));
+        background: rgba(5,13,28,0.92); backdrop-filter: blur(10px);
+        border: 1px solid rgba(110,231,255,0.52); border-radius: 12px;
+        padding: 9px 13px; color: #eef7ff; box-shadow: 0 12px 30px rgba(0,0,0,0.55);
+      }
+      .gx-fb-top { display: flex; align-items: center; gap: 7px; font-size: 12.5px; margin-bottom: 4px; }
+      .gx-fb-badge { font-size: 10px; font-weight: 700; padding: 2px 7px; border-radius: 99px; background: rgba(74,214,154,0.2); color: #6ee7b7; border: 1px solid rgba(74,214,154,0.45); }
+      .gx-fb-badge.hot { background: rgba(251,146,60,0.2); color: #fdba74; border-color: rgba(251,146,60,0.45); }
+      .gx-fb-fact { margin: 0 0 7px; font-size: 11.5px; line-height: 1.35; color: #cfe6fa; }
+      .gx-fb-acts { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+      .gx-triv-btn {
+        padding: 4px 10px; border-radius: 99px; font-size: 11px; font-weight: 700; cursor: pointer;
+        background: linear-gradient(135deg, rgba(250,204,21,0.28), rgba(249,115,22,0.28));
+        border: 1px solid rgba(255,209,102,0.7); color: #fff6d6;
+      }
+      .gx-world-pills { display: flex; gap: 5px; flex-wrap: wrap; margin-top: 6px; }
+      .gx-wpill {
+        padding: 3px 9px; border-radius: 99px; font-size: 10.5px; font-weight: 600; cursor: pointer;
+        background: rgba(12,26,48,0.86); border: 1px solid rgba(110,231,255,0.34); color: #d5ecff;
+      }
+      .gx-wpill.hz { border-color: rgba(74,214,154,0.62); color: #a7f3d0; }
+      .gx-wpill.vis { background: rgba(20,66,58,0.78); border-color: #4ad69a; }
+      .gx-wpill.tgt { border-color: #ffd166; color: #fff3c4; box-shadow: 0 0 8px rgba(255,209,102,0.35); }
+      .gx-vis-pill { font-size: 10.5px; font-weight: 700; padding: 3px 8px; border-radius: 99px; background: rgba(52,211,153,0.18); border: 1px solid rgba(52,211,153,0.45); color: #6ee7b7; }
+      .gx-inline-triv {
+        pointer-events: auto; align-self: center; margin: 8px auto; max-width: min(420px, calc(100vw - 28px));
+        background: rgba(6,14,32,0.96); border: 1px solid rgba(255,209,102,0.62); border-radius: 12px;
+        padding: 12px 14px; color: #f2f8ff; box-shadow: 0 16px 36px rgba(0,0,0,0.65);
+      }
+      .gx-it-opts { display: grid; grid-template-columns: 1fr; gap: 5px; margin: 8px 0 6px; }
+      .gx-it-opt {
+        text-align: left; padding: 6px 10px; border-radius: 8px; font-size: 11.5px; cursor: pointer;
+        background: rgba(255,255,255,0.07); border: 1px solid rgba(140,190,240,0.28); color: #e8f4ff;
+      }
+      .gx-it-opt:hover { border-color: #6ee7ff; background: rgba(56,189,248,0.18); }
+      .gx-it-opt.ok { border-color: #4ad69a; background: rgba(52,211,153,0.26); color: #d1fae5; }
+      .gx-it-opt.no { border-color: #f87171; background: rgba(248,113,113,0.22); color: #fee2e2; }
+    `;
+    document.head.appendChild(st);
+  }
+
+  _wireFlyInputs() {
+    if (this._inputWired) return;
+    this._inputWired = true;
+    const normKey = (e) => (e.key.length === 1 ? e.key.toLowerCase() : e.key);
+    const FLY_KEYS = new Set(['w', 'a', 's', 'd', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' ', 'e', 'q', 'c', 'Shift']);
+    window.addEventListener('keydown', (e) => {
+      if (!this.active || this.view !== 'exoplanets') return;
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement || e.target instanceof HTMLTextAreaElement) return;
+      if (typeof G !== 'undefined' && (G.challengeOpen || G.starChartOpen)) return;
+      const k = normKey(e);
+      if (k === 'f' && !e.repeat) {
+        e.preventDefault();
+        this.toggleFlyMode();
+        return;
+      }
+      if (k === 'v' && !e.repeat && this.flyMode) {
+        e.preventDefault();
+        this.toggleFlyCockpit();
+        return;
+      }
+      if (this.flyMode && FLY_KEYS.has(k)) {
+        e.preventDefault();
+        this._keys.add(k);
+      }
+    });
+    window.addEventListener('keyup', (e) => {
+      const k = normKey(e);
+      this._keys.delete(k);
+    });
+    window.addEventListener('blur', () => { this._keys.clear(); });
+
+    // Clean short-tap / click-to-fly on the 3D canvas while in exoplanets flyMode
+    window.addEventListener('pointerdown', (e) => {
+      if (!this.active || this.view !== 'exoplanets' || !this.flyMode) return;
+      if (typeof renderer === 'undefined' || e.target !== renderer.domElement) return;
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      this._tapDown = { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now() };
+    }, { passive: true });
+    window.addEventListener('pointerup', (e) => {
+      const td = this._tapDown;
+      if (!td || td.id !== e.pointerId) return;
+      this._tapDown = null;
+      if (!this.active || this.view !== 'exoplanets' || !this.flyMode) return;
+      if (performance.now() - td.t > 320) return;
+      if (Math.hypot(e.clientX - td.x, e.clientY - td.y) > 12) return;
+      this._handleExoTap(e.clientX, e.clientY);
+    }, { passive: true });
+  }
+
   open(view = 'milkyway', subId = null) {
     if (G.state !== 'run') startVoyage(G.diff || 'medium');
     if (G.phase === 'surface') leaveSurfaceToSpace(true);
     if (typeof launchSim !== 'undefined' && launchSim.active) launchSim.exit(true);
     resetTransient();
+    this._ensureFlyStyles();
+    this._wireFlyInputs();
+    // Restore previously visited exoplanets into live Set
+    if (SAVE.exoVisited) {
+      for (const k of Object.keys(SAVE.exoVisited)) {
+        if (SAVE.exoVisited[k]) this._visitedExo.add(k);
+      }
+    }
     this.active = true;
     G.phase = 'galaxy';
     G.phaseT = 0;
     this.setView(view, subId);
     updateControlVisibility();
     show('galaxy-hud', true);
+    if (typeof pointer !== 'undefined') pointer?.syncControlsVisibility?.();
     audio?.tone(260, { type: 'sine', dur: 0.35, vol: 0.1, slide: 420, echo: true });
+  }
+
+  // Convenience entrypoint: open Galaxy Explorer straight into flying an exoplanet system
+  startSystemFlight(sysId = 'trappist1') {
+    const id = EXOPLANET_SYSTEMS.some(e => e.id === sysId) ? sysId : 'trappist1';
+    if (!this.active) {
+      this.open('exoplanets', id);
+    } else if (this.view !== 'exoplanets' || this.subId !== id) {
+      this.setView('exoplanets', id);
+    }
+    this.toggleFlyMode(true);
+    return true;
   }
 
   exit(silent = false) {
     if (!this.active) return;
     this.active = false;
     this._pulsarAudio = false;
+    this._keys.clear();
+    this._tapDown = null;
     this._clearView();
     show('galaxy-hud', false);
     if (!silent) {
@@ -94,6 +274,25 @@ class GalaxyExplorer {
   _clearView() {
     this.anims = [];
     this._scaledTags = [];
+    this.flyMode = false;
+    this.flyCockpit = false;
+    this._flyGroup = null;
+    this._flyShip = null;
+    this._flyTrail = [];
+    this._flyTrailIdx = 0;
+    this._speedDust = null;
+    this._autopilotRing = null;
+    this._autopilot = null;
+    this._exoSys = null;
+    this._exoStar = null;
+    this._exoBodies = [];
+    this._flybyCard = null;
+    this._inlineTrivia = null;
+    this._flybyCooldown.clear();
+    this._keys.clear();
+    if (typeof CockpitRide !== 'undefined' && CockpitRide?.rig?.hide) {
+      CockpitRide.rig.hide();
+    }
     if (this.deformNode?.dispose) this.deformNode.dispose();
     this.deformNode = null;
     while (this.root.children.length) {
@@ -127,6 +326,346 @@ class GalaxyExplorer {
       this.camAz = 0.25; this.camEl = this.subId === 'sgr_a' ? 0.18 : 0.14; this.camDist = this.subId === 'sgr_a' ? 28 : 34;
     }
     this._renderHud();
+  }
+
+  toggleFlyMode(force) {
+    if (this.view !== 'exoplanets' || !this._exoSys) return false;
+    const next = typeof force === 'boolean' ? force : !this.flyMode;
+    if (next === this.flyMode) return this.flyMode;
+    this.flyMode = next;
+    if (this.flyMode) {
+      this._initSystemFlight();
+      audio?.tone(380, { type: 'sine', dur: 0.24, vol: 0.09, slide: 660, echo: true });
+    } else {
+      this.toggleFlyCockpit(false);
+      this._disposeFlyObjects();
+      this._autopilot = null;
+      this._flybyCard = null;
+      this._inlineTrivia = null;
+      this._keys.clear();
+      this.camTarget.set(0, 0, 0);
+      audio?.tick();
+    }
+    this._renderHud();
+    if (typeof pointer !== 'undefined') pointer?.syncControlsVisibility?.();
+    return this.flyMode;
+  }
+
+  toggleFlyCockpit(force) {
+    const next = typeof force === 'boolean' ? force : !this.flyCockpit;
+    if (!this.flyMode && next) return false;
+    this.flyCockpit = next;
+    if (this._flyShip) this._flyShip.group.visible = !this.flyCockpit;
+    if (this.flyCockpit) {
+      if (typeof CockpitRide !== 'undefined' && CockpitRide?.rig) {
+        CockpitRide.rig.attachToScene?.(this.scene);
+        CockpitRide.rig.centerLook?.();
+      }
+      audio?.tone(520, { type: 'sine', dur: 0.16, vol: 0.07, slide: 740 });
+    } else {
+      if (typeof CockpitRide !== 'undefined' && CockpitRide?.rig?.hide) {
+        CockpitRide.rig.hide();
+      }
+    }
+    if (this.active && this.view === 'exoplanets') this._renderHud();
+    return this.flyCockpit;
+  }
+
+  _disposeFlyObjects() {
+    if (this._flyGroup) {
+      this.root.remove(this._flyGroup);
+      disposeTree(this._flyGroup);
+      this._flyGroup = null;
+    }
+    this._flyShip = null;
+    this._flyTrail = [];
+    this._speedDust = null;
+    this._autopilotRing = null;
+  }
+
+  _initSystemFlight() {
+    this._disposeFlyObjects();
+    this._flyGroup = new THREE.Group();
+    this.root.add(this._flyGroup);
+
+    const starR = this._exoStar ? this._exoStar.r : 4;
+    const spawnZ = this._exoSys.id === 'betelgeuse' ? 28 : Math.max(starR + 14, 24);
+    this._shipPos.set(0, 2.6, spawnZ);
+    this._shipVel.set(0, 0, 0);
+    this._shipHeading = Math.PI; // facing inward toward the star & inner worlds
+    this._shipSpeed = 0;
+    this._shipBank = 0;
+    this._shipPitch = 0;
+    this._shipThrust = 0;
+    this._shipBoost = false;
+    this._starHeat = 0;
+    this.flyCamAz = 0; // behind ship (+Z) looking inward toward the star & orbiting worlds
+    this.flyCamEl = 0.24;
+    this.flyCamDist = 11.5;
+    this._flyCamIdle = 2.0;
+    this._autopilot = null;
+
+    this._flyShip = this._buildMiniShip();
+    this._flyShip.group.position.copy(this._shipPos);
+    this._flyShip.group.rotation.y = this._shipHeading;
+    this._flyGroup.add(this._flyShip.group);
+
+    // Lightweight additive engine trail ring pool (zero per-frame allocations)
+    this._flyTrail = [];
+    this._flyTrailIdx = 0;
+    this._flyTrailT = 0;
+    const L = typeof resolveLook === 'function' ? resolveLook(SAVE.look) : null;
+    const flameHex = L?.thruster?.colors?.[0] || 0x5be4ff;
+    for (let i = 0; i < 8; i++) {
+      const mat = new THREE.MeshBasicMaterial({
+        color: flameHex, transparent: true, opacity: 0,
+        side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false
+      });
+      const ring = new THREE.Mesh(new THREE.RingGeometry(0.16, 0.34, 18), mat);
+      ring.visible = false;
+      this._flyGroup.add(ring);
+      this._flyTrail.push({ mesh: ring, mat, life: 0, maxLife: 0.45 });
+    }
+
+    // Subtle glowing autopilot destination ring
+    const apRing = new THREE.Mesh(
+      new THREE.TorusGeometry(1.15, 0.06, 8, 32),
+      new THREE.MeshBasicMaterial({ color: 0xffd166, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false })
+    );
+    apRing.rotation.x = Math.PI / 2;
+    apRing.visible = false;
+    this._flyGroup.add(apRing);
+    this._autopilotRing = apRing;
+
+    // Subtle speed dust motes wrapping around the ship
+    this._speedDust = this._buildSpeedDust();
+    this._flyGroup.add(this._speedDust.points);
+  }
+
+  _buildMiniShip() {
+    const L = typeof resolveLook === 'function' ? resolveLook(SAVE.look) : null;
+    const hullHex = L?.hull?.color ?? 0xe4eef8;
+    const wingHex = L?.wings?.color ?? 0x3b82f6;
+    const visorHex = L?.visor?.color ?? 0x6ee7ff;
+    const flameHex = L?.thruster?.colors?.[0] ?? 0x5be4ff;
+    const flameCoreHex = L?.thruster?.colors?.[1] ?? 0xffffff;
+
+    const group = new THREE.Group();
+    const body = new THREE.Group();
+    group.add(body);
+
+    const hullMat = sciFiMat(hullHex, { roughness: 0.34, metalness: 0.45, emissive: 0x0a1424 });
+    const trimMat = sciFiMat(wingHex, { roughness: 0.42, metalness: 0.38, emissive: 0x091a30 });
+    const canopyMat = sciFiMat(visorHex, { roughness: 0.15, metalness: 0.65, emissive: visorHex, emissiveIntensity: 0.55 });
+    const coilMat = new THREE.MeshBasicMaterial({ color: flameHex, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false });
+
+    // Sleek central fuselage (CapsuleGeometry along +Z)
+    const fuselage = new THREE.Mesh(new THREE.CapsuleGeometry(0.26, 1.35, 8, 16), hullMat);
+    fuselage.rotation.x = Math.PI / 2;
+    fuselage.scale.set(1.0, 0.68, 1.15);
+    body.add(fuselage);
+
+    // Sculpted prow sensor nose (SphereGeometry stretched forward)
+    const prow = new THREE.Mesh(new THREE.SphereGeometry(0.21, 14, 10), trimMat);
+    prow.scale.set(0.85, 0.52, 2.1);
+    prow.position.set(0, -0.02, 0.98);
+    body.add(prow);
+
+    // Glowing cockpit canopy
+    const canopy = new THREE.Mesh(new THREE.SphereGeometry(0.18, 14, 10), canopyMat);
+    canopy.scale.set(0.95, 0.55, 1.75);
+    canopy.position.set(0, 0.14, 0.32);
+    body.add(canopy);
+
+    // Swept exploration wings (BoxGeometry angled cleanly)
+    for (const s of [-1, 1]) {
+      const wing = new THREE.Mesh(new THREE.BoxGeometry(1.08, 0.055, 0.48), trimMat);
+      wing.position.set(s * 0.68, -0.02, -0.14);
+      wing.rotation.y = s * -0.34;
+      wing.rotation.z = s * -0.08;
+      body.add(wing);
+
+      const pod = new THREE.Mesh(new THREE.CapsuleGeometry(0.065, 0.36, 6, 10), hullMat);
+      pod.rotation.x = Math.PI / 2;
+      pod.position.set(s * 1.18, -0.05, -0.28);
+      body.add(pod);
+
+      // Port (red) / starboard (green-cyan) nav beacon
+      const nav = this._makeCloudSprite(0.32, s < 0 ? 0xff5a6e : 0x4ad69a, 0.85);
+      nav.position.set(s * 1.2, -0.04, -0.1);
+      body.add(nav);
+    }
+
+    // Signature cantilevered annular warp ring + glowing inner plasma coil
+    const warpRing = new THREE.Mesh(new THREE.TorusGeometry(0.56, 0.042, 8, 32), hullMat);
+    warpRing.position.set(0, 0.02, -0.42);
+    const warpCoil = new THREE.Mesh(new THREE.TorusGeometry(0.50, 0.018, 6, 32), coilMat);
+    warpCoil.position.set(0, 0.02, -0.42);
+    body.add(warpRing, warpCoil);
+
+    // Twin shrouded ion nacelles + pulsing additive thruster plumes
+    const plumes = [];
+    for (const s of [-1, 1]) {
+      const nac = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 0.52, 12), hullMat);
+      nac.rotation.x = Math.PI / 2;
+      nac.position.set(s * 0.25, -0.03, -0.82);
+      body.add(nac);
+
+      const plumeMat = new THREE.MeshBasicMaterial({
+        color: flameHex, transparent: true, opacity: 0.85,
+        blending: THREE.AdditiveBlending, depthWrite: false
+      });
+      const plume = new THREE.Mesh(new THREE.CapsuleGeometry(0.085, 0.58, 6, 10), plumeMat);
+      plume.rotation.x = Math.PI / 2;
+      plume.position.set(s * 0.25, -0.03, -1.36);
+
+      const coreMat = new THREE.MeshBasicMaterial({
+        color: flameCoreHex, transparent: true, opacity: 0.9,
+        blending: THREE.AdditiveBlending, depthWrite: false
+      });
+      const core = new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 8), coreMat);
+      core.scale.set(0.85, 0.85, 2.2);
+      core.position.set(s * 0.25, -0.03, -1.16);
+
+      body.add(plume, core);
+      plumes.push({ plume, core, plumeMat, x: s * 0.25 });
+    }
+
+    // Subtle warm proximity aura sprite around ship when skimming close to a star
+    const heatGlow = this._makeCloudSprite(2.6, 0xffaa44, 0.0);
+    body.add(heatGlow);
+
+    return { group, body, plumes, warpCoil, heatGlow, flameHex };
+  }
+
+  _buildSpeedDust() {
+    const count = 220;
+    const span = 46;
+    const rng = makeRng(77411);
+    const pos = new Float32Array(count * 3);
+    const col = new Float32Array(count * 3);
+    const cStar = new THREE.Color(this._exoSys?.glowCol || 0x8be2ff);
+    const cCool = new THREE.Color(0xdcf3ff);
+    const tmp = new THREE.Color();
+    for (let i = 0; i < count; i++) {
+      pos[i * 3]     = (rng() - 0.5) * span;
+      pos[i * 3 + 1] = (rng() - 0.5) * span * 0.65;
+      pos[i * 3 + 2] = (rng() - 0.5) * span;
+      tmp.copy(cCool).lerp(cStar, rng() * 0.55);
+      col[i * 3] = tmp.r; col[i * 3 + 1] = tmp.g; col[i * 3 + 2] = tmp.b;
+    }
+    const geo = new THREE.BufferGeometry();
+    const attr = new THREE.Float32BufferAttribute(pos, 3);
+    geo.setAttribute('position', attr);
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    const mat = this._softPointMat(0.82, 0.55);
+    const points = new THREE.Points(geo, mat);
+    points.frustumCulled = false;
+    return { points, attr, span, half: span * 0.5 };
+  }
+
+  _flyToBody(bodyOrStar) {
+    if (!this.flyMode || !bodyOrStar) return;
+    const isStar = bodyOrStar === this._exoStar;
+    const stopDist = isStar ? bodyOrStar.r + 7.5 : bodyOrStar.r * 3.8 + 2.8;
+    const pos = isStar ? new THREE.Vector3(0, 0, 0) : bodyOrStar.pm.position.clone();
+    this._autopilot = { kind: isStar ? 'star' : 'body', body: bodyOrStar, pos, stopDist };
+    audio?.tone(460, { type: 'sine', dur: 0.14, vol: 0.06, slide: 640 });
+    this._renderHud();
+  }
+
+  _flyToOrbitPoint(rad, label) {
+    if (!this.flyMode) return;
+    const ang = Math.atan2(this._shipPos.z, this._shipPos.x);
+    const pt = new THREE.Vector3(Math.cos(ang) * rad, 1.4, Math.sin(ang) * rad);
+    this._autopilot = { kind: 'point', label, pos: pt, stopDist: 1.8 };
+    audio?.tone(460, { type: 'sine', dur: 0.14, vol: 0.06, slide: 640 });
+    this._renderHud();
+  }
+
+  _handleExoTap(clientX, clientY) {
+    if (typeof camera === 'undefined') return;
+    this._ndc.set((clientX / window.innerWidth) * 2 - 1, -(clientY / window.innerHeight) * 2 + 1);
+    this._ray.setFromCamera(this._ndc, camera);
+    // Hit-test orbiting exoplanets first
+    const planetMeshes = this._exoBodies.map(b => b.pm);
+    if (planetMeshes.length) {
+      const hits = this._ray.intersectObjects(planetMeshes, false);
+      if (hits.length) {
+        const hitBody = this._exoBodies.find(b => b.pm === hits[0].object);
+        if (hitBody) { this._flyToBody(hitBody); return; }
+      }
+    }
+    // Hit-test central star
+    if (this._exoStar?.mesh && this._ray.intersectObject(this._exoStar.mesh, false).length) {
+      this._flyToBody(this._exoStar);
+      return;
+    }
+    // Otherwise tap open space -> smoothly fly toward that 3D point on ship's elevation plane
+    this._tapPlane.constant = -this._shipPos.y;
+    const pt = new THREE.Vector3();
+    if (this._ray.ray.intersectPlane(this._tapPlane, pt)) {
+      const r = Math.hypot(pt.x, pt.z);
+      if (r > 90) { pt.x *= 90 / r; pt.z *= 90 / r; }
+      this._autopilot = { kind: 'point', label: 'Waypoint', pos: pt, stopDist: 2.0 };
+      audio?.tone(420, { type: 'sine', dur: 0.1, vol: 0.05, slide: 540 });
+    }
+  }
+
+  _triggerFlyby(bodyObj, isStar = false) {
+    const sys = this._exoSys;
+    if (!sys) return;
+    const key = `${sys.id}:${bodyObj.name}`;
+    const now = performance.now();
+    const last = this._flybyCooldown.get(key) || 0;
+    if (now - last < 18000) return;
+    this._flybyCooldown.set(key, now);
+
+    const isFirst = !this._visitedExo.has(key);
+    if (isFirst) {
+      this._visitedExo.add(key);
+      SAVE.exoVisited = SAVE.exoVisited || {};
+      SAVE.exoVisited[key] = true;
+      SAVE.crystals = (SAVE.crystals || 0) + 10;
+      persistSave();
+      updateHudReadouts?.();
+      audio?.crystal?.(true);
+    } else {
+      audio?.tone(580, { type: 'sine', dur: 0.18, vol: 0.07, slide: 780 });
+    }
+
+    const fact = bodyObj.fact || bodyObj.p?.fact || bodyObj.p?.desc || sys.summary;
+    const badge = isStar ? 'STAR FLYBY' : bodyObj.p?.isWhiteDwarf ? 'WHITE DWARF' : bodyObj.p?.habitable ? '★ HABITABLE ZONE' : bodyObj.p?.hot ? 'SCORCHING WORLD' : 'EXOPLANET';
+    this._flybyCard = {
+      key, sysId: sys.id, title: bodyObj.name, badge,
+      hot: !!(bodyObj.p?.hot || isStar),
+      fact, isFirst, timer: 10.0
+    };
+    speech?.say?.(fact, { pitch: 1.1 });
+    this._renderHud();
+  }
+
+  _openExoTrivia(sysId, worldName, fact) {
+    const pool = (typeof EXOPLANET_TRIVIA !== 'undefined' && EXOPLANET_TRIVIA[sysId]) || [];
+    const idx = this._triviaIdx[sysId] || 0;
+    const customQ = pool.length ? pool[idx % pool.length] : null;
+    this._triviaIdx[sysId] = idx + 1;
+    if (typeof window.__openQuickTrivia === 'function') {
+      window.__openQuickTrivia({
+        bodyId: sysId,
+        worldName: worldName || this._exoSys?.name || 'Exoplanet',
+        title: worldName || this._exoSys?.name || 'Exoplanet Trivia',
+        fact: fact || this._exoSys?.summary || '',
+        customQ
+      });
+      return;
+    }
+    // Lightweight fallback inline trivia card if __openQuickTrivia is not yet loaded
+    if (customQ) {
+      this._inlineTrivia = { title: worldName || this._exoSys?.name || 'Exoplanet Trivia', q: customQ, picked: -1 };
+      speech?.say?.(customQ.q, { pitch: 1.08 });
+      this._renderHud();
+    }
   }
 
   setDepth(val) {
@@ -358,9 +897,11 @@ class GalaxyExplorer {
   // --- VIEW 3: 6 Nearby Exoplanet Star Systems -----------------------------
   _buildExoplanetSystem(id) {
     const sys = EXOPLANET_SYSTEMS.find(e => e.id === id) || EXOPLANET_SYSTEMS[0];
+    this._exoSys = sys;
+    this._exoBodies = [];
     const isBetel = sys.id === 'betelgeuse';
     const starR = isBetel ? 10.5 : clamp(2.8 + Math.log10(Math.max(0.1, sys.radiusSun) + 1) * 3.0, 2.2, 5.2);
-    // Animated boiling plasma GPU star shader
+    // Animated boiling plasma GPU star shader (brightened slightly for vivid close flybys)
     const starMat = new THREE.ShaderMaterial({
       uniforms: { uTime: GLOBAL_TIME, uCol: { value: new THREE.Color(sys.color) }, uGlow: { value: new THREE.Color(sys.glowCol || sys.color) } },
       vertexShader: `varying vec3 vP; varying vec3 vN; varying vec3 vV; void main() { vP = normalize(position); vec4 wp = modelMatrix * vec4(position, 1.0); vN = normalize(mat3(modelMatrix)*normal); vV = normalize(cameraPosition - wp.xyz); gl_Position = projectionMatrix * viewMatrix * wp; }`,
@@ -371,12 +912,16 @@ class GalaxyExplorer {
         void main() {
           float cells = 0.5 + 0.5 * (n3(vP*2.2)*0.6 + n3(vP*5.1)*0.4);
           float limb = pow(1.0 - max(dot(vN, vV), 0.0), 1.8);
-          vec3 c = mix(uCol * 0.72, uGlow * 1.35, cells) + uGlow * limb * 0.75;
+          vec3 c = mix(uCol * 0.84, uGlow * 1.48, cells) + uGlow * limb * 0.82;
           gl_FragColor = vec4(c, 1.0);
         }`
     });
     const star = new THREE.Mesh(new THREE.SphereGeometry(starR, 40, 28), starMat);
-    this.root.add(star, makeCoronaSprite(starR * 4.4, sys.glowCol || sys.color, 0.75));
+    this.root.add(star, makeCoronaSprite(starR * 4.7, sys.glowCol || sys.color, 0.84));
+    this._exoStar = {
+      mesh: star, r: starR, name: sys.name,
+      fact: sys.facts?.[0] || sys.summary
+    };
 
     // Betelgeuse: equatorial cutaway plane (y = 0) comparing Earth (1 AU), Mars (1.5 AU) & Jupiter (5.2 AU)
     if (isBetel && this.compareSun) {
@@ -451,7 +996,7 @@ class GalaxyExplorer {
       const rOut = Math.max(...habs.map(p => p.dist)) + 1.3;
       const hz = new THREE.Mesh(
         new THREE.RingGeometry(Math.max(starR + 0.6, rIn), rOut, 72),
-        new THREE.MeshBasicMaterial({ color: 0x34d399, transparent: true, opacity: 0.13, side: THREE.DoubleSide, depthWrite: false })
+        new THREE.MeshBasicMaterial({ color: 0x34d399, transparent: true, opacity: 0.16, side: THREE.DoubleSide, depthWrite: false })
       );
       hz.rotation.x = -Math.PI / 2;
       this.root.add(hz);
@@ -460,27 +1005,50 @@ class GalaxyExplorer {
     const orbs = [];
     (sys.planets || []).forEach((p, idx) => {
       const track = new THREE.Mesh(
-        new THREE.TorusGeometry(p.dist, 0.045, 6, 80),
-        new THREE.MeshBasicMaterial({ color: p.habitable ? 0x4ad69a : p.hot ? 0xfb923c : 0x7fb4dc, transparent: true, opacity: p.habitable ? 0.55 : 0.28 })
+        new THREE.TorusGeometry(p.dist, 0.048, 6, 80),
+        new THREE.MeshBasicMaterial({ color: p.habitable ? 0x4ad69a : p.hot ? 0xfb923c : 0x7fb4dc, transparent: true, opacity: p.habitable ? 0.62 : 0.34 })
       );
       track.rotation.x = Math.PI / 2;
       this.root.add(track);
+      // Brighter ambient/emissive bounce + rim glow so night hemispheres stay colorful during close flybys
+      const baseCol = new THREE.Color(p.color);
+      const emCol = p.hot
+        ? baseCol.clone().multiplyScalar(0.38).add(new THREE.Color(0x3a1404))
+        : p.habitable
+          ? baseCol.clone().multiplyScalar(0.30).add(new THREE.Color(0x0a2e28))
+          : baseCol.clone().multiplyScalar(0.24).add(new THREE.Color(0x0e1828));
       const mat = p.isWhiteDwarf
-        ? new THREE.MeshBasicMaterial({ color: 0xe6f4ff })
-        : sciFiMat(p.color, { roughness: 0.55, metalness: 0.12, emissive: p.hot ? 0x4a1604 : p.habitable ? 0x062922 : 0x060a14 });
-      const pm = new THREE.Mesh(new THREE.SphereGeometry(p.r, 24, 18), mat);
-      if (p.isWhiteDwarf) pm.add(makeCoronaSprite(p.r * 5, 0x99d8ff, 0.85));
+        ? new THREE.MeshBasicMaterial({ color: 0xf0f8ff })
+        : sciFiMat(p.color, {
+            roughness: 0.52, metalness: 0.1,
+            emissive: emCol.getHex(),
+            rimColor: p.accent || (p.habitable ? 0x67e8f9 : p.hot ? 0xffa654 : 0x93c5fd),
+            rimStrength: p.habitable ? 0.52 : 0.36
+          });
+      const pm = new THREE.Mesh(new THREE.SphereGeometry(p.r, 28, 20), mat);
+      if (p.isWhiteDwarf) {
+        pm.add(makeCoronaSprite(p.r * 5.4, 0x99d8ff, 0.9));
+      } else if (p.habitable || p.hot) {
+        // Subtle glowing atmospheric limb halo
+        const halo = this._makeCloudSprite(p.r * 3.1, p.accent || (p.habitable ? 0x5eead4 : 0xff9a4a), p.habitable ? 0.24 : 0.18);
+        pm.add(halo);
+      }
       const tag = this._makeTagSprite(p.name.replace(/ \(.*\)/, '') + (p.habitable ? ' ★HZ' : ''), p.habitable ? '#4ad69a' : '#cde8ff', 4.6);
       tag.position.y = p.r + 1.25;
       pm.add(tag);
       this._scaledTags.push(tag);
       this.root.add(pm);
-      orbs.push({ pm, dist: p.dist, speed: p.speed, ang: idx * 1.15 });
+      const ang = idx * 1.15;
+      pm.position.set(Math.cos(ang) * p.dist, 0, Math.sin(ang) * p.dist);
+      const bodyObj = { id: `${sys.id}:${p.name}`, p, pm, dist: p.dist, speed: p.speed, ang, r: p.r, name: p.name, fact: p.fact || p.desc };
+      orbs.push(bodyObj);
+      this._exoBodies.push(bodyObj);
     });
     this.anims.push((dt) => {
       star.rotation.y += dt * 0.14;
+      const orbRate = this.flyMode ? 0.22 : 0.42; // gentler orbital motion while piloting ship so approaches feel intuitive
       for (const o of orbs) {
-        o.ang += o.speed * dt * 0.42;
+        o.ang += o.speed * dt * orbRate;
         o.pm.position.set(Math.cos(o.ang) * o.dist, 0, Math.sin(o.ang) * o.dist);
         o.pm.rotation.y += dt * 0.5;
       }
@@ -815,26 +1383,290 @@ class GalaxyExplorer {
     if (!this.active) return;
     const look = pointer.consumeLook();
     const zoom = pointer.consumeZoom();
-    if (Math.abs(look.dx) > 0.01 || Math.abs(look.dy) > 0.01) {
-      this.camAz -= look.dx * 0.006;
-      this.camEl = clamp(this.camEl + look.dy * 0.005, -1.25, 1.25);
-    } else if (this.view === 'milkyway') {
-      this.camAz += dt * 0.04;
-    }
-    if (zoom !== 1) this.camDist = clamp(this.camDist * zoom, 12, 240);
-    const ce = Math.cos(this.camEl);
-    camera.position.set(Math.sin(this.camAz) * ce * this.camDist, Math.sin(this.camEl) * this.camDist, Math.cos(this.camAz) * ce * this.camDist);
-    camera.lookAt(this.camTarget);
+
+    // Run system animations (planet orbits, star spin, etc.) first so flyMode sees fresh positions
     for (const fn of this.anims) fn(dt, t, camera);
+
+    if (this.view === 'exoplanets' && this.flyMode && this._flyShip) {
+      this._updateSystemFlight(dt, t, camera, look, zoom);
+    } else {
+      if (Math.abs(look.dx) > 0.01 || Math.abs(look.dy) > 0.01) {
+        this.camAz -= look.dx * 0.006;
+        this.camEl = clamp(this.camEl + look.dy * 0.005, -1.25, 1.25);
+      } else if (this.view === 'milkyway') {
+        this.camAz += dt * 0.04;
+      }
+      if (zoom !== 1) this.camDist = clamp(this.camDist * zoom, 12, 240);
+      const ce = Math.cos(this.camEl);
+      camera.position.set(
+        Math.sin(this.camAz) * ce * this.camDist,
+        Math.sin(this.camEl) * this.camDist,
+        Math.cos(this.camAz) * ce * this.camDist
+      );
+      camera.lookAt(this.camTarget);
+    }
+
     // Screen-space scale clamp on exoplanet label sprites for crisp uniform readability near & far
     if (this._scaledTags.length) {
       const wp = this._tmpTagPos;
       for (const sp of this._scaledTags) {
         sp.getWorldPosition(wp);
         const d = camera.position.distanceTo(wp);
-        const sc = clamp(d * 0.145, 2.2, 6.2);
+        const sc = clamp(d * (this.flyMode ? 0.13 : 0.145), 1.8, 6.0);
         sp.scale.set(sc, sc * 0.22, 1);
       }
+    }
+  }
+
+  _updateSystemFlight(dt, t, camera, look, zoom) {
+    const k = this._keys;
+    const kd = typeof keysDown !== 'undefined' ? keysDown : null;
+    const has = (code) => k.has(code) || (kd ? kd.has(code) : false);
+
+    // Combine keyboard + tablet/iPad touch pointer inputs
+    const pm = (typeof pointer !== 'undefined' && (pointer.getMove?.() || pointer.move)) || { x: 0, y: 0, mag: 0 };
+    const kbFwd = (has('w') || has('ArrowUp') ? 1 : 0) - (has('s') || has('ArrowDown') ? 1 : 0);
+    const kbTurn = (has('d') || has('ArrowRight') ? 1 : 0) - (has('a') || has('ArrowLeft') ? 1 : 0);
+    const kbClimb = (has(' ') || has('e') ? 1 : 0) - (has('q') || has('c') ? 1 : 0);
+    const touchFwd = pm.mag > 0.06 ? pm.y : 0;
+    const touchTurn = pm.mag > 0.06 ? pm.x : 0;
+    const touchClimb = typeof pointer !== 'undefined' ? Number(pointer.climbInput || 0) : 0;
+
+    const fwdIn = clamp(kbFwd + touchFwd, -1, 1);
+    const turnIn = clamp(kbTurn + touchTurn, -1, 1);
+    const climbIn = clamp(kbClimb + touchClimb, -1, 1);
+    const boost = has('Shift') || (typeof pointer !== 'undefined' && !!pointer.boostHeld);
+    const manualInput = Math.abs(fwdIn) > 0.08 || Math.abs(turnIn) > 0.08 || Math.abs(climbIn) > 0.08;
+
+    // Any manual steering cleanly cancels autopilot
+    if (manualInput && this._autopilot) {
+      this._autopilot = null;
+      if (this._autopilotRing) this._autopilotRing.visible = false;
+    }
+
+    let desiredThrust = 0;
+    let desiredTurn = 0;
+    let desiredClimb = 0;
+
+    if (this._autopilot) {
+      const ap = this._autopilot;
+      if (ap.kind === 'body' && ap.body?.pm) ap.pos.copy(ap.body.pm.position);
+      const toT = this._tmpV1.subVectors(ap.pos, this._shipPos);
+      const dist = toT.length();
+      if (this._autopilotRing) {
+        this._autopilotRing.visible = true;
+        this._autopilotRing.position.copy(ap.pos);
+        const rs = ap.kind === 'body' ? Math.max(1.2, (ap.body?.r || 1) * 1.9) : ap.kind === 'star' ? (ap.body?.r || 4) * 1.25 : 1.0;
+        this._autopilotRing.scale.setScalar(rs * (1 + Math.sin(t * 4.5) * 0.08));
+        this._autopilotRing.rotation.z = t * 1.2;
+      }
+      if (dist <= ap.stopDist) {
+        this._autopilot = null;
+        if (this._autopilotRing) this._autopilotRing.visible = false;
+      } else {
+        const targetH = Math.atan2(toT.x, toT.z);
+        let diff = targetH - this._shipHeading;
+        while (diff > Math.PI) diff -= Math.PI * 2;
+        while (diff < -Math.PI) diff += Math.PI * 2;
+        desiredTurn = clamp(-diff * 1.8, -1, 1);
+        const speedFrac = clamp((dist - ap.stopDist) / 14, 0.25, 1.0);
+        desiredThrust = Math.cos(clamp(diff, -Math.PI * 0.5, Math.PI * 0.5)) * speedFrac;
+        desiredClimb = clamp((ap.pos.y - this._shipPos.y) * 0.35, -1, 1);
+      }
+    } else {
+      if (this._autopilotRing) this._autopilotRing.visible = false;
+      desiredThrust = fwdIn;
+      desiredTurn = turnIn;
+      desiredClimb = climbIn;
+    }
+
+    // Smooth starship steering & velocity physics
+    const turnRate = boost ? 2.0 : 2.35;
+    this._shipHeading -= desiredTurn * turnRate * dt;
+    const maxSpd = boost ? 27 : 14.5;
+    const targetSpd = desiredThrust >= 0 ? desiredThrust * maxSpd : desiredThrust * 7.5;
+    this._shipSpeed = damp(this._shipSpeed, targetSpd, desiredThrust !== 0 ? 4.2 : 3.2, dt);
+
+    const fx = Math.sin(this._shipHeading), fz = Math.cos(this._shipHeading);
+    const vyTarget = desiredClimb * (boost ? 12.5 : 8.2);
+    this._shipVel.x = damp(this._shipVel.x, fx * this._shipSpeed, 5.5, dt);
+    this._shipVel.z = damp(this._shipVel.z, fz * this._shipSpeed, 5.5, dt);
+    this._shipVel.y = damp(this._shipVel.y, vyTarget, 5.0, dt);
+    this._shipPos.addScaledVector(this._shipVel, dt);
+
+    // Safe central star collision push-out + warm star proximity glow
+    const starR = this._exoStar ? this._exoStar.r : 3.5;
+    const minStarD = starR + 2.6;
+    const starDist = this._shipPos.length();
+    if (starDist < minStarD) {
+      if (starDist < 0.001) this._shipPos.set(0, 0, minStarD);
+      else this._shipPos.multiplyScalar(minStarD / starDist);
+      // Deflect inward radial velocity gently along tangent
+      const nx = this._shipPos.x / minStarD, ny = this._shipPos.y / minStarD, nz = this._shipPos.z / minStarD;
+      const vn = this._shipVel.x * nx + this._shipVel.y * ny + this._shipVel.z * nz;
+      if (vn < 0) {
+        this._shipVel.x -= nx * vn * 1.15;
+        this._shipVel.y -= ny * vn * 1.15;
+        this._shipVel.z -= nz * vn * 1.15;
+      }
+    }
+    this._starHeat = clamp(1 - (starDist - minStarD) / (starR * 2.2 + 7), 0, 1);
+
+    // Safe planet collision push-out + automatic close-flyby discovery
+    let nearestBody = this._exoStar;
+    let nearestDist = Math.max(0, starDist - starR);
+    for (const b of this._exoBodies) {
+      const bp = b.pm.position;
+      const dx = this._shipPos.x - bp.x, dy = this._shipPos.y - bp.y, dz = this._shipPos.z - bp.z;
+      const d = Math.hypot(dx, dy, dz);
+      const minD = b.r + 1.6;
+      if (d < minD) {
+        const inv = 1 / Math.max(0.001, d);
+        this._shipPos.set(bp.x + dx * inv * minD, bp.y + dy * inv * minD, bp.z + dz * inv * minD);
+      }
+      const surfD = Math.max(0, d - b.r);
+      if (surfD < nearestDist) { nearestDist = surfD; nearestBody = b; }
+      const flybyR = b.r * 5.2 + 4.5;
+      if (d <= flybyR) this._triggerFlyby(b, false);
+    }
+    // Star flyby (especially exciting for Betelgeuse or skimming Sirius A / Proxima!)
+    if (this._exoStar && starDist <= starR + (this._exoBodies.length ? 4.8 : 7.8)) {
+      this._triggerFlyby(this._exoStar, true);
+    }
+
+    // Generous outer boundary (maxR ~ 95) & vertical bounds
+    const horizR = Math.hypot(this._shipPos.x, this._shipPos.z);
+    if (horizR > 95) {
+      const pull = 95 / horizR;
+      this._shipPos.x *= pull;
+      this._shipPos.z *= pull;
+    }
+    this._shipPos.y = clamp(this._shipPos.y, -42, 42);
+
+    // Animate mini frigate banking, pitching, pulsing thruster plumes & star heat aura
+    this._shipBank = damp(this._shipBank, clamp(-desiredTurn * 0.52, -0.58, 0.58), 7.5, dt);
+    this._shipPitch = damp(this._shipPitch, clamp(-desiredClimb * 0.34, -0.4, 0.4), 7.0, dt);
+    this._shipThrust = clamp(Math.abs(this._shipSpeed) / 14.5 + (boost ? 0.35 : 0), 0.12, 1.35);
+    this._shipBoost = boost && Math.abs(this._shipSpeed) > 3;
+
+    const sh = this._flyShip;
+    sh.group.position.copy(this._shipPos);
+    sh.group.rotation.set(0, this._shipHeading, 0);
+    sh.body.rotation.set(this._shipPitch, 0, this._shipBank);
+    const pulse = 0.88 + 0.16 * Math.sin(t * 28);
+    const pScale = (0.45 + this._shipThrust * 0.72) * (this._shipBoost ? 1.48 : 1.0) * pulse;
+    for (const pl of sh.plumes) {
+      pl.plume.scale.set(this._shipBoost ? 1.25 : 0.95, pScale, this._shipBoost ? 1.25 : 0.95);
+      pl.plume.position.z = -1.06 - pScale * 0.30;
+      pl.plumeMat.opacity = clamp(0.45 + this._shipThrust * 0.42 + (this._shipBoost ? 0.18 : 0), 0.3, 1.0);
+      pl.core.scale.set(0.85, 0.85, 1.4 + pScale * 0.8);
+    }
+    if (sh.heatGlow) {
+      sh.heatGlow.material.opacity = this._starHeat * 0.48;
+      sh.heatGlow.scale.setScalar(2.4 + this._starHeat * 1.4);
+    }
+
+    // Lightweight additive engine trail rings
+    this._flyTrailT -= dt;
+    if (Math.abs(this._shipSpeed) > 2.5 && this._flyTrailT <= 0) {
+      this._flyTrailT = this._shipBoost ? 0.045 : 0.09;
+      const tr = this._flyTrail[this._flyTrailIdx % this._flyTrail.length];
+      this._flyTrailIdx++;
+      tr.life = tr.maxLife;
+      tr.mesh.visible = true;
+      tr.mesh.position.set(this._shipPos.x - fx * 1.25, this._shipPos.y, this._shipPos.z - fz * 1.25);
+      tr.mesh.rotation.set(0, this._shipHeading, 0);
+      tr.mesh.scale.setScalar(this._shipBoost ? 1.15 : 0.75);
+    }
+    for (const tr of this._flyTrail) {
+      if (tr.life > 0) {
+        tr.life -= dt;
+        const u = clamp(tr.life / tr.maxLife, 0, 1);
+        tr.mat.opacity = u * (this._shipBoost ? 0.52 : 0.30);
+        tr.mesh.scale.addScalar(dt * 2.2);
+        if (tr.life <= 0) tr.mesh.visible = false;
+      }
+    }
+
+    // Wrap speed dust motes around the ship so motion feels exhilarating everywhere
+    if (this._speedDust) {
+      const { attr, span, half } = this._speedDust;
+      const arr = attr.array;
+      const sx = this._shipPos.x, sy = this._shipPos.y, sz = this._shipPos.z;
+      const spY = span * 0.65, halfY = spY * 0.5;
+      for (let i = 0; i < arr.length; i += 3) {
+        let dx = arr[i] - sx;
+        let dy = arr[i + 1] - sy;
+        let dz = arr[i + 2] - sz;
+        if (dx > half) arr[i] -= span; else if (dx < -half) arr[i] += span;
+        if (dy > halfY) arr[i + 1] -= spY; else if (dy < -halfY) arr[i + 1] += spY;
+        if (dz > half) arr[i + 2] -= span; else if (dz < -half) arr[i + 2] += span;
+      }
+      attr.needsUpdate = true;
+    }
+
+    // Flyby card auto-fade timer
+    if (this._flybyCard && !this._inlineTrivia) {
+      this._flybyCard.timer -= dt;
+      if (this._flybyCard.timer <= 0) {
+        this._flybyCard = null;
+        this._renderHud();
+      }
+    }
+
+    // Camera: 1st-person 3D Cockpit (CockpitRide.rig) OR smooth 3rd-person follow + drag orbit
+    if (this.flyCockpit && typeof CockpitRide !== 'undefined' && CockpitRide?.rig) {
+      if (Math.abs(look.dx) > 0.01 || Math.abs(look.dy) > 0.01) {
+        CockpitRide.rig.addLook?.(look.dx, look.dy);
+      }
+      camera.position.set(this._shipPos.x + fx * 0.4, this._shipPos.y + 0.35, this._shipPos.z + fz * 0.4);
+      camera.lookAt(this._shipPos.x + fx * 30, this._shipPos.y + this._shipPitch * 12, this._shipPos.z + fz * 30);
+      CockpitRide.rig.attachToScene?.(this.scene);
+      CockpitRide.rig.syncCamera?.(camera, dt, t, {
+        pos: this._shipPos,
+        heading: this._shipHeading,
+        speed: this._shipSpeed,
+        pitch: this._shipPitch,
+        bank: this._shipBank,
+        thrust: clamp(this._shipThrust / 1.35, 0, 1),
+        boost: this._shipBoost,
+        alt: this._shipPos.y,
+        targetName: nearestBody?.name || this._exoSys?.name || 'Star System',
+        targetKind: this._exoSys ? `${this._exoSys.spectral} · ${this._exoSys.distLy} ly` : 'Exoplanets',
+        targetDist: `${nearestDist.toFixed(1)} u`,
+        targetSub: this._autopilot ? 'Autopilot Flyby Active' : 'WASD Fly · V Exit Cockpit'
+      });
+    } else {
+      if (Math.abs(look.dx) > 0.01 || Math.abs(look.dy) > 0.01) {
+        this.flyCamAz -= look.dx * 0.006;
+        this.flyCamEl = clamp(this.flyCamEl + look.dy * 0.005, -0.75, 1.18);
+        this._flyCamIdle = 0;
+      } else {
+        this._flyCamIdle += dt;
+        // Gentle auto-follow behind the ship when thrusting
+        if (this._flyCamIdle > 1.1 && (Math.abs(this._shipSpeed) > 1.5 || this._autopilot)) {
+          const behindAz = this._shipHeading + Math.PI;
+          let da = behindAz - this.flyCamAz;
+          while (da > Math.PI) da -= Math.PI * 2;
+          while (da < -Math.PI) da += Math.PI * 2;
+          this.flyCamAz += da * clamp(dt * 2.8, 0, 1);
+          this.flyCamEl = damp(this.flyCamEl, 0.24, 1.8, dt);
+        }
+      }
+      if (zoom !== 1) this.flyCamDist = clamp(this.flyCamDist * zoom, 5.5, 36);
+      const ce = Math.cos(this.flyCamEl);
+      const desiredCam = this._tmpV2.set(
+        this._shipPos.x + Math.sin(this.flyCamAz) * ce * this.flyCamDist,
+        this._shipPos.y + Math.sin(this.flyCamEl) * this.flyCamDist + 0.65,
+        this._shipPos.z + Math.cos(this.flyCamAz) * ce * this.flyCamDist
+      );
+      camera.position.lerp(desiredCam, clamp(dt * 8.5, 0, 1));
+      const lookAtPt = this._tmpV3.set(
+        this._shipPos.x + fx * 2.4,
+        this._shipPos.y + 0.35,
+        this._shipPos.z + fz * 2.4
+      );
+      camera.lookAt(lookAtPt);
     }
   }
 
@@ -847,10 +1679,14 @@ class GalaxyExplorer {
       ['exoplanets', 'Exoplanets (6)'],
       ['wonders', 'Deep-Sky Wonders']
     ];
-    let subHtml = '', infoHtml = '';
+    let subHtml = '', infoHtml = '', toastHtml = '', speakText = '';
+
     if (this.view === 'milkyway') {
-      infoHtml = `<b>Milky Way Galaxy</b> · 100,000+ ly wide · 16,000 GPU stars · Drag to orbit 360°, scroll to zoom. Sol sits 26,670 ly out on the Orion Spur!`;
-      subHtml = `<button class="gx-chip" data-go="wonders:sgr_a">⚫ Visit Sgr A*</button>
+      speakText = 'The Milky Way galaxy spans over 100,000 light-years. Our Solar System sits 26,670 light-years out on the Orion Spur.';
+      infoHtml = `<div style="display:flex;align-items:center;gap:6px"><b>Milky Way</b> <span class="gx-dim" style="display:inline">100,000+ ly · Orion Spur</span>
+        <button type="button" class="gx-mini" id="gx-speak" style="margin-left:auto" title="Read aloud">🔊</button></div>
+        <p class="gx-p">16,000 GPU stars — drag 360° or tap a beacon to explore.</p>`;
+      subHtml = `<button class="gx-chip" data-go="wonders:sgr_a">⚫ Sgr A*</button>
         <button class="gx-chip" data-go="exoplanets:trappist1">🪐 TRAPPIST-1</button>
         <button class="gx-chip" data-go="wonders:orion_neb">✨ Orion M42</button>
         <button class="gx-chip" data-go="constellations:orion">★ Orion 3D</button>`;
@@ -858,41 +1694,159 @@ class GalaxyExplorer {
       const c = CONSTELLATIONS.find(x => x.id === this.subId) || CONSTELLATIONS[0];
       subHtml = CONSTELLATIONS.map(x => `<button class="gx-chip ${x.id === c.id ? 'on' : ''}" data-sub="${x.id}">${x.name}</button>`).join('');
       const lores = [['greek', 'Greek'], ['indian', 'Indian'], ['polynesian', 'Polynesian'], ['indigenous', 'Indigenous']];
+      const loreTxt = c.lore?.[this.loreTab] || c.depthLesson || '';
+      speakText = `${c.name}. ${loreTxt}`;
       infoHtml = `
         <div class="gx-depth-row">
-          <span>3D Hipparcos Depth</span>
+          <span>3D Depth</span>
           <input type="range" id="gx-depth-rng" min="0" max="1" step="0.01" value="${this.depth}" />
           <b id="gx-depth-val">${Math.round(this.depth * 100)}%</b>
           <button type="button" class="gx-mini" id="gx-side-btn">Side Orbit</button>
+          <button type="button" class="gx-mini" id="gx-speak" title="Read aloud">🔊</button>
         </div>
         <div class="gx-lore-tabs">${lores.map(([k, l]) => `<button class="gx-lt ${this.loreTab === k ? 'on' : ''}" data-lt="${k}">${l}</button>`).join('')}</div>
-        <p class="gx-p">${esc(c.lore?.[this.loreTab] || c.depthLesson || '')}</p>
-        <small class="gx-dim">${esc(c.depthLesson || '')}</small>`;
+        <p class="gx-p">${esc(loreTxt)}</p>`;
     } else if (this.view === 'exoplanets') {
       const s = EXOPLANET_SYSTEMS.find(x => x.id === this.subId) || EXOPLANET_SYSTEMS[0];
-      subHtml = EXOPLANET_SYSTEMS.map(x => `<button class="gx-chip ${x.id === s.id ? 'on' : ''}" data-sub="${x.id}">${x.name}</button>`).join('');
-      infoHtml = `<b>${esc(s.name)}</b> · ${s.distLy} ly · ${s.spectral} · ${s.tempK} K · ${s.planets.length} orbiting world${s.planets.length === 1 ? '' : 's'}
-        <p class="gx-p">${esc(s.summary)}</p>
-        ${s.id === 'betelgeuse' ? `<button type="button" class="gx-mini" id="gx-cmp-sun">${this.compareSun ? 'Hide' : 'Show'} Sol Orbit Scale</button>` : ''}`;
+      speakText = `${s.name}. ${s.summary}`;
+      const visTotal = Math.max(1, this._exoBodies.length);
+      const visCount = this._exoBodies.length
+        ? this._exoBodies.filter(b => this._visitedExo.has(`${s.id}:${b.name}`)).length
+        : (this._visitedExo.has(`${s.id}:${s.name}`) ? 1 : 0);
+
+      subHtml = EXOPLANET_SYSTEMS.map(x => `<button class="gx-chip ${x.id === s.id ? 'on' : ''}" data-sub="${x.id}">${x.name}</button>`).join('') +
+        `<button type="button" class="gx-fly-btn ${this.flyMode ? 'on' : ''}" id="gx-fly-toggle">${this.flyMode ? '🛸 Orbit View [F]' : '🚀 Fly Ship [F]'}</button>` +
+        (this.flyMode ? `<button type="button" class="gx-chip ${this.flyCockpit ? 'on' : ''}" id="gx-cockpit-toggle">🛩️ ${this.flyCockpit ? '3rd Person [V]' : 'Cockpit [V]'}</button>` : '') +
+        (this.flyMode ? `<span class="gx-vis-pill">Visited ${visCount}/${visTotal}</span>` : '');
+
+      if (this.flyMode) {
+        // Compact bottom flight bar with tappable world pills
+        let pillsHtml = `<button type="button" class="gx-wpill ${this._autopilot?.kind === 'star' ? 'tgt' : ''}" data-fly-star="1">⭐ ${esc(s.name.split(' ')[0])}</button>`;
+        if (this._exoBodies.length) {
+          pillsHtml += this._exoBodies.map((b, i) => {
+            const shortN = b.name.replace(s.name + ' ', '').replace('TRAPPIST-', '').replace('Kepler-', '').replace('Proxima ', '').replace(/ \(.*\)/, '');
+            const vis = this._visitedExo.has(`${s.id}:${b.name}`);
+            const isTgt = this._autopilot?.body === b;
+            return `<button type="button" class="gx-wpill ${b.p?.habitable ? 'hz' : ''} ${vis ? 'vis' : ''} ${isTgt ? 'tgt' : ''}" data-fly-idx="${i}">${vis ? '✓ ' : ''}${esc(shortN)}${b.p?.habitable ? ' ★' : ''}</button>`;
+          }).join('');
+        } else if (s.id === 'betelgeuse') {
+          pillsHtml += `<button type="button" class="gx-wpill" data-fly-orb="13.5:Earth/Mars Rim">🔥 Rim</button>` +
+            `<button type="button" class="gx-wpill" data-fly-orb="16.5:Jupiter Orbit">♃ Jupiter Orbit</button>`;
+        }
+        const hintStr = (typeof pointer !== 'undefined' && pointer?.touchUI)
+          ? 'Stick / Arrows · Tap world to fly'
+          : 'WASD / Arrows · Space/Q climb · Shift boost';
+        infoHtml = this.flyCockpit
+          ? `<div class="gx-world-pills">${pillsHtml}<button type="button" class="gx-triv-btn" id="gx-sys-trivia" style="margin-left:4px">❓ Trivia</button></div>`
+          : `<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+            <b>🚀 ${esc(s.name)}</b> <span class="gx-dim" style="display:inline">${hintStr}</span>
+            <button type="button" class="gx-mini" id="gx-speak" style="margin-left:auto" title="Read aloud">🔊</button>
+            <button type="button" class="gx-triv-btn" id="gx-sys-trivia">❓ Trivia</button>
+          </div>
+          <div class="gx-world-pills">${pillsHtml}</div>`;
+      } else {
+        infoHtml = `<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+            <b>${esc(s.name)}</b> <span class="gx-dim" style="display:inline">${s.distLy} ly · ${s.spectral} · ${s.tempK} K</span>
+            <button type="button" class="gx-mini" id="gx-speak" style="margin-left:auto" title="Read aloud">🔊</button>
+            ${s.id === 'betelgeuse' ? `<button type="button" class="gx-mini" id="gx-cmp-sun">${this.compareSun ? 'Hide' : 'Show'} Sol Scale</button>` : ''}
+          </div>
+          <p class="gx-p">${esc(s.summary)}</p>`;
+      }
+
+      if (this._inlineTrivia) {
+        const it = this._inlineTrivia;
+        toastHtml = `<div class="gx-inline-triv">
+          <div class="gx-fb-top"><b>❓ ${esc(it.title)} Trivia</b>
+            <button type="button" class="gx-mini" id="gx-it-close" style="margin-left:auto">✕</button>
+          </div>
+          <p class="gx-fb-fact" style="color:#fff;font-weight:600">${esc(it.q.q)}</p>
+          <div class="gx-it-opts">${it.q.options.map((op, oi) => {
+            const cls = it.picked >= 0 ? (oi === it.q.ans ? 'ok' : oi === it.picked ? 'no' : '') : '';
+            return `<button type="button" class="gx-it-opt ${cls}" data-it-ans="${oi}">${esc(op)}</button>`;
+          }).join('')}</div>
+          ${it.picked >= 0 ? `<p class="gx-fb-fact" style="margin-bottom:0">${it.picked === it.q.ans ? '✨ +15 ◆ · ' : ''}${esc(it.q.explain)}</p>` : ''}
+        </div>`;
+      } else if (this._flybyCard && this.flyMode) {
+        const fb = this._flybyCard;
+        toastHtml = `<div class="gx-flyby-toast">
+          <div class="gx-fb-top">
+            <b>${esc(fb.title)}</b>
+            <span class="gx-fb-badge ${fb.hot ? 'hot' : ''}">${esc(fb.badge)}</span>
+            ${fb.isFirst ? `<span class="gx-fb-badge">+10 ◆</span>` : ''}
+            <button type="button" class="gx-mini" id="gx-fb-close" style="margin-left:auto">✕</button>
+          </div>
+          <p class="gx-fb-fact">${esc(fb.fact)}</p>
+          <div class="gx-fb-acts">
+            <button type="button" class="gx-mini" id="gx-fb-speak">🔊 Speak</button>
+            <button type="button" class="gx-triv-btn" id="gx-fb-trivia">❓ Quick Trivia (+15 ◆)</button>
+          </div>
+        </div>`;
+      }
     } else {
       const w = DEEP_SKY_WONDERS.find(x => x.id === this.subId) || DEEP_SKY_WONDERS[3];
+      speakText = `${w.name}. ${w.summary}`;
       subHtml = DEEP_SKY_WONDERS.map(x => `<button class="gx-chip ${x.id === w.id ? 'on' : ''}" data-sub="${x.id}">${x.name}</button>`).join('');
-      infoHtml = `<b>${esc(w.name)} (${w.code})</b> · ${w.distLy.toLocaleString()} ly
-        <p class="gx-p">${esc(w.summary)}</p>
-        ${w.kind === 'pulsar-remnant' ? `<button type="button" class="gx-mini" id="gx-pulsar-snd">${this._pulsarAudio ? '🔇 Mute Pulsar' : '🔊 Hear Pulsar Beat'}</button>` : ''}`;
+      infoHtml = `<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+          <b>${esc(w.name)} (${w.code})</b> <span class="gx-dim" style="display:inline">${w.distLy.toLocaleString()} ly</span>
+          <button type="button" class="gx-mini" id="gx-speak" style="margin-left:auto" title="Read aloud">🔊</button>
+          ${w.kind === 'pulsar-remnant' ? `<button type="button" class="gx-mini" id="gx-pulsar-snd">${this._pulsarAudio ? '🔇 Mute Pulsar' : '🔊 Pulsar Beat'}</button>` : ''}
+        </div>
+        <p class="gx-p">${esc(w.summary)}</p>`;
     }
 
+    el.classList.toggle('gx-cockpit-mode', !!(this.flyMode && this.flyCockpit));
+    el.classList.toggle('gx-fly-active', !!this.flyMode);
+    if (typeof pointer !== 'undefined') pointer?.syncControlsVisibility?.();
     el.innerHTML = `
       <div class="gx-top">
         <div class="gx-tabs">${tabs.map(([id, l]) => `<button class="gx-tab ${this.view === id ? 'on' : ''}" data-v="${id}">${l}</button>`).join('')}</div>
         <button type="button" class="ap-btn land" id="gx-exit">← Return to Sol System</button>
       </div>
       <div class="gx-sub">${subHtml}</div>
+      ${toastHtml}
       <div class="gx-card">${infoHtml}</div>`;
+
     el.querySelectorAll('.gx-tab').forEach(b => b.onclick = () => this.setView(b.dataset.v));
     el.querySelectorAll('.gx-chip[data-sub]').forEach(b => b.onclick = () => this.setView(this.view, b.dataset.sub));
     el.querySelectorAll('.gx-chip[data-go]').forEach(b => b.onclick = () => { const [v, s] = b.dataset.go.split(':'); this.setView(v, s); });
     $('gx-exit').onclick = () => this.exit();
+    const spk = $('gx-speak');
+    if (spk) spk.onclick = () => { audio?.unlock?.(); speech?.say?.(speakText, { pitch: 1.1 }); };
+    const flyBtn = $('gx-fly-toggle');
+    if (flyBtn) flyBtn.onclick = () => this.toggleFlyMode();
+    const cpBtn = $('gx-cockpit-toggle');
+    if (cpBtn) cpBtn.onclick = () => this.toggleFlyCockpit();
+    const sysTriv = $('gx-sys-trivia');
+    if (sysTriv) sysTriv.onclick = () => this._openExoTrivia(this._exoSys?.id, this._exoSys?.name, this._exoSys?.summary);
+    el.querySelectorAll('[data-fly-star]').forEach(b => b.onclick = () => this._flyToBody(this._exoStar));
+    el.querySelectorAll('[data-fly-idx]').forEach(b => b.onclick = () => this._flyToBody(this._exoBodies[Number(b.dataset.flyIdx)]));
+    el.querySelectorAll('[data-fly-orb]').forEach(b => b.onclick = () => {
+      const [rStr, lbl] = b.dataset.flyOrb.split(':');
+      this._flyToOrbitPoint(parseFloat(rStr), lbl);
+    });
+    const fbSpk = $('gx-fb-speak');
+    if (fbSpk && this._flybyCard) fbSpk.onclick = () => { audio?.unlock?.(); speech?.say?.(this._flybyCard.fact, { pitch: 1.1 }); };
+    const fbTriv = $('gx-fb-trivia');
+    if (fbTriv && this._flybyCard) fbTriv.onclick = () => this._openExoTrivia(this._flybyCard.sysId, this._flybyCard.title, this._flybyCard.fact);
+    const fbCls = $('gx-fb-close');
+    if (fbCls) fbCls.onclick = () => { this._flybyCard = null; this._renderHud(); };
+    const itCls = $('gx-it-close');
+    if (itCls) itCls.onclick = () => { this._inlineTrivia = null; this._renderHud(); };
+    el.querySelectorAll('[data-it-ans]').forEach(b => b.onclick = () => {
+      if (!this._inlineTrivia || this._inlineTrivia.picked >= 0) return;
+      const pick = Number(b.dataset.itAns);
+      this._inlineTrivia.picked = pick;
+      if (pick === this._inlineTrivia.q.ans) {
+        SAVE.crystals = (SAVE.crystals || 0) + 15;
+        persistSave();
+        updateHudReadouts?.();
+        audio?.crystal?.(true);
+      } else {
+        audio?.tone?.(220, { type: 'sawtooth', dur: 0.14, vol: 0.06 });
+      }
+      speech?.say?.(this._inlineTrivia.q.explain, { pitch: 1.08 });
+      this._renderHud();
+    });
     const rng = $('gx-depth-rng');
     if (rng) rng.oninput = () => this.setDepth(parseFloat(rng.value));
     const sb = $('gx-side-btn');

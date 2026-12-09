@@ -10,10 +10,16 @@ const _selPos = new THREE.Vector3();
 function updateRoam(dt, t) {
   const mv = readMove();
   const manualInput = mv.mag > 0.14;
-  if (manualInput) {
+  const climbTouch = Math.abs(pointer.climbInput || 0) > 0.1;
+  if (manualInput || climbTouch) {
+    if (G.tapFlyActive && typeof clearTapFly === 'function') clearTapFly();
     if (G.targetPos) clearAutopilot();
     if (orbitPilot.active) stopOrbit();
     if (warpDrive.stage === 'align') cancelWarpDrive();
+  }
+  if ((warpDrive.active || orbitPilot.active) && G.tapFlyActive) {
+    if (typeof clearTapFly === 'function') clearTapFly();
+    else { G.tapFlyActive = false; G.tapFlyPos = null; }
   }
 
   const baseMaxSpd = G.speedMode === 'fast' ? 66 : 38;
@@ -133,6 +139,46 @@ function updateRoam(dt, t) {
     }
     show('autopilot-hud', true);
     show('btn-ap-land', tg.kind === 'world');
+  } else if (G.tapFlyActive && G.tapFlyPos) {
+    // 3D Tap-to-Fly smooth steering & arrival
+    const dx = G.tapFlyPos.x - G.pos.x;
+    const dy = G.tapFlyPos.y - G.pos.y;
+    const dz = G.tapFlyPos.z - G.pos.z;
+    const dist3 = Math.hypot(dx, dy, dz);
+    if (dist3 < 8.0) {
+      if (typeof clearTapFly === 'function') clearTapFly();
+      else { G.tapFlyActive = false; G.tapFlyPos = null; }
+      G.speed = damp(G.speed, 0, 3.2, dt);
+      G.bank = damp(G.bank, 0, 5, dt);
+      G.pitch = damp(G.pitch, 0, 5, dt);
+      show('autopilot-hud', false);
+    } else {
+      const wantYaw = Math.atan2(dx, dz);
+      let diff = wantYaw - G.heading;
+      while (diff > Math.PI) diff -= Math.PI * 2;
+      while (diff < -Math.PI) diff += Math.PI * 2;
+      G.heading += clamp(diff, -3.8 * dt, 3.8 * dt);
+      G.bank = damp(G.bank, clamp(-diff * 0.55, -0.46, 0.46), 6.5, dt);
+      const wantSpd = clamp(dist3 * 1.45, 9, maxSpd) * clamp(Math.cos(diff), 0.3, 1);
+      G.speed = damp(G.speed, wantSpd, 4.0, dt);
+      const fx_ = Math.sin(G.heading), fz = Math.cos(G.heading);
+      const vy = clamp(dy * 1.25, -18, 18);
+      G.pos.x += fx_ * G.speed * dt;
+      G.pos.z += fz * G.speed * dt;
+      G.pos.y = clamp(G.pos.y + vy * dt, -48, 48);
+      G.alt = G.pos.y;
+      G.pitch = damp(G.pitch, clamp(-vy * 0.022, -0.36, 0.36), 5.0, dt);
+      if (typeof V5Flight !== 'undefined') {
+        V5Flight.vel3.set(fx_ * G.speed, vy, fz * G.speed);
+        V5Flight.climbRate = vy;
+        V5Flight.applySpaceAutoChase(dt, true, false);
+      }
+      $('autopilot-hud')?.classList.remove('warp');
+      setText($('ap-label'), `FLYING TO WAYPOINT · ${fmtSpaceDist(dist3)}`);
+      show('autopilot-hud', true);
+      show('btn-ap-land', false);
+    }
+    G.fovTarget = 50 + clamp((G.speed - 36) * 0.14, 0, 14) + (G.boostT > 0 ? 7 : 0);
   } else if (G.targetPos) {
     // Manual open-space click approach
     const dx = G.targetPos.x - G.pos.x, dz = G.targetPos.z - G.pos.z;
@@ -168,11 +214,11 @@ function updateRoam(dt, t) {
     const cs = typeof V5Flight !== 'undefined' ? V5Flight.readCursorSteer() : { yaw: 0, pitch: 0, active: false };
     const gp = typeof V5Flight !== 'undefined' ? V5Flight.gp : null;
     const keyClimb = (keysDown.has(' ') ? 1 : 0) - (keysDown.has('f') ? 1 : 0);
-    const climbIn = clamp(keyClimb + (gp?.climb || 0) + (cs.active ? cs.pitch * 0.9 : 0), -1, 1);
+    const climbIn = clamp(keyClimb + (pointer.climbInput || 0) + (gp?.climb || 0) + (cs.active ? cs.pitch * 0.9 : 0), -1, 1);
     const steer = clamp(-mv.x + (cs.active ? cs.yaw * 1.15 : 0), -1.35, 1.35);
     const strafeIn = (keysDown.has('.') ? 1 : 0) - (keysDown.has(',') ? 1 : 0);
     const thrust = mv.y >= 0 ? mv.y : mv.y * 0.6;
-    if (gp?.boost && G.boostCD <= 0) triggerBoost();
+    if ((gp?.boost || pointer.boostHeld) && G.boostCD <= 0) triggerBoost();
 
     G.heading += steer * 2.45 * dt;
     const bankTarget = clamp(-steer * 0.46 - strafeIn * 0.22, -0.62, 0.62);
@@ -282,11 +328,11 @@ function updateRoam(dt, t) {
   }
 
   // Gravity assists (manual flight only)
-  const isManual = !warpDrive.active && !orbitPilot.active && !G.targetPos;
+  const isManual = !warpDrive.active && !orbitPilot.active && !G.targetPos && !G.tapFlyActive;
   assists.update(dt, t, { pos: G.pos, heading: G.heading, speed: G.speed, manual: isManual }, onGravityAssist);
   if (assists.hint && !G.assistHinted.has(assists.hint.rec.id) && G.bannerTimer <= 0) {
     G.assistHinted.add(assists.hint.rec.id);
-    showBanner(`Skim the <b>golden tangential arc</b> past ${assists.hint.rec.def.name} for a gravity assist`, 3.2);
+    showBanner(`Skim the <b>gold arc</b> past ${assists.hint.rec.def.name} for a speed boost`, 2.6);
   }
 
   // Space Telescope framing & Signature deep-scan framing
@@ -531,10 +577,31 @@ function updateSpaceCamera(dt, t) {
 // Space Overlays (Throttled Overview Distances + Smooth 60fps Ship HUD/Brackets)
 // ============================================================================
 function updateOverlays(dt) {
+  let tapRet = $('tap-fly-reticle');
   if (G.state !== 'run' || G.phase !== 'roam') {
     eveHud?.updateBrackets(camera);
     pip.hide();
+    if (tapRet) tapRet.classList.add('hidden');
     return;
+  }
+  if (G.phase === 'roam' && G.tapFlyActive && G.tapFlyPos) {
+    if (!tapRet) {
+      tapRet = document.createElement('div');
+      tapRet.id = 'tap-fly-reticle';
+      tapRet.setAttribute('aria-hidden', 'true');
+      document.body.appendChild(tapRet);
+    }
+    const p = tmpVec.copy(G.tapFlyPos).project(camera);
+    if (p.z < 1 && Math.abs(p.x) <= 1.05 && Math.abs(p.y) <= 1.05) {
+      const sx = (p.x * 0.5 + 0.5) * window.innerWidth;
+      const sy = (-p.y * 0.5 + 0.5) * window.innerHeight;
+      tapRet.style.transform = `translate3d(${sx.toFixed(0)}px, ${sy.toFixed(0)}px, 0)`;
+      tapRet.classList.remove('hidden');
+    } else {
+      tapRet.classList.add('hidden');
+    }
+  } else if (tapRet) {
+    tapRet.classList.add('hidden');
   }
   G.scanT -= dt;
   if (G.scanT <= 0) {

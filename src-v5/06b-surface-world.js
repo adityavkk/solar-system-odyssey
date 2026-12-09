@@ -1,14 +1,12 @@
 // ============================================================================
 // 06b-surface-world.js — 3D Open-World Planetary Surface Scene & Controller
-// v2: velocity-based analog movement, coyote time + jump buffer, landing
-// impacts, contact shadows, footstep dust, charged landmark scans, compass
-// data, pinch-zoom camera with terrain collision, real gas-giant decks you can
-// fall off, and full GPU disposal between worlds.
+// v5.2: anisotropic geological heightfields (Valles Marineris chasm, Olympus
+// Mons shield & basal scarp, thrust-fault cliffs, alpine ridges, Tombaugh
+// heart glacier), brightened planetary daylight/lighting, effortless walk-up
+// auto-discovery (zero Resonance Lock mini-game), and tap-to-walk/drive beacon.
 // ============================================================================
-const SCAN_RANGE = 9.5;
-const SCAN_TIME = 1.15; // legacy constant (scan is now the Resonance Lock below)
-// Ring scales (feature ring radius units): contracts outer -> inner each cycle.
-const SCAN_LOCK = { outer: 7.8, inner: 1.15, target: 2.9, good: 0.75, perfect: 0.3, cycle: 1.55, need: 3 };
+const SCAN_RANGE = 10.5;
+const SCAN_TIME = 0.0; // legacy constant kept for compatibility
 
 class PlanetSurfaceWorld {
   constructor() {
@@ -18,9 +16,9 @@ class PlanetSurfaceWorld {
     this.spec = null;
     this.mission = null;
 
-    this.hemi = new THREE.HemisphereLight(0xd8ecff, 0x2b2440, 1.3);
+    this.hemi = new THREE.HemisphereLight(0xd8ecff, 0x3b3552, 1.75);
     this.scene.add(this.hemi);
-    this.sunL = new THREE.DirectionalLight(0xfff4d6, 2.2);
+    this.sunL = new THREE.DirectionalLight(0xfff6e0, 2.6);
     this.sunL.position.set(40, 65, 35);
     this.scene.add(this.sunL);
 
@@ -49,7 +47,9 @@ class PlanetSurfaceWorld {
     this.camPos = new THREE.Vector3();
     this.camLook = new THREE.Vector3();
     this.walkTarget = null;
-    this.features = [];     // { def, pos, group, ring, tag, scanned }
+    this.walkTargetOpts = null;
+    this.walkBeacon = null;
+    this.features = [];     // { def, pos, group, ring, tag, scanned, _arriveCooldown }
     this.samples = [];
     this.samplesTaken = 0;
     this.weatherPts = null;
@@ -61,7 +61,9 @@ class PlanetSurfaceWorld {
     this.nearShip = false;
     this.scanBeam = null;
     this.scanBeamT = 0;
-    this.scan = null;       // { f, t, onDone } while a landmark scan is charging
+    this.scan = null;       // Always null (Resonance Lock removed; walk-up auto-discovery active)
+    this.onFeatureArrive = null;
+    this.onFeatureScanned = null;
     this.shadow = null;
     this.fellT = 0;
   }
@@ -80,7 +82,8 @@ class PlanetSurfaceWorld {
     return false;
   }
 
-  // Analytical terrain height including sculpted volcanoes, craters, canyons & platforms!
+  // Analytical terrain height including anisotropic canyons, shield volcanoes,
+  // lobate thrust-fault cliffs, alpine ridges, heart glaciers & terraced craters!
   getHeight(x, z) {
     if (!this.spec) return 0;
     if (this.spec.mode === 'clouddeck') return 0; // decks at y = 0 (see _onDeck)
@@ -88,36 +91,135 @@ class PlanetSurfaceWorld {
     const dLanding = Math.hypot(x, z - 14);
     const flatMask = clamp((dLanding - 10) / 14, 0, 1);
 
-    let h = (fbm2(x * 0.032, z * 0.032, 4) * 3.8 + fbm2(x * 0.09, z * 0.09, 2) * 0.7) * flatMask;
+    let h = (fbm2(x * 0.032, z * 0.032, 4) * 3.4 + fbm2(x * 0.09, z * 0.09, 2) * 0.65) * flatMask;
 
     // Blend in each bespoke sculpted geological landmark!
     for (const f of this.spec.features) {
-      const d = Math.hypot(x - f.x, z - f.z);
-      if (d > f.r * 1.65) continue;
-      const u = clamp(d / f.r, 0, 1.65);
+      if (f.kind === 'canyon') {
+        // Massive curved/winding tectonic rift chasm with 3 stepped strata benches & side gullies!
+        const ev = surfaceCanyonEval(x, z, f);
+        if (ev) h += (ev.depth + ev.rim) * flatMask;
+        continue;
+      }
+      if (f.kind === 'cliff') {
+        // Elongated curved lobate thrust-fault escarpment (high plateau -> steep cliff drop)
+        const lin = surfaceLinearEval(x, z, f);
+        if (lin && lin.endMask > 0.001) {
+          const step = 1 / (1 + Math.exp(lin.ac * 0.58)); // 1 on high side (ac < 0), 0 on low side
+          const apron = Math.exp(-Math.pow((lin.ac + lin.w * 0.65) / (lin.w * 1.15), 2));
+          const strata = Math.sin(step * Math.PI * 4) * 0.25 * (1 - Math.abs(step * 2 - 1));
+          const rugged = 0.86 + 0.14 * fbm2(x * 0.14, z * 0.14, 2);
+          h += (step * apron * f.h * rugged + strata) * lin.endMask * flatMask;
+        }
+        continue;
+      }
+      if (f.kind === 'ridge') {
+        // Elongated multi-peak jagged mountain chain (or Europa parallel double-ridge!)
+        const lin = surfaceLinearEval(x, z, f);
+        if (lin && lin.endMask > 0.001) {
+          if (f.doubleRidge) {
+            const crestL = Math.exp(-Math.pow((lin.ac + 3.6) / 3.2, 2));
+            const crestR = Math.exp(-Math.pow((lin.ac - 3.6) / 3.2, 2));
+            const trough = -Math.exp(-Math.pow(lin.ac / 1.9, 2)) * 2.2;
+            const undul = 0.78 + 0.22 * Math.sin(lin.along * 0.22 + 0.6);
+            h += ((crestL + crestR) * f.h * 0.72 * undul + trough) * lin.endMask * flatMask;
+          } else {
+            const cross = Math.exp(-Math.pow(lin.ac / (lin.w * 0.58), 2));
+            const peaks = 0.56 + 0.44 * Math.abs(Math.sin(lin.along * 0.22 + 0.7));
+            const crags = 0.82 + 0.26 * Math.abs(fbm2(x * 0.13, z * 0.13, 3));
+            h += cross * peaks * crags * f.h * lin.endMask * flatMask;
+          }
+        }
+        continue;
+      }
+      if (f.kind === 'heartglacier') {
+        // True parametric heart-shaped bright nitrogen-ice basin (Tombaugh Regio!)
+        const he = surfaceHeartEval(x, z, f);
+        if (he) {
+          const inside = clamp(-he.hv * 1.65, 0, 1);
+          const rim = Math.exp(-Math.pow(he.hv * 4.0, 2)) * 2.2;
+          const cells = inside > 0.15 ? Math.sin(he.nx * 16) * Math.sin(he.nz * 16) * 0.14 * inside : 0;
+          h = lerp(h + rim, f.h + cells, inside * 0.92);
+        }
+        continue;
+      }
+
+      const dx = x - f.x, dz = z - f.z;
+      const d = Math.hypot(dx, dz);
+      if (d > f.r * 1.7) continue;
+      const u = clamp(d / f.r, 0, 1.7);
+
       if (f.kind === 'volcano') {
-        // Broad shield volcano slope with real sunken summit caldera!
-        const cone = Math.max(0, 1 - u * 0.78);
-        const shield = Math.pow(cone, 1.35) * f.h;
-        const caldera = u < 0.24 ? (1 - u / 0.24) * 3.2 : 0;
-        h = lerp(h, shield - caldera, clamp(1.35 - u, 0, 1));
-      } else if (f.kind === 'saltcrater' || f.kind === 'heartglacier' || f.kind === 'lake') {
-        // Raised crater rim + flat inner floor!
-        const rim = Math.exp(-Math.pow((u - 0.92) * 5.2, 2)) * 2.4;
-        const bowl = u < 0.92 ? f.h * Math.cos((u / 0.92) * Math.PI * 0.5) : 0;
-        h += rim + bowl;
+        if (f.cryo) {
+          // Wright Mons: broad annular icy cryovolcano with deep sunken central pit & hummocky flanks
+          const flank = u < 1.15 ? Math.pow(Math.cos(clamp((u - 0.42) / 0.73, -1, 1) * Math.PI * 0.5), 1.4) * f.h : 0;
+          const hummock = (0.88 + 0.22 * fbm2(x * 0.16, z * 0.16, 2));
+          const pit = u < 0.42 ? (1 - Math.pow(u / 0.42, 2.2)) * (f.h * 0.62) : 0;
+          h = lerp(h, flank * hummock - pit, clamp(1.32 - u, 0, 1));
+        } else {
+          // True broad gentle-sloped shield volcano (Olympus Mons / Maat Mons)
+          // with steep basal scarp cliff near foot + wide nested summit caldera!
+          const scarpU = f.scarp || 0.78;
+          const calU = f.calderaR || 0.28;
+          // Basal scarp shelf rises sharply between u=scarpU+0.12 and u=scarpU-0.06
+          const scarp = clamp((scarpU + 0.10 - u) / 0.18, 0, 1);
+          const scarpSmooth = scarp * scarp * (3 - 2 * scarp);
+          const shieldSlope = Math.pow(clamp(1 - (u / scarpU) * 0.68, 0, 1), 1.15);
+          const baseHeight = scarpSmooth * (f.h * 0.34 + shieldSlope * f.h * 0.66);
+          // Multi-stepped nested summit caldera depression with raised rim lip!
+          let caldera = 0;
+          const rimBump = Math.exp(-Math.pow((u - calU * 1.06) / 0.085, 2)) * 1.9;
+          if (u < calU) {
+            const cu = u / calU;
+            const outerStep = (1 - Math.pow(cu, 2.8)) * 4.2;
+            const innerPit = cu < 0.56 ? (1 - Math.pow(cu / 0.56, 2.2)) * 2.8 : 0;
+            caldera = outerStep + innerPit;
+          }
+          const radialFlank = 1 + 0.045 * Math.sin(Math.atan2(dz, dx) * 9 + u * 5);
+          h = lerp(h, baseHeight * radialFlank + rimBump - caldera, clamp(1.38 - u, 0, 1));
+        }
+      } else if (f.kind === 'saltcrater') {
+        // Proper terraced bowl crater (raised rim + inner bench + flat floor)
+        const rim = Math.exp(-Math.pow((u - 0.92) * 5.0, 2)) * 2.5;
+        const terrace = Math.exp(-Math.pow((u - 0.72) * 8.0, 2)) * 0.55;
+        const bowl = u < 0.92 ? f.h * Math.pow(Math.cos((u / 0.92) * Math.PI * 0.5), 0.75) : 0;
+        h += rim + terrace + bowl;
+      } else if (f.kind === 'lake') {
+        // Recessed natural irregular shoreline basin (or circular bore-hole shelf on Europa)
+        const ang = Math.atan2(dz, dx);
+        const rMod = f.cryobot ? 1.0 : (0.86 + 0.14 * Math.sin(ang * 3 + 0.5) + 0.08 * Math.cos(ang * 5 - 1.1));
+        const lu = clamp(d / (f.r * rMod), 0, 1.5);
+        const shore = Math.exp(-Math.pow((lu - 1.04) * 4.5, 2)) * (f.cryobot ? 1.4 : 0.9);
+        const basin = lu < 1.0 ? f.h * Math.pow(Math.cos(lu * Math.PI * 0.5), 0.7) : 0;
+        h = lerp(h + shore, basin, lu < 0.95 ? clamp((0.95 - lu) * 2.4, 0, 0.92) : 0);
       } else if (f.kind === 'craterpeak') {
-        const rim = Math.exp(-Math.pow((u - 0.92) * 4.5, 2)) * 3.0;
-        const bowl = u < 0.92 ? -3.4 * Math.cos((u / 0.92) * Math.PI * 0.5) : 0;
-        const peak = u < 0.3 ? Math.pow(1 - u / 0.3, 1.4) * f.h : 0;
-        h += rim + bowl + peak;
-      } else if (f.kind === 'canyon') {
-        // Deep sculpted tectonic trench (Valles Marineris!)
-        const trench = Math.exp(-Math.pow((x - f.x) / 9, 2)) * Math.exp(-Math.pow((z - f.z) / 22, 2)) * f.h;
-        h += trench;
-      } else if (f.kind === 'spire' || f.kind === 'icedome') {
-        // Rounded summit (v2's cusp read as a pyramid from the landing zone).
-        const peak = Math.pow(Math.cos(Math.min(u, 1) * Math.PI * 0.5), f.kind === 'icedome' ? 1.2 : 1.7) * f.h;
+        // Wide sharp-rimmed terraced crater with prominent central rebound mountain peak!
+        const rim = Math.exp(-Math.pow((u - 0.92) * 4.6, 2)) * 3.4;
+        const terrace = Math.exp(-Math.pow((u - 0.72) * 7.5, 2)) * 0.95;
+        const outerRing = f.multiRing ? Math.exp(-Math.pow((u - 1.28) * 5.0, 2)) * 1.9 : 0;
+        const bowl = u < 0.92 ? -3.6 * Math.pow(Math.cos((u / 0.92) * Math.PI * 0.5), 0.75) : 0;
+        const peak = u < 0.30 ? Math.pow(1 - u / 0.30, 1.35) * f.h : 0;
+        h += rim + terrace + outerRing + bowl + peak;
+      } else if (f.kind === 'rover') {
+        // Jezero Crater: subtle flat-floored crater + raised ancient braided river-delta fan from NW!
+        const rim = Math.exp(-Math.pow((u - 0.96) * 4.8, 2)) * 1.8;
+        const floor = u < 0.92 ? (f.h || -2.0) * Math.pow(Math.cos((u / 0.92) * Math.PI * 0.5), 0.6) : 0;
+        // Braided delta fan entering from (-x, -z)
+        const ang = Math.atan2(dz, dx);
+        const fanDir = Math.exp(-Math.pow((ang + Math.PI * 0.75) * 1.6, 2));
+        const fan = u < 0.9 ? fanDir * Math.pow(u / 0.9, 0.7) * 1.5 * (0.8 + 0.2 * Math.sin(ang * 18)) : 0;
+        h += (rim + floor + fan) * flatMask;
+      } else if (f.kind === 'icedome') {
+        if (f.flatTop) {
+          // Ahuna Mons: flat-topped steep-sided cryovolcanic dome!
+          const plateau = u < 0.55 ? 1.0 : Math.pow(clamp(1 - (u - 0.55) / 0.45, 0, 1), 1.6);
+          h += plateau * f.h * (0.94 + 0.06 * fbm2(x * 0.18, z * 0.18, 2));
+        } else {
+          const peak = Math.pow(Math.cos(Math.min(u, 1) * Math.PI * 0.5), 1.25) * f.h;
+          h += peak * (0.86 + 0.14 * fbm2(x * 0.15, z * 0.15, 2));
+        }
+      } else if (f.kind === 'spire') {
+        const peak = Math.pow(Math.cos(Math.min(u, 1) * Math.PI * 0.5), 1.65) * f.h;
         h += peak * (0.85 + 0.15 * fbm2(x * 0.15, z * 0.15, 2));
       }
     }
@@ -136,6 +238,8 @@ class PlanetSurfaceWorld {
     this.spec = SURFACE_SPECS[bodyId] || SURFACE_SPECS.mars;
     this.active = true;
     this.walkTarget = null;
+    this.walkTargetOpts = null;
+    this.walkBeacon = null;
     this.nearFeature = null;
     this.scan = null;
 
@@ -143,12 +247,30 @@ class PlanetSurfaceWorld {
     this.scene.background = new THREE.Color(this.spec.skyTop);
     this.scene.fog = new THREE.Fog(this.spec.fogColor, this.spec.fogNear, this.spec.fogFar);
     GLOBAL_SKY_COL.value.setHex(this.spec.skyHoriz);
-    GLOBAL_GROUND_COL.value.setHex(bodyId === 'mars' ? 0x8c3f28 : (this.spec.groundB || this.spec.deckB || 0x22263d));
+
+    // Brightened per-world lighting & ground bounce so every planet reads crisply & vividly!
+    const bounceHex = bodyId === 'earth' ? 0x529e66
+      : bodyId === 'mars' ? 0xa85536
+      : bodyId === 'venus' ? 0x9c6e3b
+      : bodyId === 'titan' ? 0x996d3d
+      : bodyId === 'moon' ? 0x8d93a1
+      : bodyId === 'mercury' ? 0x857f77
+      : (this.spec.groundB || this.spec.deckB || 0x3b486e);
+    GLOBAL_GROUND_COL.value.setHex(bounceHex);
     this.sunL.position.copy(this.sunDir).multiplyScalar(100);
     this.sunL.color.setHex(this.vista.sunCol);
+    this.sunL.intensity = bodyId === 'earth' ? 2.9
+      : bodyId === 'mars' ? 2.7
+      : (bodyId === 'moon' || bodyId === 'mercury') ? 2.65
+      : (bodyId === 'venus' || bodyId === 'titan') ? 2.55
+      : 2.5;
     this.hemi.color.setHex(this.spec.skyHoriz);
-    this.hemi.groundColor.setHex(bodyId === 'mars' ? 0x5c2b1e : (this.spec.groundB || this.spec.deckB || 0x22263d));
-    this.hemi.intensity = bodyId === 'mars' ? 1.62 : 1.3;
+    this.hemi.groundColor.setHex(bounceHex);
+    this.hemi.intensity = bodyId === 'earth' ? 2.05
+      : bodyId === 'mars' ? 2.0
+      : (bodyId === 'venus' || bodyId === 'titan') ? 1.85
+      : (bodyId === 'moon' || bodyId === 'mercury') ? 1.65
+      : 1.7;
 
     this._buildSkyDome();
     this._buildHorizon();
@@ -162,15 +284,13 @@ class PlanetSurfaceWorld {
     this._buildWeather();
     this._buildToys();
 
-    // v5: Planet-matched regolith dust on astronaut boots, volumetric headlamps on dim/dark worlds,
-    // hovering companion AI shoulder drone, and fading boot footprint trail.
+    // Subtle headlamp on bright sunlit worlds; gently visible on dim outer/airless worlds
     const deepDimWorlds = ['pluto', 'haumea', 'makemake', 'eris', 'comet'];
-    const dimWorlds = ['neptune', 'uranus', 'moon', 'europa'];
-    const airlessInner = ['ceres', 'mercury'];
-    const lampLvl = deepDimWorlds.includes(bodyId) ? 1.32
-      : dimWorlds.includes(bodyId) ? 1.20
-      : airlessInner.includes(bodyId) ? 1.05
-      : (bodyId === 'mars' || bodyId === 'titan') ? 0.52 : 0.16;
+    const dimWorlds = ['neptune', 'uranus', 'moon', 'europa', 'ceres', 'mercury'];
+    const brightDayWorlds = ['earth', 'mars', 'venus', 'titan', 'sun', 'jupiter', 'saturn'];
+    const lampLvl = brightDayWorlds.includes(bodyId) ? 0.08
+      : deepDimWorlds.includes(bodyId) ? 0.95
+      : dimWorlds.includes(bodyId) ? 0.78 : 0.35;
     if (this.astronaut) {
       this.astronaut.setDust?.(this._dustColor(), this.spec.mode === 'clouddeck' ? 0.05 : 0.72);
       this.astronaut.setHeadlamp?.(lampLvl);
@@ -193,8 +313,6 @@ class PlanetSurfaceWorld {
     this.grounded = true;
     this.airT = 0;
     this.jumpBuf = 0;
-    // v2 spawned with camYaw = PI, i.e. looking away from every landmark.
-    // Face the hero landmark (ahead, -z) and open on a short establishing shot.
     this.yaw = Math.PI;
     this.camYaw = 0;
     this.camPitch = 0.16;
@@ -204,9 +322,10 @@ class PlanetSurfaceWorld {
   }
 
   exit() {
-    if (this.scan) this.cancelScan();
+    this.cancelScan();
     this.cancelRoute();
-    this.scanTarget = null; // disposed with worldGroup below
+    this.scanTarget = null;
+    this.walkBeacon = null;
     this._exitToys();
     this._exitV5Tools?.();
     this.shoulderDrone = null;
@@ -214,7 +333,8 @@ class PlanetSurfaceWorld {
     audio.jet(false);
     this.active = false;
     this.walkTarget = null;
-    disposeChildren(this.worldGroup); // v1 leaked every surface's GPU resources
+    this.walkTargetOpts = null;
+    disposeChildren(this.worldGroup);
     this.astronaut = this.ship = this.companion = this.scanBeam = this.shadow = this.weatherPts = null;
     this.features = [];
     this.samples = [];
@@ -226,95 +346,85 @@ class PlanetSurfaceWorld {
     GLOBAL_LIGHT_DIR.value.set(0.55, 0.72, 0.42).normalize();
   }
 
-  // --- Landmark scanning: "Resonance Lock" timing mini-game ----------------
-  // A pulse ring contracts around the landmark; fire SCAN (E / tap) as it
-  // crosses the green target band. 3 locks complete the scan; perfect locks
-  // pay bonus crystals; a miss only costs time. Cycle speeds up per lock.
+  // --- Effortless Landmark Auto-Discovery (Resonance Lock removed!) --------
+  // Walking/driving up to a landmark automatically discovers it and opens
+  // its info + trivia card. Pressing E or tapping a discovered landmark
+  // immediately reopens its card anytime.
   beginScan(onScanned) {
     if (this.drone?.active) return false;
     const f = this.nearFeature;
-    if (!f || this.scan) return false;
-    if (this.toolMode && this.toolMode !== 1) this.setEvaTool?.(1);
-    this.scan = { f, t: 0, u: 0, locks: 0, perfects: 0, misses: 0, flash: 0, flashCol: 0x4ce3a0, onDone: onScanned };
-    this.scanBeam.visible = true;
-    if (!this.scanTarget) {
-      this.scanTarget = new THREE.Mesh(new THREE.RingGeometry(0.93, 1.07, 72), new THREE.MeshBasicMaterial({
-        color: 0x4ce3a0, transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending, fog: false
-      }));
-      this.scanTarget.rotation.x = -Math.PI / 2;
-      this.worldGroup.add(this.scanTarget);
+    if (!f) return false;
+    if (!f.scanned) {
+      f._arriveCooldown = 14;
+      this._finishScan(f, onScanned);
+    } else {
+      this._openFeatureCard(f, false);
     }
-    this.scanTarget.visible = true;
-    this.scanTarget.position.set(f.pos.x, f.pos.y + f.ring.position.y + 0.06, f.pos.z);
-    this.scanTarget.scale.setScalar(SCAN_LOCK.target);
-    return true;
+    this.scan = null;
+    return false; // Never enter Resonance Lock mini-game
   }
 
   cancelScan() {
-    if (this.scan?.f?.ring?.material) {
-      this.scan.f.ring.material.color.setHex(this.scan.f.scanned ? 0x4ce3a0 : this.scan.f.def.glow);
-    }
     this.scan = null;
     if (this.scanBeam) this.scanBeam.visible = false;
     if (this.scanTarget) this.scanTarget.visible = false;
-    audio.scanSweep(null);
+    audio?.scanSweep?.(null);
   }
 
-  // Player fires a resonance pulse. Returns 'perfect' | 'good' | 'miss' | null.
-  scanPulse() {
-    const s = this.scan;
-    if (!s || s.cool > 0) return null;
-    const r = this._scanRingScale();
-    const err = Math.abs(r - SCAN_LOCK.target);
-    const grade = err <= SCAN_LOCK.perfect ? 'perfect' : err <= SCAN_LOCK.good ? 'good' : 'miss';
-    const at = s.f.pos.clone().add(new THREE.Vector3(0, 1.2, 0));
-    if (grade === 'miss') {
-      s.misses++;
-      s.flash = 1; s.flashCol = 0xff5b6e;
-      s.cool = 0.25;
-      audio.boop();
-    } else {
-      s.locks++;
-      if (grade === 'perfect') s.perfects++;
-      s.flash = 1; s.flashCol = grade === 'perfect' ? 0xffd24a : 0x4ce3a0;
-      s.u = 0; // restart the contraction from the outside
-      audio.tone(grade === 'perfect' ? 1046.5 : 784, { type: 'triangle', dur: 0.2, vol: 0.12, slide: grade === 'perfect' ? 1568 : 988, echo: true });
-      this.fx.burst(at, { count: grade === 'perfect' ? 30 : 16, speed: 6, size: 0.4, life: 0.7, colors: [s.flashCol, 0xffffff] });
-      if (s.locks >= SCAN_LOCK.need) this._finishScan();
+  scanPulse() { return null; }
+  tapScan() { return null; }
+
+  _openFeatureCard(f, isNew) {
+    if (!f) return;
+    if (typeof this.onFeatureArrive === 'function') {
+      this.onFeatureArrive(f, { isNew, bodyId: this.bodyId });
+    } else if (typeof window !== 'undefined' && typeof window.__openFeatureDiscovery === 'function') {
+      window.__openFeatureDiscovery({
+        bodyId: this.bodyId,
+        name: f.def.name,
+        fact: f.def.fact,
+        isNew,
+        kind: f.def.kind
+      });
     }
-    return grade;
   }
 
-  _scanRingScale() {
-    return lerp(SCAN_LOCK.outer, SCAN_LOCK.inner, this.scan.u);
-  }
-
-  _finishScan() {
-    const s = this.scan;
-    const f = s.f, done = s.onDone;
-    const to = f.pos.clone().add(new THREE.Vector3(0, 1.2, 0));
-    const result = { perfects: s.perfects, misses: s.misses };
+  _finishScan(f, onDone) {
+    if (!f) return;
+    const wasNew = !f.scanned;
+    const to = f.pos.clone().add(new THREE.Vector3(0, 1.4, 0));
     this.scan = null;
     if (this.scanTarget) this.scanTarget.visible = false;
-    audio.scanSweep(null);
-    this.scanBeamT = 0.6;
-    this.fx.burst(to, { count: 44, speed: 7.5, size: 0.5, life: 1.0, colors: [f.def.glow, 0xffffff, 0x55e2ff] });
-    this.fx.burst(f.pos.clone().add(new THREE.Vector3(0, 0.5, 0)), { count: 26, speed: 9, size: 0.35, life: 0.7, colors: [0x4ce3a0, 0xffffff] });
-    audio.fanfare();
+    audio?.scanSweep?.(null);
+    if (this.scanBeam) {
+      this._aimBeam(f, 0.65);
+      this.scanBeam.visible = true;
+      this.scanBeamT = 0.55;
+    }
+    this.fx.burst(to, { count: 40, speed: 7.2, size: 0.46, life: 0.95, colors: [f.def.glow, 0xffffff, 0x55e2ff] });
+    this.fx.burst(f.pos.clone().add(new THREE.Vector3(0, 0.5, 0)), { count: 22, speed: 8.5, size: 0.34, life: 0.65, colors: [0x5ae6a8, 0xffd24a] });
+    audio?.fanfare?.();
     f.scanned = true;
-    f.ring.material.color.setHex(0x4ce3a0);
-    f.ring.scale.setScalar(3.1);
-    done?.(f.def, result);
+    if (f.ring?.material) {
+      f.ring.material.color.setHex(0x5ae6a8);
+      f.ring.material.opacity = 0.52;
+    }
+    const doneCb = typeof onDone === 'function'
+      ? onDone
+      : typeof this.onFeatureScanned === 'function'
+        ? this.onFeatureScanned
+        : (typeof onLandmarkScanned === 'function' ? onLandmarkScanned : null);
+    doneCb?.(f.def, { perfects: 0, misses: 0 });
+    this._openFeatureCard(f, wasNew);
   }
 
-  // Instant scan kept for tooling / tests (v1 API).
+  // Instant discovery kept for tooling / tests (v1 API).
   scanActiveFeature(onScanned) {
-    if (!this.beginScan(onScanned)) return;
-    this.scan.locks = SCAN_LOCK.need;
-    this._finishScan();
+    if (!this.nearFeature) return;
+    this._finishScan(this.nearFeature, onScanned);
   }
 
-  get scanProgress() { return this.scan ? clamp(this.scan.locks / SCAN_LOCK.need, 0, 1) : 0; }
+  get scanProgress() { return 0; }
 
   _aimBeam(f, widen = 1) {
     const from = this.pos.clone().add(new THREE.Vector3(0, 1.3, 0));
@@ -326,39 +436,75 @@ class PlanetSurfaceWorld {
     return f.pos.clone().add(new THREE.Vector3(0, 1.2, 0));
   }
 
-  _updateScan(dt, t) {
-    if (this.drone?.active || (this.toolMode && this.toolMode !== 1)) { this.cancelScan(); return; }
-    const s = this.scan;
-    const d = Math.hypot(this.pos.x - s.f.pos.x, this.pos.z - s.f.pos.z);
-    if (d > SCAN_RANGE + 2) { this.cancelScan(); return; }
-    s.t += dt;
-    s.cool = Math.max(0, (s.cool || 0) - dt);
-    const cycle = SCAN_LOCK.cycle * Math.pow(0.82, s.locks);
-    s.u += dt / cycle;
-    if (s.u > 1) s.u -= 1; // wrapped past the inner edge: comes round again
-    const r = this._scanRingScale();
-    s.f.ring.scale.setScalar(r);
-    const near = 1 - clamp(Math.abs(r - SCAN_LOCK.target) / (SCAN_LOCK.good * 2.2), 0, 1);
-    s.flash = Math.max(0, s.flash - dt * 3.5);
-    const col = s.flash > 0 ? s.flashCol : near > 0.55 ? 0xb8ffd9 : 0x6ee7ff;
-    s.f.ring.material.color.setHex(col);
-    this.scanTarget.material.opacity = 0.45 + near * 0.5;
-    this.scanTarget.scale.setScalar(SCAN_LOCK.target * (1 + s.flash * 0.12));
-    audio.scanSweep(this.scanProgress);
-    const to = this._aimBeam(s.f, 0.35 + this.scanProgress * 0.8);
-    this.scanBeam.material.opacity = 0.25 + 0.35 * near + 0.2 * Math.abs(Math.sin(t * 22));
-    if (Math.random() < 0.35) {
-      const a = t * 9 + Math.random();
-      this.fx.spawn(to.clone().add(new THREE.Vector3(Math.cos(a) * r * 0.5, Math.random() * 1.5, Math.sin(a) * r * 0.5)), {
-        color: s.f.def.glow, size: 0.28, life: 0.4, vel: new THREE.Vector3(0, 2.2, 0)
-      });
+  // --- Tap-to-Walk / Rover Waypoint Beacon ---------------------------------
+  _ensureWalkBeacon() {
+    if (this.walkBeacon) return this.walkBeacon;
+    const g = new THREE.Group();
+    const outerM = new THREE.MeshBasicMaterial({
+      color: 0x55f0ff, transparent: true, opacity: 0.85,
+      side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false, fog: false
+    });
+    const innerM = new THREE.MeshBasicMaterial({
+      color: 0xffffff, transparent: true, opacity: 0.65,
+      side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false, fog: false
+    });
+    const outer = new THREE.Mesh(new THREE.RingGeometry(0.75, 1.0, 36), outerM);
+    outer.rotation.x = -Math.PI / 2;
+    const inner = new THREE.Mesh(new THREE.RingGeometry(0.22, 0.36, 28), innerM);
+    inner.rotation.x = -Math.PI / 2;
+    g.add(outer, inner);
+    g.visible = false;
+    this.worldGroup.add(g);
+    this.walkBeacon = { g, outer, inner, outerM, innerM };
+    return this.walkBeacon;
+  }
+
+  setWalkTarget(x, z, opts = null) {
+    if (!this.active) return;
+    const cx = clamp(x, -116, 116), cz = clamp(z, -116, 116);
+    const cy = this.getHeight(cx, cz);
+    this.walkTarget = new THREE.Vector3(cx, cy, cz);
+    this.walkTargetOpts = opts || null;
+    const b = this._ensureWalkBeacon();
+    b.g.position.set(cx, cy + 0.08, cz);
+    b.g.visible = true;
+  }
+
+  _clearWalkTarget() {
+    this.walkTarget = null;
+    this.walkTargetOpts = null;
+    if (this.walkBeacon) this.walkBeacon.g.visible = false;
+  }
+
+  _onWalkTargetArrive() {
+    const opts = this.walkTargetOpts;
+    this._clearWalkTarget();
+    if (opts?.feature) {
+      const f = opts.feature;
+      if (!f.scanned) {
+        f._arriveCooldown = 14;
+        this._finishScan(f);
+      } else {
+        this._openFeatureCard(f, false);
+      }
     }
   }
 
   walkToFeature(featId) {
     const f = this.features.find(x => x.def.id === featId);
     if (!f) return;
-    this.walkTarget = f.pos.clone();
+    const arriveR = Math.max(9.5, (f.def.ringR || 4.5) * 1.65);
+    const d = Math.hypot(f.pos.x - this.pos.x, f.pos.z - this.pos.z);
+    if (d <= arriveR) {
+      if (!f.scanned) {
+        f._arriveCooldown = 14;
+        this._finishScan(f);
+      } else {
+        this._openFeatureCard(f, false);
+      }
+      return;
+    }
+    this.setWalkTarget(f.pos.x, f.pos.z, { feature: f });
   }
 
   // Bearings for the HUD compass (radians relative to the camera, + = right).
@@ -383,8 +529,38 @@ class PlanetSurfaceWorld {
     if (!this.active) return;
     const spec = this.spec;
     if (this.introT > 0) this.introT = Math.max(0, this.introT - dt * (Math.hypot(input.mx, input.my) > 0.1 ? 4 : 1));
-    if (this.rover?.active) { this._updateRover(dt, t, input, callbacks); this._updateWorldCommon(dt, t, callbacks); return; }
-    if (this.drone?.active && this._updateScoutDrone) { this._updateScoutDrone(dt, t, input, callbacks); this._updateWorldCommon(dt, t, callbacks); return; }
+
+    // Rover driving (also supports tap-to-drive walkTarget!)
+    if (this.rover?.active) {
+      let rvInput = input;
+      if (Math.hypot(input.mx, input.my) > 0.05) {
+        this._clearWalkTarget();
+      } else if (this.walkTarget) {
+        const dx = this.walkTarget.x - this.pos.x, dz = this.walkTarget.z - this.pos.z;
+        const dist = Math.hypot(dx, dz);
+        if (dist < 5.5) {
+          this._onWalkTargetArrive();
+        } else {
+          const wantH = Math.atan2(dx, dz);
+          let dh = wantH - this.rover.heading;
+          while (dh > Math.PI) dh -= Math.PI * 2;
+          while (dh < -Math.PI) dh += Math.PI * 2;
+          rvInput = Object.assign({}, input, {
+            mx: clamp(-dh * 1.4, -1, 1),
+            my: Math.abs(dh) > 1.3 ? 0.35 : clamp(dist / 12, 0.4, 1)
+          });
+        }
+      }
+      this._updateRover(dt, t, rvInput, callbacks);
+      this._updateWorldCommon(dt, t, callbacks);
+      return;
+    }
+
+    if (this.drone?.active && this._updateScoutDrone) {
+      this._updateScoutDrone(dt, t, input, callbacks);
+      this._updateWorldCommon(dt, t, callbacks);
+      return;
+    }
 
     // 1. Desired planar velocity (camera-relative; analog magnitude preserved)
     const fwdX = -Math.sin(this.camYaw), fwdZ = -Math.cos(this.camYaw);
@@ -392,7 +568,7 @@ class PlanetSurfaceWorld {
     let wantX = 0, wantZ = 0;
     const inMag = Math.min(1, Math.hypot(input.mx, input.my));
     if (inMag > 0.02) {
-      this.walkTarget = null;
+      this._clearWalkTarget();
       wantX = fwdX * input.my + rgtX * input.mx;
       wantZ = fwdZ * input.my + rgtZ * input.mx;
       const l = Math.hypot(wantX, wantZ) || 1;
@@ -400,7 +576,7 @@ class PlanetSurfaceWorld {
     } else if (this.walkTarget) {
       const dx = this.walkTarget.x - this.pos.x, dz = this.walkTarget.z - this.pos.z;
       const dist = Math.hypot(dx, dz);
-      if (dist < 4.5) this.walkTarget = null;
+      if (dist < 4.5) this._onWalkTargetArrive();
       else { const k = clamp(dist / 6, 0.35, 1); wantX = (dx / dist) * k; wantZ = (dz / dist) * k; }
     }
     const topSpeed = input.jetpack ? 16.5 : 11.2;
@@ -448,15 +624,12 @@ class PlanetSurfaceWorld {
         this.fx.spawn(this.pos.clone().add(back), { color: pickOne(resolveLook(SAVE.look).thruster.colors), size: 0.38, life: 0.38, vel: new THREE.Vector3(0, -4, 0) });
       }
     } else {
-      // Slightly stronger gravity on the way down for snappier arcs.
       this.velY -= spec.gravity * (this.velY < 0 ? 1.18 : 1) * dt;
     }
     audio.jet(!!input.jetpack);
-    // Geyser / thermal-vent updraft (06e) lifts you like a trampoline of vapour.
     if (this.updraft > 0) { this.velY = Math.max(this.velY, this.updraft); this.grounded = false; }
     const impactV = this.velY;
     this.pos.y += this.velY * dt;
-    // Stick to the ground when walking down slopes (no grounded/airborne flicker)
     if (wasGrounded && !deckless && !input.jetpack && !(this.updraft > 0) && this.velY <= 0.01 &&
         this.pos.y > groundY && this.pos.y - groundY < 0.35 + planar * dt * 1.6) {
       this.pos.y = groundY;
@@ -471,7 +644,6 @@ class PlanetSurfaceWorld {
     }
     if (this.pos.y > groundY + 26 && !deckless) { this.pos.y = groundY + 26; this.velY = Math.min(0, this.velY); }
 
-    // Fell off a cloud-deck: gentle rescue back to the landing pad.
     if (spec.mode === 'clouddeck' && this.pos.y < -9) {
       this.pos.set(0, 0, 13); this.vel.set(0, 0, 0); this.velY = 0; this.grounded = true;
       this.fellT = 3.5;
@@ -500,8 +672,7 @@ class PlanetSurfaceWorld {
       }
     }
 
-    // 4. Auto-follow chase camera: promptly aligns behind travel without click-dragging
-    //    (damps gently during pure side-strafe so it never spirals).
+    // 4. Auto-follow chase camera
     this.lookIdle = this.lookHeld ? 0 : (this.lookIdle || 0) + dt;
     if (this.lookIdle > 0.35 && planar > 1.8 && this.introT <= 0 && !this.probeCamW) {
       const behind = this.yaw + Math.PI;
@@ -514,7 +685,7 @@ class PlanetSurfaceWorld {
       this.camYaw += d * clamp(dt * rate, 0, 1);
     }
 
-    // 5. Full articulated IK astronaut animation (knees, elbows, ankles, slope IK, world-gravity gait!)
+    // 5. Full articulated IK astronaut animation
     this.squash = damp(this.squash, 0, 9, dt);
     this.astronaut.root.position.copy(this.pos);
     this.astronaut.root.rotation.set(0, this.yaw, 0);
@@ -523,7 +694,6 @@ class PlanetSurfaceWorld {
     const spdK = clamp(planar / 11.2, 0, 1.35);
     const gaitRate = spec.gravity < 10 ? (3.9 + 3.1 * spdK) : (5.4 + 5.2 * spdK);
     this.gait = ((this.gait || 0) + dt * gaitRate) % (Math.PI * 200);
-    // Find nearest point of interest for expressive astronaut head glance & shoulder drone gaze
     let interestPos = this.nearFeature?.pos || null;
     if (!interestPos) {
       let bestD = 36;
@@ -546,11 +716,11 @@ class PlanetSurfaceWorld {
       jetpack: !!input.jetpack,
       groundY,
       squash: this.squash,
-      scanning: !!this.scan || !!this._toolActive,
+      scanning: !!this._toolActive || this.scanBeamT > 0,
       lookTarget: interestPos,
       getHeight: (spec.mode !== 'clouddeck') ? (x, z) => this.getHeight(x, z) : null
     });
-    this.shoulderDrone?.update(dt, t, this.pos, this.yaw, this.scan ? this.scan.f.pos : interestPos);
+    this.shoulderDrone?.update(dt, t, this.pos, this.yaw, interestPos);
     this.footprints?.update(t);
 
     // Contact shadow: shrinks & fades with height
@@ -568,12 +738,24 @@ class PlanetSurfaceWorld {
   // Shared per-frame world update (walking or driving).
   _updateWorldCommon(dt, t, callbacks) {
     const spec = this.spec;
-    if (this.companion) this.companion.userData.update(t, this.scan ? 'happy' : 'idle');
-    if (this.scan) this._updateScan(dt, t);
-    else if (this.scanBeamT > 0) {
+    if (this.companion) this.companion.userData.update(t, this.scanBeamT > 0 ? 'happy' : 'idle');
+    if (this.scanBeamT > 0 && this.scanBeam) {
       this.scanBeamT -= dt;
-      this.scanBeam.material.opacity = clamp(this.scanBeamT / 0.6, 0, 1) * 0.8;
+      this.scanBeam.material.opacity = clamp(this.scanBeamT / 0.55, 0, 1) * 0.72;
       if (this.scanBeamT <= 0) this.scanBeam.visible = false;
+    }
+
+    // Update pulsing tap-to-walk / rover waypoint beacon
+    if (this.walkTarget) {
+      const b = this._ensureWalkBeacon();
+      b.g.visible = true;
+      b.g.position.set(this.walkTarget.x, this.getHeight(this.walkTarget.x, this.walkTarget.z) + 0.08, this.walkTarget.z);
+      const pulse = (t * 1.45) % 1;
+      b.outer.scale.setScalar(0.75 + pulse * 1.35);
+      b.outerM.opacity = (1 - pulse) * 0.85;
+      b.inner.scale.setScalar(0.9 + Math.sin(t * 5) * 0.12);
+    } else if (this.walkBeacon) {
+      this.walkBeacon.g.visible = false;
     }
 
     // 5. Sky props & weather
@@ -581,6 +763,7 @@ class PlanetSurfaceWorld {
       if (sa.spinY) sa.obj.rotation.y += sa.spinY * dt;
       if (sa.spinZ) sa.obj.rotation.z += sa.spinZ * dt;
       if (sa.wave) sa.obj.position.y += Math.sin(t * 1.4 + sa.wave) * 0.04;
+      if (sa.bobY !== undefined) sa.obj.position.y = sa.bobY + Math.sin(t * (sa.bobFreq || 1.6) + (sa.phase || 0)) * (sa.bobAmp || 0.35);
     }
     if (this.weatherPts) {
       const a = this.weatherPts.geometry.attributes.position;
@@ -592,7 +775,7 @@ class PlanetSurfaceWorld {
         a.setY(i, y);
       }
       a.needsUpdate = true;
-      this.weatherPts.position.set(this.pos.x * 0.6, 0, this.pos.z * 0.6); // keep weather around the player
+      this.weatherPts.position.set(this.pos.x * 0.6, 0, this.pos.z * 0.6);
     }
 
     // 6. Samples (gentle magnet when close)
@@ -611,18 +794,22 @@ class PlanetSurfaceWorld {
       }
     }
 
-    // 7. Proximity (cleared while piloting the aerial scout drone so E prompts never stick)
+    // 7. Proximity & Effortless Walk-Up Auto-Discovery!
     const inDrone = !!this.drone?.active;
     let bestF = null, bestFD = SCAN_RANGE;
     for (const f of this.features) {
-      if (!this.scan || this.scan.f !== f) {
-        const steep = f.def.kind === 'volcano' || f.def.kind === 'spire' || f.def.kind === 'icedome' || f.def.kind === 'craterpeak';
-        const baseR = f.scanned ? (steep ? 1.85 : 2.05) : (steep ? 2.45 : 2.9);
-        f.ring.scale.setScalar(baseR + Math.sin(t * 2.6) * (f.scanned ? 0.06 : 0.14));
-      }
+      if (f._arriveCooldown > 0) f._arriveCooldown = Math.max(0, f._arriveCooldown - dt);
+      // Subtle, tasteful pulsing ground halo
+      const baseR = f.scanned ? 1.55 : 2.1;
+      if (f.ring) f.ring.scale.setScalar(baseR + Math.sin(t * 2.2) * (f.scanned ? 0.05 : 0.1));
       if (!inDrone) {
         const d = Math.hypot(this.pos.x - f.pos.x, this.pos.z - f.pos.z);
         if (d < bestFD) { bestFD = d; bestF = f; }
+        const arriveR = Math.max(9.5, (f.def.ringR || 4.5) * 1.65);
+        if (!f.scanned && d <= arriveR && !(f._arriveCooldown > 0)) {
+          f._arriveCooldown = 14;
+          this._finishScan(f, callbacks?.onFeatureScanned || this.onFeatureScanned);
+        }
       }
     }
     this.nearFeature = inDrone ? null : bestF;
@@ -640,9 +827,8 @@ class PlanetSurfaceWorld {
     return this.spec.groundA ?? this.spec.deckB ?? 0xb0b5bf;
   }
 
-  // High-contrast tint relative to local ground albedo so fading bootprints read crisply from 3rd-person.
   _footprintColor() {
-    if (this.bodyId === 'comet') return 0x8fbcd9; // disturbing dark comet dust exposes bright subsurface ice
+    if (this.bodyId === 'comet') return 0x8fbcd9;
     if (this.bodyId === 'europa' || this.bodyId === 'haumea' || this.bodyId === 'eris') return 0x264766;
     const hex = this._dustColor();
     const r = (hex >> 16) & 255, g = (hex >> 8) & 255, b = hex & 255;

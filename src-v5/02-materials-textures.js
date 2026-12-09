@@ -18,8 +18,8 @@ function makeRng(seed) {
 
 // Global shared light direction uniform (updated smoothly between Space & Surface worlds!)
 const GLOBAL_LIGHT_DIR = { value: new THREE.Vector3(0.55, 0.72, 0.42).normalize() };
-const GLOBAL_SKY_COL = { value: new THREE.Color(0x9ecbff) };
-const GLOBAL_GROUND_COL = { value: new THREE.Color(0x1f2440) };
+const GLOBAL_SKY_COL = { value: new THREE.Color(0xb8dcff) };
+const GLOBAL_GROUND_COL = { value: new THREE.Color(0x3a4668) };
 const GLOBAL_TIME = { value: 0 };
 
 // ============================================================================
@@ -92,19 +92,23 @@ function sciFiMat(color, opts = {}) {
         vec3 V = normalize(cameraPosition - vWorldPos);
         vec3 L = normalize(uLightDir);
         float ndl = max(dot(N, L), 0.0);
-        float wrap = max((dot(N, L) + 0.35) / 1.35, 0.0);
-        vec3 hemi = mix(uGroundCol, uSkyCol, N.y * 0.5 + 0.5) * 0.55;
+        float wrap = max((dot(N, L) + 0.48) / 1.48, 0.0);
+        vec3 gndBounce = max(uGroundCol, vec3(0.18, 0.21, 0.28));
+        vec3 skyFill = max(uSkyCol, vec3(0.45, 0.56, 0.72));
+        vec3 hemi = mix(gndBounce, skyFill, N.y * 0.5 + 0.5) * 0.68 + vec3(0.08, 0.09, 0.11);
+        float backFill = max(dot(N, -L), 0.0) * 0.14;
         vec3 H = normalize(L + V);
         float shininess = mix(96.0, 10.0, uRoughness);
         float spec = pow(max(dot(N, H), 0.0), shininess) * mix(0.28, 0.95, 1.0 - uRoughness);
         vec3 specCol = mix(vec3(1.0, 0.98, 0.95), uColor, uMetalness);
-        float fresnel = pow(1.0 - max(dot(N, V), 0.0), 3.0);
-        vec3 col = uColor * (hemi + wrap * 0.92) + specCol * spec * (0.4 + 0.6 * ndl) + uRimColor * fresnel * uRimStrength + uEmissive;
+        float fresnel = pow(clamp(1.0 - max(dot(N, V), 0.0), 0.0, 1.0), 3.0);
+        vec3 col = uColor * (hemi + wrap * 1.02 + backFill) + specCol * spec * (0.45 + 0.55 * ndl) + uRimColor * fresnel * (uRimStrength + 0.06) + uEmissive;
         if (uEnv > 0.0) {
-          // Procedural studio environment: bright sky dome, dark ground, hot horizon band, sun glint.
+          // Procedural studio environment: bright sky dome, lifted ground bounce, hot horizon band, sun glint.
           vec3 R = reflect(-V, N);
-          vec3 envC = mix(uGroundCol * 0.35, uSkyCol * 1.15, smoothstep(-0.25, 0.35, R.y));
-          envC += vec3(1.0, 0.92, 0.8) * exp(-pow(R.y * 9.0, 2.0)) * 0.55;
+          vec3 envC = mix(gndBounce * 0.55, skyFill * 1.2, smoothstep(-0.25, 0.35, R.y));
+          float ry9 = R.y * 9.0;
+          envC += vec3(1.0, 0.92, 0.8) * exp(-ry9 * ry9) * 0.55;
           envC += vec3(1.6, 1.45, 1.2) * pow(max(dot(R, L), 0.0), mix(400.0, 30.0, uRoughness));
           col = mix(col, envC * mix(vec3(1.0), uColor, uMetalness), uEnv * (0.35 + 0.65 * fresnel));
         }
@@ -175,8 +179,8 @@ function createNebulaSkyDome(radius = 1280) {
       }
       void main() {
         vec3 d = normalize(vDir);
-        // Deep obsidian void base (never bright or muddy blue)
-        vec3 base = vec3(0.0055, 0.0085, 0.017);
+        // Deep obsidian void base (rich space contrast with subtle depth)
+        vec3 base = vec3(0.007, 0.011, 0.022);
 
         // Tilted galactic plane matching the Milky Way star river
         float galY = d.y * 0.82 - d.z * 0.57;
@@ -193,33 +197,34 @@ function createNebulaSkyDome(radius = 1280) {
         float riftNoise = fbm(d * 5.4 + warp * 1.4 + vec3(0.7, 4.3, 1.9));
 
         // Dark molecular dust lane bisecting the Milky Way (authentic EVE/Hubble contrast)
-        float riftBand = exp(-pow((galY + (c1 - 0.5) * 0.16) * 8.5, 2.0));
-        float absorption = 1.0 - riftBand * smoothstep(0.36, 0.72, riftNoise) * 0.78;
+        float rb = (galY + (c1 - 0.5) * 0.16) * 8.5;
+        float riftBand = exp(-rb * rb);
+        float absorption = 1.0 - riftBand * smoothstep(0.36, 0.72, riftNoise) * 0.72;
 
         // Directional galactic core warmth vs distant Caldari-style cold teal region
         float coreDir = smoothstep(-0.2, 0.92, dot(d, normalize(vec3(-0.62, 0.28, -0.73))));
         float tealRegion = smoothstep(0.05, 0.95, dot(d, normalize(vec3(0.74, -0.22, 0.63))));
         float amberRegion = smoothstep(0.2, 0.95, dot(d, normalize(vec3(0.18, 0.44, -0.88))));
 
-        // Subtle volumetric nebular layers
-        vec3 slateBlue = vec3(0.018, 0.044, 0.088) * galBroad * smoothstep(0.28, 0.78, c1);
-        vec3 coldTeal = vec3(0.016, 0.082, 0.115) * (galBroad * 0.65 + tealRegion * 0.55) * smoothstep(0.42, 0.84, c1 * 0.6 + c2 * 0.55);
-        vec3 deepCore = vec3(0.105, 0.072, 0.044) * galCore * (0.35 + 0.95 * coreDir) * smoothstep(0.32, 0.82, c1);
-        vec3 warmFil = vec3(0.095, 0.048, 0.028) * amberRegion * galBroad * smoothstep(0.50, 0.88, c2) * 0.75;
-        vec3 faintViolet = vec3(0.036, 0.022, 0.068) * galBroad * smoothstep(0.52, 0.88, c1 * c2 * 2.05) * 0.65;
+        // Subtle volumetric nebular layers (lifted slightly for crisp Milky Way depth)
+        vec3 slateBlue = vec3(0.024, 0.056, 0.112) * galBroad * smoothstep(0.28, 0.78, c1);
+        vec3 coldTeal = vec3(0.022, 0.102, 0.145) * (galBroad * 0.65 + tealRegion * 0.55) * smoothstep(0.42, 0.84, c1 * 0.6 + c2 * 0.55);
+        vec3 deepCore = vec3(0.132, 0.092, 0.058) * galCore * (0.35 + 0.95 * coreDir) * smoothstep(0.32, 0.82, c1);
+        vec3 warmFil = vec3(0.118, 0.062, 0.036) * amberRegion * galBroad * smoothstep(0.50, 0.88, c2) * 0.78;
+        vec3 faintViolet = vec3(0.048, 0.030, 0.088) * galBroad * smoothstep(0.52, 0.88, c1 * c2 * 2.05) * 0.68;
 
         // Delicate high-latitude cosmic haze so polar orbits never feel empty
         float hiDust = fbm(d * 3.8 + warp * 0.7);
-        vec3 halo = vec3(0.008, 0.016, 0.028) * smoothstep(0.48, 0.88, hiDust) * 0.55;
+        vec3 halo = vec3(0.011, 0.022, 0.038) * smoothstep(0.48, 0.88, hiDust) * 0.60;
 
         vec3 col = base + halo + (slateBlue + coldTeal + deepCore + warmFil + faintViolet) * absorption;
         // Faint glowing rim where starlight scatters along the dark dust lane edges
         float rimGlow = riftBand * smoothstep(0.32, 0.52, riftNoise) * (1.0 - smoothstep(0.52, 0.74, riftNoise));
-        col += mix(vec3(0.02, 0.06, 0.09), vec3(0.08, 0.055, 0.035), coreDir) * rimGlow * galCore * 0.9;
+        col += mix(vec3(0.026, 0.075, 0.115), vec3(0.10, 0.07, 0.045), coreDir) * rimGlow * galCore * 0.95;
 
         // Subtle micro unresolved star dust inside the galactic plane
         float sd = hash(floor(d * 420.0));
-        col += vec3(0.06, 0.08, 0.11) * step(0.986, sd) * galCore * absorption * (0.4 + 0.6 * c2);
+        col += vec3(0.08, 0.105, 0.14) * step(0.985, sd) * galCore * absorption * (0.4 + 0.6 * c2);
 
         gl_FragColor = vec4(col, 1.0);
       }
@@ -338,11 +343,12 @@ function rockInstancedMat(color = 0xffffff, { sunPos = null, fog = null } = {}) 
         vec3 L = uSun.w > 0.5 ? normalize(uSun.xyz - vW) : normalize(uLightDir);
         float grain = 0.86 + 0.28 * h3(floor(vObj * 7.0));
         vec3 alb = uColor * vC * grain;
-        float d = max(dot(N, L), 0.0);
-        vec3 hemi = mix(uGroundCol, uSkyCol, N.y * 0.5 + 0.5) * 0.5;
+        float d = max((dot(N, L) + 0.28) / 1.28, 0.0);
+        vec3 gndBounce = max(uGroundCol, vec3(0.16, 0.19, 0.25));
+        vec3 hemi = mix(gndBounce, uSkyCol, N.y * 0.5 + 0.5) * 0.62 + vec3(0.08, 0.09, 0.11);
         vec3 V = normalize(cameraPosition - vW);
-        float rim = pow(1.0 - max(dot(N, V), 0.0), 3.0) * 0.35;
-        vec3 col = alb * (hemi + d * 1.15 + rim);
+        float rim = pow(clamp(1.0 - max(dot(N, V), 0.0), 0.0, 1.0), 3.0) * 0.32;
+        vec3 col = alb * (hemi + d * 1.18 + rim);
         float fogF = smoothstep(uFog.x, uFog.y, length(cameraPosition - vW));
         gl_FragColor = vec4(mix(col, uFogColor, fogF), 1.0);
       }`

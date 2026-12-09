@@ -8,32 +8,32 @@
 const latLonDir = (lat, lon) => new THREE.Vector3(Math.cos(lat) * Math.cos(lon), Math.sin(lat), Math.cos(lat) * Math.sin(lon));
 const PLANET_PARAMS = {
   sun: { style: 'SUN' },
-  mercury: { style: 'ROCKY', a: 0x8f8a84, b: 0x5e5a56, maria: 0.35, crater: 1.3, atmo: 0x999999, atmoStr: 0.05 },
+  mercury: { style: 'ROCKY', a: 0xb2ada6, b: 0x7a7570, maria: 0.35, crater: 1.3, atmo: 0x999999, atmoStr: 0.05 },
   venus: { style: 'VENUS', atmo: 0xffd890, atmoStr: 0.9 },
   earth: { style: 'EARTH', atmo: 0x5aa8ff, atmoStr: 0.85, clouds: true },
-  moon: { style: 'ROCKY', a: 0xb4b6ba, b: 0x45474d, maria: 1.0, crater: 1.2, atmo: 0x9aa0aa, atmoStr: 0.03 },
-  mars: { style: 'MARS', atmo: 0xf09a6a, atmoStr: 0.45 },
-  ceres: { style: 'ROCKY', a: 0x6e7076, b: 0x4c4e54, maria: 0.2, crater: 1.1, spot: [0.35, 0.4, 0.05], spotCol: 0xf6fbff, atmo: 0x9fb4c8, atmoStr: 0.04 },
+  moon: { style: 'ROCKY', a: 0xccd0d6, b: 0x62666e, maria: 1.0, crater: 1.2, atmo: 0x9aa0aa, atmoStr: 0.03 },
+  mars: { style: 'MARS', atmo: 0xf4a878, atmoStr: 0.45 },
+  ceres: { style: 'ROCKY', a: 0x8c9098, b: 0x646870, maria: 0.2, crater: 1.1, spot: [0.35, 0.4, 0.05], spotCol: 0xf6fbff, atmo: 0x9fb4c8, atmoStr: 0.04 },
   jupiter: { style: 'JUPITER', atmo: 0xf0c08a, atmoStr: 0.5 },
   saturn: { style: 'SATURN', atmo: 0xf2d9a0, atmoStr: 0.45 },
-  uranus: { style: 'ICEGIANT', a: 0xa8eef4, b: 0x6ccbd8, band: 5.0, spot: 0, atmo: 0x9af4ff, atmoStr: 0.7 },
-  neptune: { style: 'ICEGIANT', a: 0x4a7bff, b: 0x1d3cb8, band: 7.0, spot: 1, atmo: 0x5f8cff, atmoStr: 0.75 },
+  uranus: { style: 'ICEGIANT', a: 0xbaf4fa, b: 0x82dae6, band: 5.0, spot: 0, atmo: 0x9af4ff, atmoStr: 0.7 },
+  neptune: { style: 'ICEGIANT', a: 0x6294ff, b: 0x2f54d4, band: 7.0, spot: 1, atmo: 0x6c9cff, atmoStr: 0.75 },
   pluto: { style: 'PLUTO', atmo: 0x9cc4ff, atmoStr: 0.3 },
-  haumea: { style: 'ROCKY', a: 0xe6eef6, b: 0xc8d6e4, maria: 0.2, crater: 0.6, spot: [0.0, 0.5, 0.32], spotCol: 0x8c3428, ice: 0.35, atmo: 0xcfe8ff, atmoStr: 0.12 },
-  makemake: { style: 'ROCKY', a: 0xc07a54, b: 0x8a4a30, maria: 0.6, crater: 0.5, atmo: 0xe0a080, atmoStr: 0.1 },
-  eris: { style: 'ROCKY', a: 0xf2f6fc, b: 0xd2dcea, maria: 0.3, crater: 0.5, ice: 0.5, atmo: 0xe6f2ff, atmoStr: 0.15 },
+  haumea: { style: 'ROCKY', a: 0xeaf2fa, b: 0xcfdce8, maria: 0.2, crater: 0.6, spot: [0.0, 0.5, 0.32], spotCol: 0x9e4436, ice: 0.35, atmo: 0xcfe8ff, atmoStr: 0.12 },
+  makemake: { style: 'ROCKY', a: 0xd48e66, b: 0x9e5c3e, maria: 0.6, crater: 0.5, atmo: 0xe0a080, atmoStr: 0.1 },
+  eris: { style: 'ROCKY', a: 0xf4f8fc, b: 0xd8e2ee, maria: 0.3, crater: 0.5, ice: 0.5, atmo: 0xe6f2ff, atmoStr: 0.15 },
   io: { style: 'IO', atmo: 0xffe890, atmoStr: 0.08 },
-  europa: { style: 'EUROPA', a: 0xe4ddd2, b: 0x7a3e22, spot: 1, atmo: 0xcfe6ff, atmoStr: 0.12 },
+  europa: { style: 'EUROPA', a: 0xeee8de, b: 0x945232, spot: 1, atmo: 0xcfe6ff, atmoStr: 0.12 },
   enceladus: { style: 'EUROPA', a: 0xf4f8ff, b: 0x8cbcd8, spot: 0, atmo: 0xdff2ff, atmoStr: 0.15 },
-  triton: { style: 'EUROPA', a: 0xe0cfc8, b: 0x9a7a78, spot: 1, atmo: 0xffe0ec, atmoStr: 0.12 },
-  ganymede: { style: 'ROCKY', a: 0x9c9286, b: 0x5a5249, maria: 0.7, crater: 0.9, atmo: 0xaaaaaa, atmoStr: 0.04 },
-  titan: { style: 'TITAN', atmo: 0xffb04a, atmoStr: 1.0 },
-  titania: { style: 'ROCKY', a: 0xb4bcc2, b: 0x7c858c, maria: 0.3, crater: 1.0, atmo: 0xbbccdd, atmoStr: 0.04 },
-  charon: { style: 'ROCKY', a: 0x9e9894, b: 0x6a625e, maria: 0.4, crater: 0.9, spot: [1.35, 0.0, 0.45], spotCol: 0x5a3026, atmo: 0xaaaaaa, atmoStr: 0.03 },
+  triton: { style: 'EUROPA', a: 0xe8dad4, b: 0xac8d8a, spot: 1, atmo: 0xffe0ec, atmoStr: 0.12 },
+  ganymede: { style: 'ROCKY', a: 0xb4aa9e, b: 0x72695f, maria: 0.7, crater: 0.9, atmo: 0xaaaaaa, atmoStr: 0.04 },
+  titan: { style: 'TITAN', atmo: 0xffb858, atmoStr: 0.95 },
+  titania: { style: 'ROCKY', a: 0xc6ced4, b: 0x909aa2, maria: 0.3, crater: 1.0, atmo: 0xbbccdd, atmoStr: 0.04 },
+  charon: { style: 'ROCKY', a: 0xb4aeaa, b: 0x807874, maria: 0.4, crater: 0.9, spot: [1.35, 0.0, 0.45], spotCol: 0x6e3c30, atmo: 0xaaaaaa, atmoStr: 0.03 },
   hiiaka: { style: 'ROCKY', a: 0xe8f2fa, b: 0xbccbd8, maria: 0.2, crater: 0.6, ice: 0.3 },
   namaka: { style: 'ROCKY', a: 0xd4e4f0, b: 0xa2b6c6, maria: 0.2, crater: 0.7 },
-  dysnomia: { style: 'ROCKY', a: 0x9aa2b0, b: 0x6a7280, maria: 0.3, crater: 0.9 },
-  mk2: { style: 'ROCKY', a: 0x524b48, b: 0x302a28, maria: 0.4, crater: 0.9 }
+  dysnomia: { style: 'ROCKY', a: 0xb0b8c6, b: 0x808896, maria: 0.3, crater: 0.9 },
+  mk2: { style: 'ROCKY', a: 0x726a66, b: 0x4a4440, maria: 0.4, crater: 0.9 }
 };
 
 function planetOctaves() {
@@ -101,11 +101,12 @@ function makeCloudMaterial(sun = PLANET_SUN) {
         float c = fbm(p * 3.2 + w * 1.4 + vec3(t * 2.0, 0.0, 0.0), OCT) * belt + 0.04;
         float a = smoothstep(0.05, 0.42, c);
         float ndl = dot(N, L);
-        float lit = smoothstep(-0.12, 0.3, ndl);
-        vec3 col = vec3(1.0) * (0.03 + 1.15 * lit * max(ndl, 0.0) + 0.05);
-        col += vec3(1.0, 0.5, 0.25) * exp(-pow(ndl * 6.0, 2.0)) * 0.25;
-        float edge = pow(1.0 - max(dot(N, V), 0.0), 3.0);
-        gl_FragColor = vec4(col, a * (0.92 - edge * 0.5));
+        float lit = smoothstep(-0.18, 0.30, ndl);
+        vec3 col = vec3(0.96, 0.98, 1.0) * (0.14 + 0.96 * lit * max(ndl, 0.0));
+        float ctm = ndl * 5.8;
+        col += vec3(1.0, 0.54, 0.28) * exp(-ctm * ctm) * 0.24;
+        float edge = pow(clamp(1.0 - max(dot(N, V), 0.0), 0.0, 1.0), 3.0);
+        gl_FragColor = vec4(col, a * (0.90 - edge * 0.5));
       }`
   });
 }
@@ -131,18 +132,19 @@ function createAtmosphereShell(radius, color, strength = 0.75, sun = PLANET_SUN)
         vec3 N = normalize(vNormalW);
         vec3 V = normalize(cameraPosition - vWorldPos);
         vec3 L = sunDirAt(uSun, vWorldPos);
-        float rim = pow(clamp(0.8 - dot(-N, V), 0.0, 1.0), 3.4);
+        float rim = pow(clamp(0.78 - dot(-N, V), 0.0, 1.0), 3.5);
         float ndl = dot(N, L);
         float sunLit = smoothstep(-0.3, 0.5, ndl);
-        float term = exp(-pow((ndl + 0.05) * 4.0, 2.0));
+        float tm = (ndl + 0.05) * 4.0;
+        float term = exp(-tm * tm);
         float fwd = pow(max(dot(-V, L), 0.0), 6.0);
-        vec3 col = mix(uColor, vec3(1.0, 0.5, 0.22), term * 0.55) * rim * uStrength * (0.12 + 0.88 * sunLit);
-        col += uColor * fwd * rim * 0.6 * uStrength;
+        vec3 col = mix(uColor, vec3(1.0, 0.5, 0.22), term * 0.55) * rim * uStrength * (0.14 + 0.86 * sunLit);
+        col += uColor * fwd * rim * 0.52 * uStrength;
         gl_FragColor = vec4(col, 1.0);
       }`
   });
   const m = new THREE.Mesh(GEO.sphereHi, mat);
-  m.scale.setScalar(radius * 1.1);
+  m.scale.setScalar(radius * 1.08);
   return m;
 }
 
@@ -175,10 +177,10 @@ function makeRingMaterial(tex, planetRadius, sun = PLANET_SUN, opacity = 1) {
         float b = dot(oc, L);
         float c = dot(oc, oc) - uR * uR;
         float disc = b * b - c;
-        float shadow = (disc > 0.0 && -b - sqrt(disc) > 0.0) ? 0.12 : 1.0;
+        float shadow = (disc > 0.0 && -b - sqrt(disc) > 0.0) ? 0.24 : 1.0;
         vec3 V = normalize(cameraPosition - vWorldPos);
         float fwd = pow(max(dot(-V, L), 0.0), 4.0);
-        vec3 col = t.rgb * (0.25 + 0.95 * shadow) * fine + t.rgb * fwd * 0.4 * shadow;
+        vec3 col = t.rgb * (0.36 + 0.92 * shadow) * fine + t.rgb * fwd * 0.4 * shadow;
         gl_FragColor = vec4(col, t.a * uOpacity * fine);
       }`
   });

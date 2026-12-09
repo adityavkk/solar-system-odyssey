@@ -29,7 +29,8 @@ function sigTypeGlyph(def) {
 class EveHud {
   constructor() {
     this.filter = 'all'; // all | worlds | signatures | landmarks
-    this.collapsed = !!SAVE.overviewCollapsed;
+    this._userToggled = false;
+    this.collapsed = this._isNarrow() ? true : !!SAVE.overviewCollapsed;
     this.selected = { kind: 'world', id: 'earth' };
     this._listKey = '';
     this._selKey = '';
@@ -42,6 +43,20 @@ class EveHud {
     this._buildBracketPool();
     this._bind();
     this.setCollapsed(this.collapsed, false);
+    // touch-ui is detected after boot, so re-check once settled and on resize.
+    setTimeout(() => this._autoCollapse(), 0);
+    window.addEventListener('resize', () => this._autoCollapse());
+    window.addEventListener('touchstart', () => setTimeout(() => this._autoCollapse(), 0), { once: true, passive: true });
+  }
+
+  // Tablet / narrow: calm by default, overview starts collapsed (one tap to open).
+  _isNarrow() {
+    return window.innerWidth < 1180 || document.body.classList.contains('touch-ui');
+  }
+
+  _autoCollapse() {
+    if (this._userToggled || this.collapsed || !this._isNarrow()) return;
+    this.setCollapsed(true, false);
   }
 
   _buildShipSvg() {
@@ -118,8 +133,8 @@ class EveHud {
         this.setFilter(btn.dataset.filter);
       });
     });
-    bindBtn('btn-ov-toggle', () => this.setCollapsed(!this.collapsed));
-    bindBtn('btn-ov-open', () => this.setCollapsed(false));
+    bindBtn('btn-ov-toggle', () => { this._userToggled = true; this.setCollapsed(!this.collapsed); });
+    bindBtn('btn-ov-open', () => { this._userToggled = true; this.setCollapsed(false); });
 
     bindBtn('sel-act-warp', () => {
       if (this.selected) beginWarpTo(this.selected);
@@ -168,8 +183,10 @@ class EveHud {
     const el = $('eve-overview');
     if (el) el.classList.toggle('collapsed', this.collapsed);
     show('btn-ov-open', this.collapsed && G.state === 'run' && G.phase === 'roam');
+    const openBtn = $('btn-ov-open');
+    if (openBtn && openBtn.textContent !== 'Overview ◂') openBtn.textContent = 'Overview ◂';
     document.body.classList.toggle('ov-collapsed', this.collapsed);
-    if (persist) {
+    if (persist && !this._isNarrow()) {
       SAVE.overviewCollapsed = this.collapsed;
       persistSave();
     }
@@ -215,20 +232,20 @@ class EveHud {
       const scanned = signatures.isScanned(sel.id);
       const dist = G.pos.distanceTo(it.worldPos);
       name = it.def.shortName || it.def.name;
-      sub = `${it.def.code} · ${it.def.sigClass} · ${fmtSpaceGap(G.pos, it.worldPos)}`;
+      sub = fmtSpaceGap(G.pos, it.worldPos);
       thumbHtml = `<span class="ov-sel-glyph sig" style="color:#${it.def.color.toString(16).padStart(6, '0')}">${sigTypeGlyph(it.def)}</span>`;
       photoLbl = scanned ? 'Dossier' : 'Scan';
       inScope = dist <= it.def.scanRange;
       canLand = !!it.def.linkedBody;
       landLbl = canLand ? 'Land' : 'Probe';
-      statusTag = scanned ? 'LOGGED' : (inScope ? 'SCAN READY' : 'SIGNAL');
+      statusTag = scanned ? 'LOGGED' : (inScope ? 'READY' : 'SIGNAL');
     } else {
       const meta = getBodyMeta(sel.id);
       const rec = world.bodies.get(sel.id);
       const prog = worldProgress(sel.id);
       const dist = rec ? Math.max(0, G.pos.distanceTo(rec.worldPos) - rec.radius) : 0;
       name = meta.name;
-      sub = `${meta.kind} · ${meta.au.split(' (')[0]} · ${rec ? fmtSpaceGap(G.pos, rec.worldPos, rec.radius) : fmtSpaceDist(dist)}`;
+      sub = `${meta.kind} · ${rec ? fmtSpaceGap(G.pos, rec.worldPos, rec.radius) : fmtSpaceDist(dist)}`;
       const unlocked = isPhotoUnlocked(sel.id);
       if (WORLD_PHOTOS[sel.id] && unlocked) {
         thumbHtml = `<button class="ov-sel-thumb photo-open" data-photo="${sel.id}" title="View NASA/ESA photo"><img src="${photoUrl(sel.id)}" alt="" /></button>`;
@@ -239,7 +256,7 @@ class EveHud {
       landLbl = 'Land';
       inScope = rec ? (dist < scope.range(rec)) : false;
       photoLbl = SAVE.photos?.[sel.id] ? 'Photo ✓' : 'Photo';
-      statusTag = prog.complete ? 'COMPLETE' : `${prog.scans}/${prog.total} SCANS`;
+      statusTag = prog.complete ? 'DONE' : `${prog.scans}/${prog.total}`;
     }
 
     const key = `${sel.kind}|${sel.id}|${statusTag}|${isOrbit}|${isWarp}|${inScope}|${photoLbl}|${canLand}`;
@@ -251,7 +268,7 @@ class EveHud {
     const badge = $('ov-sel-badge');
     if (badge) {
       badge.textContent = statusTag;
-      badge.className = 'ov-sel-badge' + (statusTag === 'COMPLETE' || statusTag === 'LOGGED' ? ' ok' : statusTag === 'SCAN READY' ? ' ready' : '');
+      badge.className = 'ov-sel-badge' + (statusTag === 'DONE' || statusTag === 'LOGGED' ? ' ok' : statusTag === 'READY' ? ' ready' : '');
     }
     const slot = $('ov-sel-icon');
     if (slot) {
@@ -279,7 +296,7 @@ class EveHud {
 
     const sigBadge = $('ov-sig-cnt');
     if (sigBadge) setText(sigBadge, `${discSigs.length}/${totalSigs}`);
-    setText($('ov-hdr-count'), `${countCompletedWorlds()}/18 · ${discSigs.length}/${totalSigs} SIG`);
+    setText($('ov-hdr-count'), `${countCompletedWorlds()}/18`);
 
     const selWorldId = this.selected?.kind === 'world' ? this.selected.id : 'earth';
     const key = [
@@ -299,7 +316,7 @@ class EveHud {
           if (this.filter === 'all') {
             const h = document.createElement('div');
             h.className = 'ov-sec';
-            h.textContent = `COSMIC SIGNATURES (${scannedCnt}/${totalSigs})`;
+            h.textContent = `SIGNALS ${scannedCnt}/${totalSigs}`;
             list.appendChild(h);
           }
           for (const it of discSigs) {
@@ -312,7 +329,7 @@ class EveHud {
             const col = '#' + it.def.color.toString(16).padStart(6, '0');
             row.innerHTML = `
               <span class="ov-ico" style="color:${col}">${sigTypeGlyph(it.def)}</span>
-              <span class="ov-nm">${esc(it.def.shortName)}<small>${esc(it.def.code)}</small></span>
+              <span class="ov-nm">${esc(it.def.shortName)}</span>
               <span class="ov-st">${scanned ? '✓' : '●'}</span>
               <span class="ov-dist"></span>`;
             row.addEventListener('click', e => { e.stopPropagation(); selectTarget('sig', it.id); });
@@ -326,14 +343,14 @@ class EveHud {
           const cta = document.createElement('button');
           cta.type = 'button';
           cta.className = 'ov-dscan-cta';
-          cta.innerHTML = `<span>◎ ${rem} UNRESOLVED SIGNAL${rem > 1 ? 'S' : ''}</span><b>D-SCAN [X]</b>`;
+          cta.innerHTML = `<span>◎ ${rem} hidden</span><b>D-SCAN</b>`;
           cta.addEventListener('click', e => { e.stopPropagation(); triggerDScan(); });
           list.appendChild(cta);
         } else if (this.filter === 'all' && discSigs.length === 0) {
           const cta = document.createElement('button');
           cta.type = 'button';
           cta.className = 'ov-dscan-cta';
-          cta.innerHTML = `<span>◎ ${totalSigs} HIDDEN SIGNATURES</span><b>D-SCAN [X]</b>`;
+          cta.innerHTML = `<span>◎ ${totalSigs} hidden signals</span><b>D-SCAN</b>`;
           cta.addEventListener('click', e => { e.stopPropagation(); triggerDScan(); });
           list.appendChild(cta);
         }
@@ -343,7 +360,7 @@ class EveHud {
         if (this.filter === 'all') {
           const h = document.createElement('div');
           h.className = 'ov-sec';
-          h.textContent = 'SOLAR SYSTEM WORLDS (18)';
+          h.textContent = 'WORLDS';
           list.appendChild(h);
         }
         for (const m of WORLD_MISSIONS) {
@@ -357,10 +374,9 @@ class EveHud {
           row.dataset.kind = 'world';
           row.dataset.id = m.bodyId;
           const col = '#' + (meta.color || 0x6ee7ff).toString(16).padStart(6, '0');
-          const tag = meta.category === 'dwarf' ? 'DWF' : meta.category === 'moon' ? 'MOON' : meta.id === 'comet' ? 'COM' : meta.id === 'sun' ? 'STAR' : '';
           row.innerHTML = `
             <span class="ov-ico" style="color:${col}">${bodyTypeGlyph(meta)}</span>
-            <span class="ov-nm">${esc(meta.name)}${tag ? `<small>${tag}</small>` : ''}</span>
+            <span class="ov-nm">${esc(meta.name)}</span>
             <span class="ov-st">${p.complete ? '✓' : hasPhoto ? '⌖' : ''}</span>
             <span class="ov-dist"></span>`;
           row.addEventListener('click', e => { e.stopPropagation(); selectTarget('world', m.bodyId); });
@@ -376,7 +392,7 @@ class EveHud {
         if (spec?.features?.length) {
           const h = document.createElement('div');
           h.className = 'ov-sec';
-          h.textContent = `${selMeta.name.toUpperCase()} SURFACE (${spec.features.length})`;
+          h.textContent = selMeta.name.toUpperCase();
           list.appendChild(h);
           for (const f of spec.features) {
             const done = !!(SAVE.scannedLandmarks?.[selWorldId]?.[f.id]);
@@ -385,15 +401,15 @@ class EveHud {
             row.className = 'ov-row landmark' + (done ? ' done' : '');
             row.innerHTML = `
               <span class="ov-ico" style="color:${done ? '#4ce3a0' : '#e9b44c'}">${done ? '✓' : '◇'}</span>
-              <span class="ov-nm">${esc(f.name)}<small>${esc(selMeta.name)}</small></span>
-              <span class="ov-dist">LAND ▸</span>`;
+              <span class="ov-nm">${esc(f.name)}</span>
+              <span class="ov-dist">Land ▸</span>`;
             row.addEventListener('click', e => { e.stopPropagation(); triggerLandTarget(selWorldId); });
             list.appendChild(row);
           }
         }
         const h2 = document.createElement('div');
         h2.className = 'ov-sec';
-        h2.textContent = 'SYSTEM LANDMARK INDEX';
+        h2.textContent = 'ALL LANDMARKS';
         list.appendChild(h2);
         for (const m of WORLD_MISSIONS) {
           const meta = getBodyMeta(m.bodyId);
@@ -405,7 +421,7 @@ class EveHud {
           row.dataset.id = m.bodyId;
           row.innerHTML = `
             <span class="ov-ico" style="color:#${(meta.color || 0x6ee7ff).toString(16).padStart(6, '0')}">◇</span>
-            <span class="ov-nm">${esc(meta.landmark || meta.name)}<small>${esc(meta.name)} · ${p.scans}/${p.total}</small></span>
+            <span class="ov-nm">${esc(meta.name)}<small>${p.scans}/${p.total}</small></span>
             <span class="ov-dist"></span>`;
           row.addEventListener('click', e => { e.stopPropagation(); selectTarget('world', m.bodyId); });
           row.addEventListener('dblclick', e => { e.stopPropagation(); beginWarpTo({ kind: 'world', id: m.bodyId }); });

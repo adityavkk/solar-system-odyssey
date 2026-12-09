@@ -250,20 +250,19 @@ const V5Flight = {
     }
   },
 
-  // Compute subtle auto-follow camera delta during manual/approach space flight
+  // Compute smooth auto-follow camera alignment during manual, joystick, or tap-to-fly flight
   applySpaceAutoChase(dt, isManualMoving, isOrbiting) {
     if (this.camMode === 'cockpit' || this.camMode === 'orbit') return;
     if (pointer.dragging || this.pointerLocked) return;
     // In orbit mode around a planet, let the scenic planet+ship auto-compose run instead
     if (isOrbiting) return;
-    // Only auto-chase when ship is moving/turning manually or in cursor-steer mode
-    const idleOk = (G.camIdleT || 0) > (this.camMode === 'cursor' ? 0.25 : 0.95);
-    if (!idleOk && !isManualMoving) return;
-    const activeChase = isManualMoving || this.camMode === 'cursor' || Math.abs(G.speed) > 4 || !!G.targetPos;
+    const tapFlying = !!G.tapFlyActive;
+    const activeChase = isManualMoving || tapFlying || this.camMode === 'cursor' || Math.abs(G.speed) > 3.5 || !!G.targetPos;
     if (!activeChase) return;
 
-    // Wait briefly if the user JUST dragged mid-flight so peeking still works smoothly
-    if ((G.camIdleT || 0) < 0.7 && this.camMode !== 'cursor') return;
+    // Brief grace window after a manual camera drag so peeking still works without fighting the player
+    const waitT = this.camMode === 'cursor' ? 0.22 : (isManualMoving || tapFlying ? 0.45 : 0.85);
+    if ((G.camIdleT || 0) < waitT) return;
 
     // Turn lead-ahead: gently anticipate bank direction so you see into the curve!
     const lead = clamp(-G.bank * 0.36, -0.22, 0.22);
@@ -271,11 +270,11 @@ const V5Flight = {
     let da = goalAz - G.camAz;
     while (da > Math.PI) da -= Math.PI * 2;
     while (da < -Math.PI) da += Math.PI * 2;
-    const spdK = clamp(Math.abs(G.speed) / 28, 0.35, 1.35);
-    const k = (this.camMode === 'cursor' ? 6.2 : 4.2) * spdK;
+    const spdK = clamp(Math.abs(G.speed) / 24, 0.55, 1.35);
+    const k = (this.camMode === 'cursor' ? 6.2 : 4.6) * spdK;
     G.camAz += da * (1 - Math.exp(-k * dt));
 
-    const goalEl = clamp(0.18 - this.climbRate * 0.008, -0.18, 0.45);
-    G.camEl = damp(G.camEl, goalEl, 2.2, dt);
+    const goalEl = clamp(0.17 - this.climbRate * 0.008, -0.18, 0.44);
+    G.camEl = damp(G.camEl, goalEl, 2.4, dt);
   }
 };

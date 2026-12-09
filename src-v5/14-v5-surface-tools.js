@@ -1,6 +1,6 @@
 // ============================================================================
 // 14-v5-surface-tools.js — 4-Tool EVA Science Wheel & "What If?" Lab
-//   1: Scanner (default landmark resonance lock)
+//   1: Field Info (effortless walk-up landmark discovery)
 //   2: Core Drill (extracts real 4-layer world stratigraphy column + crystals)
 //   3: Seismic Thumper (expanding 3D shockwave + SVG interior cutaway card)
 //   4: Aerial Scout Drone (Ingenuity on Mars, Dragonfly on Titan, micro-drone)
@@ -110,7 +110,7 @@ Object.assign(PlanetSurfaceWorld.prototype, {
     if (!this.active || G.phase !== 'surface') { el.classList.add('hidden'); return; }
     const droneLbl = this.bodyId === 'mars' ? 'Ingenuity' : this.bodyId === 'titan' ? 'Dragonfly' : 'Drone';
     const items = [
-      { id: 1, ic: '◎', nm: 'Scan' },
+      { id: 1, ic: '◎', nm: 'Explore' },
       { id: 2, ic: '⛏', nm: 'Drill' },
       { id: 3, ic: '〰', nm: 'Seismic' },
       { id: 4, ic: '✦', nm: droneLbl }
@@ -688,12 +688,11 @@ Object.assign(PlanetSurfaceWorld.prototype, {
   }
 });
 
-// Keep Hover-Rover (V) cleanly isolated from active Aerial Scout Drone flight & Resonance Lock.
+// Keep Hover-Rover (V) cleanly isolated from active Aerial Scout Drone flight.
 (() => {
   const baseToggle = PlanetSurfaceWorld.prototype.toggleRover;
   if (typeof baseToggle !== 'function') return;
   PlanetSurfaceWorld.prototype.toggleRover = function() {
-    if (this.scan) return null;
     if (this.drone?.active) {
       this.recallScoutDrone();
       this.toolMode = 1;

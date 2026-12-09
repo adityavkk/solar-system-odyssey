@@ -90,9 +90,35 @@ function geyserColumn(color, n = 420) {
   return pts;
 }
 
+function makeTriviaOrbBadge() {
+  const tex = makeCanvasTex(128, 128, (ctx, w, h) => {
+    ctx.clearRect(0, 0, w, h);
+    const g = ctx.createRadialGradient(w / 2, h / 2, 10, w / 2, h / 2, 56);
+    g.addColorStop(0, 'rgba(255, 224, 102, 0.96)');
+    g.addColorStop(0.62, 'rgba(85, 226, 255, 0.88)');
+    g.addColorStop(1, 'rgba(85, 226, 255, 0.0)');
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.arc(w / 2, h / 2, 56, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = 'rgba(10, 22, 46, 0.88)';
+    ctx.beginPath(); ctx.arc(w / 2, h / 2, 36, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#ffd85e';
+    ctx.lineWidth = 4;
+    ctx.stroke();
+    ctx.font = '700 48px Fredoka, system-ui, sans-serif';
+    ctx.fillStyle = '#fff9db';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('?', w / 2, h / 2 + 2);
+  });
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, fog: false }));
+  sp.scale.set(1.45, 1.45, 1);
+  return sp;
+}
+
 Object.assign(PlanetSurfaceWorld.prototype, {
   _buildToys() {
     this.toys = [];
+    this.triviaOrbs = [];
     this.updraft = 0;
     this.probe = null;
     this.magnetR = hasGear('sweeper') ? 8.5 : 4.2;
@@ -137,10 +163,39 @@ Object.assign(PlanetSurfaceWorld.prototype, {
       this.worldGroup.add(g);
       this.toys.push({ kind: 'vent', g, col, fis, x, z, baseY: y, lift: 9.5 * lift, r: 3.0 + (lift > 1 ? 1 : 0), rewarded: false });
     }
+
+    // 3 Stumble-Upon Glowing Golden-Cyan "?" Knowledge Orbs along sightlines to landmarks!
+    const feats = this.spec.features || [];
+    const orbCrystalM = sciFiMat(0xffd85e, { roughness: 0.08, metalness: 0.35, emissive: 0x55e2ff, emissiveIntensity: 0.48, env: 1, rimColor: 0xffffff, rimStrength: 0.8 });
+    for (let i = 0; i < Math.min(3, feats.length); i++) {
+      const f = feats[i];
+      const u = 0.44 + (i % 2) * 0.06;
+      const ox = lerp(0, f.x, u);
+      const oz = lerp(14, f.z, u);
+      const oy = this.getHeight(ox, oz);
+      const og = new THREE.Group();
+      og.position.set(ox, oy, oz);
+      const crystal = new THREE.Mesh(GEO.octa, orbCrystalM);
+      crystal.position.y = 1.45;
+      crystal.scale.set(0.46, 0.72, 0.46);
+      og.add(crystal);
+      const badge = makeTriviaOrbBadge();
+      badge.position.y = 2.65;
+      og.add(badge);
+      const ringM = new THREE.MeshBasicMaterial({ color: 0x55f0ff, transparent: true, opacity: 0.65, blending: THREE.AdditiveBlending, depthWrite: false });
+      const ring = new THREE.Mesh(GEO.torusThin, ringM);
+      ring.rotation.x = Math.PI / 2;
+      ring.position.y = 0.16;
+      ring.scale.setScalar(1.25);
+      og.add(ring);
+      this.worldGroup.add(og);
+      this.triviaOrbs.push({ g: og, crystal, badge, ring, ringM, x: ox, z: oz, baseY: oy, k: i * 1.9, collected: false });
+    }
   },
 
   _exitToys() {
     this.toys = [];
+    this.triviaOrbs = [];
     this.updraft = 0;
     this.probe = null;
     if (this.rover) { this.rover.active = false; this.rover.model = null; }
@@ -180,6 +235,27 @@ Object.assign(PlanetSurfaceWorld.prototype, {
       }
     }
     if (this.probe) this._updateProbe(dt, t, callbacks);
+
+    // Stumble-upon "?" Knowledge Orbs (walk or drive within 3.6m to collect & open quick trivia!)
+    const inDrone = !!this.drone?.active;
+    for (const orb of this.triviaOrbs || []) {
+      if (orb.collected) continue;
+      const bob = Math.sin(t * 2.6 + orb.k) * 0.22;
+      orb.crystal.rotation.y = t * 1.8 + orb.k;
+      orb.crystal.position.y = 1.45 + bob;
+      orb.badge.position.y = 2.68 + bob;
+      orb.ring.scale.setScalar(1.15 + Math.sin(t * 3.2 + orb.k) * 0.18);
+      orb.ringM.opacity = 0.45 + 0.3 * (0.5 + 0.5 * Math.sin(t * 3.2 + orb.k));
+      if (!inDrone && Math.hypot(this.pos.x - orb.x, this.pos.z - orb.z) < 3.6) {
+        orb.collected = true;
+        orb.g.visible = false;
+        this.fx.burst(new THREE.Vector3(orb.x, orb.baseY + 1.5, orb.z), { count: 28, speed: 6.2, size: 0.42, life: 0.85, colors: [0xffd85e, 0x55e2ff, 0xffffff] });
+        audio?.tone?.(880, { type: 'triangle', dur: 0.22, vol: 0.12, slide: 1320, echo: true });
+        if (typeof window !== 'undefined' && typeof window.__openQuickTrivia === 'function') {
+          window.__openQuickTrivia({ bodyId: this.bodyId, title: 'Field Discovery!', fact: '' });
+        }
+      }
+    }
   },
 
   // --- Drop-probe (cloud-deck worlds) ---------------------------------------

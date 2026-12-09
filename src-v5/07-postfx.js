@@ -8,8 +8,8 @@
 class CinematicComposer {
   constructor(renderer) {
     this.renderer = renderer;
-    this.bloomStrength = 0.72;
-    this.bloomThreshold = 0.76;
+    this.bloomStrength = 0.58;
+    this.bloomThreshold = 0.86;
     this.warpIntensity = 0;
     this.flash = 0; // additive white flash (atmospheric entry)
     this.tier = QUALITY_TIERS[1];
@@ -117,16 +117,21 @@ class CinematicComposer {
           } else {
             col = texture2D(tScene, vUv).rgb;
           }
-          col += texture2D(tBloom, vUv).rgb * uBloom;
+          col += texture2D(tBloom, vUv).rgb * (uBloom * 0.85);
           if (uWarp > 0.02) {
             // Subtle deep cyan-indigo relativistic blueshift edge glow
             float rim = smoothstep(0.14, 0.52, r2) * uWarp;
             col += vec3(0.06, 0.22, 0.38) * rim * 0.55;
           }
           if (uFlare > 0.002) col += lensFlare(vUv);
-          col = aces(col * 1.12);
-          float vig = 1.0 - r2 * (0.34 + uWarp * 0.32);
-          col *= clamp(vig, 0.50, 1.0);
+          col = aces(col * 1.38);
+          // Gentle shadow toe lift: reveals craters, shaded hulls & terrain while preserving deep-space black
+          float luma = dot(col, vec3(0.2126, 0.7152, 0.0722));
+          float toe = smoothstep(0.012, 0.16, luma) * (1.0 - smoothstep(0.18, 0.62, luma));
+          col += col * toe * 0.24 + vec3(0.014, 0.016, 0.020) * toe;
+          col = clamp(col, 0.0, 1.0);
+          float vig = 1.0 - r2 * (0.14 + uWarp * 0.28);
+          col *= clamp(vig, 0.76, 1.0);
           col = mix(col, vec3(0.86, 0.96, 1.0), clamp(uFlash, 0.0, 1.0) * (1.0 - r2 * 0.8));
           gl_FragColor = vec4(col, 1.0);
         }

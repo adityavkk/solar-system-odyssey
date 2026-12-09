@@ -12,10 +12,10 @@ function triggerRover() {
   if (surface.drone?.active) surface.setEvaTool?.(1);
   const r = surface.toggleRover();
   if (r === null) {
-    showBanner(surface.spec?.mode === 'clouddeck' ? 'No ground to drive on here. Try the drop-probe at the deck edge.' : 'Finish the scan first.', 2.2);
+    showBanner(surface.spec?.mode === 'clouddeck' ? 'Cloud deck — try Drop-Probe!' : 'Rover unavailable right now.', 2.0);
     return;
   }
-  if (r === 'on') showBanner(pointer.touchUI ? '<b>Hover-Rover</b> · stick steers · JUMP hops · TURBO boosts · EXIT hops out' : '<b>Hover-Rover</b> · W/S throttle · A/D steer · Space hop · Shift turbo · V hops out', 3.2);
+  if (r === 'on') showBanner('<b>Hover-Rover</b> · Tap ground or steer to drive', 2.2);
   updateV3SurfaceButtons(true);
 }
 
@@ -109,13 +109,13 @@ function updateV3SurfaceButtons(force = false) {
   $('sc-probe').classList.toggle('busy', probeBusy);
   setText($('sc-probe'), probeBusy ? 'LIVE' : 'PROBE');
   show('sc-scan', scan && !driving);
+  setText($('sc-scan'), 'INFO');
   // While driving the jetpack key is the rover turbo.
   setText($('sc-jet'), driving ? 'TURBO' : 'JET');
   $('sc-jet').classList.toggle('turbo', driving);
   setText($('sc-hint'), driving
-    ? 'W/S throttle · A/D steer · Shift turbo · Space hop · V hop out · Drag to look'
-    : probe ? 'WASD move · Space jump · Shift jetpack · P drop-probe · Drag to look · E scan'
-    : 'WASD move · Space jump · Shift jetpack · V rover · Drag to look · E scan');
+    ? 'Drive · Tap to go · V exit'
+    : 'WASD / Tap to move · Drag to look');
 }
 
 let _probeKey = '';

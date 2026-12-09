@@ -827,7 +827,7 @@ class SpaceportLaunchSim {
           heading: 0,
           pitch: THREE.MathUtils.degToRad(90 - this.pitchDeg),
           bank: 0,
-          speed: this.velKms,
+          speed: (this.mode === 'pad' || this.mode === 'countdown') ? 0 : this.velKms,
           thrust: firing ? clamp(this.throttle * 1.25, 0, 1.4) : 0,
           boost: firing && this.stageNum === 1 && this.throttle > 0.85,
           warpStage: null,
@@ -839,7 +839,9 @@ class SpaceportLaunchSim {
           targetName: this.mission?.mission || 'LEO Orbit',
           targetKind: `${this.mission?.rocket || 'Rocket'} · STG ${this.stageNum}`,
           targetDist: `ALT ${this.altKm.toFixed(1)} km`,
-          targetSub: `AP ${ap} / PE ${pe} km · ${this.gLoad.toFixed(1)} g`,
+          targetSub: (this.mode === 'pad' || this.mode === 'countdown')
+            ? `READY ON PAD · ${this.gLoad.toFixed(1)} g`
+            : `AP ${ap} / PE ${pe} km · ${this.gLoad.toFixed(1)} g`,
           tourStatus: null,
           isLaunch: true
         });
@@ -972,7 +974,7 @@ class SpaceportLaunchSim {
     const appe = $('lh-appe');
     if (appe && (this.mode === 'ascent' || this.mode === 'orbit')) {
       const { ap, pe } = this._computeApPe();
-      appe.textContent = `${ap} / ${pe} km`;
+      appe.textContent = (this.mode === 'pad' || this.mode === 'countdown') ? '0 / -- km' : `${ap} / ${pe} km`;
     }
     if (mq && this.mission) {
       const inQ = this.mode === 'ascent' && Math.abs(this.altKm - (this.mission.maxQAlt || 14)) < 4.5;

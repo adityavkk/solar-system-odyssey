@@ -78,23 +78,25 @@ function onLandmarkScanned(def, result = { perfects: 0, misses: 0 }) {
   renderSurfaceHud();
   renderNavigators();
 
-  const p = worldProgress(id);
-  const dc = $('discovery-card');
-  dc.innerHTML = `
-    <div class="dc-head">
-      <span>FIELD SCAN ${p.scans}/${p.total} · ${def.name.toUpperCase()}</span>
-      <button class="dc-close" id="btn-dc-close" aria-label="Close">✕</button>
-    </div>
-    <div class="dc-body">${def.fact}</div>
-    <div class="dc-reward">${wasNew ? '+12 Star Crystals · Landmark Logged' : 'Landmark re-scanned'}${bonus ? ` · +${bonus} perfect-lock bonus` : ''}</div>
-    <div class="dc-next">Survey route unlocked · fly the beacon gates around ${def.name} for a medal</div>
-    ${p.scans >= p.total && !p.quiz ? '<div class="dc-next">All landmarks scanned · Visit the base for the challenge</div>' : ''}
-  `;
-  show('discovery-card', true);
-  $('btn-dc-close').onclick = () => show('discovery-card', false);
-  G.discoveryTimer = 9.0;
-  speech.say([def.name, def.fact], { pitch: 1.12 });
-  surface.startRoute(def.id);
+  // When the streamlined v5.2 feature discovery + trivia card is active, avoid duplicating the fact card or double-speaking.
+  if (typeof window.__openFeatureDiscovery !== 'function') {
+    const p = worldProgress(id);
+    const dc = $('discovery-card');
+    dc.innerHTML = `
+      <div class="dc-head">
+        <span>FIELD SCAN ${p.scans}/${p.total} · ${def.name.toUpperCase()}</span>
+        <button class="dc-close" id="btn-dc-close" aria-label="Close">✕</button>
+      </div>
+      <div class="dc-body">${def.fact}</div>
+      <div class="dc-reward">${wasNew ? '+12 Star Crystals · Landmark Logged' : 'Landmark re-scanned'}${bonus ? ` · +${bonus} perfect-lock bonus` : ''}</div>
+    `;
+    show('discovery-card', true);
+    $('btn-dc-close').onclick = () => show('discovery-card', false);
+    G.discoveryTimer = 9.0;
+    speech.say([def.name, def.fact], { pitch: 1.12 });
+  } else {
+    show('discovery-card', false);
+  }
   checkWorldComplete(id);
 }
 

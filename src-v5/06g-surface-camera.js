@@ -34,7 +34,33 @@ Object.assign(PlanetSurfaceWorld.prototype, {
       return;
     }
 
-    const baseDist = driving ? this.camDist * ROVER_CAM.distK + ROVER_CAM.distAdd : this.camDist;
+    // Track camera look idle time & smoothly glide third-person camera behind walking astronaut / rover
+    if (this.lookHeld) this._camIdleT = 0;
+    else this._camIdleT = (this._camIdleT || 0) + dt;
+    const spdXZNow = Math.hypot(this.vel.x, this.vel.z);
+    if (!this.lookHeld && !focus && !this.scan && ease < 0.05 && this._camIdleT > 0.45) {
+      let followYaw = null;
+      let followRate = 0;
+      if (driving && spdXZNow > 0.8) {
+        followYaw = (this.rover.heading || 0) + Math.PI;
+        followRate = 3.0;
+      } else if (this.walkTarget && spdXZNow > 0.6) {
+        followYaw = Math.atan2(-this.vel.x, -this.vel.z);
+        followRate = 2.1;
+      } else if (spdXZNow > 1.4) {
+        followYaw = Math.atan2(-this.vel.x, -this.vel.z);
+        followRate = 1.35;
+      }
+      if (followYaw !== null) {
+        let dyaw = followYaw - this.camYaw;
+        while (dyaw > Math.PI) dyaw -= Math.PI * 2;
+        while (dyaw < -Math.PI) dyaw += Math.PI * 2;
+        this.camYaw += dyaw * (1 - Math.exp(-followRate * dt));
+      }
+    }
+
+    const clampedDist = clamp(this.camDist, 6, 36);
+    const baseDist = driving ? clampedDist * ROVER_CAM.distK + ROVER_CAM.distAdd : clampedDist;
     const dist = baseDist + ease * 10 + this.probeCamW * 2 + (this.scanCamW || 0) * 5;
     let pitch = driving ? clamp(this.camPitch, ROVER_CAM.pitchMin, ROVER_CAM.pitchMax) : this.camPitch;
     // Gentle terrain slope look-ahead: pitch subtly tilts down when cresting ridges, up when climbing
@@ -60,24 +86,30 @@ Object.assign(PlanetSurfaceWorld.prototype, {
       lookY + 0.55 + Math.sin(pitch) * dist + ease * 2.5,
       this.pos.z + Math.cos(this.camYaw) * Math.cos(pitch) * dist
     );
-    // Spherical spring-arm terrain clearance: smoothly pull in slightly + soft lift over ridges (no harsh pop!)
+    // Spherical spring-arm terrain & deep-canyon clearance (e.g. Valles Marineris walls)
     let lift = 0, pullIn = 1.0;
-    for (let i = 1; i <= 7; i++) {
-      const u = i / 7;
-      const x = lerp(this.pos.x, goalPos.x, u), z = lerp(this.pos.z, goalPos.z, u);
-      const minY = this.getHeight(x, z) + 1.3 + u * 0.65;
-      const lineY = lerp(lookY, goalPos.y, u);
-      if (lineY < minY) {
-        const excess = (minY - lineY) / u;
-        lift = Math.max(lift, Math.min(excess, 5.5));
-        if (excess > 3.2) pullIn = Math.min(pullIn, clamp(u + 0.15, 0.52, 1.0));
+    if (this.spec?.mode !== 'clouddeck') {
+      for (let i = 1; i <= 9; i++) {
+        const u = i / 9;
+        const x = lerp(this.pos.x, goalPos.x, u), z = lerp(this.pos.z, goalPos.z, u);
+        const minY = this.getHeight(x, z) + 1.8 + u * 0.4;
+        const lineY = lerp(lookY, goalPos.y, u);
+        if (lineY < minY) {
+          const excess = (minY - lineY) / u;
+          lift = Math.max(lift, Math.min(excess, 14.0));
+          if (excess > 2.6) pullIn = Math.min(pullIn, clamp(u * 0.92, 0.35, 1.0));
+        }
       }
     }
-    this.camLift = damp(this.camLift || 0, lift, lift > (this.camLift || 0) ? 10 : 2.6, dt);
-    this.camPull = damp(this.camPull || 1, pullIn, pullIn < (this.camPull || 1) ? 12 : 3.0, dt);
+    this.camLift = damp(this.camLift || 0, lift, lift > (this.camLift || 0) ? 11 : 2.8, dt);
+    this.camPull = damp(this.camPull || 1, pullIn, pullIn < (this.camPull || 1) ? 12 : 3.2, dt);
     goalPos.x = lerp(this.pos.x, goalPos.x, this.camPull);
     goalPos.z = lerp(this.pos.z, goalPos.z, this.camPull);
     goalPos.y += this.camLift;
+    if (this.spec?.mode !== 'clouddeck') {
+      const goalFloor = this.getHeight(goalPos.x, goalPos.z) + 1.8;
+      if (goalPos.y < goalFloor) goalPos.y = goalFloor;
+    }
     this.camShakeY = damp(this.camShakeY, 0, 10, dt);
     // Forward movement look-ahead & subtle over-the-shoulder offset when using science tool
     const spdWalk = Math.hypot(this.vel.x, this.vel.z);
@@ -111,6 +143,11 @@ Object.assign(PlanetSurfaceWorld.prototype, {
     this.camPos.x = damp(this.camPos.x, goalPos.x, kXZ, dt);
     this.camPos.y = damp(this.camPos.y, goalPos.y + this.camShakeY, kY, dt);
     this.camPos.z = damp(this.camPos.z, goalPos.z, kXZ, dt);
+    // Strict canyon/terrain clearance guarantee: never clip below steep canyon walls
+    if (this.spec?.mode !== 'clouddeck') {
+      const camFloorY = this.getHeight(this.camPos.x, this.camPos.z) + 1.8;
+      if (this.camPos.y < camFloorY) this.camPos.y = camFloorY;
+    }
     this.camLook.x = damp(this.camLook.x, goalLook.x, kXZ + 2, dt);
     this.camLook.y = damp(this.camLook.y, goalLook.y, kY + 1, dt);
     this.camLook.z = damp(this.camLook.z, goalLook.z, kXZ + 2, dt);

@@ -85,7 +85,8 @@ float craters(vec3 p, float density){
     float d = length(g + o * 0.7 + 0.15 - f) / r;
     if (d > 1.6) continue;
     float bowl = smoothstep(1.0, 0.0, d);
-    h += -bowl * bowl * 0.9 + exp(-pow((d - 1.0) * 4.5, 2.0)) * 0.4;
+    float crRim = (d - 1.0) * 4.5;
+    h += -bowl * bowl * 0.9 + exp(-crRim * crRim) * 0.4;
   }
   return h;
 }
@@ -125,12 +126,12 @@ const PLANET_STYLE_GLSL = `
   float hgt = max(c, 0.0);
   float n2 = snoise(p * 9.0) * 0.5 + 0.5;
   float desert = smoothstep(0.17, 0.02, abs(lat - 0.36 + snoise(p * 3.0) * 0.08)) * smoothstep(0.25, 0.6, n2);
-  vec3 lc = mix(vec3(0.03, 0.10, 0.025), vec3(0.10, 0.17, 0.04), smoothstep(0.25, 0.75, n2));
-  lc = mix(lc, vec3(0.50, 0.36, 0.18), desert);
-  lc = mix(lc, vec3(0.20, 0.19, 0.14), smoothstep(0.52, 0.7, lat));
-  lc = mix(lc, vec3(0.26, 0.21, 0.16), smoothstep(0.14, 0.32, hgt));
+  vec3 lc = mix(vec3(0.07, 0.20, 0.06), vec3(0.18, 0.30, 0.09), smoothstep(0.25, 0.75, n2));
+  lc = mix(lc, vec3(0.62, 0.46, 0.24), desert);
+  lc = mix(lc, vec3(0.28, 0.27, 0.21), smoothstep(0.52, 0.7, lat));
+  lc = mix(lc, vec3(0.36, 0.30, 0.23), smoothstep(0.14, 0.32, hgt));
   float ice = smoothstep(0.80, 0.86, lat + snoise(p * 6.0) * 0.05);
-  vec3 oc = mix(vec3(0.004, 0.022, 0.085), vec3(0.015, 0.11, 0.22), smoothstep(-0.16, 0.0, c));
+  vec3 oc = mix(vec3(0.02, 0.11, 0.34), vec3(0.06, 0.32, 0.56), smoothstep(-0.16, 0.0, c));
   albedo = mix(oc, lc, land);
   albedo = mix(albedo, vec3(0.86, 0.9, 0.96), ice);
   specMask = (1.0 - land) * (1.0 - ice);
@@ -143,18 +144,19 @@ const PLANET_STYLE_GLSL = `
 #ifdef S_MARS
   float n1 = fbm(p * 2.2, OCT);
   float n2 = fbm(p * 6.0 + 4.0, 3);
-  albedo = mix(vec3(0.42, 0.13, 0.045), vec3(0.62, 0.27, 0.11), smoothstep(-0.2, 0.5, n2));
+  albedo = mix(vec3(0.58, 0.23, 0.09), vec3(0.80, 0.42, 0.19), smoothstep(-0.2, 0.5, n2));
   float darkReg = smoothstep(0.02, 0.32, fbm(p * 1.25 + 11.0, 5)) * smoothstep(0.75, 0.25, abs(p.y));
-  albedo = mix(albedo, vec3(0.13, 0.055, 0.03), darkReg * 0.75);
+  albedo = mix(albedo, vec3(0.28, 0.13, 0.07), darkReg * 0.65);
   float lon = atan(p.z, p.x);
   float lat = asin(clamp(p.y, -1.0, 1.0));
-  float vm = exp(-pow((lat + 0.14 + snoise(p * 9.0) * 0.025) / 0.022, 2.0)) * smoothstep(1.0, 0.55, abs(lon - 0.55));
-  albedo = mix(albedo, vec3(0.10, 0.04, 0.025), vm * 0.85);
+  float vmt = (lat + 0.14 + snoise(p * 9.0) * 0.025) / 0.022;
+  float vm = exp(-vmt * vmt) * smoothstep(1.0, 0.55, abs(lon - 0.55));
+  albedo = mix(albedo, vec3(0.22, 0.09, 0.05), vm * 0.78);
   vec3 om = normalize(vec3(cos(0.32) * cos(-1.25), sin(0.32), cos(0.32) * sin(-1.25)));
   float od = acos(clamp(dot(p, om), -1.0, 1.0));
   float omh = smoothstep(0.17, 0.0, od);
-  albedo = mix(albedo, vec3(0.55, 0.26, 0.12), omh * 0.45);
-  albedo = mix(albedo, vec3(0.18, 0.07, 0.04), smoothstep(0.022, 0.008, od));
+  albedo = mix(albedo, vec3(0.72, 0.38, 0.18), omh * 0.45);
+  albedo = mix(albedo, vec3(0.28, 0.12, 0.07), smoothstep(0.022, 0.008, od));
   float cap = smoothstep(0.87, 0.905, abs(p.y) + snoise(p * 7.0) * 0.03 + (p.y > 0.0 ? 0.0 : 0.025));
   albedo = mix(albedo, vec3(0.92, 0.9, 0.88), cap);
   h = n1 * 0.25 - vm * 0.9 + omh * omh * 1.4 + craters(p * 8.0, 0.4) * 0.3 + craters(p * 19.0, 0.35) * 0.14;
@@ -188,13 +190,13 @@ const PLANET_STYLE_GLSL = `
   float band = p.y * 9.5 + turb * 0.42 + snoise(p * vec3(2.0, 32.0, 2.0)) * 0.05;
   float b = sin(band * 3.14159) * 0.5 + 0.5;
   float b2 = sin(band * 1.73 + 1.3) * 0.5 + 0.5;
-  albedo = mix(vec3(0.30, 0.15, 0.07), vec3(0.80, 0.69, 0.53), smoothstep(0.15, 0.85, b));
-  albedo = mix(albedo, vec3(0.62, 0.30, 0.13), b2 * 0.38 * (1.0 - b));
+  albedo = mix(vec3(0.42, 0.23, 0.12), vec3(0.88, 0.78, 0.62), smoothstep(0.15, 0.85, b));
+  albedo = mix(albedo, vec3(0.72, 0.38, 0.18), b2 * 0.38 * (1.0 - b));
   float eddy = smoothstep(0.62, 0.8, snoise(vec3(sp.x * 9.0, sp.y * 30.0, sp.z * 9.0)));
-  albedo = mix(albedo, vec3(0.93, 0.9, 0.84), eddy * 0.55);
-  albedo = mix(albedo, vec3(0.34, 0.31, 0.30), smoothstep(0.72, 0.96, abs(p.y)));
+  albedo = mix(albedo, vec3(0.95, 0.92, 0.87), eddy * 0.55);
+  albedo = mix(albedo, vec3(0.46, 0.43, 0.42), smoothstep(0.72, 0.96, abs(p.y)));
   float grs = smoothstep(1.05, 0.7, er);
-  vec3 grsCol = mix(vec3(0.55, 0.15, 0.05), vec3(0.80, 0.38, 0.18), turb * 0.8 + 0.5);
+  vec3 grsCol = mix(vec3(0.66, 0.21, 0.09), vec3(0.88, 0.46, 0.24), turb * 0.8 + 0.5);
   albedo = mix(albedo, grsCol, grs);
   albedo = mix(albedo, vec3(0.88, 0.80, 0.66), smoothstep(1.45, 1.1, er) * smoothstep(0.9, 1.12, er) * 0.55);
   h = turb * 0.2;
@@ -206,8 +208,8 @@ const PLANET_STYLE_GLSL = `
   float turb = fbm(vec3(p.x * 2.5 + t * 0.01, p.y * 12.0, p.z * 2.5), OCT);
   float band = p.y * 7.5 + turb * 0.22;
   float b = sin(band * 3.14159) * 0.5 + 0.5;
-  albedo = mix(vec3(0.55, 0.42, 0.22), vec3(0.86, 0.76, 0.52), smoothstep(0.1, 0.9, b));
-  albedo = mix(albedo, vec3(0.70, 0.56, 0.32), (sin(band * 0.9) * 0.5 + 0.5) * 0.3);
+  albedo = mix(vec3(0.64, 0.51, 0.30), vec3(0.92, 0.83, 0.60), smoothstep(0.1, 0.9, b));
+  albedo = mix(albedo, vec3(0.78, 0.64, 0.40), (sin(band * 0.9) * 0.5 + 0.5) * 0.3);
   float r = length(p.xz);
   float ang = atan(p.z, p.x);
   float hx = 0.36 / cos(mod(ang + t * 0.01, 1.0472) - 0.5236);
@@ -234,11 +236,11 @@ const PLANET_STYLE_GLSL = `
 
 #ifdef S_PLUTO
   float n = fbm(p * 3.0, OCT);
-  albedo = mix(vec3(0.42, 0.32, 0.24), vec3(0.62, 0.50, 0.40), smoothstep(-0.3, 0.4, n));
+  albedo = mix(vec3(0.52, 0.41, 0.32), vec3(0.74, 0.62, 0.51), smoothstep(-0.3, 0.4, n));
   float lon = atan(p.z, p.x);
   float lat = asin(clamp(p.y, -1.0, 1.0));
   float cth = smoothstep(0.15, -0.05, abs(lat + 0.12 + snoise(p * 4.0) * 0.08) - 0.12) * smoothstep(1.6, 0.4, abs(lon + 1.35));
-  albedo = mix(albedo, vec3(0.13, 0.05, 0.03), cth * 0.9);
+  albedo = mix(albedo, vec3(0.24, 0.11, 0.07), cth * 0.85);
   vec2 hp = vec2((lon - 0.25) * cos(lat), lat - 0.05) / 0.5;
   hp.y = -hp.y + 0.85;
   hp.x += snoise(p * 5.0) * 0.04;
@@ -283,7 +285,7 @@ const PLANET_STYLE_GLSL = `
 
 #ifdef S_TITAN
   float n = fbm(vec3(p.x * 2.0, p.y * 6.0, p.z * 2.0) + uTime * 0.004, OCT);
-  albedo = mix(vec3(0.52, 0.28, 0.07), vec3(0.72, 0.44, 0.14), smoothstep(-0.4, 0.4, n));
+  albedo = mix(vec3(0.64, 0.38, 0.12), vec3(0.84, 0.56, 0.22), smoothstep(-0.4, 0.4, n));
   albedo = mix(albedo, vec3(0.40, 0.22, 0.07), smoothstep(0.3, 0.0, abs(p.y)) * 0.25);
 #endif
 
@@ -324,8 +326,9 @@ void main() {
   ${PLANET_STYLE_GLSL}
   vec3 Nb = bumpK > 0.0 ? perturbN(vWorldPos, N, h, bumpK * uRadius * 0.12) : N;
   float ndlG = dot(N, L);
-  float day = smoothstep(-0.1, 0.22, ndlG);
-  float diff = max(dot(Nb, L), 0.0) * day;
+  float day = smoothstep(-0.18, 0.26, ndlG);
+  float diffWrap = max((dot(Nb, L) + 0.18) / 1.18, 0.0);
+  float diff = diffWrap * day;
   float shadow = 1.0;
 #ifdef S_SATURN
   vec3 C = vCenterW;
@@ -337,19 +340,21 @@ void main() {
     if (tt > 0.0) {
       float rr = length(vWorldPos + L * tt - C) / R;
       float u = (rr - uRingR.x) / (uRingR.y - uRingR.x);
-      if (u > 0.0 && u < 1.0) shadow = 1.0 - texture2D(uRingTex, vec2(u, 0.5)).a * 0.85;
+      if (u > 0.0 && u < 1.0) shadow = 1.0 - texture2D(uRingTex, vec2(u, 0.5)).a * 0.78;
     }
   }
 #endif
-  // Cool night-side fill (scattered starlight) keeps the dark limb readable instead of a black disc
-  vec3 col = albedo * (0.035 + diff * 1.25 * shadow) + albedo * vec3(0.55, 0.66, 1.0) * 0.07 * (1.0 - day);
+  // Soft cool starlight night-side fill (~0.19) keeps dark limbs readable while Earth city lights glow warmly
+  vec3 nightFill = albedo * vec3(0.70, 0.80, 1.0) * 0.19 * (1.0 - day * 0.72);
+  vec3 col = albedo * (0.06 + diff * 1.32 * shadow) + nightFill;
   vec3 H = normalize(L + V);
   float nh = max(dot(N, H), 0.0);
-  col += specMask * (pow(nh, 70.0) * 1.4 + pow(nh, 12.0) * 0.08) * day * shadow * vec3(1.0, 0.95, 0.85);
-  float fres = pow(1.0 - max(dot(N, V), 0.0), 2.6);
-  float lit = smoothstep(-0.35, 0.35, ndlG);
-  col = mix(col, uAtmo * (0.15 + 0.85 * day), clamp(fres * uAtmoStr * 0.85 * lit, 0.0, 1.0));
-  col += vec3(1.0, 0.42, 0.18) * exp(-pow(ndlG * 7.0, 2.0)) * 0.12 * uAtmoStr;
+  col += specMask * (pow(nh, 70.0) * 1.35 + pow(nh, 12.0) * 0.10) * day * shadow * vec3(1.0, 0.95, 0.85);
+  float fres = pow(clamp(1.0 - max(dot(N, V), 0.0), 0.0, 1.0), 2.6);
+  float lit = smoothstep(-0.40, 0.35, ndlG);
+  col = mix(col, uAtmo * (0.22 + 0.78 * day), clamp(fres * uAtmoStr * 0.82 * lit, 0.0, 1.0));
+  float tm = ndlG * 5.8;
+  col += vec3(1.0, 0.48, 0.22) * exp(-tm * tm) * 0.16 * uAtmoStr;
   col += emissive * smoothstep(0.12, -0.2, ndlG);
   gl_FragColor = vec4(col, 1.0);
 }`;
@@ -384,10 +389,10 @@ void main() {
   col = mix(col, vec3(0.34, 0.11, 0.02), penumbra * 0.68);
   col = mix(col, vec3(0.09, 0.02, 0.004), umbra * 0.92);
   // Real solar limb darkening + fiery crimson-gold chromosphere rim
-  float limb = 0.34 + 0.66 * pow(mu, 0.52);
+  float limb = 0.34 + 0.66 * pow(max(mu, 0.0001), 0.52);
   col *= limb;
-  col += vec3(1.05, 0.34, 0.06) * pow(1.0 - mu, 3.2) * (0.48 + 0.42 * act);
+  col += vec3(1.05, 0.34, 0.06) * pow(clamp(1.0 - mu, 0.0, 1.0), 3.2) * (0.48 + 0.42 * act);
   // Slightly brighter when seen from afar as a star, balanced & crisp up close
-  col *= mix(0.76, 1.12, closeFilter);
+  col *= mix(0.70, 1.02, closeFilter);
   gl_FragColor = vec4(col, 1.0);
 }`;

@@ -5,27 +5,27 @@
 // Gameplay code reports through missionEvent(type, info).
 // ============================================================================
 const MISSION_POOL = [
-  { id: 'dscan_pulse', text: 'Pulse D-Scan (X) to detect hidden signatures', ev: 'dscan', n: 1, reward: 10 },
-  { id: 'sig_scan1', text: 'Warp to & deep-scan any Cosmic Signature', ev: 'signature', n: 1, reward: 15 },
-  { id: 'land_mars', text: 'Land on Mars and find Olympus Mons', ev: 'land', body: 'mars', n: 1, reward: 12 },
-  { id: 'rover300', text: 'Drive the Hover-Rover 300 m (V / ROVER)', ev: 'roverDist', n: 300, unit: 'm', reward: 10 },
-  { id: 'photo2', text: 'Photograph 2 worlds with the Telescope (T)', ev: 'photo', n: 2, reward: 12 },
-  { id: 'orbit_saturn', text: 'Enter Orbital Flyby around Saturn (C)', ev: 'orbit', body: 'saturn', n: 1, reward: 12 },
-  { id: 'probe_jupiter', text: 'Launch a drop-probe into Jupiter (P)', ev: 'probe', body: 'jupiter', n: 1, reward: 14 },
-  { id: 'tail5', text: 'Surf Halley’s tail and scoop 5 ice shards', ev: 'shard', body: 'comet', n: 5, reward: 14 },
-  { id: 'geyser_europa', text: 'Ride an ice geyser on Europa', ev: 'geyser', body: 'europa', n: 1, reward: 12 },
-  { id: 'devil', text: 'Get lifted by a Martian dust devil', ev: 'devil', body: 'mars', n: 1, reward: 12 },
-  { id: 'sig_scan3', text: 'Archive 3 Cosmic Signatures (JWST / Voyager)', ev: 'signature', n: 3, reward: 22 },
-  { id: 'scan3', text: 'Scan 3 planetary surface landmarks', ev: 'scan', n: 3, reward: 12 },
-  { id: 'route1', text: 'Fly a landmark Survey Route (scan, then chase the gates)', ev: 'route', n: 1, reward: 14 },
-  { id: 'quiz_streak', text: 'Hit a x3 streak in a Mission Control challenge', ev: 'streak3', n: 1, reward: 14 },
-  { id: 'probe_saturn', text: 'Drop an atmospheric probe into Saturn', ev: 'probe', body: 'saturn', n: 1, reward: 14 },
-  { id: 'vent', text: 'Float on a Venus thermal vent', ev: 'vent', body: 'venus', n: 1, reward: 12 },
-  { id: 'land_titan', text: 'Land on Titan under Saturn’s rings', ev: 'land', body: 'titan', n: 1, reward: 12 },
-  { id: 'samples8', text: 'Collect 8 planetary surface samples', ev: 'sample', n: 8, reward: 10 },
-  { id: 'assist', text: 'Slingshot past a planet (gravity assist)', ev: 'assist', n: 1, reward: 12 },
-  { id: 'lift3', text: 'Ride 3 geysers, vents or dust devils', ev: ['geyser', 'vent', 'devil'], n: 3, reward: 14 },
-  { id: 'land_europa', text: 'Land on Europa below giant Jupiter', ev: 'land', body: 'europa', n: 1, reward: 12 }
+  { id: 'dscan_pulse', short: 'Find Signals', text: 'Scan space to find hidden probes & signals', ev: 'dscan', n: 1, reward: 10 },
+  { id: 'sig_scan1', short: 'Scan a Signature', text: 'Warp to & deep-scan any Cosmic Signature', ev: 'signature', n: 1, reward: 15 },
+  { id: 'land_mars', short: 'Visit Mars', text: 'Land on Mars and find Olympus Mons', ev: 'land', body: 'mars', n: 1, reward: 12 },
+  { id: 'rover300', short: 'Drive Rover', text: 'Drive the Hover-Rover 300 m (V / ROVER)', ev: 'roverDist', n: 300, unit: 'm', reward: 10 },
+  { id: 'photo2', short: 'Photo 2 Worlds', text: 'Photograph 2 worlds with the Telescope (T)', ev: 'photo', n: 2, reward: 12 },
+  { id: 'orbit_saturn', short: 'Orbit Saturn', text: 'Enter Orbital Flyby around Saturn (C)', ev: 'orbit', body: 'saturn', n: 1, reward: 12 },
+  { id: 'probe_jupiter', short: 'Probe Jupiter', text: 'Launch a drop-probe into Jupiter (P)', ev: 'probe', body: 'jupiter', n: 1, reward: 14 },
+  { id: 'tail5', short: 'Comet Ice Shards', text: 'Surf Halley’s tail and scoop 5 ice shards', ev: 'shard', body: 'comet', n: 5, reward: 14 },
+  { id: 'geyser_europa', short: 'Ride a Europa Geyser', text: 'Ride an ice geyser on Europa', ev: 'geyser', body: 'europa', n: 1, reward: 12 },
+  { id: 'devil', short: 'Ride a Dust Devil', text: 'Get lifted by a Martian dust devil', ev: 'devil', body: 'mars', n: 1, reward: 12 },
+  { id: 'sig_scan3', short: 'Archive Signatures', text: 'Archive 3 Cosmic Signatures (JWST / Voyager)', ev: 'signature', n: 3, reward: 22 },
+  { id: 'scan3', short: 'Find Landmarks', text: 'Scan 3 planetary surface landmarks', ev: 'scan', n: 3, reward: 12 },
+  { id: 'route1', short: 'Fly a Survey Route', text: 'Fly a landmark Survey Route (scan, then chase the gates)', ev: 'route', n: 1, reward: 14 },
+  { id: 'quiz_streak', short: 'Quiz Streak x3', text: 'Hit a x3 streak in a Mission Control challenge', ev: 'streak3', n: 1, reward: 14 },
+  { id: 'probe_saturn', short: 'Probe Saturn', text: 'Drop an atmospheric probe into Saturn', ev: 'probe', body: 'saturn', n: 1, reward: 14 },
+  { id: 'vent', short: 'Ride a Venus Vent', text: 'Float on a Venus thermal vent', ev: 'vent', body: 'venus', n: 1, reward: 12 },
+  { id: 'land_titan', short: 'Visit Titan', text: 'Land on Titan under Saturn’s rings', ev: 'land', body: 'titan', n: 1, reward: 12 },
+  { id: 'samples8', short: 'Collect Samples', text: 'Collect 8 planetary surface samples', ev: 'sample', n: 8, reward: 10 },
+  { id: 'assist', short: 'Gravity Slingshot', text: 'Slingshot past a planet (gravity assist)', ev: 'assist', n: 1, reward: 12 },
+  { id: 'lift3', short: 'Ride 3 Lifts', text: 'Ride 3 geysers, vents or dust devils', ev: ['geyser', 'vent', 'devil'], n: 3, reward: 14 },
+  { id: 'land_europa', short: 'Visit Europa', text: 'Land on Europa below giant Jupiter', ev: 'land', body: 'europa', n: 1, reward: 12 }
 ];
 
 const Missions = {
@@ -76,7 +76,7 @@ const Missions = {
     SAVE.crystals = (SAVE.crystals || 0) + m.reward;
     audio.triumph();
     setText($('crystal-count'), String(SAVE.crystals));
-    showBanner(`Mission complete · ${esc(m.text)} · <b>+${m.reward} crystals</b>`, 3.4);
+    showBanner(`Done · ${esc(m.short || m.text)} · <b>+${m.reward} ◆</b>`, 2.6);
     const el = $('mission-tracker');
     el.classList.remove('done'); void el.offsetWidth; el.classList.add('done');
     setTimeout(() => { this.next(m.id); this.render(true); }, 1600);
@@ -87,18 +87,25 @@ const Missions = {
     const el = $('mission-tracker');
     if (!el) return;
     const m = this.def();
-    if (!m || G.state !== 'run') { el.classList.add('hidden'); return; }
+    const spaceOnlyEvs = new Set(['dscan', 'signature', 'photo', 'orbit', 'shard', 'assist']);
+    const isSpaceOnly = m && !Array.isArray(m.ev) && spaceOnlyEvs.has(m.ev);
+    if (!m || G.state !== 'run' || (G.phase === 'surface' && isSpaceOnly) || G.phase === 'galaxy' || G.phase === 'launch') {
+      el.classList.add('hidden'); return;
+    }
     el.classList.remove('hidden');
     const n = SAVE.mission.n || 0;
-    el.querySelector('.mt-text').textContent = m.text;
-    el.querySelector('.mt-count').textContent = m.n > 1 ? `${n}${m.unit ? ' ' + m.unit : ''} / ${m.n}${m.unit ? ' ' + m.unit : ''}` : (n >= m.n ? 'Done' : '');
+    // One short goal line: "Visit Mars", "Drive Rover · 120/300 m", full text on hover.
+    const count = m.n > 1 ? ` · ${n}/${m.n}${m.unit ? ' ' + m.unit : ''}` : '';
+    el.querySelector('.mt-text').textContent = `${m.short || m.text}${count}`;
+    el.title = m.text;
+    el.querySelector('.mt-count').textContent = '';
     el.querySelector('.mt-bar i').style.width = `${Math.round((n / m.n) * 100)}%`;
     el.querySelector('.mt-reward').textContent = `+${m.reward}`;
     const canGo = this.canGo(m);
     el.classList.toggle('go', canGo);
     const goBtn = el.querySelector('.mt-go');
     goBtn.classList.toggle('hidden', !canGo);
-    setText(goBtn, m.ev === 'dscan' ? 'SCAN ▸' : 'WARP ▸');
+    setText(goBtn, m.ev === 'dscan' ? 'Scan ▸' : 'Go ▸');
     if (fresh) { el.classList.remove('fresh'); void el.offsetWidth; el.classList.add('fresh'); }
   },
 
@@ -123,9 +130,35 @@ const Missions = {
   bind() {
     const el = $('mission-tracker');
     if (!el) return;
+    this._compact(el);
     el.querySelector('.mt-skip').addEventListener('click', e => { e.stopPropagation(); this.skip(); });
     el.querySelector('.mt-go').addEventListener('click', e => { e.stopPropagation(); this.go(); });
     el.addEventListener('click', () => this.go());
+  }
+};
+
+// v5.2: fold the tracker into one crisp row (goal · crystals · go · skip) + hairline bar.
+Missions._compact = function (el) {
+  if (el.classList.contains('v52')) return;
+  el.classList.add('v52');
+  const top = el.querySelector('.mt-top'), text = el.querySelector('.mt-text'), skip = el.querySelector('.mt-skip');
+  if (top && text) top.insertBefore(text, top.firstChild);
+  if (skip) { skip.textContent = '✕'; skip.title = 'Skip goal'; }
+  if (!document.getElementById('v52-mt-style')) {
+    const st = document.createElement('style');
+    st.id = 'v52-mt-style';
+    st.textContent = `
+#mission-tracker.v52{padding:7px 10px 6px;gap:4px;min-width:196px;max-width:290px}
+#mission-tracker.v52 .mt-label,#mission-tracker.v52 .mt-count{display:none!important}
+#mission-tracker.v52 .mt-top{display:flex;align-items:center;gap:6px;min-width:0}
+#mission-tracker.v52 .mt-text{flex:1 1 auto;min-width:0;margin:0;font-size:13px;font-weight:600;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#mission-tracker.v52 .mt-reward{flex:none;font-size:11px;opacity:.85}
+#mission-tracker.v52 .mt-skip{flex:none;min-width:26px;height:24px;padding:0 6px;font-size:11px;opacity:.6}
+#mission-tracker.v52 .mt-skip:hover{opacity:1}
+#mission-tracker.v52 .mt-row{margin-top:5px}
+#mission-tracker.v52 .mt-bar{height:2px}
+`;
+    document.head.appendChild(st);
   }
 };
 

@@ -2,8 +2,8 @@
 // 13c-v5-solar-extras.js — Solar System Immersion Upgrades (Milestone 4)
 //   - Dense instanced 3D Saturn Ring Ice Field (960 tumbling sunlit ice chunks
 //     orbiting inside Saturn's ring plane, fading cleanly by proximity)
-//   - Science Overlays: translucent magnetic dipole shells (Earth, Jupiter,
-//     Saturn, Uranus, Neptune) + Sun-Earth Lagrange L1–L5 markers & JWST tag
+//   - Science Overlays: Sun-Earth Lagrange L1–L5 markers & JWST tag (off by
+//     default; planetary magnetic field shells removed for a cleaner space view)
 //   - Orbital Era / Time Scrubber: Live · 1977 Grand Tour · 2061 Halley · 20×
 // ============================================================================
 
@@ -33,7 +33,8 @@ class SolarExtras {
     this.world = world;
     this.scene = scene;
     this.era = 'live';
-    this.scienceOn = SAVE.scienceOverlay === true;
+    this.scienceOn = false;
+    if (typeof SAVE !== 'undefined') SAVE.scienceOverlay = false;
     this.ringIce = null;
     this.ringData = [];
     this.ringMat = null;
@@ -49,9 +50,8 @@ class SolarExtras {
     this._col = new THREE.Color();
 
     this._buildSaturnRingIce();
-    this._buildMagnetospheres();
     this._buildLagrangePoints();
-    this.setScienceOverlay(this.scienceOn, true);
+    this.setScienceOverlay(false, true);
   }
 
   _buildSaturnRingIce() {
@@ -104,8 +104,8 @@ class SolarExtras {
           float ndl = max(dot(N, L), 0.0);
           vec3 H = normalize(L + V);
           float spec = pow(max(dot(N, H), 0.0), 22.0) * 0.65;
-          float rim = pow(1.0 - max(dot(N, V), 0.0), 2.5) * 0.25;
-          vec3 col = vCol * (0.18 + ndl * 0.92) + vec3(0.95, 0.98, 1.0) * (spec + rim);
+          float rim = pow(clamp(1.0 - max(dot(N, V), 0.0), 0.0, 1.0), 2.5) * 0.28;
+          vec3 col = vCol * (0.28 + ndl * 1.02) + vec3(0.95, 0.98, 1.0) * (spec + rim);
           gl_FragColor = vec4(col, uAlpha);
         }`
     });
@@ -134,58 +134,8 @@ class SolarExtras {
     this.ringIce = mesh;
   }
 
-  _buildMagnetospheres() {
-    const specs = [
-      { id: 'earth',   col: 0x4cc9ff, scale: 2.35 },
-      { id: 'jupiter', col: 0xa78bfa, scale: 2.45 },
-      { id: 'saturn',  col: 0x6ee7ff, scale: 2.30 },
-      { id: 'uranus',  col: 0x5eead4, scale: 2.15 },
-      { id: 'neptune', col: 0x60a5fa, scale: 2.15 }
-    ];
-    for (const sp of specs) {
-      const rec = this.world.bodies.get(sp.id);
-      if (!rec) continue;
-      const g = new THREE.Group();
-      const mat = new THREE.ShaderMaterial({
-        transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
-        uniforms: { uCol: { value: new THREE.Color(sp.col) }, uTime: GLOBAL_TIME },
-        vertexShader: `
-          varying vec3 vN; varying vec3 vV; varying float vLat;
-          void main() {
-            vLat = position.y;
-            vec4 wp = modelMatrix * vec4(position, 1.0);
-            vN = normalize(mat3(modelMatrix) * normal);
-            vV = normalize(cameraPosition - wp.xyz);
-            gl_Position = projectionMatrix * viewMatrix * wp;
-          }`,
-        fragmentShader: `
-          uniform vec3 uCol; uniform float uTime;
-          varying vec3 vN; varying vec3 vV; varying float vLat;
-          void main() {
-            float fres = pow(1.0 - abs(dot(normalize(vN), normalize(vV))), 1.7);
-            float pulse = 0.72 + 0.28 * sin(uTime * 2.4 + vLat * 5.0);
-            gl_FragColor = vec4(uCol, fres * 0.42 * pulse);
-          }`
-      });
-      // Nested dipole field-line torus lobes around planet axis
-      const R = rec.radius * sp.scale;
-      for (let k = 0; k < 6; k++) {
-        const ang = (k / 6) * Math.PI * 2;
-        const lobe = new THREE.Mesh(new THREE.TorusGeometry(R * 0.56, Math.max(0.05, rec.radius * 0.025), 8, 42), mat);
-        lobe.rotation.y = ang;
-        lobe.position.set(Math.cos(ang) * R * 0.42, 0, -Math.sin(ang) * R * 0.42);
-        g.add(lobe);
-      }
-      // Outer bow-shock translucent shell
-      const shell = new THREE.Mesh(new THREE.SphereGeometry(R * 0.96, 24, 18), mat);
-      shell.scale.set(1.06, 0.88, 1.06);
-      g.add(shell);
-      g.visible = false;
-      rec.tiltPivot.add(g);
-      this.magMeshes.push(g);
-    }
-    this.scene.add(this.magGroup);
-  }
+  // Planetary magnetic fields removed in v5.2 to keep space clean and uncluttered.
+  _buildMagnetospheres() {}
 
   _buildLagrangePoints() {
     const defs = [
@@ -232,21 +182,20 @@ class SolarExtras {
 
   syncScienceVisibility() {
     const showSci = this.scienceOn && typeof G !== 'undefined' && G.state === 'run' && G.phase === 'roam';
-    for (const g of this.magMeshes) g.visible = showSci;
     this.lagGroup.visible = showSci;
     return showSci;
   }
 
   setScienceOverlay(on, silent = false) {
     this.scienceOn = on === true;
-    SAVE.scienceOverlay = this.scienceOn;
+    if (typeof SAVE !== 'undefined') SAVE.scienceOverlay = this.scienceOn;
     if (!silent) persistSave();
     this.syncScienceVisibility();
     $('btn-science')?.classList.toggle('on', this.scienceOn);
     if (!silent) {
       audio?.tick();
       showBanner(this.scienceOn
-        ? '<b>Science Overlays ON</b> · Dipole magnetospheres &amp; Sun–Earth Lagrange L1–L5 points'
+        ? '<b>Science Overlays ON</b> · Sun–Earth Lagrange L1–L5 points'
         : 'Science Overlays OFF', 2.4);
     }
   }
@@ -328,7 +277,6 @@ class SolarExtras {
 
     // Suppress science overlays outside active spaceflight (keeps Title Screen & Hangar spotless)
     const showSci = this.scienceOn && typeof G !== 'undefined' && G.state === 'run' && G.phase === 'roam';
-    for (const g of this.magMeshes) g.visible = showSci;
     this.lagGroup.visible = showSci;
 
     // Update Sun-Earth Lagrange L1–L5 positions live along Earth's orbit with proximity fade & scale cap
