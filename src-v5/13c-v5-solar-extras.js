@@ -33,6 +33,8 @@ class SolarExtras {
     this.world = world;
     this.scene = scene;
     this.era = 'live';
+    this.timeRate = 1;
+    this.dateLabel = 'LIVE';
     this.scienceOn = false;
     if (typeof SAVE !== 'undefined') SAVE.scienceOverlay = false;
     this.ringIce = null;
@@ -209,9 +211,36 @@ class SolarExtras {
 
   toggleScienceOverlay() { this.setScienceOverlay(!this.scienceOn); }
 
+  speedMul() {
+    return (typeof this.timeRate === 'number' && Number.isFinite(this.timeRate)) ? this.timeRate : 1;
+  }
+
+  setTimeRate(rate, silent = false) {
+    const r = Number(rate);
+    const clamped = Number.isFinite(r) ? clamp(r, 0, 10000) : 1;
+    this.timeRate = clamped;
+    const liveDate = (typeof LivingCosmos !== 'undefined' && LivingCosmos.isRealDate && LivingCosmos.currentDateStr)
+      ? LivingCosmos.currentDateStr : 'LIVE';
+    if (clamped === 0) this.dateLabel = 'PAUSED';
+    else if (clamped === 1) this.dateLabel = liveDate;
+    else this.dateLabel = `${clamped}×`;
+    if (clamped === 20) this.era = 'fast';
+    else if (clamped === 1 && this.era === 'fast') this.era = 'live';
+    this._syncEraUi();
+    if (!silent) {
+      audio?.tick?.();
+      const lbl = clamped === 0 ? 'Paused (0×)' : clamped === 1 ? 'Live Orbit (1×)' : `${clamped}× Orrery`;
+      showBanner(`<b>Orrery Time Rate: ${lbl}</b>`, 2.2);
+    }
+    return this.timeRate;
+  }
+
   setEra(eraId) {
     const def = SOLAR_ERAS.find(e => e.id === eraId) || SOLAR_ERAS[0];
     this.era = def.id;
+    this.timeRate = typeof def.speedMul === 'number' ? def.speedMul : 1;
+    this.dateLabel = def.year || 'LIVE';
+    if (typeof LivingCosmos !== 'undefined') LivingCosmos.isRealDate = false;
     if (def.angles) {
       for (const [id, ang] of Object.entries(def.angles)) {
         const rec = this.world.bodies.get(id);
@@ -221,13 +250,27 @@ class SolarExtras {
           rec.worldPos.copy(rec.group.position);
         }
       }
-      // Keep bases aligned
-      for (const b of G.bases) {
+      // Keep moons, Trojan swarms, and orbital bases aligned to moved parent planets
+      for (const m of (this.world.moons || [])) {
+        const par = this.world.bodies.get(m.parentId);
+        if (par) m.worldPos.set(par.worldPos.x + m.group.position.x, par.worldPos.y + m.group.position.y, par.worldPos.z + m.group.position.z);
+      }
+      const jup = this.world.bodies.get('jupiter');
+      if (jup && this.world.trojanL4 && this.world.trojanL5) {
+        this.world.trojanL4.rotation.y = -(jup.angle + Math.PI / 3);
+        this.world.trojanL5.rotation.y = -(jup.angle - Math.PI / 3);
+      }
+      const nep = this.world.bodies.get('neptune');
+      if (nep && this.world.nepTrojanL4 && this.world.nepTrojanL5) {
+        this.world.nepTrojanL4.rotation.y = -(nep.angle + Math.PI / 3);
+        this.world.nepTrojanL5.rotation.y = -(nep.angle - Math.PI / 3);
+      }
+      for (const b of (typeof G !== 'undefined' && G.bases ? G.bases : [])) {
         const p = this.world.getBasePositionForBody(b.bodyId, 0);
         b.root.position.copy(p);
       }
     }
-    audio?.tick();
+    audio?.tick?.();
     this._syncEraUi();
     showBanner(`<b>Era: ${def.label}</b> · ${def.desc}`, 3.8);
     return def;
@@ -241,21 +284,44 @@ class SolarExtras {
   _syncEraUi() {
     const def = SOLAR_ERAS.find(e => e.id === this.era) || SOLAR_ERAS[0];
     const lbl = $('era-pill-lbl');
-    if (lbl) lbl.textContent = def.year;
-    document.querySelectorAll('.era-chip').forEach(b => b.classList.toggle('on', b.dataset.era === this.era));
+    if (lbl) lbl.textContent = this.dateLabel || def.year;
+    document.querySelectorAll('.era-chip').forEach(b => {
+      if (b.dataset.era !== undefined) b.classList.toggle('on', b.dataset.era === this.era);
+      if (b.dataset.timeRate !== undefined) b.classList.toggle('on', Number(b.dataset.timeRate) === this.timeRate);
+    });
   }
 
   update(dt, t, camPos) {
-    // Fast Orrery / era speed boost applied directly to planetary angles
-    const eraDef = SOLAR_ERAS.find(e => e.id === this.era);
-    if (eraDef && eraDef.speedMul !== 1 && G.phase === 'roam' && !warpDrive.active) {
-      const extra = eraDef.speedMul - 1;
+    // Smooth Orrery time-speed multiplier (0× Pause, 1× Live, 20×, 250×, 2000× & historical eras)
+    const mul = this.speedMul();
+    if (mul !== 1 && G.phase === 'roam' && !warpDrive.active) {
+      // world.update() already advanced planets by orbitSpeed * dt * 0.22 and moons by orbitSpeed * dt * 0.45
+      const extraPlanet = (mul - 1) * 0.22;
       for (const rec of this.world.bodies.values()) {
-        if (rec.orbitR > 0 && rec.def.orbitSpeed) {
-          rec.angle += rec.def.orbitSpeed * extra * dt;
+        if (rec.orbitR > 0 && !rec.parentId && rec.def?.orbitSpeed && rec.id !== 'comet') {
+          rec.angle += rec.def.orbitSpeed * extraPlanet * dt;
           rec.group.position.set(Math.cos(rec.angle) * rec.orbitR, 0, Math.sin(rec.angle) * rec.orbitR);
           rec.worldPos.copy(rec.group.position);
         }
+      }
+      const moonMul = mul <= 1 ? mul : Math.min(mul, 50);
+      const extraMoon = (moonMul - 1) * 0.45;
+      for (const m of (this.world.moons || [])) {
+        m.angle += m.orbitSpeed * extraMoon * dt;
+        m.group.position.set(Math.cos(m.angle) * m.dist, 0, Math.sin(m.angle) * m.dist);
+        const par = this.world.bodies.get(m.parentId);
+        if (par) m.worldPos.set(par.worldPos.x + m.group.position.x, par.worldPos.y + m.group.position.y, par.worldPos.z + m.group.position.z);
+      }
+      if (this.world.updateCometPos) this.world.updateCometPos((mul - 1) * dt * 0.35);
+      const jup = this.world.bodies.get('jupiter');
+      if (jup && this.world.trojanL4 && this.world.trojanL5) {
+        this.world.trojanL4.rotation.y = -(jup.angle + Math.PI / 3);
+        this.world.trojanL5.rotation.y = -(jup.angle - Math.PI / 3);
+      }
+      const nep = this.world.bodies.get('neptune');
+      if (nep && this.world.nepTrojanL4 && this.world.nepTrojanL5) {
+        this.world.nepTrojanL4.rotation.y = -(nep.angle + Math.PI / 3);
+        this.world.nepTrojanL5.rotation.y = -(nep.angle - Math.PI / 3);
       }
     }
 

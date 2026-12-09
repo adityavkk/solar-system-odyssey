@@ -231,9 +231,10 @@ Object.assign(EveHud.prototype, {
     const camR = G.pos.length();
     if (camR > 7200 && world?.neighborSystems?.length) {
       const pois = [
-        { text: '☀ SOL SYSTEM · OORT CLOUD', pos: { x: 0, y: 7400, z: 0 }, tint: '#ffe8a8' },
+        { text: '☀ SOL SYSTEM · OORT CLOUD', neighborId: '', pos: { x: 0, y: 7400, z: 0 }, tint: '#ffe8a8' },
         ...world.neighborSystems.map(ns => ({
-          text: `★ ${ns.name} · ${ns.distLabel}`,
+          text: `★ ${ns.name} · ${ns.distLabel} ▸`,
+          neighborId: ns.id,
           pos: { x: ns.pos.x, y: ns.pos.y + ns.oortR * 0.55, z: ns.pos.z },
           tint: '#' + (ns.color || 0xcfeaff).toString(16).padStart(6, '0')
         }))
@@ -249,6 +250,10 @@ Object.assign(EveHud.prototype, {
         const nl = nLabels[nSlot++];
         nl.el.style.transform = `translate3d(${px.toFixed(0)}px, ${py.toFixed(0)}px, 0) translate(-50%, -50%)`;
         nl.el.style.color = poi.tint;
+        nl.el.dataset.neighborId = poi.neighborId || '';
+        nl.el.style.pointerEvents = poi.neighborId ? 'auto' : 'none';
+        nl.el.style.cursor = poi.neighborId ? 'pointer' : 'default';
+        nl.el.title = poi.neighborId ? `Click to Interstellar Jump to ${poi.text.replace(' ▸', '')}` : '';
         setText(nl.el, poi.text);
         if (!nl.vis) { nl.el.classList.remove('hidden'); nl.vis = true; }
       }

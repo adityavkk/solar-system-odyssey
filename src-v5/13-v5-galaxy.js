@@ -93,6 +93,7 @@ class GalaxyExplorer {
     this._tmpV3 = new THREE.Vector3();
     this._inputWired = false;
     this._tapDown = null;
+    this.interstellarReturn = null;
 
     this._buildBackdrop();
   }
@@ -169,6 +170,20 @@ class GalaxyExplorer {
       .gx-it-opt:hover { border-color: #6ee7ff; background: rgba(56,189,248,0.18); }
       .gx-it-opt.ok { border-color: #4ad69a; background: rgba(52,211,153,0.26); color: #d1fae5; }
       .gx-it-opt.no { border-color: #f87171; background: rgba(248,113,113,0.22); color: #fee2e2; }
+      .gx-top-acts { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+      .gx-home-jump {
+        padding: 6px 14px; border-radius: 99px; font-size: 12px; font-weight: 700; cursor: pointer;
+        letter-spacing: 0.3px;
+        background: linear-gradient(135deg, rgba(255,209,102,0.26), rgba(110,231,255,0.22));
+        border: 1px solid rgba(255,209,102,0.88); color: #fff6d4;
+        box-shadow: 0 0 18px rgba(255,209,102,0.42), inset 0 0 10px rgba(255,209,102,0.16);
+        transition: transform 0.12s, box-shadow 0.15s, background 0.15s;
+      }
+      .gx-home-jump:hover {
+        transform: translateY(-1px);
+        background: linear-gradient(135deg, rgba(255,209,102,0.38), rgba(110,231,255,0.32));
+        box-shadow: 0 0 24px rgba(255,209,102,0.68), 0 0 10px rgba(110,231,255,0.35);
+      }
     `;
     document.head.appendChild(st);
   }
@@ -247,20 +262,26 @@ class GalaxyExplorer {
   }
 
   // Convenience entrypoint: open Galaxy Explorer straight into flying an exoplanet system
-  startSystemFlight(sysId = 'trappist1') {
+  startSystemFlight(sysId = 'trappist1', opts = null) {
     const id = EXOPLANET_SYSTEMS.some(e => e.id === sysId) ? sysId : 'trappist1';
+    if (opts && opts.fromInterstellar) {
+      this.interstellarReturn = { neighborId: opts.neighborId || id, sysId: id };
+    }
     if (!this.active) {
       this.open('exoplanets', id);
     } else if (this.view !== 'exoplanets' || this.subId !== id) {
       this.setView('exoplanets', id);
     }
+    const wasFly = this.flyMode;
     this.toggleFlyMode(true);
+    if (wasFly && opts && opts.fromInterstellar) this._renderHud();
     return true;
   }
 
   exit(silent = false) {
     if (!this.active) return;
     this.active = false;
+    this.interstellarReturn = null;
     this._pulsarAudio = false;
     this._keys.clear();
     this._tapDown = null;
@@ -320,7 +341,7 @@ class GalaxyExplorer {
       this.subId = subId || (EXOPLANET_SYSTEMS.some(e => e.id === this.subId) ? this.subId : 'trappist1');
       this._buildExoplanetSystem(this.subId);
       this.camAz = 0.45; this.camEl = 0.36;
-      const baseDist = this.subId === 'betelgeuse' ? 48 : this.subId === 'hr_8799' ? 52 : this.subId === 'tau_ceti' ? 46 : 38;
+      const baseDist = this.subId === 'betelgeuse' ? 48 : this.subId === 'hr_8799' ? 52 : (this.subId === 'tau_ceti' || this.subId === 'eps_eri') ? 46 : 38;
       this.camDist = Math.round(baseDist * 1.85);
       SAVE.visitedStars = SAVE.visitedStars || {};
       SAVE.visitedStars[this.subId] = true;
@@ -1935,6 +1956,10 @@ class GalaxyExplorer {
 
   update(dt, t, camera) {
     if (!this.active) return;
+    if (typeof PowersOfTen !== 'undefined' && PowersOfTen.active) {
+      PowersOfTen.update(dt, t);
+      if (!this.active) return;
+    }
     const look = pointer.consumeLook();
     const zoom = pointer.consumeZoom();
 
@@ -2285,7 +2310,7 @@ class GalaxyExplorer {
 
       if (this.flyMode) {
         // Compact bottom flight bar with tappable world pills
-        const starLbl = s.id === 'tau_ceti' ? 'Tau Ceti' : s.id === 'hr_8799' ? 'HR 8799' : s.id === 'pegasi51' ? '51 Pegasi' : s.id === 'psr_b1257' ? 'Lich PSR' : s.name.split(' ')[0];
+        const starLbl = s.id === 'tau_ceti' ? 'Tau Ceti' : s.id === 'hr_8799' ? 'HR 8799' : s.id === 'pegasi51' ? '51 Pegasi' : s.id === 'psr_b1257' ? 'Lich PSR' : s.id === 'eps_eri' ? 'Eps Eridani' : s.id === 'barnards' ? "Barnard's" : s.name.split(' ')[0];
         let pillsHtml = `<button type="button" class="gx-wpill ${this._autopilot?.kind === 'star' ? 'tgt' : ''}" data-fly-star="1">${s.isPulsar ? '⚡' : '⭐'} ${esc(starLbl)}</button>`;
         if (this._exoBodies.length) {
           const cleanSys = s.name.replace(/ \(.*\)/, '');
@@ -2298,7 +2323,7 @@ class GalaxyExplorer {
           if (s.debrisBelt) {
             const midR = ((s.debrisBelt.rIn + s.debrisBelt.rOut) * 0.5).toFixed(1);
             const bLbl = s.debrisBelt.label || 'Debris Belt';
-            pillsHtml += `<button type="button" class="gx-wpill" data-fly-orb="${midR}:${esc(bLbl)}">${s.id === 'hr_8799' ? '❄️' : '💫'} ${esc(bLbl)}</button>`;
+            pillsHtml += `<button type="button" class="gx-wpill" data-fly-orb="${midR}:${esc(bLbl)}">${(s.id === 'hr_8799' || s.id === 'eps_eri') ? '❄️' : '💫'} ${esc(bLbl)}</button>`;
           }
         } else if (s.id === 'betelgeuse') {
           pillsHtml += `<button type="button" class="gx-wpill" data-fly-orb="20.5:Earth/Mars Rim">🔥 Rim</button>` +
@@ -2372,7 +2397,10 @@ class GalaxyExplorer {
     el.innerHTML = `
       <div class="gx-top">
         <div class="gx-tabs">${tabs.map(([id, l]) => `<button class="gx-tab ${this.view === id ? 'on' : ''}" data-v="${id}">${l}</button>`).join('')}</div>
-        <button type="button" class="ap-btn land" id="gx-exit">← Return to Sol System</button>
+        <div class="gx-top-acts">
+          ${this.interstellarReturn ? `<button type="button" class="gx-home-jump" id="gx-jump-sol">☀ Jump Home to Sol</button>` : ''}
+          <button type="button" class="ap-btn land" id="gx-exit">← Return to Sol System</button>
+        </div>
       </div>
       <div class="gx-sub">${subHtml}</div>
       ${toastHtml}
@@ -2381,6 +2409,11 @@ class GalaxyExplorer {
     el.querySelectorAll('.gx-tab').forEach(b => b.onclick = () => this.setView(b.dataset.v));
     el.querySelectorAll('.gx-chip[data-sub]').forEach(b => b.onclick = () => this.setView(this.view, b.dataset.sub));
     el.querySelectorAll('.gx-chip[data-go]').forEach(b => b.onclick = () => { const [v, s] = b.dataset.go.split(':'); this.setView(v, s); });
+    const jumpSol = $('gx-jump-sol');
+    if (jumpSol) jumpSol.onclick = () => {
+      if (typeof InterstellarJump !== 'undefined' && typeof InterstellarJump.returnToSol === 'function') InterstellarJump.returnToSol();
+      else this.exit();
+    };
     $('gx-exit').onclick = () => this.exit();
     const spk = $('gx-speak');
     if (spk) spk.onclick = () => { audio?.unlock?.(); speech?.say?.(speakText, { pitch: 1.1 }); };

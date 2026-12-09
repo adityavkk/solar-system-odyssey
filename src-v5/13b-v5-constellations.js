@@ -188,7 +188,21 @@ const EXOPLANET_SYSTEMS = [
     planets: [
       { name: 'Draugr',      r: 0.78, dist: 17.6, speed: 1.28, color: 0x7c6a98, accent: 0xb794ff, habitable: false, hot: true,  desc: 'Tiniest known exoplanet — only about twice the mass of Earth\'s Moon!', fact: 'Draugr is one of the lowest-mass exoplanets ever measured, weighing just twice as much as our Moon!' },
       { name: 'Poltergeist', r: 1.75, dist: 28.8, speed: 0.68, color: 0x567ba8, accent: 0x67e8f9, habitable: false, hot: false, desc: 'First-ever confirmed exoplanet (4.3 Earth masses), bathed in ghostly auroras.', fact: 'Poltergeist was co-discovered in 1992 by timing tiny wobbles in the Lich Pulsar\'s radio flashes!' },
-      { name: 'Phobetor',    r: 1.68, dist: 39.6, speed: 0.46, color: 0x4c6896, accent: 0xc084fc, habitable: false, hot: false, desc: 'Outer pulsar super-Earth (3.9 Earth masses) dancing in resonance with Poltergeist.', fact: 'Phobetor orbits every 98 days, gently tugging its sibling Poltergeist under endless pulsar radiation.' } ] }
+      { name: 'Phobetor',    r: 1.68, dist: 39.6, speed: 0.46, color: 0x4c6896, accent: 0xc084fc, habitable: false, hot: false, desc: 'Outer pulsar super-Earth (3.9 Earth masses) dancing in resonance with Poltergeist.', fact: 'Phobetor orbits every 98 days, gently tugging its sibling Poltergeist under endless pulsar radiation.' } ] },
+  { id: 'barnards', name: 'Barnard\'s Star', distLy: 5.96, spectral: 'M4V', tempK: 3134, radiusSun: 0.19, starR: 4.35,
+    color: 0xff5a36, glowCol: 0xff9a52, galacticPos: [14, 3.2, -16],
+    summary: 'Our closest single stellar neighbor — an ancient ruby-amber M4V red dwarf circled by close-in rocky world Barnard b!',
+    facts: ['Just 5.96 light-years away in Ophiuchus, Barnard\'s Star is the nearest solitary star to our Sun.', 'In 2024, ESO\'s Very Large Telescope confirmed Barnard b — a sub-Earth rocky planet racing around the star every 3.15 days!', 'Barnard\'s Star speeds across Earth\'s sky faster than any other star, shifting a full Moon\'s width every 180 years.'],
+    planets: [
+      { name: 'Barnard b', r: 1.05, dist: 16.2, speed: 1.38, color: 0xb0533c, accent: 0xff9452, habitable: false, hot: true, desc: 'Sub-Earth rocky world confirmed by ESO VLT in 2024 (3.15-day orbit).', fact: 'Barnard b is a scorching rocky world about half the mass of Venus, confirmed by ESO\'s Very Large Telescope in 2024!' },
+      { name: 'Barnard c', r: 1.18, dist: 24.4, speed: 0.94, color: 0x9c6e58, accent: 0xf4b078, habitable: false, hot: true, desc: 'Warm ember-lit rocky sibling orbiting just outside Barnard b every 4.1 days.', fact: 'Barnard c is a compact rocky sibling world racing tightly around Barnard\'s Star under a glowing ruby-amber sky.' } ] },
+  { id: 'eps_eri', name: 'Epsilon Eridani', distLy: 10.5, spectral: 'K2V', tempK: 5084, radiusSun: 0.74, starR: 5.10,
+    color: 0xffb854, glowCol: 0xffd27a, galacticPos: [18, -7.2, 22],
+    debrisBelt: { rIn: 46.5, rOut: 65.0, count: 1500, colorA: 0x8ad4ff, colorB: 0xe6f4ff, thick: 1.35, opacity: 0.58, label: 'Icy Debris Belt' },
+    summary: 'A youthful 10.5-ly orange-gold sun with gas giant AEgir (Eps Eri b) orbiting inside a glittering outer icy debris belt!',
+    facts: ['Only ~600 million years old, Epsilon Eridani shows what our own Solar System looked like in its stormy youth.', 'Gas giant AEgir (Epsilon Eridani b) orbits every 7.3 years, sculpting the inner cavity of its dusty rings.', 'A wide outer icy debris belt of frozen comets encircles the system like a bright young Kuiper Belt.'],
+    planets: [
+      { name: 'AEgir (Eps Eri b)', r: 2.85, dist: 28.6, speed: 0.62, color: 0xc98a52, accent: 0xffd188, habitable: false, hot: false, isYoungGiant: true, desc: 'Stormy banded gas giant circling Epsilon Eridani every 7.3 years inside a broad icy belt.', fact: 'AEgir (Epsilon Eridani b) is a nearby Jupiter-class gas giant orbiting a young orange-gold sun just 10.5 light-years away!' } ] }
 ];
 
 const EXOPLANET_TRIVIA = {
@@ -271,6 +285,22 @@ const EXOPLANET_TRIVIA = {
     { type: 'trivia', q: 'About how fast does the city-sized Lich Pulsar neutron star spin?',
       options: ['Once every 10 years', 'Once a day like Earth', 'Roughly 161 times every single second!', 'It never spins at all'],
       ans: 2, explain: 'Lich is a millisecond pulsar whipping around 161 times per second, sweeping twin radiation beams like a cosmic lighthouse!' }
+  ],
+  barnards: [
+    { type: 'trivia', q: 'Which giant observatory confirmed the rocky exoplanet Barnard b in 2024?',
+      options: ['ESO\'s Very Large Telescope (VLT) in Chile', 'Galileo\'s 1609 brass spyglass', 'A submarine sonar array', 'Voyager 2\'s rear camera'],
+      ans: 0, explain: 'Using the ultra-precise ESPRESSO spectrograph on ESO\'s Very Large Telescope, astronomers confirmed sub-Earth Barnard b in 2024!' },
+    { type: 'trivia', q: 'What speed record does Barnard\'s Star hold in Earth\'s night sky?',
+      options: ['Slowest-spinning black hole', 'Fastest apparent motion across Earth\'s sky of any known star', 'Brightest blue supergiant in Orion', 'Only star orbiting Earth\'s Moon'],
+      ans: 1, explain: 'Because Barnard\'s Star is just 5.96 light-years away and speeds past Sol, it crosses a full Moon\'s width of sky every 180 years!' }
+  ],
+  eps_eri: [
+    { type: 'trivia', q: 'Why do astronomers compare young star Epsilon Eridani to our own Sun long ago?',
+      options: ['It is made of green cheese', 'At ~600 million years old, it still has dense icy comet belts like the baby Solar System', 'It has no gravity', 'It is older than the universe'],
+      ans: 1, explain: 'Epsilon Eridani is still a cosmic youngster (~600 Myr old), giving astronomers a live window into our Solar System\'s early days!' },
+    { type: 'trivia', q: 'What is the official name of the gas giant planet orbiting Epsilon Eridani?',
+      options: ['AEgir (Epsilon Eridani b)', 'Olympus Mons', 'Halley\'s Comet', 'Voyager 1'],
+      ans: 0, explain: 'Named after the Norse sea giant, AEgir (Epsilon Eridani b) is one of the closest known gas giant exoplanets to Earth!' }
   ]
 };
 

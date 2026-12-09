@@ -87,7 +87,7 @@ function makePlanetMaterial(id, { sun = PLANET_SUN, radius = 1, ringTex = null, 
     const sp = P.spot ? (Array.isArray(P.spot) ? P.spot : null) : null;
     const defines = { ['S_' + P.style]: '', OCT: planetOctaves() };
     const uniforms = {
-      uSun: sun, uTime: GLOBAL_TIME,
+      uSun: sun, uEclipse: { value: new THREE.Vector4(0, 0, 0, 0) }, uTime: GLOBAL_TIME,
       uAtmo: { value: new THREE.Color(P.atmo ?? 0x8899aa) }, uAtmoStr: { value: P.atmoStr ?? 0.2 },
       uRadius: { value: radius },
       uColA: { value: new THREE.Color(P.a ?? 0xaaaaaa) }, uColB: { value: new THREE.Color(P.b ?? 0x666666) },
@@ -112,10 +112,10 @@ function makeCloudMaterial(sun = PLANET_SUN) {
   return new THREE.ShaderMaterial({
     transparent: true, depthWrite: false,
     defines: { OCT: planetOctaves() - 1 },
-    uniforms: { uSun: sun, uTime: GLOBAL_TIME },
+    uniforms: { uSun: sun, uEclipse: { value: new THREE.Vector4(0, 0, 0, 0) }, uTime: GLOBAL_TIME },
     vertexShader: PLANET_VERT,
     fragmentShader: `
-      uniform vec4 uSun; uniform float uTime;
+      uniform vec4 uSun; uniform vec4 uEclipse; uniform float uTime;
       varying vec3 vObj; varying vec3 vNormalW; varying vec3 vWorldPos;
       ${GLSL_NOISE}
       void main() {
@@ -131,7 +131,17 @@ function makeCloudMaterial(sun = PLANET_SUN) {
         float a = smoothstep(0.05, 0.42, c);
         float ndl = dot(N, L);
         float lit = smoothstep(-0.18, 0.30, ndl);
-        vec3 col = vec3(0.96, 0.98, 1.0) * (0.14 + 0.96 * lit * max(ndl, 0.0));
+        float eShadow = 1.0;
+        if (uEclipse.w > 0.01) {
+          vec3 em = uEclipse.xyz - vWorldPos;
+          float proj = dot(em, L);
+          if (proj > 0.0) {
+            float perp = length(em - L * proj);
+            float umb = smoothstep(uEclipse.w * 0.42, uEclipse.w * 1.18, perp);
+            eShadow = mix(0.08, 1.0, umb);
+          }
+        }
+        vec3 col = vec3(0.96, 0.98, 1.0) * (0.14 + 0.96 * lit * max(ndl, 0.0) * eShadow);
         float ctm = ndl * 5.8;
         col += vec3(1.0, 0.54, 0.28) * exp(-ctm * ctm) * 0.24;
         float edge = pow(clamp(1.0 - max(dot(N, V), 0.0), 0.0, 1.0), 3.0);

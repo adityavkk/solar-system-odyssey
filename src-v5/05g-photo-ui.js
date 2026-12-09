@@ -103,6 +103,23 @@ function initLightbox() {
   img.addEventListener('pointermove', e => { if (LB.zoom) origin(e); });
   el.addEventListener('click', e => { if (e.target === el || e.target.classList.contains('lb-stage')) closeLightbox(); });
   $('lb-close').addEventListener('click', e => { e.stopPropagation(); closeLightbox(); });
+  const bar = el.querySelector('.lb-bar');
+  if (bar && !bar.querySelector('#lb-studio')) {
+    const stBtn = document.createElement('button');
+    stBtn.type = 'button';
+    stBtn.id = 'lb-studio';
+    stBtn.className = 'pill-btn';
+    stBtn.style.cssText = 'font-size:11.5px;padding:5px 10px;white-space:nowrap;flex-shrink:0';
+    stBtn.textContent = '📷 Open Photo Studio';
+    stBtn.title = 'Open HUD-Free NASA Photo Studio';
+    stBtn.addEventListener('click', e => {
+      e.stopPropagation();
+      closeLightbox();
+      if (G.state === 'codex' && G.codexReturnRun && typeof resumeRunFromOverlay === 'function') resumeRunFromOverlay();
+      if (typeof PhotoStudio !== 'undefined' && PhotoStudio.open) PhotoStudio.open();
+    });
+    bar.insertBefore(stBtn, $('lb-close'));
+  }
 }
 
 // --- Telescope capture card ------------------------------------------------------
@@ -121,8 +138,9 @@ function showPhotoCard(bodyId, isNew) {
     ${caption ? `<div class="pc-fact">${esc(caption)}</div>` : ''}
     ${p ? `<div class="pc-credit" style="font-size:10.5px;opacity:.6;margin-top:2px">${esc(p.by)} · ${p.year}</div>` : ''}
     <div style="display:flex;gap:6px;margin-top:8px">
-      <button type="button" class="ch-next-btn" id="btn-pc-read" style="min-height:44px;padding:0 12px" aria-label="Read aloud">🔊</button>
-      <button type="button" class="ch-next-btn primary" id="btn-pc-trivia" style="flex:1;min-height:44px">❓ Bonus Trivia (+15 ◆)</button>
+      <button type="button" class="ch-next-btn" id="btn-pc-read" style="min-height:44px;padding:0 10px;flex-shrink:0" aria-label="Read aloud">🔊</button>
+      <button type="button" class="ch-next-btn" id="btn-pc-studio" style="min-height:44px;padding:0 9px;font-size:12px;white-space:nowrap;flex-shrink:0" title="Open HUD-Free NASA Photo Studio" aria-label="Open Photo Studio">📷 Studio</button>
+      <button type="button" class="ch-next-btn primary" id="btn-pc-trivia" style="flex:1;min-width:0;min-height:44px;padding:0 8px;font-size:12px">❓ Bonus Trivia (+15 ◆)</button>
     </div>
   `;
   bindPhotoButtons(card);
@@ -131,6 +149,11 @@ function showPhotoCard(bodyId, isNew) {
     e.stopPropagation();
     const line = caption ? `${meta.name}. ${caption}.` : (meta.fact ? `${meta.name} ${meta.fact}` : meta.name);
     speech?.say?.(line, { pitch: 1.08 });
+  };
+  $('btn-pc-studio').onclick = e => {
+    e.stopPropagation();
+    hidePhotoCard();
+    if (typeof PhotoStudio !== 'undefined' && PhotoStudio.open) PhotoStudio.open();
   };
   if (isNew && caption && typeof speech !== 'undefined' && !speech.muted) {
     speech.say(`${meta.name}. ${caption}.`, { pitch: 1.08 });

@@ -1,6 +1,6 @@
-# Solar System Odyssey v5 (`src-v5/`)
+# Solar System Odyssey v6 (`src-v5/`)
 
-Zero-dependency offline single-file 3D space, planetary surface, rocket launch, Earth stargazing, and deep-sky exploration game compiled from 61 modular JavaScript files + Three.js r170, 18 embedded real NASA/ESA photographs (+ 35 sibling real NASA sky/moon photographs & 6 NASA MP4 videos in `sky-media/`), and 1,647 Kokoro-82M v1.0 multi-cast narration clips.
+Zero-dependency offline single-file 3D space, planetary surface, rocket launch, Earth stargazing, and deep-sky exploration game compiled from 66 modular JavaScript files + Three.js r170, 18 embedded real NASA/ESA photographs (+ 35 sibling real NASA sky/moon photographs & 6 NASA MP4 videos in `sky-media/`), and 1,647 Kokoro-82M v1.0 multi-cast narration clips.
 
 Prior versions (`src/`, `src-v2/`, `src-v3/`, `src-v4/`, and all `CosmicSpellExplorer*.html` v1–v4 outputs) remain completely untouched.
 
@@ -37,6 +37,14 @@ Prior versions (`src/`, `src-v2/`, `src-v3/`, `src-v4/`, and all `CosmicSpellExp
 - **Earth Night-Sky Observatory & 4 Stargazing Minigames (`U` / `Stargaze` / Earth Surface, `16-v5-stargaze.js`, `16b-v5-stargaze-data.js`):** Look up across a 3D Earth observatory meadow (silhouetted pines, glowing observatory dome, Bortle 1–9 dark-sky slider, shimmering Northern Aurora curtain, 2,600 spectral twinkling stars, Milky Way arch, `1× / 8× / 40×` optical eyepiece zoom) where **18 real public-domain NASA/ESA/Hubble/JWST photographs** bloom directly overhead and **6 real NASA MP4 videos** play inline inside the eyepiece card. Includes 4 playable minigames: **Free Sky** (`0/18` catalog), **Sky Hunt** (voiced compass scavenger hunt), **Constellations** (8 interactive Connect-the-Stars patterns), and **Meteor & ISS Watch** (60s Perseid shooting-star catcher + live trackable ISS Overhead Pass).
 - **Tablet / iPad Touch & Tap-to-Move Everywhere:** Visible resting virtual **Joystick** + switchable **4-Way Arrow D-Pad** (`🕹/✚`), vertical flight buttons (`UP / BOOST / DOWN`), and **tap/click-to-move** across both planetary surfaces (walking & Hover-Rover!) and open spaceflight.
 
+### 5. What's New in v6.0 (`17`–`21-v6-*.js`)
+- **Seamless Interstellar Jumps & 12 Flyable Exoplanet Systems (`17-v6-interstellar.js`):** Click any neighboring star's distant Oort Cloud beacon outside Sol (or press `J`) to launch a 2-second relativistic Doppler Starbow hyper-warp directly into flying **Alpha/Proxima Centauri, Barnard's Star, Sirius A & B, Epsilon Eridani**, or **Tau Ceti** — with a glowing `☀ Jump Home to Sol` return beacon.
+- **Powers of Ten Cosmic Zoom (`Z` / Star Chart):** One continuous glass slider spanning `10⁰ m` (Astronaut) → `10⁵ m` (Earth/ISS) → `10⁸ m` (Earth–Moon) → `10¹² m` (Asteroid Belt) → `10¹⁴ m` (Kuiper Belt) → `10¹⁵ m` (Sol's 3D Oort Cloud) → `10¹⁷ m` (Alpha Centauri) → `10²¹ m` (Milky Way) → `10²² m` (Andromeda M31), with `Auto-Zoom` and `Fly Here`.
+- **Living Cosmos — Real-Date Ephemeris, Orrery Time Dial, Real Eclipses & Solar Flares (`18-v6-living-cosmos.js`):** J2000 Keplerian planetary alignment for **Today** or any chosen date (`YYYY-MM-DD`), continuous time dial (`⏸ · 1× · 20× · 250× · 2000×`), real Moon-on-Earth and Galilean-moon-on-Jupiter ray-sphere eclipse shadows (`Watch Eclipse`), and erupting Solar CME shockwaves that ignite animated **3D polar aurora curtains** on Earth, Jupiter, and Saturn.
+- **Physics & "What If?" Sandbox (`19-v6-physics-sandbox.js`, `12b-v5-rocket-sim.js`):** Automatic diegetic 30-bead **Gravity-Assist Trajectory Arc** curving around planets/moons (turning gold for a live slingshot boost), **Oort Cloud Comet Launcher** (real 2-body solar gravity dive with heating coma & anti-sunward ion/dust tails), and playable **Moon TLI & Mars TMI Hohmann Transfer Burns** right after Earth rocket liftoff.
+- **Atmospheric Re-Entry, Martian Blue Sunsets & Persistent Surface Outpost Builder (`20-v6-surface-outpost.js`, `06f-surface-vista.js`, `14-v5-surface-tools.js`):** Incandescent plasma heat-shield entry + 3D supersonic parachute (or retro-thruster landing burn on airless moons) with optional `Space` landing flare bonus; Day / Sunset / Night sky toggle (`T`) featuring authentic Mie-scattered **Martian blue sunsets** and world-specific weather particles; plus a 4-module persistent **Surface Outpost Builder** (`5` — Hab Dome, Solar Array, Bio Greenhouse, Deep-Space Dish).
+- **NASA Mission Postcard Photo Studio (`P` / `Shift+P` / `21-v6-photo-studio.js`):** HUD-free viewfinder across all 5 modes with grid, ship toggle, optical FOV zoom, and instant downloadable `.png` NASA-framed Mission Postcards stamped with location, AU distance, date, and Captain name.
+
 ## Key Controls
 
 | Context | Keys |
@@ -54,11 +62,11 @@ Requires Node.js (plus macOS `afconvert` for `--embed-audio` portable AAC bundli
 ```bash
 # Standard build (loads 1,647 Kokoro audio clips from narration-audio/ + NASA media from sky-media/)
 node src-v5/build.js
-# -> CosmicSpellExplorer-v5.html (4,323,043 B / 4.12 MB)
+# -> CosmicSpellExplorer-v5.html (4.43 MB)
 
 # Fully standalone portable build (embeds all 1,647 AAC-compressed Kokoro clips + 18 NASA/ESA photos)
 node src-v5/build.js --embed-audio=16
-# -> CosmicSpellExplorer-v5-portable.html (43,107,890 B / 41.11 MB)
+# -> CosmicSpellExplorer-v5-portable.html (41.41 MB)
 ```
 
 Save state uses `localStorage` key `sso.save.v5` and automatically migrates existing saves from `sso.save.v4`, `sso.save.v2b`, and `cse.save.v2`.

@@ -226,6 +226,10 @@ function updateRun(dt, t) {
   signatures.update(dt, t, G.phase !== 'roam' || warpDrive.stage === 'warp');
   orbitalStation.update(dt, t);
   solarExtras.update(dt, t, camera.position);
+  if (typeof LivingCosmos !== 'undefined') LivingCosmos.update(dt, t, world, G);
+  if (typeof PhysicsSandbox !== 'undefined') PhysicsSandbox.update(dt, t);
+  if (typeof InterstellarJump !== 'undefined') InterstellarJump.update(dt, t, world, G, camera);
+  if (typeof PowersOfTen !== 'undefined') PowersOfTen.update(dt, t);
 
   // Dynamic authentic Sun lighting on the frigate & orbital probes in space!
   if (G.pos.lengthSq() > 4) {

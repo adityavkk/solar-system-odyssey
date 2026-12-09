@@ -374,7 +374,7 @@ function warpToSignature(sigId) {
   updateControlVisibility();
 }
 
-const DESCENT_TIME = 1.35;
+const DESCENT_TIME = 2.25;
 function beginAtmosphericDescent(base) {
   resetTransient();
   G.curBase = base;
@@ -382,6 +382,8 @@ function beginAtmosphericDescent(base) {
   G.phaseT = 0;
   G.descentFrom.copy(G.pos);
   G.descentTo.copy(world.getBodyWorldPos(base.bodyId));
+  ship.root.position.copy(G.pos);
+  if (G.camPos.distanceTo(G.pos) > 30) G.camReady = false;
   updateControlVisibility();
   audio.entry();
   const meta = getBodyMeta(base.bodyId);

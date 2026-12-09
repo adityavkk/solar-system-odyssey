@@ -117,13 +117,15 @@ const WORLD_ATMO_LAB = {
 
 Object.assign(PlanetSurfaceWorld.prototype, {
   _buildV5Tools() {
-    this.toolMode = 1; // 1=scanner, 2=drill, 3=seismic, 4=drone
+    if (typeof hideDescentFX === 'function') hideDescentFX();
+    this.toolMode = 1; // 1=scanner, 2=drill, 3=seismic, 4=drone, 5=outpost
     this.toolFxGroup = new THREE.Group();
     this.worldGroup.add(this.toolFxGroup);
     this.seismicWave = null;
     this.drillT = 0;
     this.dropExp = null;
     this.drone = null;
+    if (typeof SurfaceOutpost !== 'undefined') SurfaceOutpost.syncForSurface(this);
     this._renderToolBar();
     this._closeLabCard();
   },
@@ -133,6 +135,7 @@ Object.assign(PlanetSurfaceWorld.prototype, {
     this.seismicWave = null;
     this.dropExp = null;
     this.drillT = 0;
+    if (typeof SurfaceOutpost !== 'undefined') SurfaceOutpost.onSurfaceExit(this);
     $('eva-tools')?.classList.add('hidden');
     this._closeLabCard();
   },
@@ -144,15 +147,21 @@ Object.assign(PlanetSurfaceWorld.prototype, {
   setEvaTool(idx) {
     if (!this.active) return;
     const prev = this.toolMode;
-    this.toolMode = clamp(idx, 1, 4);
+    this.toolMode = clamp(idx, 1, 5);
     if (this.toolMode !== 1 && this.scan) this.cancelScan();
-    const map = { 1: 'scan', 2: 'drill', 3: 'seismic', 4: 'drone' };
+    const map = { 1: 'scan', 2: 'drill', 3: 'seismic', 4: 'drone', 5: 'drone' };
     this.astronaut?.setTool?.(map[this.toolMode]);
     if (this.toolMode === 4) {
       if (this.rover?.active) this.toggleRover?.();
       this._launchScoutDrone();
     } else if (prev === 4 && this.drone?.active) {
       this.recallScoutDrone();
+    }
+    if (this.toolMode === 5) {
+      this._closeLabCard();
+      if (typeof SurfaceOutpost !== 'undefined') SurfaceOutpost.showBar(this);
+    } else if (typeof SurfaceOutpost !== 'undefined') {
+      SurfaceOutpost.hideBar();
     }
     this._renderToolBar();
     audio?.tick();
@@ -167,7 +176,20 @@ Object.assign(PlanetSurfaceWorld.prototype, {
       else this._launchScoutDrone();
       return true;
     }
+    if (this.toolMode === 5) {
+      return !!(typeof SurfaceOutpost !== 'undefined' && SurfaceOutpost.placeSelected(this));
+    }
     return false;
+  },
+
+  _skyTimeBtnLabel() {
+    const m = this.skyTimeMode || 'day';
+    return m === 'sunset' ? '🌇 Dusk' : m === 'night' ? '☾ Night' : '☀ Day';
+  },
+
+  _syncSkyTimeBtn() {
+    const btn = $('btn-eva-sky');
+    if (btn) btn.innerHTML = `<span>${this._skyTimeBtnLabel()}</span>`;
   },
 
   _renderToolBar() {
@@ -179,11 +201,14 @@ Object.assign(PlanetSurfaceWorld.prototype, {
       { id: 1, ic: '◎', nm: 'Explore' },
       { id: 2, ic: '⛏', nm: 'Drill' },
       { id: 3, ic: '〰', nm: 'Seismic' },
-      { id: 4, ic: '✦', nm: droneLbl }
+      { id: 4, ic: '✦', nm: droneLbl },
+      { id: 5, ic: '⌂', nm: 'Outpost' }
     ];
     el.innerHTML = items.map(it =>
       `<button type="button" class="eva-tb ${this.toolMode === it.id ? 'on' : ''}" data-t="${it.id}"><i>${it.id}</i><span>${it.ic} ${it.nm}</span></button>`
-    ).join('') + `<button type="button" class="eva-tb lab" id="btn-eva-lab" title="Hammer vs Feather & Sound Lab (B)"><span>⚗ Lab</span></button>`;
+    ).join('')
+      + `<button type="button" class="eva-tb lab" id="btn-eva-lab" title="Hammer vs Feather & Sound Lab (B)"><span>⚗ Lab</span></button>`
+      + `<button type="button" class="eva-tb sky" id="btn-eva-sky" title="Cycle Day / Sunset / Night (T)"><span>${this._skyTimeBtnLabel()}</span></button>`;
     el.classList.remove('hidden');
     el.querySelectorAll('.eva-tb[data-t]').forEach(b => b.addEventListener('click', e => {
       e.stopPropagation();
@@ -191,14 +216,17 @@ Object.assign(PlanetSurfaceWorld.prototype, {
       if (id === 2) { this.setEvaTool(2); this.triggerCoreDrill(); }
       else if (id === 3) { this.setEvaTool(3); this.triggerSeismicThump(); }
       else if (id === 4) { this.toolMode === 4 && this.drone?.active ? this.setEvaTool(1) : this.setEvaTool(4); }
+      else if (id === 5) { this.toolMode === 5 && typeof SurfaceOutpost !== 'undefined' && SurfaceOutpost.barOpen ? this.setEvaTool(1) : this.setEvaTool(5); }
       else this.setEvaTool(1);
     }));
     $('btn-eva-lab').onclick = e => { e.stopPropagation(); this.openPhysicsLab(); };
+    $('btn-eva-sky').onclick = e => { e.stopPropagation(); this.cycleSkyTime?.(); };
   },
 
   // --- Tool 2: Stratigraphy Core Drill -------------------------------------
   triggerCoreDrill() {
     if (!this.active) return;
+    if (typeof SurfaceOutpost !== 'undefined') SurfaceOutpost.hideBar();
     if (this.scan) this.cancelScan();
     if (this.drone?.active) this.recallScoutDrone();
     this.toolMode = 2;
@@ -236,6 +264,7 @@ Object.assign(PlanetSurfaceWorld.prototype, {
   // --- Tool 3: Seismic Thumper & Interior Cutaway --------------------------
   triggerSeismicThump() {
     if (!this.active) return;
+    if (typeof SurfaceOutpost !== 'undefined') SurfaceOutpost.hideBar();
     if (this.scan) this.cancelScan();
     if (this.drone?.active) this.recallScoutDrone();
     this.toolMode = 3;
@@ -495,6 +524,7 @@ Object.assign(PlanetSurfaceWorld.prototype, {
   // --- "What If?" Physics & Sound Lab (Live 3D Hammer vs Feather!) ---------
   openPhysicsLab() {
     if (!this.active) return;
+    if (typeof SurfaceOutpost !== 'undefined') SurfaceOutpost.hideBar();
     const meta = getBodyMeta(this.bodyId);
     const cfg = WORLD_ATMO_LAB[this.bodyId] || { g: Math.max(0.5, numOf(meta.gravity) * 9.81 || 2.5), drag: 0.02, sound: 'vacuum', freq: 200, vol: 0, note: 'Thin or airless world — gravity accelerates every mass nearly equally!' };
     const card = $('eva-lab-card');
@@ -751,6 +781,7 @@ Object.assign(PlanetSurfaceWorld.prototype, {
         if (ex.life <= 0) { this.toolFxGroup.remove(ex.grp); disposeTree(ex.grp); this.dropExp = null; }
       }
     }
+    if (typeof SurfaceOutpost !== 'undefined') SurfaceOutpost.update(dt, t, this);
   }
 });
 
@@ -768,3 +799,26 @@ Object.assign(PlanetSurfaceWorld.prototype, {
     return baseToggle.call(this);
   };
 })();
+
+// v6.0 Surface hotkeys: 5 (Outpost Builder), T (Day / Sunset / Night), Escape (close Outpost bar)
+if (typeof window !== 'undefined' && !window.__v6SurfaceKeysBound) {
+  window.__v6SurfaceKeysBound = true;
+  window.addEventListener('keydown', e => {
+    if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
+    if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement || e.target instanceof HTMLTextAreaElement) return;
+    if (typeof G === 'undefined' || G.state !== 'run' || G.phase !== 'surface') return;
+    if (G.challengeOpen || G.starChartOpen || (typeof LB !== 'undefined' && LB.open)) return;
+    const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+    if (k === '5') {
+      e.preventDefault();
+      if (surface.toolMode === 5 && typeof SurfaceOutpost !== 'undefined' && SurfaceOutpost.barOpen) surface.setEvaTool?.(1);
+      else surface.setEvaTool?.(5);
+    } else if (k === 't') {
+      e.preventDefault();
+      surface.cycleSkyTime?.();
+    } else if (k === 'Escape' && typeof SurfaceOutpost !== 'undefined' && SurfaceOutpost.barOpen) {
+      e.preventDefault();
+      surface.setEvaTool?.(1);
+    }
+  });
+}

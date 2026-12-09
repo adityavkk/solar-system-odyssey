@@ -125,12 +125,18 @@ class EveHud {
       host.appendChild(sp);
       this._tacLabels.push({ el: sp, r, vis: false });
     }
-    // Lightweight interstellar neighbor & Sol Oort Cloud labels (only shown when flying outside Sol's Oort Cloud!)
+    // Lightweight interstellar neighbor & Sol Oort Cloud labels (clickable jump beacons outside Sol's Oort Cloud!)
     this._neighborLabels = [];
     for (let i = 0; i < 6; i++) {
-      const sp = document.createElement('span');
+      const sp = document.createElement('button');
+      sp.type = 'button';
       sp.className = 'hidden';
-      sp.style.cssText = 'position:fixed;top:0;left:0;pointer-events:none;transform:translate(-50%,-50%);font-size:10.5px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:#cfeaff;text-shadow:0 1px 8px rgba(0,0,0,.95),0 0 12px rgba(70,150,255,.45);white-space:nowrap;padding:2px 6px;border-radius:4px;background:rgba(8,14,28,.45);border:1px solid rgba(140,205,255,.26);';
+      sp.style.cssText = 'position:fixed;top:0;left:0;pointer-events:none;transform:translate(-50%,-50%);font-size:10.5px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:#cfeaff;text-shadow:0 1px 8px rgba(0,0,0,.95),0 0 12px rgba(70,150,255,.45);white-space:nowrap;padding:3px 8px;border-radius:6px;background:rgba(8,14,28,.58);border:1px solid rgba(140,205,255,.32);font-family:inherit;';
+      sp.addEventListener('click', e => {
+        e.stopPropagation();
+        const nid = sp.dataset.neighborId;
+        if (nid && typeof InterstellarJump !== 'undefined') InterstellarJump.jumpToNeighbor(nid);
+      });
       host.appendChild(sp);
       this._neighborLabels.push({ el: sp, vis: false });
     }

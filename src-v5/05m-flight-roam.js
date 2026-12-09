@@ -9,6 +9,7 @@ const _selPos = new THREE.Vector3();
 const _descDir = new THREE.Vector3();
 
 function updateRoam(dt, t) {
+  if (_descentFX?.visible || _descentState.active) hideDescentFX();
   const mv = readMove();
   const manualInput = mv.mag > 0.14;
   const climbTouch = Math.abs(pointer.climbInput || 0) > 0.1;
@@ -434,13 +435,351 @@ function updateRoam(dt, t) {
   }
 }
 
+// ============================================================================
+// v6.0 Cinematic Atmospheric Re-Entry, Supersonic Parachute & Retro-Landing FX
+// ============================================================================
+const DESCENT_ATMO_WORLDS = new Set(['earth', 'mars', 'venus', 'titan', 'jupiter', 'saturn', 'uranus', 'neptune']);
+const _descentState = {
+  active: false, base: null, bodyId: null, lastPhaseT: -1, u: 0,
+  hasAtmo: true, flared: false, flareAnim: 0, chutePopped: false
+};
+let _descentFX = null;
+let _flareChipEl = null;
+
+function _ensureFlareChip() {
+  if (typeof document === 'undefined') return null;
+  if (!document.getElementById('v6-descent-style')) {
+    const st = document.createElement('style');
+    st.id = 'v6-descent-style';
+    st.textContent = `
+      #v6-flare-chip {
+        position: fixed; left: 50%; bottom: calc(88px + var(--safe-b, 0px));
+        transform: translateX(-50%); z-index: 26;
+        padding: 9px 18px; border-radius: 999px;
+        background: rgba(6, 16, 36, 0.88); backdrop-filter: blur(10px);
+        border: 1.5px solid rgba(110, 231, 255, 0.78);
+        color: #eef9ff; font: 700 13px/1.2 Fredoka, system-ui, sans-serif;
+        letter-spacing: 0.02em; cursor: pointer; user-select: none;
+        box-shadow: 0 0 22px rgba(96, 224, 255, 0.42), 0 8px 24px rgba(0, 0, 0, 0.52);
+        animation: v6FlarePulse 0.85s ease-in-out infinite alternate;
+        transition: transform 0.16s ease, border-color 0.18s ease, background 0.18s ease;
+        white-space: nowrap;
+      }
+      #v6-flare-chip.flared {
+        border-color: #ffd166; background: rgba(34, 52, 24, 0.92); color: #fff4b8;
+        box-shadow: 0 0 26px rgba(255, 209, 102, 0.65), 0 8px 24px rgba(0, 0, 0, 0.52);
+        animation: none;
+      }
+      #v6-flare-chip.hidden { display: none !important; }
+      @keyframes v6FlarePulse {
+        from { transform: translateX(-50%) scale(0.98); box-shadow: 0 0 14px rgba(96, 224, 255, 0.32), 0 6px 18px rgba(0,0,0,0.45); }
+        to   { transform: translateX(-50%) scale(1.04); box-shadow: 0 0 28px rgba(255, 209, 102, 0.55), 0 10px 26px rgba(0,0,0,0.55); }
+      }
+    `;
+    document.head.appendChild(st);
+  }
+  if (!_flareChipEl) {
+    _flareChipEl = document.createElement('button');
+    _flareChipEl.type = 'button';
+    _flareChipEl.id = 'v6-flare-chip';
+    _flareChipEl.className = 'hidden';
+    _flareChipEl.setAttribute('aria-live', 'polite');
+    _flareChipEl.textContent = 'SPACE / TAP · Soft Landing Flare (+10 ◆)';
+    _flareChipEl.addEventListener('pointerdown', e => {
+      e.preventDefault();
+      e.stopPropagation();
+      triggerDescentFlare();
+    });
+    document.body.appendChild(_flareChipEl);
+  }
+  return _flareChipEl;
+}
+
+function _ensureDescentFX() {
+  if (_descentFX) {
+    if (ship?.root && _descentFX.parent !== ship.root) ship.root.add(_descentFX);
+    return _descentFX;
+  }
+  const root = new THREE.Group();
+  root.name = 'v6_descent_fx';
+  root.visible = false;
+
+  // Hull-locked anchor (mirrors ship.shipBody pitch/bank so bow shock & retro plume hug hull)
+  const hullAnchor = new THREE.Group();
+  root.add(hullAnchor);
+
+  // 1. Atmospheric Re-Entry Plasma Heat-Shield Bow Cap
+  const plasmaGeo = markShared(new THREE.SphereGeometry(2.6, 20, 14, 0, Math.PI * 2, 0, Math.PI * 0.48));
+  const plasmaMat = markShared(new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, side: THREE.DoubleSide,
+    blending: THREE.AdditiveBlending, fog: false,
+    uniforms: {
+      uTime: GLOBAL_TIME,
+      uIntensity: { value: 0 },
+      uHotCol: { value: new THREE.Color(0xfff5cf) },
+      uMidCol: { value: new THREE.Color(0xff8424) },
+      uEdgeCol: { value: new THREE.Color(0xe62e08) }
+    },
+    vertexShader: `
+      varying vec3 vLocalDir;
+      varying vec3 vNormalW;
+      varying vec3 vWorldPos;
+      void main() {
+        vLocalDir = normalize(position);
+        vec4 wp = modelMatrix * vec4(position, 1.0);
+        vWorldPos = wp.xyz;
+        vNormalW = normalize(mat3(modelMatrix) * normal);
+        gl_Position = projectionMatrix * viewMatrix * wp;
+      }
+    `,
+    fragmentShader: `
+      uniform float uTime, uIntensity;
+      uniform vec3 uHotCol, uMidCol, uEdgeCol;
+      varying vec3 vLocalDir, vNormalW, vWorldPos;
+      void main() {
+        if (uIntensity <= 0.004) discard;
+        vec3 d = normalize(vLocalDir);
+        float nose = clamp(d.y, 0.0, 1.0);
+        float ang = atan(d.z, d.x);
+        float flow = (1.0 - nose) * 9.0 - uTime * 15.0;
+        float s1 = sin(ang * 7.0 + flow + sin(ang * 3.0 - uTime * 6.0) * 1.3) * 0.5 + 0.5;
+        float s2 = sin(ang * 13.0 + flow * 1.45 - uTime * 4.0) * 0.5 + 0.5;
+        float streaks = 0.52 + 0.48 * (s1 * 0.62 + s2 * 0.38);
+        float stag = pow(max(nose, 0.0), 2.8);
+        float tailFade = smoothstep(0.05, 0.38, nose);
+        vec3 V = normalize(cameraPosition - vWorldPos);
+        float fres = pow(clamp(1.0 - abs(dot(normalize(vNormalW), V)), 0.0, 1.0), 1.6);
+        float energy = (stag * 1.35 + streaks * tailFade * (0.58 + fres * 0.78)) * uIntensity;
+        vec3 col = mix(uEdgeCol, uMidCol, smoothstep(0.12, 0.65, nose * 0.75 + s1 * 0.35));
+        col = mix(col, uHotCol, clamp(stag * 1.15 + streaks * stag * 0.45, 0.0, 1.0));
+        float flick = 0.88 + 0.12 * sin(uTime * 38.0 + ang * 4.0);
+        gl_FragColor = vec4(col * energy * flick * 1.35, clamp(energy * tailFade, 0.0, 1.0));
+      }
+    `
+  }));
+  const plasmaMesh = new THREE.Mesh(plasmaGeo, plasmaMat);
+  plasmaMesh.rotation.x = Math.PI / 2;
+  plasmaMesh.position.set(0, 0.56, 0.76);
+  plasmaMesh.scale.set(0.84, 1.04, 0.76);
+  plasmaMesh.visible = false;
+  hullAnchor.add(plasmaMesh);
+
+  // 2. Supersonic 3D Parachute Canopy (striped orange-white dome + 4 cylinder suspension struts)
+  const chuteGroup = new THREE.Group();
+  chuteGroup.position.set(0, 0.85, -1.35);
+  chuteGroup.visible = false;
+  root.add(chuteGroup);
+
+  const chuteRig = new THREE.Group();
+  // Tilt canopy rig aft (-Z) and upward (+Y) along drag vector, safely clear of chase camera
+  chuteRig.rotation.x = -1.08;
+  chuteGroup.add(chuteRig);
+
+  const canopyR = 2.05;
+  const canopyBaseY = 3.95;
+  const canopyGeo = markShared(new THREE.SphereGeometry(canopyR, 24, 12, 0, Math.PI * 2, 0, Math.PI * 0.54));
+  const canopyMat = markShared(new THREE.ShaderMaterial({
+    side: THREE.DoubleSide, fog: false,
+    uniforms: { uLightDir: GLOBAL_LIGHT_DIR, uTime: GLOBAL_TIME },
+    vertexShader: `
+      varying vec3 vLocal;
+      varying vec3 vNormalW;
+      void main() {
+        vLocal = normalize(position);
+        vNormalW = normalize(mat3(modelMatrix) * normal);
+        gl_Position = projectionMatrix * viewMatrix * modelMatrix * vec4(position, 1.0);
+      }
+    `,
+    fragmentShader: `
+      uniform vec3 uLightDir;
+      uniform float uTime;
+      varying vec3 vLocal, vNormalW;
+      void main() {
+        vec3 d = normalize(vLocal);
+        float ang = atan(d.z, d.x);
+        float gore = step(0.0, sin(ang * 6.0));
+        vec3 orangeC = vec3(1.0, 0.36, 0.11);
+        vec3 whiteC = vec3(0.97, 0.98, 1.0);
+        vec3 col = mix(whiteC, orangeC, gore);
+        // Classic NASA supersonic concentric stability band & vent crown
+        float band = smoothstep(0.50, 0.53, d.y) * (1.0 - smoothstep(0.66, 0.69, d.y));
+        col = mix(col, mix(orangeC, whiteC, gore), band);
+        float vent = smoothstep(0.90, 0.95, d.y);
+        col = mix(col, vec3(0.18, 0.22, 0.30), vent * 0.72);
+        vec3 N = normalize(vNormalW);
+        vec3 L = normalize(uLightDir);
+        float lit = 0.58 + 0.42 * abs(dot(N, L));
+        float flutter = 0.96 + 0.04 * sin(uTime * 22.0 + ang * 6.0);
+        gl_FragColor = vec4(col * lit * flutter, 1.0);
+      }
+    `
+  }));
+  const canopyMesh = new THREE.Mesh(canopyGeo, canopyMat);
+  canopyMesh.position.y = canopyBaseY;
+  chuteRig.add(canopyMesh);
+
+  // 4 sleek suspension strut cylinders connecting aft deck anchor to canopy rim
+  const strutGeo = markShared(new THREE.CylinderGeometry(0.032, 0.026, 1, 6));
+  const strutMat = markShared(sciFiMat(0xe2ecf8, { roughness: 0.32, metalness: 0.65, emissive: 0x3b4d68, emissiveIntensity: 0.25 }));
+  const rimY = canopyBaseY + Math.cos(Math.PI * 0.54) * canopyR;
+  const rimR = Math.sin(Math.PI * 0.54) * canopyR * 0.94;
+  const upAxis = new THREE.Vector3(0, 1, 0);
+  const strutEnd = new THREE.Vector3();
+  for (let i = 0; i < 4; i++) {
+    const a = (i / 4) * Math.PI * 2 + Math.PI * 0.25;
+    strutEnd.set(Math.cos(a) * rimR, rimY, Math.sin(a) * rimR);
+    const len = strutEnd.length();
+    const strut = new THREE.Mesh(strutGeo, strutMat);
+    strut.position.copy(strutEnd).multiplyScalar(0.5);
+    strut.quaternion.setFromUnitVectors(upAxis, strutEnd.clone().normalize());
+    strut.scale.set(1, len, 1);
+    chuteRig.add(strut);
+  }
+
+  // 3. Airless Powered Retro-Thruster Braking Rings & Plume
+  const retroGroup = new THREE.Group();
+  retroGroup.position.set(0, 0.52, -1.85);
+  retroGroup.visible = false;
+  hullAnchor.add(retroGroup);
+
+  const retroRingGeo = markShared(new THREE.TorusGeometry(0.92, 0.09, 10, 32));
+  const retroRings = [];
+  for (let i = 0; i < 3; i++) {
+    const rMat = markShared(new THREE.MeshBasicMaterial({
+      color: i === 0 ? 0xffffff : 0x7ceeff,
+      transparent: true, opacity: 0.82,
+      blending: THREE.AdditiveBlending, depthWrite: false, fog: false
+    }));
+    const ring = new THREE.Mesh(retroRingGeo, rMat);
+    retroGroup.add(ring);
+    retroRings.push(ring);
+  }
+  const retroPlumeOuterMat = markShared(new THREE.MeshBasicMaterial({
+    color: 0x62d9ff, transparent: true, opacity: 0.65,
+    blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false
+  }));
+  const retroPlumeCoreMat = markShared(new THREE.MeshBasicMaterial({
+    color: 0xf0fbff, transparent: true, opacity: 0.9,
+    blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false
+  }));
+  const retroPlumeOuter = new THREE.Mesh(GEO_PLUME, retroPlumeOuterMat);
+  retroPlumeOuter.scale.set(0.95, 0.95, 3.8);
+  const retroPlumeCore = new THREE.Mesh(GEO_PLUME, retroPlumeCoreMat);
+  retroPlumeCore.scale.set(0.46, 0.46, 2.5);
+  retroGroup.add(retroPlumeOuter, retroPlumeCore);
+
+  root.userData = {
+    hullAnchor, plasmaMesh, plasmaMat,
+    chuteGroup, chuteRig,
+    retroGroup, retroRings, retroPlumeOuter, retroPlumeCore
+  };
+  _descentFX = root;
+  if (ship?.root) ship.root.add(root);
+  return root;
+}
+
+function hideDescentFX() {
+  if (_descentFX) {
+    _descentFX.visible = false;
+    const ud = _descentFX.userData;
+    if (ud?.plasmaMesh) ud.plasmaMesh.visible = false;
+    if (ud?.chuteGroup) ud.chuteGroup.visible = false;
+    if (ud?.retroGroup) ud.retroGroup.visible = false;
+  }
+  _descentState.active = false;
+  _descentState.base = null;
+  _descentState.lastPhaseT = -1;
+  _descentState.u = 0;
+  _descentState.flared = false;
+  _descentState.flareAnim = 0;
+  _descentState.chutePopped = false;
+  if (_flareChipEl) {
+    _flareChipEl.classList.add('hidden');
+    _flareChipEl.classList.remove('flared');
+  }
+}
+
+function triggerDescentFlare() {
+  if (G.state !== 'run' || G.phase !== 'descent') return false;
+  if (typeof V5Learning !== 'undefined' && V5Learning.descent) return false;
+  if (_descentState.flared) return false;
+  if (_descentState.u < 0.56 || _descentState.u > 0.97) return false;
+
+  _descentState.flared = true;
+  _descentState.flareAnim = 0.78;
+  SAVE.crystals = (SAVE.crystals || 0) + 10;
+  if (typeof persistSave === 'function') persistSave();
+  if (typeof updateHudReadouts === 'function') updateHudReadouts();
+
+  audio?.crystal?.(true);
+  audio?.noise?.({ dur: 0.28, vol: 0.14, freq: 560, type: 'lowpass' });
+  const p = ship.root.position;
+  for (let i = 0; i < 24; i++) {
+    const a = (i / 24) * Math.PI * 2;
+    fx.spawn(p.clone().add(new THREE.Vector3(Math.cos(a) * 0.35, -0.15, Math.sin(a) * 0.35)), {
+      color: i % 2 === 0 ? 0x7ef6ff : 0xffd166,
+      size: 0.30, life: 0.55, drag: 2.2,
+      vel: new THREE.Vector3(Math.cos(a) * 3.8, -1.6 + Math.random() * 0.6, Math.sin(a) * 3.8)
+    });
+  }
+  const chip = _ensureFlareChip();
+  if (chip) {
+    chip.textContent = '★ SOFT LANDING FLARE! +10 ◆';
+    chip.classList.add('flared');
+    chip.classList.remove('hidden');
+  }
+  return true;
+}
+
+if (typeof window !== 'undefined' && !window.__v6DescentFlareBound) {
+  window.__v6DescentFlareBound = true;
+  window.addEventListener('keydown', e => {
+    if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
+    if (G.state !== 'run' || G.phase !== 'descent') return;
+    if (e.code === 'Space' || e.key === ' ') {
+      if (triggerDescentFlare()) e.preventDefault();
+    }
+  });
+  window.addEventListener('pointerdown', e => {
+    if (G.state !== 'run' || G.phase !== 'descent') return;
+    if (e.target && e.target.closest && e.target.closest('button, a, input, #descent-quiz')) return;
+    triggerDescentFlare();
+  });
+}
+
 function updateDescent(dt, t) {
   const dq = typeof V5Learning !== 'undefined' && V5Learning.descent;
   if (dq) V5Learning.updateDescent(dt);
-  const u = dq ? clamp(G.phaseT / (DESCENT_TIME * 3.8), 0, 0.58) : clamp(G.phaseT / DESCENT_TIME, 0, 1);
-  const e = u * u * (3 - 2 * u);
+
+  const bodyId = G.curBase?.bodyId || 'mars';
+  const hasAtmo = DESCENT_ATMO_WORLDS.has(bodyId);
+  const descentDur = Math.max(typeof DESCENT_TIME !== 'undefined' ? DESCENT_TIME : 1.35, 2.75);
+
+  // Detect fresh descent start and reset one-shot flags cleanly
+  if (!_descentState.active || _descentState.base !== G.curBase || G.phaseT < _descentState.lastPhaseT) {
+    _descentState.active = true;
+    _descentState.base = G.curBase;
+    _descentState.bodyId = bodyId;
+    _descentState.hasAtmo = hasAtmo;
+    _descentState.flared = false;
+    _descentState.flareAnim = 0;
+    _descentState.chutePopped = false;
+  }
+  _descentState.lastPhaseT = G.phaseT;
+
+  const u = dq ? clamp(G.phaseT / (DESCENT_TIME * 3.8), 0, 0.58) : clamp(G.phaseT / descentDur, 0, 1);
+  _descentState.u = u;
+
+  // Smooth descent easing: parachute or powered retro-burn noticeably cushions final touchdown!
+  const baseE = u * u * (3 - 2 * u);
+  const chuteBrake = hasAtmo && u > 0.58 ? clamp((u - 0.58) / 0.42, 0, 1) : 0;
+  const retroBrake = !hasAtmo && u > 0.55 ? clamp((u - 0.55) / 0.45, 0, 1) : 0;
+  const flareCushion = _descentState.flared ? 0.035 * Math.sin(clamp((u - 0.6) / 0.4, 0, 1) * Math.PI) : 0;
+  const e = clamp(baseE - chuteBrake * 0.04 * (1 - chuteBrake) - retroBrake * 0.03 * (1 - retroBrake) - flareCushion, 0, 1);
+
+  if (ship?.root) ship.root.visible = true;
   const p = ship.root.position;
-  const rec = G.curBase ? world.bodies.get(G.curBase.bodyId) : null;
+  const rec = G.curBase ? world.bodies.get(bodyId) : null;
   const bodyR = rec?.radius || 4;
   _descDir.copy(G.descentFrom).sub(G.descentTo);
   const startD = _descDir.length();
@@ -451,25 +790,159 @@ function updateDescent(dt, t) {
   } else {
     p.lerpVectors(G.descentFrom, G.descentTo, e * 0.82);
   }
-  p.y += Math.sin(u * Math.PI) * 1.4 - e * 1.4;
+  p.y += Math.sin(u * Math.PI) * 1.4 - e * 1.4 + (_descentState.flareAnim > 0 ? Math.sin(_descentState.flareAnim * Math.PI) * 0.25 : 0);
+
   const heading = Math.atan2(G.descentTo.x - G.descentFrom.x, G.descentTo.z - G.descentFrom.z);
   G.heading = damp(G.heading, heading, 4, dt);
   ship.root.rotation.set(0, G.heading, 0);
-  ship.update(t, { thrust: 1.2, bank: Math.sin(t * 2.8) * 0.12, pitch: 0.30 * e, landed: false, boost: true });
-  audio.updateEngineHum({ active: true, speedRatio: 0.65 + e * 0.55, thrust: 0.9, boost: true, turn: 0.25, inCockpit: typeof V5Flight !== 'undefined' && V5Flight.camMode === 'cockpit', warp: 0.25 });
-  if (Math.random() < 0.65 * quality.tier.particles) {
-    fx.spawn(p.clone().add(new THREE.Vector3((Math.random() - 0.5) * 0.85, (Math.random() - 0.5) * 0.85, (Math.random() - 0.5) * 0.85)), {
-      color: Math.random() < 0.5 ? 0xffb066 : 0xff6a3a, size: 0.22 + e * 0.22, life: 0.34, drag: 1.5,
-      vel: new THREE.Vector3(0, 1.2, 0)
-    });
+
+  // Attitude choreography: aerodynamic nose-forward re-entry -> chute sway OR nose-up powered retro-burn!
+  let pitchAmt, bankAmt, thrustAmt, boostOn;
+  if (hasAtmo) {
+    const chuteK = clamp((u - 0.58) / 0.14, 0, 1);
+    pitchAmt = lerp(0.32 * Math.min(1, u * 1.8), -0.06, chuteK);
+    bankAmt = lerp(Math.sin(t * 5.2) * 0.14, Math.sin(t * 3.4) * 0.16, chuteK);
+    thrustAmt = lerp(1.15, 0.25, chuteK);
+    boostOn = u < 0.60;
+  } else {
+    const retroK = clamp((u - 0.15) / 0.30, 0, 1);
+    const touchK = clamp((u - 0.84) / 0.14, 0, 1);
+    pitchAmt = lerp(0.18, lerp(-0.74, -0.34, touchK), retroK);
+    bankAmt = Math.sin(t * 2.4) * 0.05 * (1 - touchK);
+    thrustAmt = 0.85 + retroK * 0.85 + (_descentState.flareAnim > 0 ? 0.6 : 0);
+    boostOn = retroK > 0.08;
   }
-  composer.flash = dq ? Math.max(composer.flash * 0.9, 0.04) : Math.max(composer.flash, clamp((u - 0.62) / 0.38, 0, 1));
-  G.shake = Math.max(G.shake, (dq ? 0.06 : 0.16) * e);
-  G.fovTarget = 50 + e * (dq ? 14 : 24);
-  if (!dq && u >= 1) enterPlanetSurface(G.curBase);
+  ship.update(t, { thrust: thrustAmt, bank: bankAmt, pitch: pitchAmt, landed: false, boost: boostOn });
+
+  // Update reusable zero-leak descentFX group attached to ship.root
+  const dfx = _ensureDescentFX();
+  const ud = dfx.userData;
+  dfx.visible = true;
+  ud.hullAnchor.position.copy(ship.shipBody.position);
+  ud.hullAnchor.rotation.copy(ship.shipBody.rotation);
+
+  if (hasAtmo) {
+    ud.retroGroup.visible = false;
+
+    // A) Fiery plasma heat-shield bow cap: u in [0.05, 0.62]
+    const plasmaIn = clamp((u - 0.05) / 0.11, 0, 1);
+    const plasmaOut = 1 - clamp((u - 0.48) / 0.14, 0, 1);
+    const plasmaAmt = (u >= 0.05 && u <= 0.62) ? plasmaIn * plasmaOut : 0;
+    ud.plasmaMesh.visible = plasmaAmt > 0.005;
+    if (ud.plasmaMesh.visible) {
+      ud.plasmaMat.uniforms.uIntensity.value = plasmaAmt * (0.95 + Math.sin(t * 24) * 0.12);
+      if (bodyId === 'uranus' || bodyId === 'neptune') {
+        ud.plasmaMat.uniforms.uHotCol.value.setHex(0xe8fdff);
+        ud.plasmaMat.uniforms.uMidCol.value.setHex(0xff9c3b);
+        ud.plasmaMat.uniforms.uEdgeCol.value.setHex(0x38bdf8);
+      } else if (bodyId === 'titan' || bodyId === 'venus') {
+        ud.plasmaMat.uniforms.uHotCol.value.setHex(0xfff2b8);
+        ud.plasmaMat.uniforms.uMidCol.value.setHex(0xff9622);
+        ud.plasmaMat.uniforms.uEdgeCol.value.setHex(0xd9380a);
+      } else {
+        ud.plasmaMat.uniforms.uHotCol.value.setHex(0xfff5cf);
+        ud.plasmaMat.uniforms.uMidCol.value.setHex(0xff7a1c);
+        ud.plasmaMat.uniforms.uEdgeCol.value.setHex(0xe62908);
+      }
+      if (Math.random() < 0.85 * plasmaAmt * quality.tier.particles) {
+        const fx_ = Math.sin(G.heading), fz = Math.cos(G.heading);
+        fx.spawn(p.clone().add(new THREE.Vector3(fx_ * 0.9 + (Math.random() - 0.5) * 0.8, (Math.random() - 0.5) * 0.7, fz * 0.9 + (Math.random() - 0.5) * 0.8)), {
+          color: Math.random() < 0.45 ? 0xffe082 : Math.random() < 0.7 ? 0xff8528 : 0xff4518,
+          size: 0.22 + plasmaAmt * 0.24, life: 0.34, drag: 1.4,
+          vel: new THREE.Vector3(-fx_ * 5.2 + (Math.random() - 0.5) * 2.2, 1.4 + Math.random() * 1.4, -fz * 5.2 + (Math.random() - 0.5) * 2.2)
+        });
+      }
+    }
+
+    // B) Supersonic 3D Parachute Canopy: u in [0.58, 0.98]
+    const chuteOn = u >= 0.58 && u <= 0.98;
+    ud.chuteGroup.visible = chuteOn;
+    if (chuteOn) {
+      if (!_descentState.chutePopped) {
+        _descentState.chutePopped = true;
+        G.shake = Math.max(G.shake, 0.22);
+        audio?.noise?.({ dur: 0.22, vol: 0.16, freq: 420, type: 'bandpass' });
+        audio?.pop?.();
+      }
+      const openU = clamp((u - 0.58) / 0.13, 0, 1);
+      // Elastic supersonic deployment inflation overshoot
+      const openScale = openU < 1 ? (1 - Math.pow(1 - openU, 3)) * (1 + Math.sin(openU * Math.PI) * 0.16) : 1.0;
+      const radialInflate = lerp(0.18, 1.0, clamp(openScale, 0, 1.15));
+      ud.chuteRig.scale.set(radialInflate, clamp(openU * 1.25, 0.15, 1), radialInflate);
+      // Gentle swinging pendulum motion under canopy
+      ud.chuteGroup.rotation.z = Math.sin(t * 3.8) * 0.18 * openU;
+      ud.chuteGroup.rotation.x = Math.cos(t * 2.7) * 0.08 * openU;
+    }
+  } else {
+    // Airless world: Powered Retro-Thruster Landing Burn (u in [0.15, 0.98])
+    ud.plasmaMesh.visible = false;
+    ud.chuteGroup.visible = false;
+    const retroOn = u >= 0.15 && u <= 0.98;
+    ud.retroGroup.visible = retroOn;
+    if (retroOn) {
+      const retroIn = clamp((u - 0.15) / 0.16, 0, 1);
+      const flareBoost = _descentState.flareAnim > 0 ? 1.45 : 1.0;
+      const pulsePlume = (0.88 + Math.sin(t * 42) * 0.12) * retroIn * flareBoost;
+      ud.retroPlumeOuter.scale.set(0.92 * flareBoost, 0.92 * flareBoost, 3.6 * pulsePlume);
+      ud.retroPlumeCore.scale.set(0.45 * flareBoost, 0.45 * flareBoost, 2.4 * pulsePlume);
+      for (let i = 0; i < ud.retroRings.length; i++) {
+        const ring = ud.retroRings[i];
+        const cyc = (t * 3.6 + i / ud.retroRings.length) % 1;
+        ring.position.z = -0.35 - cyc * 3.4 * flareBoost;
+        const sc = (0.55 + cyc * 1.95) * retroIn * (0.95 + (flareBoost - 1) * 0.5);
+        ring.scale.setScalar(sc);
+        ring.material.opacity = (1 - cyc) * 0.85 * retroIn;
+      }
+      if (Math.random() < 0.72 * retroIn * quality.tier.particles) {
+        const fx_ = Math.sin(G.heading), fz = Math.cos(G.heading);
+        fx.spawn(p.clone().add(new THREE.Vector3(-fx_ * 0.65 + (Math.random() - 0.5) * 0.45, -0.35, -fz * 0.65 + (Math.random() - 0.5) * 0.45)), {
+          color: Math.random() < 0.5 ? 0xb4f4ff : 0x56d4ff,
+          size: 0.22 + retroIn * 0.18, life: 0.30, drag: 1.6,
+          vel: new THREE.Vector3(-fx_ * 2.5 + (Math.random() - 0.5) * 1.6, -3.2 - Math.random() * 1.5, -fz * 2.5 + (Math.random() - 0.5) * 1.6)
+        });
+      }
+    }
+  }
+
+  // Optional Soft Landing Flare hint chip (u in [0.60, 0.94] when quiz isn't blocking)
+  if (_descentState.flareAnim > 0) _descentState.flareAnim = Math.max(0, _descentState.flareAnim - dt);
+  const chip = _ensureFlareChip();
+  if (chip) {
+    const showHint = !dq && !_descentState.flared && u >= 0.60 && u <= 0.94;
+    const showWon = !dq && _descentState.flared && _descentState.flareAnim > 0;
+    if (showHint) {
+      chip.textContent = 'SPACE / TAP · Soft Landing Flare (+10 ◆)';
+      chip.classList.remove('flared', 'hidden');
+    } else if (showWon) {
+      chip.classList.remove('hidden');
+    } else {
+      chip.classList.add('hidden');
+    }
+  }
+
+  audio.updateEngineHum({
+    active: true,
+    speedRatio: hasAtmo && u > 0.58 ? 0.35 : 0.72 + e * 0.52,
+    thrust: hasAtmo && u > 0.58 ? 0.32 : 0.95,
+    boost: hasAtmo ? u < 0.60 : u >= 0.15,
+    turn: 0.22,
+    inCockpit: typeof V5Flight !== 'undefined' && V5Flight.camMode === 'cockpit',
+    warp: hasAtmo && u < 0.58 ? 0.32 : 0.12
+  });
+
+  composer.flash = dq ? Math.max(composer.flash * 0.9, 0.04) : Math.max(composer.flash, clamp((u - 0.84) / 0.16, 0, 1));
+  const shakeK = hasAtmo ? (u < 0.60 ? 0.18 * clamp(u * 2, 0, 1) : 0.06) : (u >= 0.15 ? 0.14 : 0.06);
+  G.shake = Math.max(G.shake, dq ? 0.06 : shakeK);
+  G.fovTarget = 50 + (hasAtmo && u > 0.58 ? lerp(18, 6, clamp((u - 0.58) / 0.35, 0, 1)) : e * (dq ? 14 : 22));
+
+  if (!dq && u >= 1) {
+    hideDescentFX();
+    enterPlanetSurface(G.curBase);
+  }
 }
 
 function updateLiftoff(dt, t) {
+  if (_descentFX?.visible || _descentState.active) hideDescentFX();
   const u = clamp(G.phaseT / 0.55, 0, 1);
   const fwdX = Math.sin(G.heading), fwdZ = Math.cos(G.heading);
   G.pos.x += fwdX * 18 * dt; G.pos.z += fwdZ * 18 * dt;
@@ -499,6 +972,7 @@ const camGoalLook = new THREE.Vector3();
 const showcaseCenter = new THREE.Vector3();
 
 function updateSpaceCamera(dt, t) {
+  if ((G.state !== 'run' || G.phase !== 'descent') && (_descentFX?.visible || _descentState.active)) hideDescentFX();
   if (G.state === 'title' || G.state === 'diffpick' || G.state === 'codex') {
     const earthPos = world.getBodyWorldPos('earth');
     const shipP = ship.root.position;
@@ -525,9 +999,10 @@ function updateSpaceCamera(dt, t) {
     tmpVec.copy(G.descentTo).sub(sp);
     if (tmpVec.lengthSq() > 0.0001) tmpVec.normalize();
     else tmpVec.set(0, 0, 1);
-    camGoalPos.copy(sp).addScaledVector(tmpVec, -4.8);
-    camGoalPos.y += 2.1;
-    camGoalLook.copy(sp).lerp(G.descentTo, 0.38);
+    const chuteBack = _descentState.hasAtmo && _descentState.u > 0.56 ? 1.15 : 0;
+    camGoalPos.copy(sp).addScaledVector(tmpVec, -(4.8 + chuteBack));
+    camGoalPos.y += 2.1 + chuteBack * 0.35;
+    camGoalLook.copy(sp).lerp(G.descentTo, 0.34);
   } else if (G.state === 'run') {
     const isInspectSt = G.phase === 'roam' && typeof orbitalStation !== 'undefined' && orbitalStation.inspectMode && !warpDrive.active;
     const isCockpit = !isInspectSt && typeof V5Flight !== 'undefined' && V5Flight.camMode === 'cockpit' && scope.state === 'idle' && !signatures.scanState;
@@ -692,6 +1167,7 @@ function updateSpaceCamera(dt, t) {
 // Space Overlays (Throttled Overview Distances + Smooth 60fps Ship HUD/Brackets)
 // ============================================================================
 function updateOverlays(dt) {
+  if ((G.state !== 'run' || G.phase !== 'descent') && (_descentFX?.visible || _descentState.active)) hideDescentFX();
   let tapRet = $('tap-fly-reticle');
   if (G.state !== 'run' || G.phase !== 'roam') {
     eveHud?.updateBrackets(camera);

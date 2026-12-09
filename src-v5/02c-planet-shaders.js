@@ -305,6 +305,7 @@ const PLANET_STYLE_GLSL = `
 
 const PLANET_FRAG = `
 uniform vec4 uSun;
+uniform vec4 uEclipse;
 uniform float uTime;
 uniform vec3 uAtmo; uniform float uAtmoStr; uniform float uRadius;
 uniform vec3 uColA; uniform vec3 uColB; uniform float uBandK; uniform float uSpot;
@@ -344,6 +345,15 @@ void main() {
     }
   }
 #endif
+  if (uEclipse.w > 0.01) {
+    vec3 em = uEclipse.xyz - vWorldPos;
+    float proj = dot(em, L);
+    if (proj > 0.0) {
+      float perp = length(em - L * proj);
+      float umb = smoothstep(uEclipse.w * 0.42, uEclipse.w * 1.18, perp);
+      shadow *= mix(0.08, 1.0, umb);
+    }
+  }
   // Soft cool starlight night-side fill (~0.19) keeps dark limbs readable while Earth city lights glow warmly
   vec3 nightFill = albedo * vec3(0.70, 0.80, 1.0) * 0.19 * (1.0 - day * 0.72);
   vec3 col = albedo * (0.06 + diff * 1.32 * shadow) + nightFill;

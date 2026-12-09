@@ -143,16 +143,39 @@ function renderNavigators() {
   const sc = $('starchart-body');
   if (!sc) return;
   sc.innerHTML = '';
-  // v5: Orbital Era / Time Scrubber + Sky Constellations & Science Overlays bar
+  // v6: Clean Orrery Time Dial, Real-Date Ephemeris, Cosmic Spectacles & Overlays
   if (typeof SOLAR_ERAS !== 'undefined' && typeof solarExtras !== 'undefined') {
     const eb = document.createElement('div');
     eb.className = 'sc-era-bar';
-    eb.innerHTML = `<span>ORBITAL ERA</span>` +
-      SOLAR_ERAS.map(er => `<button type="button" class="era-chip ${solarExtras.era === er.id ? 'on' : ''}" data-era="${er.id}">${er.label}</button>`).join('') +
+    const rates = [[0, '⏸'], [1, '1×'], [20, '20×'], [250, '250×'], [2000, '2000×']];
+    const curRate = solarExtras.timeRate ?? 1;
+    const rawDate = (typeof LivingCosmos !== 'undefined' && LivingCosmos.currentDateStr) || '';
+    const curDate = /^\d{4}-\d{2}-\d{2}$/.test(rawDate) ? rawDate : new Date().toISOString().slice(0, 10);
+    eb.innerHTML = `<span>TIME</span>` +
+      rates.map(([r, lbl]) => `<button type="button" class="era-chip ${curRate === r ? 'on' : ''}" data-time-rate="${r}">${lbl}</button>`).join('') +
+      `<button type="button" class="era-chip ${(typeof LivingCosmos !== 'undefined' && LivingCosmos.isRealDate) ? 'on' : ''}" id="sc-date-today" title="Align all planets to today's real sky!">📅 Today</button>` +
+      `<input type="date" id="sc-date-pick" value="${esc(curDate)}" title="Pick any date (try your birthday!)" style="background:rgba(10,18,36,.85);color:#e4f2ff;border:1px solid rgba(120,185,255,.32);border-radius:8px;padding:3px 7px;font-size:11.5px;font-family:inherit;color-scheme:dark" />` +
       `<button type="button" class="era-chip ${world?.orbitsEnabled !== false ? 'on' : ''}" id="sc-tog-orbits" style="margin-left:auto">◎ Orbits</button>` +
       `<button type="button" class="era-chip ${constellationSky?.group?.visible ? 'on' : ''}" id="sc-tog-const">★ Constellations</button>`;
     sc.appendChild(eb);
-    eb.querySelectorAll('[data-era]').forEach(b => b.onclick = () => solarExtras.setEra(b.dataset.era));
+    eb.querySelectorAll('[data-time-rate]').forEach(b => b.onclick = () => {
+      solarExtras.setTimeRate(Number(b.dataset.timeRate));
+      eb.querySelectorAll('[data-time-rate]').forEach(x => x.classList.toggle('on', Number(x.dataset.timeRate) === solarExtras.timeRate));
+    });
+    eb.querySelector('#sc-date-today').onclick = () => {
+      if (typeof LivingCosmos !== 'undefined') {
+        LivingCosmos.setToday();
+        const inp = eb.querySelector('#sc-date-pick');
+        if (inp && LivingCosmos.currentDateStr) inp.value = LivingCosmos.currentDateStr;
+        eb.querySelector('#sc-date-today')?.classList.add('on');
+      }
+    };
+    eb.querySelector('#sc-date-pick').onchange = (ev) => {
+      if (ev.target.value && typeof LivingCosmos !== 'undefined') {
+        LivingCosmos.setRealDate(ev.target.value);
+        eb.querySelector('#sc-date-today')?.classList.add('on');
+      }
+    };
     eb.querySelector('#sc-tog-orbits').onclick = (ev) => {
       const on = !(SAVE.orbitsOn !== false);
       SAVE.orbitsOn = on; persistSave();
@@ -167,6 +190,24 @@ function renderNavigators() {
       ev.currentTarget.classList.toggle('on', on);
       audio?.tick();
     };
+
+    // Compact 1-click Cosmic Spectacles & Tools row (clean, zero space-HUD clutter!)
+    const sb = document.createElement('div');
+    sb.className = 'sc-era-bar';
+    sb.style.marginTop = '6px';
+    sb.innerHTML = `<span>EXPLORE</span>` +
+      `<button type="button" class="era-chip" id="sc-act-eclipse">🌒 Watch Eclipse</button>` +
+      `<button type="button" class="era-chip" id="sc-act-flare">☀️ Solar Flare &amp; Auroras</button>` +
+      `<button type="button" class="era-chip" id="sc-act-comet">☄ Launch Oort Comet</button>` +
+      `<button type="button" class="era-chip" id="sc-act-p10">⊕ Powers of Ten</button>` +
+      `<button type="button" class="era-chip" id="sc-act-studio">📷 Photo Studio</button>`;
+    sc.appendChild(sb);
+    sb.querySelector('#sc-act-eclipse').onclick = () => { toggleStarChart(false); LivingCosmos?.watchEclipse?.('earth'); };
+    sb.querySelector('#sc-act-flare').onclick = () => { toggleStarChart(false); LivingCosmos?.triggerSolarFlare?.(); };
+    sb.querySelector('#sc-act-comet').onclick = () => { toggleStarChart(false); PhysicsSandbox?.launchOortComet?.(); PhysicsSandbox?.followComet?.(true); };
+    sb.querySelector('#sc-act-p10').onclick = () => { toggleStarChart(false); PowersOfTen?.open?.(0); };
+    sb.querySelector('#sc-act-studio').onclick = () => { toggleStarChart(false); PhotoStudio?.open?.(); };
+
     // Planetary magnetic fields removed from the UI; switch off any saved overlay quietly.
     if (solarExtras.scienceOn) solarExtras.setScienceOverlay?.(false, true);
   }

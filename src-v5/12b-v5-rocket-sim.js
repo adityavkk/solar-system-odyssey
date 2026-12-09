@@ -41,7 +41,7 @@ class SpaceportLaunchSim {
     this.droneShip = null;
     this.detached = []; // tumbling separated stage 1 & fairing halves
 
-    this.mode = 'pad'; // pad | countdown | ascent | orbit | booster | landed | crash
+    this.mode = 'pad'; // pad | countdown | ascent | orbit | booster | landed | crash | transfer | transfer_done
     this.tCount = 3.0;
     this.altKm = 0;
     this.velKms = 0;
@@ -73,6 +73,40 @@ class SpaceportLaunchSim {
     this._hintTimer = 0;
     this._tmpCamP = new THREE.Vector3();
     this._tmpCamL = new THREE.Vector3();
+
+    // Playable Moon & Mars Hohmann Transfer Burn state (v6.0)
+    this.tTarget = 'moon';   // 'moon' | 'mars'
+    this.tPhase = 'burn';    // 'burn' | 'coast' | 'captured'
+    this.tDvFrac = 0;        // 0..1 fraction of target transfer delta-V
+    this.tTargetDv = 3.1;    // 3.1 km/s TLI (Moon) | 3.6 km/s TMI (Mars)
+    this.tCoast = 0;         // 0..1 coasting progress along golden Hohmann arc
+    this.tAutoBurn = false;
+    this.tSpaceHeld = false;
+    this.tBtnHeld = false;
+    this.tWasBurning = false;
+    this.tLeoR = 11.2;
+    this.tTargetR = 44.0;
+    this.tEarth = null;
+    this.tTargetObj = null;
+    this.tTargetRing = null;
+    this.tCraft = null;
+    this.tCraftHalo = null;
+    this.tArcInst = null;
+    this.tArcCount = 36;
+    this.tFocus = new THREE.Vector3();
+    this._tMat = new THREE.Matrix4();
+    this._tQuat = new THREE.Quaternion();
+    this._tScale = new THREE.Vector3();
+    this._tPos = new THREE.Vector3();
+    this._tAhead = new THREE.Vector3();
+    this._tTgtPos = new THREE.Vector3();
+    this._tCol = new THREE.Color();
+    this._tColCyan = new THREE.Color(0x5be4ff);
+    this._tColGreen = new THREE.Color(0x4ad69a);
+    this._tColGold = new THREE.Color(0xffd166);
+    this._tColGoldHot = new THREE.Color(0xfff3b8);
+    this._tKeysBound = false;
+    this._tCssInjected = false;
   }
 
   // --- Spaceport & Mission Picker Modal ------------------------------------
@@ -338,6 +372,16 @@ class SpaceportLaunchSim {
     this.rkt = null;
     this.pad = null;
     this.droneShip = null;
+    this.skyMat = null;
+    this.earthBall = null;
+    this.cloudGrp = null;
+    this.starsPts = null;
+    this.tEarth = null;
+    this.tTargetObj = null;
+    this.tTargetRing = null;
+    this.tCraft = null;
+    this.tCraftHalo = null;
+    this.tArcInst = null;
   }
 
   _hideCockpitRig() {
@@ -399,6 +443,10 @@ class SpaceportLaunchSim {
     this._hideCockpitRig();
     this._hintText = '';
     this._hintTimer = 0;
+    this.tSpaceHeld = false;
+    this.tBtnHeld = false;
+    this.tAutoBurn = false;
+    this.tWasBurning = false;
     this._clearScene();
     show('launch-hud', false);
     if (!silent) {
@@ -650,6 +698,397 @@ class SpaceportLaunchSim {
     this._renderHud();
   }
 
+  // --- Playable Moon & Mars Hohmann Transfer Burn (v6.0) -------------------
+  _transferTargetForMission(ms = this.mission) {
+    if (!ms) return 'moon';
+    const isDeep = ms.id === 'jwst_ariane' || ms.id === 'voyager1_titan' || ms.id === 'parker_delta' || ms.id === 'hayabusa2' || !!ms.targetSig;
+    return isDeep ? 'mars' : 'moon';
+  }
+
+  _bindTransferKeys() {
+    if (this._tKeysBound || typeof window === 'undefined') return;
+    this._tKeysBound = true;
+    window.addEventListener('keydown', e => {
+      if (this.active && this.mode === 'transfer' && e.key === ' ') {
+        this.tSpaceHeld = true;
+      }
+    });
+    window.addEventListener('keyup', e => {
+      if (e.key === ' ') this.tSpaceHeld = false;
+    });
+    window.addEventListener('blur', () => {
+      this.tSpaceHeld = false;
+      this.tBtnHeld = false;
+    });
+  }
+
+  _injectTransferCss() {
+    if (this._tCssInjected || typeof document === 'undefined') return;
+    this._tCssInjected = true;
+    if (document.getElementById('v6-transfer-css')) return;
+    const st = document.createElement('style');
+    st.id = 'v6-transfer-css';
+    st.textContent = `
+      .lh-t-wrap { display: flex; flex-direction: column; gap: 6px; min-width: min(360px, 100%); flex: 1 1 280px; }
+      .lh-t-lbl { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-family: var(--font-mono); font-size: 10.5px; color: #d8f2ff; }
+      .lh-t-lbl b { color: #ffd166; }
+      .lh-t-track { position: relative; height: 12px; border-radius: 99px; background: rgba(255,255,255,0.10); border: 1px solid rgba(110,231,255,0.34); overflow: hidden; }
+      .lh-t-sweet { position: absolute; top: 0; bottom: 0; left: 85%; width: 15%; background: rgba(74, 214, 154, 0.34); border-left: 2px solid #4ad69a; box-shadow: inset 0 0 8px rgba(74,214,154,0.45); pointer-events: none; }
+      .lh-t-fill { position: relative; z-index: 1; display: block; height: 100%; width: 0%; border-radius: 99px; background: linear-gradient(90deg, #38bdf8, #5be4ff); transition: background 0.14s ease; }
+      .lh-t-fill.sweet { background: linear-gradient(90deg, #4ad69a, #ffd166); box-shadow: 0 0 12px rgba(255,209,102,0.55); }
+      .lh-t-fill.gold { background: linear-gradient(90deg, #f59e0b, #ffd166, #fff3b8); box-shadow: 0 0 12px rgba(255,209,102,0.55); }
+      .lh-t-acts { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+      .lh-burn-btn { padding: 6px 14px; border-radius: 8px; border: 1px solid #ffd166; background: linear-gradient(135deg, rgba(230,122,22,0.88), rgba(244,180,42,0.86)); color: #fffdf5; font-family: var(--font-mono); font-size: 11px; font-weight: 800; letter-spacing: 0.4px; cursor: pointer; user-select: none; touch-action: none; box-shadow: 0 0 14px rgba(255,180,50,0.30); }
+      .lh-burn-btn:active, .lh-burn-btn.on { transform: scale(0.97); box-shadow: 0 0 22px rgba(255,209,102,0.68); background: linear-gradient(135deg, #f97316, #ffd166); color: #1a1204; }
+    `;
+    document.head.appendChild(st);
+  }
+
+  startTransfer(targetId = null) {
+    if (!this.mission) this.mission = getMissionById(this.selMissionId || 'apollo11');
+    if (!this.port) this.port = getSpaceportById(this.selPortId || this.mission.spaceport);
+    if (!this.active) {
+      if (G.state !== 'run') startVoyage(G.diff || 'medium');
+      if (G.phase === 'surface') leaveSurfaceToSpace(true);
+      this.active = true;
+      G.phase = 'launch';
+      G.phaseT = 0;
+      updateControlVisibility();
+      show('launch-hud', true);
+    }
+    this._bindTransferKeys();
+    this._injectTransferCss();
+    this._clearScene();
+
+    const dest = targetId || this._transferTargetForMission(this.mission);
+    const isMars = dest === 'mars';
+    this.tTarget = isMars ? 'mars' : 'moon';
+    this.tPhase = 'burn';
+    this.tDvFrac = 0.0;
+    this.tTargetDv = isMars ? 3.6 : 3.1;
+    this.tCoast = 0.0;
+    this.tAutoBurn = false;
+    this.tSpaceHeld = false;
+    this.tBtnHeld = false;
+    this.tWasBurning = false;
+    this.tLeoR = 11.2;
+    this.tTargetR = isMars ? 48.0 : 44.0;
+    this.cockpitView = false;
+    this._hideCockpitRig();
+    this._hintText = '';
+    this._hintTimer = 0;
+
+    // Deep-space star backdrop (100% disposed via stageGrp in _clearScene)
+    const skyM = new THREE.ShaderMaterial({
+      side: THREE.BackSide, depthWrite: false,
+      vertexShader: `varying vec3 vDir; void main() { vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+      fragmentShader: `
+        varying vec3 vDir;
+        void main() {
+          float h = clamp(vDir.y * 0.5 + 0.5, 0.0, 1.0);
+          vec3 c = mix(vec3(0.014, 0.032, 0.072), vec3(0.005, 0.009, 0.022), smoothstep(0.25, 0.85, h));
+          gl_FragColor = vec4(c, 1.0);
+        }`
+    });
+    this.stageGrp.add(new THREE.Mesh(new THREE.SphereGeometry(560, 24, 18), skyM));
+
+    const rng = makeRng(6240);
+    const sn = 1400, spos = new Float32Array(sn * 3);
+    for (let i = 0; i < sn; i++) {
+      const u = rng() * 2 - 1, a = rng() * Math.PI * 2, r = Math.sqrt(Math.max(0, 1 - u * u)) * 460;
+      spos[i * 3] = Math.cos(a) * r; spos[i * 3 + 1] = u * 460; spos[i * 3 + 2] = Math.sin(a) * r;
+    }
+    const sg = new THREE.BufferGeometry();
+    sg.setAttribute('position', new THREE.Float32BufferAttribute(spos, 3));
+    this.starsPts = new THREE.Points(sg, new THREE.PointsMaterial({ color: 0xeaf4ff, size: 1.5, transparent: true, opacity: 0.94, depthWrite: false }));
+    this.stageGrp.add(this.starsPts);
+
+    // Glowing Earth at origin (0, 0, 0)
+    const earthMat = new THREE.ShaderMaterial({
+      uniforms: { uTime: GLOBAL_TIME },
+      vertexShader: `varying vec3 vN; varying vec3 vV; varying vec3 vP; void main() { vP = normalize(position); vec4 wp = modelMatrix * vec4(position, 1.0); vN = normalize(mat3(modelMatrix) * normal); vV = normalize(cameraPosition - wp.xyz); gl_Position = projectionMatrix * viewMatrix * wp; }`,
+      fragmentShader: `
+        uniform float uTime; varying vec3 vN; varying vec3 vV; varying vec3 vP;
+        float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+        float noise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y); }
+        void main() {
+          vec2 uv = vec2(atan(vP.z, vP.x) * 2.2, vP.y * 4.4);
+          float land = noise(uv + vec2(1.2, 0.4)) * 0.65 + noise(uv * 2.3) * 0.35;
+          float cld = smoothstep(0.54, 0.78, noise(uv * 1.9 + vec2(uTime * 0.04, 1.3)));
+          vec3 ocean = vec3(0.05, 0.25, 0.60);
+          vec3 green = vec3(0.18, 0.48, 0.30);
+          vec3 base = mix(ocean, green, smoothstep(0.54, 0.62, land));
+          base = mix(base, vec3(0.95, 0.98, 1.0), cld * 0.62);
+          float ndl = max(dot(vN, normalize(vec3(0.55, 0.52, 0.64))), 0.10);
+          float fres = pow(clamp(1.0 - max(dot(vN, vV), 0.0), 0.0, 1.0), 3.0);
+          vec3 col = base * (0.28 + ndl * 0.95) + vec3(0.32, 0.76, 1.0) * fres * 1.45;
+          gl_FragColor = vec4(col, 1.0);
+        }`
+    });
+    const earth = new THREE.Mesh(new THREE.SphereGeometry(7.2, 42, 30), earthMat);
+    const earthLimb = new THREE.Mesh(
+      new THREE.SphereGeometry(7.68, 32, 24),
+      new THREE.MeshBasicMaterial({ color: 0x5cc8ff, transparent: true, opacity: 0.26, side: THREE.BackSide, blending: THREE.AdditiveBlending, depthWrite: false })
+    );
+    earth.add(earthLimb);
+    this.stageGrp.add(earth);
+    this.tEarth = earth;
+
+    // LEO parking orbit ring & Target Moon/Mars orbit ring (TorusGeometry)
+    const leoRing = new THREE.Mesh(
+      new THREE.TorusGeometry(this.tLeoR, 0.085, 8, 96),
+      new THREE.MeshBasicMaterial({ color: 0x5be4ff, transparent: true, opacity: 0.38, blending: THREE.AdditiveBlending, depthWrite: false })
+    );
+    leoRing.rotation.x = Math.PI * 0.5;
+    this.stageGrp.add(leoRing);
+
+    const tgtOrbitRing = new THREE.Mesh(
+      new THREE.TorusGeometry(this.tTargetR, 0.11, 8, 128),
+      new THREE.MeshBasicMaterial({ color: isMars ? 0xff9466 : 0xa8d4ff, transparent: true, opacity: 0.30, blending: THREE.AdditiveBlending, depthWrite: false })
+    );
+    tgtOrbitRing.rotation.x = Math.PI * 0.5;
+    this.stageGrp.add(tgtOrbitRing);
+
+    // Target World: procedural cratered Moon OR dusty ochre Mars + luminous capture ring
+    const tRad = isMars ? 4.1 : 3.4;
+    const tgtGrp = new THREE.Group();
+    const tgtMat = isMars
+      ? new THREE.ShaderMaterial({
+          vertexShader: `varying vec3 vN; varying vec3 vV; varying vec3 vP; void main() { vP = normalize(position); vec4 wp = modelMatrix * vec4(position, 1.0); vN = normalize(mat3(modelMatrix) * normal); vV = normalize(cameraPosition - wp.xyz); gl_Position = projectionMatrix * viewMatrix * wp; }`,
+          fragmentShader: `
+            varying vec3 vN; varying vec3 vV; varying vec3 vP;
+            float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+            float noise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y); }
+            void main() {
+              vec2 uv = vec2(atan(vP.z, vP.x) * 2.6, vP.y * 4.8);
+              float n = noise(uv) * 0.65 + noise(uv * 2.7 + vec2(2.1, 0.9)) * 0.35;
+              vec3 base = mix(vec3(0.56, 0.22, 0.13), vec3(0.86, 0.44, 0.25), smoothstep(0.32, 0.72, n));
+              float cap = smoothstep(0.84, 0.94, abs(vP.y));
+              base = mix(base, vec3(0.95, 0.92, 0.88), cap * 0.85);
+              float ndl = max(dot(vN, normalize(vec3(0.55, 0.52, 0.64))), 0.12);
+              float fres = pow(clamp(1.0 - max(dot(vN, vV), 0.0), 0.0, 1.0), 3.0);
+              vec3 col = base * (0.30 + ndl * 0.95) + vec3(1.0, 0.58, 0.36) * fres * 0.95;
+              gl_FragColor = vec4(col, 1.0);
+            }`
+        })
+      : new THREE.ShaderMaterial({
+          vertexShader: `varying vec3 vN; varying vec3 vV; varying vec3 vP; void main() { vP = normalize(position); vec4 wp = modelMatrix * vec4(position, 1.0); vN = normalize(mat3(modelMatrix) * normal); vV = normalize(cameraPosition - wp.xyz); gl_Position = projectionMatrix * viewMatrix * wp; }`,
+          fragmentShader: `
+            varying vec3 vN; varying vec3 vV; varying vec3 vP;
+            float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+            float noise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y); }
+            void main() {
+              vec2 uv = vec2(atan(vP.z, vP.x) * 3.0, vP.y * 5.2);
+              float maria = noise(uv * 0.9) * 0.65 + noise(uv * 2.4) * 0.35;
+              float cr = noise(uv * 6.5);
+              vec3 base = mix(vec3(0.42, 0.44, 0.48), vec3(0.80, 0.82, 0.86), smoothstep(0.38, 0.66, maria));
+              base *= 0.84 + 0.24 * cr;
+              float ndl = max(dot(vN, normalize(vec3(0.55, 0.52, 0.64))), 0.14);
+              float fres = pow(clamp(1.0 - max(dot(vN, vV), 0.0), 0.0, 1.0), 2.8);
+              vec3 col = base * (0.28 + ndl * 0.96) + vec3(0.76, 0.88, 1.0) * fres * 0.52;
+              gl_FragColor = vec4(col, 1.0);
+            }`
+        });
+    const tgtMesh = new THREE.Mesh(new THREE.SphereGeometry(tRad, 36, 26), tgtMat);
+    tgtGrp.add(tgtMesh);
+    if (isMars) {
+      const mAtmo = new THREE.Mesh(
+        new THREE.SphereGeometry(tRad * 1.09, 28, 20),
+        new THREE.MeshBasicMaterial({ color: 0xff8a5a, transparent: true, opacity: 0.22, side: THREE.BackSide, blending: THREE.AdditiveBlending, depthWrite: false })
+      );
+      tgtGrp.add(mAtmo);
+    }
+    const capRing = new THREE.Mesh(
+      new THREE.TorusGeometry(tRad * 1.52, 0.11, 8, 48),
+      new THREE.MeshBasicMaterial({ color: 0xffd166, transparent: true, opacity: 0.62, blending: THREE.AdditiveBlending, depthWrite: false })
+    );
+    capRing.rotation.x = Math.PI * 0.5;
+    tgtGrp.add(capRing);
+    this.stageGrp.add(tgtGrp);
+    this.tTargetObj = tgtGrp;
+    this.tTargetRing = capRing;
+
+    // Live dotted glowing Hohmann Transfer Arc (36 instanced glowing sphere beads)
+    const arcMat = new THREE.MeshBasicMaterial({
+      color: 0xffffff, transparent: true, opacity: 0.94,
+      blending: THREE.AdditiveBlending, depthWrite: false
+    });
+    const arcInst = new THREE.InstancedMesh(GEO.sphereLo, arcMat, this.tArcCount);
+    arcInst.frustumCulled = false;
+    this._tScale.set(0.35, 0.35, 0.35);
+    this._tMat.compose(this._tPos.set(0, 0, 0), this._tQuat.identity(), this._tScale);
+    for (let i = 0; i < this.tArcCount; i++) {
+      arcInst.setMatrixAt(i, this._tMat);
+      arcInst.setColorAt(i, this._tColCyan);
+    }
+    arcInst.instanceMatrix.needsUpdate = true;
+    if (arcInst.instanceColor) arcInst.instanceColor.needsUpdate = true;
+    this.stageGrp.add(arcInst);
+    this.tArcInst = arcInst;
+
+    // Glowing upper-stage spacecraft (Stage 2 + mission payload + live engine plume)
+    const craft = new THREE.Group();
+    this.rkt = buildRocketModel(this.mission);
+    if (this.rkt.stage1) this.rkt.stage1.visible = false;
+    if (this.rkt.fairingL) this.rkt.fairingL.visible = false;
+    if (this.rkt.fairingR) this.rkt.fairingR.visible = false;
+    if (this.rkt.stage2) this.rkt.stage2.position.y = -1.2;
+    this.rkt.root.scale.setScalar(0.52);
+    this.rkt.root.rotation.set(Math.PI * 0.5, 0, 0); // nose along +Z for lookAt()
+    craft.add(this.rkt.root);
+
+    const halo = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: typeof TEX_STAR !== 'undefined' ? TEX_STAR : null,
+      color: 0x7ef0ff, transparent: true, opacity: 0.72,
+      blending: THREE.AdditiveBlending, depthWrite: false
+    }));
+    halo.scale.set(3.8, 3.8, 1);
+    craft.add(halo);
+    this.stageGrp.add(craft);
+    this.tCraft = craft;
+    this.tCraftHalo = halo;
+
+    this.mode = 'transfer';
+    this.throttle = 0;
+    this.camAz = 0.16;
+    this.camEl = 0.76;
+    this.camDist = isMars ? 76 : 70;
+    this.tFocus.set(-this.tTargetR * 0.32, 0, -this.tTargetR * 0.16);
+
+    this._updateTransferVisuals(0.016, performance.now() * 0.001);
+    this._renderHud();
+    audio?.orbitEngage?.();
+  }
+
+  _evalHohmannPos(nu, rA, out) {
+    const rP = this.tLeoR;
+    const denom = Math.max(rA + rP, 0.001);
+    const e = (rA - rP) / denom;
+    const p = (2 * rP * rA) / denom;
+    const r = p / Math.max(0.05, 1 + e * Math.cos(nu));
+    return out.set(Math.cos(nu) * r, 0, -Math.sin(nu) * r);
+  }
+
+  _lockTransferCoast() {
+    if (this.mode !== 'transfer' || this.tPhase !== 'burn') return;
+    this.tPhase = 'coast';
+    this.tCoast = 0;
+    this.throttle = 0;
+    this.tSpaceHeld = false;
+    this.tBtnHeld = false;
+    this.tWasBurning = false;
+    if (this.rkt) this._scaleFlames(this.rkt.flames2, false, 0, 0);
+    this._tPos.set(this.tLeoR, 0, 0);
+    this.fx.burst(this._tPos, { count: 36, speed: 6.5, size: 0.75, life: 0.9, colors: [0xffd166, 0xfff3b8, 0x4ad69a] });
+    audio?.boost?.();
+    audio?.crystal?.(true);
+    const lbl = this.tTarget === 'mars' ? 'Trans-Mars Injection (TMI)' : 'Trans-Lunar Injection (TLI)';
+    this._flashHint(`✓ ${lbl} Matched! Coasting along golden Hohmann arc…`, 3.0);
+    this._renderHud();
+  }
+
+  _completeTransfer() {
+    if (this.mode !== 'transfer') return;
+    this.mode = 'transfer_done';
+    this.tPhase = 'captured';
+    this.tCoast = 1.0;
+    this.throttle = 0;
+    if (this.rkt) this._scaleFlames(this.rkt.flames2, false, 0, 0);
+    SAVE.crystals = (SAVE.crystals || 0) + 25;
+    persistSave();
+    updateHudReadouts();
+    this._tTgtPos.set(-this.tTargetR, 0, 0);
+    this.fx.burst(this._tTgtPos, { count: 46, speed: 9.0, size: 1.05, life: 1.15, colors: [0xffd166, 0xfff3b8, 0x5be4ff] });
+    audio?.triumph?.();
+    this._renderHud();
+  }
+
+  _updateTransferVisuals(dt, t) {
+    if (!this.tArcInst || !this.tTargetObj || !this.tCraft) return;
+    const isMars = this.tTarget === 'mars';
+    if (this.tEarth) this.tEarth.rotation.y += dt * 0.16;
+
+    // Target orbital phasing: Moon/Mars glides forward to meet our craft at apoapsis!
+    const coastEase = this.tCoast * this.tCoast * (3 - 2 * this.tCoast);
+    const tgtAng = this.tPhase === 'burn'
+      ? Math.PI - 0.36 + Math.sin(t * 0.45) * 0.008
+      : lerp(Math.PI - 0.36, Math.PI, coastEase);
+    this._tTgtPos.set(Math.cos(tgtAng) * this.tTargetR, 0, -Math.sin(tgtAng) * this.tTargetR);
+    this.tTargetObj.position.copy(this._tTgtPos);
+    if (this.tTargetObj.children[0]) this.tTargetObj.children[0].rotation.y += dt * (isMars ? 0.22 : 0.10);
+
+    const inSweet = this.tDvFrac >= 0.85 && this.tDvFrac <= 1.0;
+    const isGoldArc = this.tPhase !== 'burn';
+    if (this.tTargetRing) {
+      const pulse = 0.72 + 0.28 * Math.sin(t * (inSweet || isGoldArc ? 6.5 : 3.0));
+      this.tTargetRing.scale.setScalar(0.96 + pulse * 0.08);
+      this.tTargetRing.material.opacity = (inSweet || isGoldArc) ? (0.55 + pulse * 0.40) : (0.30 + pulse * 0.22);
+      this.tTargetRing.material.color.setHex((inSweet || isGoldArc) ? 0xffd166 : (isMars ? 0xff9466 : 0x5be4ff));
+    }
+
+    // Live apoapsis expands smoothly from circular LEO -> target Moon/Mars orbit
+    const burnR = lerp(this.tLeoR, this.tTargetR * 1.01, clamp(this.tDvFrac / 0.94, 0, 1.05));
+    const rA = this.tPhase === 'burn' ? burnR : this.tTargetR;
+
+    // Keplerian coast progress (fast near Earth periapsis -> graceful deceleration at apoapsis capture!)
+    const craftNu = this.tPhase === 'burn'
+      ? 0
+      : Math.PI * 0.955 * (1 - Math.pow(Math.max(0, 1 - this.tCoast), 1.48));
+
+    // Update 36 glowing dotted Hohmann arc beads
+    const N = this.tArcCount;
+    this._tQuat.identity();
+    for (let i = 0; i < N; i++) {
+      const u = i / (N - 1);
+      const nu = u * Math.PI;
+      this._evalHohmannPos(nu, rA, this._tPos);
+      const wave = 0.78 + 0.22 * Math.sin(t * 6.5 - i * 0.45);
+      const passed = this.tPhase !== 'burn' && nu < craftNu;
+      const sz = (0.34 + 0.16 * Math.sin(u * Math.PI)) * (passed ? 0.62 : (0.92 + 0.18 * wave)) * (inSweet || isGoldArc ? 1.16 : 1.0);
+      this._tScale.set(sz, sz, sz);
+      this._tMat.compose(this._tPos, this._tQuat, this._tScale);
+      this.tArcInst.setMatrixAt(i, this._tMat);
+
+      if (isGoldArc) {
+        this._tCol.copy(this._tColGoldHot).lerp(this._tColGold, u).multiplyScalar(passed ? 0.28 : (0.78 + 0.22 * wave));
+      } else if (inSweet) {
+        this._tCol.copy(this._tColGreen).lerp(this._tColGold, u).multiplyScalar(0.85 + 0.18 * wave);
+      } else {
+        this._tCol.copy(this._tColCyan).multiplyScalar((0.55 + 0.45 * wave) * (0.45 + 0.55 * (1 - u * 0.35)));
+      }
+      this.tArcInst.setColorAt(i, this._tCol);
+    }
+    this.tArcInst.instanceMatrix.needsUpdate = true;
+    if (this.tArcInst.instanceColor) this.tArcInst.instanceColor.needsUpdate = true;
+
+    // Position & orient upper-stage spacecraft tangent to the Hohmann transfer ellipse
+    this._evalHohmannPos(craftNu, rA, this._tPos);
+    this._evalHohmannPos(Math.min(Math.PI, craftNu + 0.04), rA, this._tAhead);
+    this.tCraft.position.copy(this._tPos);
+    this.tCraft.lookAt(this._tAhead);
+
+    const burning = this.mode === 'transfer' && this.tPhase === 'burn' && this.throttle > 0.02;
+    const flk = 0.88 + Math.sin(t * 58) * 0.12;
+    if (this.rkt) this._scaleFlames(this.rkt.flames2, burning, 1.05, 1.65 * flk);
+    if (this.tCraftHalo) {
+      const hs = (burning ? 5.2 : 3.4) + Math.sin(t * 7.0) * 0.4;
+      this.tCraftHalo.scale.set(hs, hs, 1);
+      this.tCraftHalo.material.color.setHex(isGoldArc ? 0xffd166 : (burning ? 0xfff0a8 : 0x7ef0ff));
+    }
+
+    // Smooth camera focus glides from whole-transfer tactical view -> Lunar/Mars capture close-up!
+    const targetFocusX = lerp(-this.tTargetR * 0.32, this._tTgtPos.x, coastEase * 0.86);
+    const targetFocusZ = lerp(-this.tTargetR * 0.16, this._tTgtPos.z, coastEase * 0.86);
+    this.tFocus.x = damp(this.tFocus.x, targetFocusX, 3.2, dt);
+    this.tFocus.y = 0;
+    this.tFocus.z = damp(this.tFocus.z, targetFocusZ, 3.2, dt);
+    if (this.tPhase !== 'burn' && !pointer.dragging) {
+      const wantDist = lerp(isMars ? 76 : 70, 26, coastEase);
+      this.camDist = damp(this.camDist, wantDist, 2.2, dt);
+      this.camEl = damp(this.camEl, lerp(0.76, 0.34, coastEase), 2.2, dt);
+    }
+  }
+
   // Test/jump helper for fast milestone snapshots
   setAscentState(altKm, velKms, pitchDeg, stage = 1) {
     this.mode = 'ascent';
@@ -664,17 +1103,18 @@ class SpaceportLaunchSim {
   update(dt, t, camera) {
     if (!this.active) return;
     const isBooster = this.mode === 'booster' || this.mode === 'landed' || this.mode === 'crash';
+    const isTransfer = this.mode === 'transfer' || this.mode === 'transfer_done';
     const look = pointer.consumeLook();
     const zoom = pointer.consumeZoom();
     if (Math.abs(look.dx) > 0.01 || Math.abs(look.dy) > 0.01) {
-      if (this.cockpitView && !isBooster && typeof CockpitRide !== 'undefined' && CockpitRide?.rig?.addLook) {
+      if (this.cockpitView && !isBooster && !isTransfer && typeof CockpitRide !== 'undefined' && CockpitRide?.rig?.addLook) {
         CockpitRide.rig.addLook(look.dx, look.dy);
       } else {
         this.camAz -= look.dx * 0.006;
-        this.camEl = clamp(this.camEl + look.dy * 0.005, -0.35, 1.15);
+        this.camEl = clamp(this.camEl + look.dy * 0.005, -0.35, 1.32);
       }
     }
-    if (zoom !== 1 && !this.cockpitView) this.camDist = clamp(this.camDist * zoom, 10, 68);
+    if (zoom !== 1 && !this.cockpitView) this.camDist = clamp(this.camDist * zoom, isTransfer ? 18 : 10, isTransfer ? 115 : 68);
 
     if (this._hintTimer > 0) {
       this._hintTimer = Math.max(0, this._hintTimer - dt);
@@ -783,11 +1223,48 @@ class SpaceportLaunchSim {
         }
         this._renderHud();
       }
+    } else if (this.mode === 'transfer') {
+      if (this.tPhase === 'burn') {
+        const manualBurn = this.tSpaceHeld || this.tBtnHeld || keysDown.has('w') || keysDown.has('ArrowUp');
+        const burning = manualBurn || (this.tAutoBurn && this.tDvFrac < 0.94);
+        this.throttle = burning ? 1.0 : 0.0;
+        if (burning) {
+          const rate = this.tDvFrac > 0.80 ? 0.135 : 0.205;
+          this.tDvFrac = clamp(this.tDvFrac + rate * dt, 0, 1.0);
+          if (Math.random() < 0.72) {
+            this._tPos.set(this.tLeoR + (Math.random() - 0.5) * 0.4, (Math.random() - 0.5) * 0.4, 0.9);
+            this._tAhead.set((Math.random() - 0.5) * 2.2, (Math.random() - 0.5) * 1.6, 8.5 + Math.random() * 4.5);
+            this.fx.spawn(this._tPos, {
+              color: this.tDvFrac >= 0.85 ? 0xffd166 : 0x7ef0ff,
+              size: 0.7 + Math.random() * 0.65, life: 0.55, vel: this._tAhead
+            });
+          }
+          if ((this.tAutoBurn && this.tDvFrac >= 0.935) || this.tDvFrac >= 0.995) {
+            this._lockTransferCoast();
+          }
+        } else if (this.tWasBurning && this.tDvFrac >= 0.85 && this.tDvFrac <= 1.0) {
+          this._lockTransferCoast();
+        }
+        this.tWasBurning = burning;
+      } else if (this.tPhase === 'coast') {
+        this.tCoast = clamp(this.tCoast + dt / 6.8, 0, 1);
+        if (this.tCoast >= 1) this._completeTransfer();
+      }
     }
 
     this._updateVisuals(dt, t);
     const nowBooster = this.mode === 'booster' || this.mode === 'landed' || this.mode === 'crash';
-    if (this.cockpitView && !nowBooster && this.rkt) {
+    const nowTransfer = this.mode === 'transfer' || this.mode === 'transfer_done';
+    if (nowTransfer) {
+      this._hideCockpitRig();
+      const ce = Math.cos(this.camEl);
+      camera.position.set(
+        this.tFocus.x + Math.sin(this.camAz) * ce * this.camDist,
+        this.tFocus.y + Math.sin(this.camEl) * this.camDist,
+        this.tFocus.z + Math.cos(this.camAz) * ce * this.camDist
+      );
+      camera.lookAt(this.tFocus);
+    } else if (this.cockpitView && !nowBooster && this.rkt) {
       // Rocket Cockpit Camera: mounted alongside upper fuselage looking out across glowing curved Earth limb & deep sky
       this.rkt.root.updateMatrixWorld(true);
       const h = this.rkt.root.userData?.height || 13.0;
@@ -859,7 +1336,10 @@ class SpaceportLaunchSim {
 
   _updateVisuals(dt, t) {
     const isBooster = this.mode === 'booster' || this.mode === 'landed' || this.mode === 'crash';
-    if (isBooster && this.rkt) {
+    const isTransfer = this.mode === 'transfer' || this.mode === 'transfer_done';
+    if (isTransfer) {
+      this._updateTransferVisuals(dt, t);
+    } else if (isBooster && this.rkt) {
       // Lock daylight ocean atmosphere across booster descent, landed, and crash states
       if (this.skyMat) this.skyMat.uniforms.uSpace.value = 0.08;
       if (this.starsPts) this.starsPts.material.opacity = 0;
@@ -956,8 +1436,47 @@ class SpaceportLaunchSim {
   _updateTelemetryText() {
     const a = $('lh-alt'), v = $('lh-vel'), g = $('lh-g'), p = $('lh-pitch'), mq = $('lh-maxq');
     const isBooster = this.mode === 'booster' || this.mode === 'landed' || this.mode === 'crash';
+    const isTransfer = this.mode === 'transfer' || this.mode === 'transfer_done';
     const thr = $('lh-thr');
     if (thr && document.activeElement !== thr) thr.value = String(this.throttle);
+    if (isTransfer) {
+      const isMars = this.tTarget === 'mars';
+      const dvNow = (this.tDvFrac * this.tTargetDv).toFixed(2);
+      const inSweet = this.tDvFrac >= 0.85 && this.tDvFrac <= 1.0;
+      const apDisp = isMars
+        ? (this.tDvFrac < 0.02 ? '190 km' : `${(lerp(0.2, 225, this.tDvFrac * this.tDvFrac)).toFixed(1)}M km`)
+        : `${Math.round(lerp(190, 384400, this.tDvFrac * this.tDvFrac)).toLocaleString()} km`;
+      const stTxt = this.mode === 'transfer_done' ? 'CAPTURED'
+        : this.tPhase === 'coast' ? `COAST ${Math.round(this.tCoast * 100)}%`
+        : inSweet ? '✓ MATCHED'
+        : this.throttle > 0.02 ? 'BURNING' : 'READY';
+      if (a) a.textContent = isMars ? 'Mars' : 'Moon';
+      if (v) v.textContent = `${dvNow} / ${this.tTargetDv.toFixed(1)} km/s`;
+      if (g) g.textContent = apDisp;
+      if (p) p.textContent = stTxt;
+      const fill = $('lh-t-fill');
+      if (fill) {
+        const pct = this.tPhase === 'burn' ? clamp(this.tDvFrac * 100, 0, 100) : clamp(this.tCoast * 100, 0, 100);
+        fill.style.width = `${pct.toFixed(1)}%`;
+        fill.classList.toggle('sweet', this.tPhase === 'burn' && inSweet);
+        fill.classList.toggle('gold', this.tPhase !== 'burn');
+      }
+      const bLbl = $('lh-t-status');
+      if (bLbl) {
+        if (this.tPhase === 'burn') {
+          bLbl.textContent = inSweet
+            ? `✓ Sweet spot (${Math.round(this.tDvFrac * 100)}%) — Release SPACE to lock!`
+            : `Hold SPACE / BURN to match Transfer Arc → ${this.tTargetDv.toFixed(1)} km/s`;
+        } else if (this.tPhase === 'coast') {
+          bLbl.textContent = `✨ Hohmann Transfer Coasting → ${isMars ? 'Mars' : 'Lunar'} Capture (${Math.round(this.tCoast * 100)}%)`;
+        } else {
+          bLbl.textContent = `★ ${isMars ? 'Mars' : 'Lunar'} Orbit Capture Confirmed!`;
+        }
+      }
+      const bBtn = $('lh-t-burn');
+      if (bBtn) bBtn.classList.toggle('on', this.throttle > 0.02);
+      return;
+    }
     if (isBooster) {
       if (a) a.textContent = this.mode === 'booster' ? `${Math.round(this.bAlt)} m` : '0 m';
       if (v) v.textContent = this.mode === 'landed' ? '0.0 m/s' : `${Math.abs(this.bVel).toFixed(1)} m/s`;
@@ -1010,6 +1529,9 @@ class SpaceportLaunchSim {
     if (!el || !this.mission) return;
     const ms = this.mission;
     const isB = this.mode === 'booster' || this.mode === 'landed' || this.mode === 'crash';
+    const isT = this.mode === 'transfer' || this.mode === 'transfer_done';
+    const tDest = this._transferTargetForMission(ms);
+    const tBtnLabel = tDest === 'mars' ? '🔴 Mars Transfer' : '🌙 Fly Moon Transfer (TLI)';
     let centerHtml = '';
     if (this.mode === 'pad') {
       centerHtml = `<button type="button" class="big-btn lh-go" id="lh-ignite">🔥 IGNITE · T-3 COUNTDOWN</button>`;
@@ -1021,7 +1543,8 @@ class SpaceportLaunchSim {
         <h3>${esc(ms.name)} Deployed! ${this.maxQBonus ? '· ★ Max-Q Bonus!' : ''}</h3>
         <div class="lh-win-btns">
           ${ms.boosterLand ? `<button type="button" class="ch-next-btn primary" id="lh-b-land">🛬 Land Falcon 9 Booster! (+25 ◆)</button>` : ''}
-          <button type="button" class="ch-next-btn ${ms.boosterLand ? '' : 'primary'}" id="lh-visit">🚀 Visit in Solar System</button>
+          <button type="button" class="ch-next-btn ${ms.boosterLand ? '' : 'primary'}" id="lh-transfer">${tBtnLabel} (+25 ◆)</button>
+          <button type="button" class="ch-next-btn" id="lh-visit">🚀 Visit in Solar System</button>
           <button type="button" class="ch-next-btn" id="lh-another">Pick Another Rocket</button>
         </div>
       </div>`;
@@ -1035,38 +1558,61 @@ class SpaceportLaunchSim {
           <button type="button" class="ch-next-btn" id="lh-exit2">Return to Sol System</button>
         </div>
       </div>`;
+    } else if (this.mode === 'transfer_done') {
+      const isMars = this.tTarget === 'mars';
+      const dvDone = (this.tDvFrac * this.tTargetDv).toFixed(2);
+      centerHtml = `<div class="lh-win">
+        <div class="sc-eyebrow">${isMars ? 'MARS ORBIT CAPTURE' : 'LUNAR ORBIT CAPTURE'} · +25 ◆</div>
+        <h3>${isMars ? '🔴 Arrived at Mars!' : '🌙 Arrived at the Moon!'}</h3>
+        <p style="margin:0 0 12px;font-size:12px;color:#b8d8f2;">Hohmann Transfer matched at ${dvDone} km/s ΔV — ready for descent!</p>
+        <div class="lh-win-btns">
+          <button type="button" class="ch-next-btn primary" id="lh-t-land">${isMars ? '🔴 Land on Mars' : '🌙 Land on Moon'}</button>
+          <button type="button" class="ch-next-btn" id="lh-t-exit">Return to Sol</button>
+        </div>
+      </div>`;
     }
 
     const sepArmed = this.mode === 'ascent' && this.stageNum === 1 && this.fuel1 <= 0.14;
     const fairArmed = this.mode === 'ascent' && !this.fairingGone && this.altKm >= 45;
     const showApPe = this.mode === 'ascent' || this.mode === 'orbit';
+    const tSubTitle = this.tTarget === 'mars' ? 'Trans-Mars Injection (TMI) · Hohmann Transfer' : 'Trans-Lunar Injection (TLI) · Hohmann Transfer';
     el.innerHTML = `
       <div class="lh-top">
-        <div class="lh-title"><b>${esc(ms.rocket)}</b><span>${esc(ms.mission)} · ${esc(this.port.shortName)}</span></div>
+        <div class="lh-title"><b>${esc(ms.rocket)}</b><span>${isT ? tSubTitle : `${esc(ms.mission)} · ${esc(this.port.shortName)}`}</span></div>
         <div class="lh-maxq hidden" id="lh-maxq">⚠ MAX-Q!</div>
         <div class="lh-maxq ${this._hintTimer > 0 ? '' : 'hidden'}" id="lh-hint" style="background:rgba(12,32,62,0.9);border-color:#6ee7ff;color:#e6f6ff;">${esc(this._hintText)}</div>
         <div class="lh-acts">
-          ${!isB ? `<button type="button" class="ap-btn ${this.cockpitView ? 'on' : ''}" id="lh-cockpit" title="Toggle rocket cockpit camera [V]"${this.cockpitView ? ' style="border-color:#6ee7ff;background:rgba(24,62,108,0.92);color:#fff;"' : ''}>${this.cockpitView ? 'Cockpit: ON [V]' : 'Cockpit [V]'}</button>` : ''}
+          ${(!isB && !isT) ? `<button type="button" class="ap-btn ${this.cockpitView ? 'on' : ''}" id="lh-cockpit" title="Toggle rocket cockpit camera [V]"${this.cockpitView ? ' style="border-color:#6ee7ff;background:rgba(24,62,108,0.92);color:#fff;"' : ''}>${this.cockpitView ? 'Cockpit: ON [V]' : 'Cockpit [V]'}</button>` : ''}
           <button type="button" class="ap-btn" id="lh-pick">Spaceports</button>
           <button type="button" class="ap-btn land" id="lh-exit">← Sol System</button>
         </div>
       </div>
-      <div class="lh-center${this.mode === 'pad' ? ' pad-low' : (this.mode === 'landed' || this.mode === 'crash') ? ' land-top' : ''}">${centerHtml}</div>
+      <div class="lh-center${this.mode === 'pad' ? ' pad-low' : (this.mode === 'landed' || this.mode === 'crash' || this.mode === 'transfer_done') ? ' land-top' : ''}">${centerHtml}</div>
       <div class="lh-bot">
         <div class="lh-tel">
-          <div><span>${isB ? 'ALTITUDE' : 'ALT'}</span><b id="lh-alt">${isB ? '0 m' : '0.0 km'}</b></div>
-          <div><span>${isB ? 'SINK RATE' : 'VELOCITY'}</span><b id="lh-vel">${isB ? '0.0 m/s' : '0.00 km/s'}</b></div>
-          <div><span>${isB ? 'PROP' : 'LOAD'}</span><b id="lh-g">${isB ? '100%' : '1.0 g'}</b></div>
-          <div><span>${isB ? 'LEGS' : 'PITCH'}</span><b id="lh-pitch">${isB ? '0%' : '0°'}</b></div>
+          <div><span>${isT ? 'TARGET' : isB ? 'ALTITUDE' : 'ALT'}</span><b id="lh-alt">${isT ? (this.tTarget === 'mars' ? 'Mars' : 'Moon') : isB ? '0 m' : '0.0 km'}</b></div>
+          <div><span>${isT ? 'DELTA-V' : isB ? 'SINK RATE' : 'VELOCITY'}</span><b id="lh-vel">${isT ? `0.00 / ${this.tTargetDv.toFixed(1)} km/s` : isB ? '0.0 m/s' : '0.00 km/s'}</b></div>
+          <div><span>${isT ? 'APOGEE' : isB ? 'PROP' : 'LOAD'}</span><b id="lh-g">${isT ? '190 km' : isB ? '100%' : '1.0 g'}</b></div>
+          <div><span>${isT ? 'STATUS' : isB ? 'LEGS' : 'PITCH'}</span><b id="lh-pitch">${isT ? 'READY' : isB ? '0%' : '0°'}</b></div>
           ${showApPe ? `<div><span>AP / PE</span><b id="lh-appe">0 / -6371 km</b></div>` : ''}
         </div>
-        ${this.mode === 'ascent' || this.mode === 'booster' ? `<div class="lh-ctrl">
+        ${this.mode === 'transfer' ? `<div class="lh-t-wrap">
+          <div class="lh-t-lbl"><span id="lh-t-status">Hold SPACE / BURN to match Transfer Arc → ${this.tTargetDv.toFixed(1)} km/s</span><b>${this.tPhase === 'burn' ? '85–100% WINDOW' : 'HOHMANN TRANSFER'}</b></div>
+          <div class="lh-t-track">
+            ${this.tPhase === 'burn' ? '<div class="lh-t-sweet"></div>' : ''}
+            <i class="lh-t-fill ${this.tPhase !== 'burn' ? 'gold' : ''}" id="lh-t-fill"></i>
+          </div>
+          ${this.tPhase === 'burn' ? `<div class="lh-t-acts">
+            <button type="button" class="lh-burn-btn" id="lh-t-burn">🔥 HOLD TO BURN [SPACE / W]</button>
+            <button type="button" class="ap-btn ${this.tAutoBurn ? 'on' : ''}" id="lh-t-auto">${this.tAutoBurn ? 'Auto-Burn: ON' : 'Auto-Burn: OFF'}</button>
+          </div>` : ''}
+        </div>` : (this.mode === 'ascent' || this.mode === 'booster' ? `<div class="lh-ctrl">
           <label>THR <input type="range" id="lh-thr" min="0" max="1" step="0.02" value="${this.throttle}"/></label>
           ${this.mode === 'ascent' ? `<button type="button" class="ap-btn" id="lh-auto">${this.autoGuide ? 'Auto-Pitch: ON' : 'Manual Pitch'}</button>
           ${this.stageNum === 1 ? `<button type="button" class="ap-btn land ${sepArmed ? 'pulse' : ''}" id="lh-sep" ${sepArmed ? '' : 'disabled'} title="${sepArmed ? 'Stage 1 near MECO — press Space or click to separate!' : 'Stage 1 burning — sep armed when fuel ≤ 14% (near MECO)'}">Stage Sep [Space]</button>` : ''}
           ${!this.fairingGone ? `<button type="button" class="ap-btn" id="lh-fair" ${fairArmed ? '' : 'disabled'} title="${fairArmed ? 'Past dense atmosphere — click to jettison fairing!' : 'Locked below 45 km (wait past Max-Q atmosphere)'}">Jettison Fairing</button>` : ''}` : `<button type="button" class="ap-btn" id="lh-auto">${this.autoGuide ? 'Hover Assist: ON' : 'Manual Burn'}</button>`}
           <div class="lh-fbar"><i id="lh-fuel" style="width:100%"></i></div>
-        </div>` : ''}
+        </div>` : '')}
       </div>`;
 
     $('lh-exit').onclick = () => this.exit();
@@ -1084,6 +1630,30 @@ class SpaceportLaunchSim {
     if ($('lh-sep')) $('lh-sep').onclick = () => this.separateStage();
     if ($('lh-fair')) $('lh-fair').onclick = () => this.jettisonFairing();
     if ($('lh-b-land')) $('lh-b-land').onclick = () => this.startBoosterLanding();
+    if ($('lh-transfer')) $('lh-transfer').onclick = () => this.startTransfer(tDest);
+    if ($('lh-t-auto')) $('lh-t-auto').onclick = e => {
+      e.currentTarget?.blur?.();
+      this.tAutoBurn = !this.tAutoBurn;
+      audio?.tick?.();
+      this._renderHud();
+    };
+    const burnBtn = $('lh-t-burn');
+    if (burnBtn) {
+      burnBtn.addEventListener('pointerdown', e => {
+        e.preventDefault(); e.stopPropagation();
+        try { burnBtn.setPointerCapture(e.pointerId); } catch {}
+        this.tBtnHeld = true;
+      });
+      for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+        burnBtn.addEventListener(ev, () => { this.tBtnHeld = false; });
+      }
+    }
+    if ($('lh-t-land')) $('lh-t-land').onclick = () => {
+      const dest = this.tTarget || 'moon';
+      this.exit(true);
+      warpToWorld(dest, true);
+    };
+    if ($('lh-t-exit')) $('lh-t-exit').onclick = () => this.exit();
     if ($('lh-b-retry')) $('lh-b-retry').onclick = () => {
       this.startBoosterLanding();
       if (!this.autoGuide) {

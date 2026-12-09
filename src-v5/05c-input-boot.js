@@ -242,12 +242,17 @@ window.addEventListener('keydown', e => {
     if (k === 'Escape') { e.preventDefault(); V5Learning?.stopGoldenAudio(); show('station-modal', false); }
     return;
   }
+  if (e.shiftKey && k === 'p' && !e.repeat) {
+    e.preventDefault();
+    if (typeof PhotoStudio !== 'undefined') PhotoStudio.toggle();
+    return;
+  }
   if (G.phase === 'launch') {
     if (MOVE_KEYS.includes(k)) { e.preventDefault(); keysDown.add(k); }
     else if (k === 'v' && !e.repeat) { e.preventDefault(); launchSim.toggleCockpit?.(); }
     else if (k === ' ') {
       e.preventDefault();
-      if (launchSim.mode === 'booster') keysDown.add(' ');
+      if (launchSim.mode === 'booster' || launchSim.mode === 'transfer') keysDown.add(' ');
       else if (!e.repeat && launchSim.mode === 'pad') launchSim.ignite();
       else if (!e.repeat && launchSim.mode === 'ascent') launchSim.separateStage();
     } else if (k === 'Escape') { e.preventDefault(); launchSim.exit(); }
@@ -263,10 +268,14 @@ window.addEventListener('keydown', e => {
   }
   if (G.starChartOpen) return;
 
+  if (G.phase === 'descent') {
+    if (k === ' ' && !e.repeat) { e.preventDefault(); if (typeof triggerDescentFlare === 'function') triggerDescentFlare(); }
+    return;
+  }
   if (G.phase === 'surface') {
     if (MOVE_KEYS.includes(k) || k === 'Shift' || k === 'q' || k === 'f') { e.preventDefault(); keysDown.add(k); }
     else if (k === ' ') { e.preventDefault(); if (surface.drone?.active) keysDown.add(' '); else if (!e.repeat) G.surfJumpQueued = true; }
-    else if (k === '1' || k === '2' || k === '3' || k === '4') {
+    else if (k === '1' || k === '2' || k === '3' || k === '4' || k === '5') {
       e.preventDefault();
       if (!e.repeat) {
         const ti = Number(k);
@@ -275,6 +284,7 @@ window.addEventListener('keydown', e => {
         else if (ti === 3) surface.triggerSeismicThump?.();
       }
     }
+    else if (k === 't' && !e.repeat) { e.preventDefault(); surface.cycleSkyTime?.(); }
     else if (k === 'b') { e.preventDefault(); if (!e.repeat) surface.openPhysicsLab?.(); }
     else if (k === 'g') { e.preventDefault(); if (!e.repeat) galaxyExplorer.open('milkyway'); }
     else if (k === 'u') { e.preventDefault(); if (!e.repeat) openStargaze('free'); }
@@ -321,7 +331,9 @@ window.addEventListener('keydown', e => {
       audio.tick();
       showBanner(on ? '<b>Sky Constellations ON</b> · Press <b>G</b> for 3D Hipparcos Depth Lab' : 'Sky Constellations OFF', 2.2);
     }
-    else if (k === 'j') { e.preventDefault(); }
+    else if (k === 'j') { e.preventDefault(); if (typeof InterstellarJump !== 'undefined') InterstellarJump.jumpFocused(); }
+    else if (k === 'z') { e.preventDefault(); if (typeof PowersOfTen !== 'undefined') PowersOfTen.toggle(); }
+    else if (k === 'p') { e.preventDefault(); if (typeof PhotoStudio !== 'undefined') PhotoStudio.toggle(); }
     else if (k === 'e') { e.preventDefault(); triggerLandOrWarp(); }
     else if (k === 'r') { e.preventDefault(); toggleSpeedMode(); }
     else if (k === 't') { e.preventDefault(); triggerSignatureOrScope(); }
@@ -542,6 +554,7 @@ function tick() {
     world.update(dt, simTime, { active: false, freezeOrbits: false }, {});
     signatures.update(dt, simTime, false);
     orbitalStation.update(dt, simTime);
+    if (typeof LivingCosmos !== 'undefined') LivingCosmos.update(dt, simTime, world, G);
     placeHomeShowcase();
     // Authentic warm solar key light on the title/hangar showcase frigate
     const sp = ship.root.position;
@@ -627,5 +640,14 @@ window.__cosmicGame = {
   CockpitRide, openStargaze,
   StargazeMode: typeof StargazeMode !== 'undefined' ? StargazeMode : null,
   STARGAZE_TARGETS: typeof STARGAZE_TARGETS !== 'undefined' ? STARGAZE_TARGETS : [],
-  STARGAZE_CONSTELLATIONS: typeof STARGAZE_CONSTELLATIONS !== 'undefined' ? STARGAZE_CONSTELLATIONS : []
+  STARGAZE_CONSTELLATIONS: typeof STARGAZE_CONSTELLATIONS !== 'undefined' ? STARGAZE_CONSTELLATIONS : [],
+  // v6 systems
+  InterstellarJump: typeof InterstellarJump !== 'undefined' ? InterstellarJump : null,
+  PowersOfTen: typeof PowersOfTen !== 'undefined' ? PowersOfTen : null,
+  LivingCosmos: typeof LivingCosmos !== 'undefined' ? LivingCosmos : null,
+  PhysicsSandbox: typeof PhysicsSandbox !== 'undefined' ? PhysicsSandbox : null,
+  SurfaceOutpost: typeof SurfaceOutpost !== 'undefined' ? SurfaceOutpost : null,
+  PhotoStudio: typeof PhotoStudio !== 'undefined' ? PhotoStudio : null,
+  hideDescentFX: typeof hideDescentFX === 'function' ? hideDescentFX : null,
+  triggerDescentFlare: typeof triggerDescentFlare === 'function' ? triggerDescentFlare : null
 };

@@ -617,6 +617,7 @@ function defaultSave() {
     coresDrilled: {},     // bodyId -> true
     seismicDone: {},      // bodyId -> true
     visitedStars: {},     // starId -> true
+    outposts: {},         // bodyId -> [{ kind, x, z, yaw }, ...]
     mission: null,        // active mission { id, n }
     missionsDone: [],
     eleven: { enabled: false, proxyUrl: 'http://localhost:3847/api/tts', voiceId: 'JBFqnCBsd6RMkjVDRZzb', modelId: 'eleven_flash_v2_5' }
@@ -638,6 +639,7 @@ function loadSave() {
         gear: parsed.gear || {},
         discoveredSigs: parsed.discoveredSigs || {},
         scannedSigs: parsed.scannedSigs || {},
+        outposts: parsed.outposts || {},
         touchMode: parsed.touchMode === 'on' ? 'stick' : (['auto', 'stick', 'arrows', 'off'].includes(parsed.touchMode) ? parsed.touchMode : 'auto'),
         scienceOverlay: false,
         exoVisited: parsed.exoVisited || {},

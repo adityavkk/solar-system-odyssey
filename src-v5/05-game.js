@@ -111,6 +111,7 @@ const constellationSky = new ConstellationSky(scene, 108000);
 constellationSky.setVisible(SAVE.constellationsOn === true);
 const galaxyExplorer = new GalaxyExplorer();
 const solarExtras = new SolarExtras(world, scene);
+if (typeof LivingCosmos !== 'undefined') LivingCosmos.init(world, scene);
 let eveHud = null;
 
 const ship = new SpaceshipModel(SAVE.look);
@@ -356,6 +357,12 @@ function resetTransient() {
   show('v52-quick-card', false);
   if (typeof orbitalStation !== 'undefined') orbitalStation.exitFlyby?.(true);
   if (typeof V5Learning !== 'undefined') V5Learning.clearDescentQuiz();
+  if (typeof PhotoStudio !== 'undefined' && PhotoStudio.active) PhotoStudio.close();
+  if (typeof PowersOfTen !== 'undefined' && PowersOfTen.active) PowersOfTen.close(false);
+  if (typeof InterstellarJump !== 'undefined') InterstellarJump.cancel();
+  if (typeof PhysicsSandbox !== 'undefined') PhysicsSandbox.hideAll();
+  if (typeof SurfaceOutpost !== 'undefined') SurfaceOutpost.hideBar();
+  if (typeof hideDescentFX === 'function') hideDescentFX();
   hideBanner();
 }
 
