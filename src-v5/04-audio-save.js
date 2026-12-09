@@ -406,9 +406,9 @@ class SpaceAudio {
     this._scan.osc.frequency.setTargetAtTime(330 + progress * 990, this.ctx.currentTime, 0.05);
   }
 
-  // Continuous responsive starship ion-engine / fly whir while moving in space.
-  // Smoothly layers warm sub-bass turbine purr, dual-detuned ion drive whir,
-  // crystalline fifth shimmer, and sweeping plasma airflow / banking whoosh.
+  // Continuous velvety musical starship glide hum (tuned to the game's D Lydian key).
+  // Pure sine harmonics + slow acoustic phasing + ultra-soft low-passed sub-breath
+  // only during acceleration/boost — zero sawtooth buzz, zero high-mid vacuum hiss.
   _ensureEngine() {
     if (this._engine || !this.running || !this.engineBus) return this._engine;
     const ctx = this.ctx;
@@ -416,68 +416,92 @@ class SpaceAudio {
     out.gain.value = 0.0001;
     out.connect(this.engineBus);
 
-    // 1. Sub-bass turbine purr
+    // 1. Deep warm warp-core purr (pure sine: A1 55 Hz -> D2 73.42 Hz)
     const subOsc = ctx.createOscillator();
     subOsc.type = 'sine';
-    subOsc.frequency.value = 54;
+    subOsc.frequency.value = 55;
     const subG = ctx.createGain();
     subG.gain.value = 0.0001;
     subOsc.connect(subG); subG.connect(out);
 
-    // 2. Dual-detuned ion-drive whir (warm triangle + filtered sawtooth shimmer)
+    // 2. Silky dual-sine harmonic chorus (one octave up, ±3.5 cents slow natural shimmer)
     const whirA = ctx.createOscillator();
-    whirA.type = 'triangle';
+    whirA.type = 'sine';
     whirA.frequency.value = 110;
+    whirA.detune.value = -3.5;
     const whirB = ctx.createOscillator();
-    whirB.type = 'sawtooth';
+    whirB.type = 'sine';
     whirB.frequency.value = 110;
-    whirB.detune.value = 9;
+    whirB.detune.value = 3.5;
     const whirFlt = ctx.createBiquadFilter();
     whirFlt.type = 'lowpass';
-    whirFlt.frequency.value = 260;
-    whirFlt.Q.value = 2.6;
+    whirFlt.frequency.value = 340;
+    whirFlt.Q.value = 0.6;
     const whirG = ctx.createGain();
     whirG.gain.value = 0.0001;
     whirA.connect(whirFlt); whirB.connect(whirFlt);
     whirFlt.connect(whirG); whirG.connect(out);
 
-    // Gentle rotary plasma LFO modulating whir cutoff
+    // Ultra-slow gentle breathing LFO (0.7-1.4 Hz, never fast mechanical flutter)
     const lfo = ctx.createOscillator();
     lfo.type = 'sine';
-    lfo.frequency.value = 4.2;
+    lfo.frequency.value = 0.75;
     const lfoG = ctx.createGain();
-    lfoG.gain.value = 22;
-    lfo.connect(lfoG); lfoG.connect(whirFlt.frequency);
+    lfoG.gain.value = 0.0025;
+    lfo.connect(lfoG); lfoG.connect(whirG.gain);
 
-    // 3. Harmonic fifth singing turbine shimmer (gentle D-Lydian-friendly overtone)
+    // 3. Ethereal crystalline fifth glide overtone (pure sine, lightly kissed by cosmic echo)
     const fifthOsc = ctx.createOscillator();
     fifthOsc.type = 'sine';
     fifthOsc.frequency.value = 165;
     const fifthG = ctx.createGain();
     fifthG.gain.value = 0.0001;
-    fifthOsc.connect(fifthG); fifthG.connect(out);
+    fifthOsc.connect(fifthG);
+    fifthG.connect(out);
+    if (this.echoSend) fifthG.connect(this.echoSend);
 
-    // 4. Airy plasma thrust rush & banking whoosh
+    // 4. Deep velvet brown-noise sub-breath (strictly low-passed <= 240 Hz; swells only on boost/accel)
+    if (!this.warmNoiseBuf) {
+      const len = Math.floor(ctx.sampleRate * 2.4);
+      const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+      const ch = buf.getChannelData(0);
+      let acc = 0;
+      for (let i = 0; i < len; i++) {
+        acc = (acc + 0.035 * (Math.random() * 2 - 1)) * 0.985;
+        ch[i] = Math.max(-1, Math.min(1, acc * 4.5));
+      }
+      // Seamless loop crossfade over last 4096 samples
+      const fade = Math.min(4096, len >> 2);
+      for (let i = 0; i < fade; i++) {
+        const u = i / fade;
+        ch[len - fade + i] = ch[len - fade + i] * (1 - u) + ch[i] * u;
+      }
+      this.warmNoiseBuf = buf;
+    }
     const nSrc = ctx.createBufferSource();
-    nSrc.buffer = this.noiseBuf;
+    nSrc.buffer = this.warmNoiseBuf;
     nSrc.loop = true;
     const nFlt = ctx.createBiquadFilter();
-    nFlt.type = 'bandpass';
-    nFlt.frequency.value = 360;
-    nFlt.Q.value = 1.25;
+    nFlt.type = 'lowpass';
+    nFlt.frequency.value = 120;
+    nFlt.Q.value = 0.5;
+    const nFlt2 = ctx.createBiquadFilter();
+    nFlt2.type = 'lowpass';
+    nFlt2.frequency.value = 180;
+    nFlt2.Q.value = 0.5;
     const nG = ctx.createGain();
     nG.gain.value = 0.0001;
-    nSrc.connect(nFlt); nFlt.connect(nG); nG.connect(out);
+    nSrc.connect(nFlt); nFlt.connect(nFlt2); nFlt2.connect(nG); nG.connect(out);
 
     subOsc.start(); whirA.start(); whirB.start(); lfo.start(); fifthOsc.start(); nSrc.start();
-    this._engine = { out, subOsc, subG, whirA, whirB, whirFlt, whirG, lfo, lfoG, fifthOsc, fifthG, nSrc, nFlt, nG, state: 'idle' };
+    this._engine = { out, subOsc, subG, whirA, whirB, whirFlt, whirG, lfo, lfoG, fifthOsc, fifthG, nSrc, nFlt, nFlt2, nG, prevSpd: 0, state: 'idle' };
     return this._engine;
   }
 
   updateEngineHum({ active = false, speedRatio = 0, thrust = 0, boost = false, turn = 0, inCockpit = false, warp = 0, soft = false } = {}) {
     if (!active || !this.running || this.muted) {
       if (this._engine && this.ctx) {
-        this._engine.out.gain.setTargetAtTime(0.0001, this.ctx.currentTime, 0.14);
+        this._engine.out.gain.setTargetAtTime(0.0001, this.ctx.currentTime, 0.22);
         this._engine.state = 'silent';
       }
       return;
@@ -485,44 +509,47 @@ class SpaceAudio {
     const e = this._ensureEngine();
     if (!e) return;
     const now = this.ctx.currentTime;
-    const spd = Math.max(0, Math.min(1.6, speedRatio || 0));
-    const thr = Math.max(0, Math.min(1.2, thrust || 0));
+    const spd = Math.max(0, Math.min(1.4, speedRatio || 0));
+    const thr = Math.max(0, Math.min(1.0, thrust || 0));
     const trn = Math.max(0, Math.min(1.0, Math.abs(turn || 0)));
     const bst = boost ? 1 : 0;
     const wp = Math.max(0, Math.min(1, warp || 0));
-    const move = Math.min(1.35, Math.max(spd, thr * 0.85) + bst * 0.32);
-    const scale = (soft ? 0.58 : 1.0) * (1 - wp * 0.45);
-    const cabLP = inCockpit ? 0.78 : 1.0;
+    const accel = Math.max(0, Math.min(1, (spd - (e.prevSpd || 0)) * 12));
+    e.prevSpd = spd;
 
-    // Master engine presence: subtle bridge hum when hovering, rich warm fly whir in motion
-    const masterLevel = (0.14 + Math.min(1, move) * 0.76 + bst * 0.18 + trn * 0.10) * scale;
-    e.out.gain.setTargetAtTime(masterLevel, now, 0.09);
+    const move = Math.min(1.2, Math.max(spd * 0.92, thr * 0.72) + bst * 0.25);
+    const scale = (soft ? 0.52 : 1.0) * (1 - wp * 0.65);
 
-    // 1. Sub-bass turbine purr (52 Hz idle -> 124 Hz cruise -> 162 Hz overdrive)
-    const baseFreq = 52 + spd * 64 + thr * 14 + bst * 26 + wp * 32;
-    e.subOsc.frequency.setTargetAtTime(baseFreq, now, 0.09);
-    e.subG.gain.setTargetAtTime((0.022 + Math.min(1, move) * 0.068 + (inCockpit ? 0.018 : 0)), now, 0.1);
+    // Nearly silent when parked in orbit; rises smoothly into a warm velvet glide in flight
+    const masterLevel = (0.04 + Math.pow(Math.min(1, move), 1.15) * 0.72 + bst * 0.14) * scale;
+    e.out.gain.setTargetAtTime(masterLevel, now, 0.20);
 
-    // 2. Dual-detuned singing ion-drive whir
-    const whirFreq = 98 + spd * 148 + thr * 34 + bst * 62 + trn * 18;
-    e.whirA.frequency.setTargetAtTime(whirFreq, now, 0.08);
-    e.whirB.frequency.setTargetAtTime(whirFreq * 1.006, now, 0.08);
-    const cut = (210 + spd * 780 + thr * 280 + bst * 520 + trn * 220) * cabLP;
-    e.whirFlt.frequency.setTargetAtTime(Math.min(2600, cut), now, 0.08);
-    e.whirG.gain.setTargetAtTime(0.008 + Math.pow(Math.min(1.2, move), 1.05) * 0.044 + bst * 0.018, now, 0.09);
-    e.lfo.frequency.setTargetAtTime(3.2 + spd * 5.8 + bst * 3.8 + trn * 2.2, now, 0.12);
-    e.lfoG.gain.setTargetAtTime((14 + spd * 68 + bst * 44) * cabLP, now, 0.12);
+    // 1. Deep warm warp-core purr: A1 (55 Hz) -> D2 (73.42 Hz) -> E2 (82.4 Hz boost)
+    const baseFreq = 55 + Math.min(1, spd) * 18.42 + bst * 9.0 + wp * 12;
+    e.subOsc.frequency.setTargetAtTime(baseFreq, now, 0.24);
+    e.subG.gain.setTargetAtTime(0.012 + Math.min(1, move) * 0.042 + (inCockpit ? 0.012 : 0), now, 0.22);
 
-    // 3. Harmonic fifth shimmer (really sells that smooth sci-fi spaceflight glide)
-    e.fifthOsc.frequency.setTargetAtTime(whirFreq * 1.5, now, 0.10);
-    e.fifthG.gain.setTargetAtTime(Math.max(0.0001, (move - 0.08) * 0.018 + bst * 0.012), now, 0.12);
+    // 2. Silky detuned octave harmonic glide (110 Hz -> 146.83 Hz, strictly pure sine)
+    const whirFreq = baseFreq * 2;
+    e.whirA.frequency.setTargetAtTime(whirFreq, now, 0.24);
+    e.whirB.frequency.setTargetAtTime(whirFreq, now, 0.24);
+    const cut = (inCockpit ? 240 : 320) + Math.min(1, spd) * 140 + bst * 90;
+    e.whirFlt.frequency.setTargetAtTime(cut, now, 0.20);
+    const whirLevel = Math.max(0.0001, (move - 0.04) * 0.022 + bst * 0.008);
+    e.whirG.gain.setTargetAtTime(whirLevel, now, 0.22);
+    e.lfo.frequency.setTargetAtTime(0.65 + Math.min(1, spd) * 0.55 + bst * 0.35, now, 0.30);
+    e.lfoG.gain.setTargetAtTime(whirLevel * 0.14, now, 0.25);
 
-    // 4. Sweeping plasma airflow rush & subtle banking whoosh
-    const nFreq = (280 + spd * 1120 + thr * 420 + bst * 680 + trn * 480) * cabLP;
-    e.nFlt.frequency.setTargetAtTime(Math.min(3200, nFreq), now, 0.07);
-    e.nFlt.Q.setTargetAtTime(1.15 + trn * 0.9 - bst * 0.25, now, 0.1);
-    const nLevel = 0.002 + Math.pow(Math.min(1.2, spd * 0.72 + thr * 0.55), 1.15) * 0.040 + bst * 0.028 + trn * 0.022;
-    e.nG.gain.setTargetAtTime(nLevel, now, 0.08);
+    // 3. Soft shimmering fifth overtone through cosmic echo (only while gliding smoothly)
+    e.fifthOsc.frequency.setTargetAtTime(baseFreq * 3, now, 0.26);
+    e.fifthG.gain.setTargetAtTime(Math.max(0.0001, (move - 0.14) * 0.009 + bst * 0.006), now, 0.28);
+
+    // 4. Gentle low-pass sub-velvet breath ONLY during thrust surge, boost, or smooth banking
+    const breathCut = (inCockpit ? 115 : 140) + bst * 85 + accel * 65 + trn * 45;
+    e.nFlt.frequency.setTargetAtTime(breathCut, now, 0.16);
+    e.nFlt2.frequency.setTargetAtTime(breathCut * 1.25, now, 0.16);
+    const breathLevel = Math.max(0.0001, thr * spd * 0.007 + bst * 0.016 + accel * 0.012 + trn * spd * 0.008);
+    e.nG.gain.setTargetAtTime(breathLevel, now, 0.16);
     e.state = move > 0.12 ? (bst ? 'boost' : 'fly') : 'idle';
   }
 
@@ -532,8 +559,8 @@ class SpaceAudio {
     this._engine = null;
     const now = this.ctx.currentTime;
     try {
-      e.out.gain.setTargetAtTime(0.0001, now, 0.05);
-      const stopAt = now + 0.28;
+      e.out.gain.setTargetAtTime(0.0001, now, 0.08);
+      const stopAt = now + 0.35;
       e.subOsc.stop(stopAt); e.whirA.stop(stopAt); e.whirB.stop(stopAt);
       e.lfo.stop(stopAt); e.fifthOsc.stop(stopAt); e.nSrc.stop(stopAt);
     } catch {}
