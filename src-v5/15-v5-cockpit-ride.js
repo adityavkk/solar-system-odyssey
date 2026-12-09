@@ -326,7 +326,7 @@ class CockpitRig {
       c.strokeStyle = 'rgba(91,228,255,0.54)'; c.beginPath(); c.moveTo(cx, cy); c.lineTo(cx + Math.cos(sw) * R, cy + Math.sin(sw) * R); c.stroke();
       let cnt = 0;
       if (!info.isLaunch && info.world?.bodies && info.pos) {
-        const edge = typeof WORLD_EDGE !== 'undefined' ? WORLD_EDGE : 7420;
+        const edge = typeof SOLAR_RADIUS !== 'undefined' ? SOLAR_RADIUS : 7420;
         const logEdge = Math.log1p(edge / 55);
         info.world.bodies.forEach((rec, id) => {
           if (!rec?.worldPos) return;

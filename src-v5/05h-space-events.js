@@ -250,7 +250,7 @@ class SpaceTriviaBeacons {
       });
     }
     // Keep within Solar System outer boundary
-    const maxEdge = (typeof WORLD_EDGE !== 'undefined' ? WORLD_EDGE : 7420) - 18;
+    const maxEdge = (typeof SOLAR_RADIUS !== 'undefined' ? SOLAR_RADIUS : 7420) - 18;
     const rr = Math.hypot(this._tmpPos.x, this._tmpPos.z);
     if (rr > maxEdge) {
       this._tmpPos.x *= maxEdge / rr;

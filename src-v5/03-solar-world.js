@@ -21,10 +21,11 @@ class SolarWorld {
     this._tmpV = new THREE.Vector3();
 
     this.buildStarfield();
-    this.nebulaDome = createNebulaSkyDome(15500);
+    this.nebulaDome = createNebulaSkyDome(125000);
     scene.add(this.nebulaDome);
     this.buildSolarSystem();
     this.buildAsteroidBelts();
+    this.buildNeighborSystems();
     this.buildHalleyComet();
   }
 
@@ -57,7 +58,7 @@ class SolarWorld {
     for (let i = 0; i < total; i++) {
       let x, y, z;
       const inMilkyWay = i < 1650;
-      const dist = 13800 + rng() * 1100;
+      const dist = 108000 + rng() * 10000;
       if (inMilkyWay) {
         const theta = rng() * Math.PI * 2;
         const spread = (rng() - 0.5) * 0.24 + (rng() - 0.5) * 0.14;
@@ -160,7 +161,7 @@ class SolarWorld {
       // Subtle, crisp anti-aliased orbital track in ecliptic plane (ON by default; boosted in Tactical Overlay)
       if (def.orbitR > 0) {
         const isMajor = def.category === 'planet';
-        const band = clamp(def.orbitR * 0.024, 18, 130);
+        const band = clamp(def.orbitR * 0.032, 24, 180);
         const col = isMajor ? 0x8acaf8 : 0x7d9ec8;
         const opMul = isMajor ? 1.0 : 0.72;
         const track = new THREE.Mesh(
@@ -215,6 +216,7 @@ class SolarWorld {
         this.sunCorona = corona;
         const halo = makeCoronaSprite(def.radius * 7.2, 0xff7a20, 0.35);
         group.add(halo);
+        this.sunHalo = halo;
       }
 
       if (atmoMap[def.id]) group.add(createAtmosphereShell(def.radius, atmoMap[def.id], atmoStrMap[def.id] * 0.95));
@@ -506,11 +508,13 @@ class SolarWorld {
         void main() {
           vec4 wp = modelMatrix * vec4(position, 1.0);
           float camR = length(cameraPosition);
-          // Subtly luminous from afar, blooming softly as the pilot ventures past Uranus/Neptune toward the Oort frontier
-          vFade = mix(0.46, 0.96, smoothstep(2600.0, 5600.0, camR));
+          // Subtly luminous inside Sol, blooming crisply at the Oort frontier & when viewed from outside Sol!
+          float innerBoost = mix(0.46, 0.96, smoothstep(2600.0, 5600.0, camR));
+          float outerBoost = smoothstep(7200.0, 12000.0, camR) * 0.25;
+          vFade = clamp(innerBoost + outerBoost, 0.0, 1.0);
           float tw = 0.80 + 0.20 * sin(uTime * (0.9 + fract(aPhase) * 1.8) + aPhase * 9.0);
           vCol = color * tw;
-          gl_PointSize = clamp(aSize * uDpr * mix(0.85, 1.35, smoothstep(3200.0, 6200.0, camR)), 1.2, 8.5);
+          gl_PointSize = clamp(aSize * uDpr * mix(0.85, 1.45, smoothstep(3200.0, 9500.0, camR)), 1.3, 9.0);
           gl_Position = projectionMatrix * viewMatrix * wp;
         }`,
       fragmentShader: `
@@ -559,25 +563,252 @@ class SolarWorld {
           float lat = abs(d.y);
           // Denser frosted Hills Cloud belt near the ecliptic + wispy 3D spherical dome across the poles
           float hills = exp(-lat * lat * 7.5);
-          float dome = 0.28 + 0.72 * hills;
+          float dome = 0.34 + 0.66 * hills;
           vec3 q = d * 5.2 + vec3(uTime * 0.004, 0.0, -uTime * 0.003);
           float w1 = n3(q);
           float w2 = n3(q * 2.15 + vec3(4.2, 1.7, 6.3));
-          float wisp = smoothstep(0.24, 0.84, w1 * 0.62 + w2 * 0.38);
+          float wisp = smoothstep(0.20, 0.86, w1 * 0.62 + w2 * 0.38);
           float camR = length(cameraPosition);
           float camDist = length(cameraPosition - vW);
-          // Subtle icy frontier glow from inner system; richer luminous cathedral shell out near Kuiper/Sedna/Oort!
-          float visBoost = mix(0.055, 0.175, smoothstep(2600.0, 5800.0, camR));
+          vec3 V = normalize(cameraPosition - vW);
+          // Outside-view feathery 3D spherical cloud halo (soft outer edge — cosmic cloud, never a hard soap bubble!)
+          float outside = smoothstep(6600.0, 10200.0, camR);
+          float ndv = abs(dot(d, V));
+          float softEdge = smoothstep(0.0, 0.24, ndv);
+          float limb = pow(clamp(1.0 - ndv, 0.0, 1.0), 1.45) * softEdge;
+          float insideA = dome * wisp * mix(0.055, 0.175, smoothstep(2600.0, 5800.0, camR));
+          float outsideA = (0.075 * dome * (0.45 + 0.55 * wisp) + 0.36 * limb * (0.50 + 0.50 * wisp)) * (0.72 + 0.28 * hills) * smoothstep(0.0, 0.12, ndv);
           float nearSoft = smoothstep(140.0, 750.0, camDist);
-          float a = dome * wisp * visBoost * nearSoft;
+          float a = mix(insideA, outsideA, outside) * nearSoft;
           if (a < 0.002) discard;
-          vec3 col = mix(vec3(0.46, 0.62, 0.96), vec3(0.66, 0.88, 1.0), clamp(hills * 0.65 + w2 * 0.45, 0.0, 1.0));
-          gl_FragColor = vec4(col * a, clamp(a, 0.0, 0.42));
+          vec3 col = mix(vec3(0.46, 0.65, 0.98), vec3(0.70, 0.90, 1.0), clamp(hills * 0.55 + limb * outside * 0.55 + w2 * 0.35, 0.0, 1.0));
+          gl_FragColor = vec4(col * a, clamp(a, 0.0, 0.52));
         }`
     });
     this.oortShell = new THREE.Mesh(shellGeo, shellMat);
     this.oortShell.frustumCulled = false;
     this.scene.add(this.oortShell);
+  }
+
+  // Distant Neighboring Star Systems & their faint 3D Spherical Oort Clouds visible when flying outside Sol!
+  buildNeighborSystems() {
+    const rng = makeRng(77419);
+    const defs = [
+      {
+        id: 'alpha_cen', name: 'Alpha Centauri', distLabel: '4.37 ly',
+        pos: [33500, 4200, -19500], oortR: 6600,
+        starColor: 0xffeec2, oortColA: 0x8cc8f8, oortColB: 0xf4d8a4,
+        starScale: 2400, glints: 460,
+        companions: [
+          { offset: [620, 180, 260], color: 0xffc67c, scale: 1650 },   // Alpha Cen B
+          { offset: [-1750, -680, 920], color: 0xff7e58, scale: 980 }  // Proxima Centauri
+        ]
+      },
+      {
+        id: 'barnards', name: "Barnard's Star", distLabel: '5.96 ly',
+        pos: [8500, -2500, -40500], oortR: 4800,
+        starColor: 0xff8d5c, oortColA: 0xb68cf0, oortColB: 0xe8a88a,
+        starScale: 1650, glints: 280
+      },
+      {
+        id: 'sirius', name: 'Sirius A & B', distLabel: '8.60 ly',
+        pos: [-34000, -8200, 32500], oortR: 7800,
+        starColor: 0xb0e2ff, oortColA: 0x7bc8ff, oortColB: 0xd4f0ff,
+        starScale: 3100, glints: 460,
+        companions: [
+          { offset: [680, -220, -340], color: 0xe8f6ff, scale: 880 }   // Sirius B white dwarf
+        ]
+      },
+      {
+        id: 'eps_eri', name: 'Epsilon Eridani', distLabel: '10.5 ly',
+        pos: [36500, 10800, 33000], oortR: 5600,
+        starColor: 0xffcc78, oortColA: 0x98c2e8, oortColB: 0xf0c988,
+        starScale: 1950, glints: 280
+      },
+      {
+        id: 'tau_ceti', name: 'Tau Ceti', distLabel: '11.9 ly',
+        pos: [-36500, 11800, -26000], oortR: 5800,
+        starColor: 0xffe4aa, oortColA: 0x84d2e0, oortColB: 0xd0e4ff,
+        starScale: 1850, glints: 280
+      }
+    ];
+
+    this.neighborSystems = [];
+    this.neighborShells = [];
+    const shellGeo = new THREE.SphereGeometry(1, 36, 24);
+    const starPlaneGeo = new THREE.PlaneGeometry(1, 1);
+    markShared(shellGeo, starPlaneGeo);
+
+    // Blazing solid-core distant star billboard (white-hot photosphere core + colored halo + subtle diffraction spikes)
+    const makeDistantStar = (scale, colorHex, strength = 1.0) => {
+      const m = new THREE.ShaderMaterial({
+        transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false,
+        uniforms: { uColor: { value: new THREE.Color(colorHex) }, uStr: { value: strength } },
+        vertexShader: `
+          varying vec2 vUv;
+          void main() {
+            vUv = uv - 0.5;
+            vec4 mv = modelViewMatrix * vec4(0.0, 0.0, 0.0, 1.0);
+            vec2 sc = vec2(length(modelMatrix[0].xyz), length(modelMatrix[1].xyz));
+            mv.xy += position.xy * sc;
+            gl_Position = projectionMatrix * mv;
+          }`,
+        fragmentShader: `
+          uniform vec3 uColor; uniform float uStr;
+          varying vec2 vUv;
+          void main() {
+            float r = length(vUv) * 2.0;
+            if (r > 1.0) discard;
+            float core = exp(-r * r * 72.0);
+            float inner = exp(-r * r * 14.0) * 0.72;
+            float halo = exp(-r * 4.6) * 0.42 * smoothstep(1.0, 0.45, r);
+            float spike = (exp(-abs(vUv.x) * 46.0) * exp(-abs(vUv.y) * 7.0) + exp(-abs(vUv.y) * 46.0) * exp(-abs(vUv.x) * 7.0)) * 0.48 * smoothstep(1.0, 0.35, r);
+            vec3 col = (uColor * (inner + halo + spike) + vec3(1.0, 0.99, 0.96) * (core * 1.45 + inner * 0.35)) * uStr;
+            float a = clamp(core + inner + halo + spike, 0.0, 1.0);
+            gl_FragColor = vec4(col, a);
+          }`
+      });
+      const mesh = new THREE.Mesh(starPlaneGeo, m);
+      mesh.scale.setScalar(scale);
+      mesh.frustumCulled = false;
+      return mesh;
+    };
+
+    const totalGlints = defs.reduce((s, d) => s + d.glints, 0);
+    const gPos = new Float32Array(totalGlints * 3);
+    const gCol = new Float32Array(totalGlints * 3);
+    const gSz = new Float32Array(totalGlints);
+    const gPh = new Float32Array(totalGlints);
+    let gi = 0;
+
+    for (const def of defs) {
+      const grp = new THREE.Group();
+      grp.position.set(def.pos[0], def.pos[1], def.pos[2]);
+      this.scene.add(grp);
+
+      // Luminous solid-core central star + companion stars
+      grp.add(makeDistantStar(def.starScale * 1.35, def.starColor, 1.05));
+      for (const comp of def.companions || []) {
+        const cs = makeDistantStar(comp.scale * 1.25, comp.color, 0.95);
+        cs.position.set(comp.offset[0], comp.offset[1], comp.offset[2]);
+        grp.add(cs);
+      }
+
+      // Faint feathery 3D Spherical Oort Cloud shell (blooms gently once you fly out toward interstellar space!)
+      const mat = new THREE.ShaderMaterial({
+        transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, fog: false,
+        uniforms: {
+          uTime: GLOBAL_TIME,
+          uColA: { value: new THREE.Color(def.oortColA) },
+          uColB: { value: new THREE.Color(def.oortColB) }
+        },
+        vertexShader: `
+          varying vec3 vDir; varying vec3 vW;
+          void main() {
+            vDir = normalize(position);
+            vec4 wp = modelMatrix * vec4(position, 1.0);
+            vW = wp.xyz;
+            gl_Position = projectionMatrix * viewMatrix * wp;
+          }`,
+        fragmentShader: `
+          uniform float uTime; uniform vec3 uColA, uColB;
+          varying vec3 vDir; varying vec3 vW;
+          float h3(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
+          float n3(vec3 p) {
+            vec3 i = floor(p), f = fract(p);
+            f = f * f * (3.0 - 2.0 * f);
+            float a = mix(mix(h3(i), h3(i + vec3(1,0,0)), f.x), mix(h3(i + vec3(0,1,0)), h3(i + vec3(1,1,0)), f.x), f.y);
+            float b = mix(mix(h3(i + vec3(0,0,1)), h3(i + vec3(1,0,1)), f.x), mix(h3(i + vec3(0,1,1)), h3(i + vec3(1,1,1)), f.x), f.y);
+            return mix(a, b, f.z);
+          }
+          void main() {
+            vec3 d = normalize(vDir);
+            vec3 V = normalize(cameraPosition - vW);
+            float camR = length(cameraPosition);
+            // Only faintly reveals itself once you leave the inner Solar System
+            float reveal = smoothstep(5200.0, 10800.0, camR);
+            if (reveal < 0.005) discard;
+            float ndv = abs(dot(d, V));
+            float softEdge = smoothstep(0.0, 0.28, ndv);
+            float limb = pow(clamp(1.0 - ndv, 0.0, 1.0), 1.45) * softEdge;
+            float lat = abs(d.y);
+            float hills = exp(-lat * lat * 5.0);
+            vec3 q = d * 4.4 + vec3(uTime * 0.003, 0.0, -uTime * 0.0025);
+            float wisp = smoothstep(0.20, 0.88, n3(q) * 0.65 + n3(q * 2.2 + 3.1) * 0.35);
+            float a = (0.048 * (0.45 + 0.55 * wisp) * smoothstep(0.0, 0.14, ndv) + 0.25 * limb * (0.50 + 0.50 * wisp)) * (0.70 + 0.30 * hills) * reveal;
+            if (a < 0.002) discard;
+            vec3 col = mix(uColA, uColB, clamp(hills * 0.55 + limb * 0.45, 0.0, 1.0));
+            gl_FragColor = vec4(col * a, clamp(a, 0.0, 0.34));
+          }`
+      });
+      const sh = new THREE.Mesh(shellGeo, mat);
+      sh.scale.setScalar(def.oortR);
+      sh.frustumCulled = false;
+      grp.add(sh);
+      this.neighborShells.push(sh);
+
+      // Populate twinkling frozen comet glints in this neighbor's faint spherical Oort Cloud
+      const cA = new THREE.Color(def.oortColA);
+      const cB = new THREE.Color(def.oortColB);
+      for (let i = 0; i < def.glints; i++) {
+        const rr = def.oortR * (0.76 + rng() * 0.28);
+        const sinL = (rng() * 2 - 1) * 0.95;
+        const cosL = Math.sqrt(Math.max(0, 1 - sinL * sinL));
+        const ang = rng() * Math.PI * 2;
+        gPos[gi * 3] = def.pos[0] + Math.cos(ang) * cosL * rr;
+        gPos[gi * 3 + 1] = def.pos[1] + sinL * rr;
+        gPos[gi * 3 + 2] = def.pos[2] + Math.sin(ang) * cosL * rr;
+        const mixT = rng();
+        const br = 0.38 + Math.pow(rng(), 2.2) * 0.62;
+        gCol[gi * 3] = lerp(cA.r, cB.r, mixT) * br;
+        gCol[gi * 3 + 1] = lerp(cA.g, cB.g, mixT) * br;
+        gCol[gi * 3 + 2] = lerp(cA.b, cB.b, mixT) * br;
+        gSz[gi] = 1.4 + Math.pow(rng(), 2.4) * 2.6;
+        gPh[gi] = rng() * 6.283;
+        gi++;
+      }
+
+      this.neighborSystems.push({
+        id: def.id, name: def.name, distLabel: def.distLabel,
+        pos: new THREE.Vector3(def.pos[0], def.pos[1], def.pos[2]),
+        oortR: def.oortR, color: def.starColor, group: grp
+      });
+    }
+
+    const ngGeo = new THREE.BufferGeometry();
+    ngGeo.setAttribute('position', new THREE.Float32BufferAttribute(gPos, 3));
+    ngGeo.setAttribute('color', new THREE.Float32BufferAttribute(gCol, 3));
+    ngGeo.setAttribute('aSize', new THREE.Float32BufferAttribute(gSz, 1));
+    ngGeo.setAttribute('aPhase', new THREE.Float32BufferAttribute(gPh, 1));
+    const ngMat = new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false,
+      uniforms: { uTime: GLOBAL_TIME, uDpr: { value: Math.min(window.devicePixelRatio || 1, 2) } },
+      vertexShader: `
+        attribute vec3 color; attribute float aSize; attribute float aPhase;
+        uniform float uTime, uDpr;
+        varying vec3 vCol; varying float vFade;
+        void main() {
+          float camR = length(cameraPosition);
+          vFade = smoothstep(5500.0, 11200.0, camR) * 0.72;
+          float tw = 0.80 + 0.20 * sin(uTime * (0.8 + fract(aPhase) * 1.6) + aPhase * 8.0);
+          vCol = color * tw;
+          gl_PointSize = clamp(aSize * uDpr, 1.2, 6.5);
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        }`,
+      fragmentShader: `
+        varying vec3 vCol; varying float vFade;
+        void main() {
+          if (vFade < 0.005) discard;
+          vec2 d = gl_PointCoord - 0.5;
+          float r2 = dot(d, d);
+          float a = (exp(-r2 * 44.0) + exp(-sqrt(r2) * 7.5) * 0.28) * vFade;
+          if (a < 0.008) discard;
+          gl_FragColor = vec4(vCol * a, clamp(a, 0.0, 0.78));
+        }`
+    });
+    this.neighborGlints = new THREE.Points(ngGeo, ngMat);
+    this.neighborGlints.frustumCulled = false;
+    this.scene.add(this.neighborGlints);
   }
 
   getBodyWorldPos(id, out = new THREE.Vector3()) {
@@ -664,10 +895,13 @@ class SolarWorld {
       rec.worldPos.copy(rec.group.position);
     }
 
-    // Breathe the Sun corona
+    // Breathe the Sun corona & gently expand beacon scale when viewing Sol from interstellar space
     if (this.sunCorona) {
       const sunR = this.bodies.get('sun')?.radius || 138;
-      this.sunCorona.scale.setScalar(sunR * (3.8 + Math.sin(t * 0.9) * 0.09));
+      const farR = shipState?.pos ? shipState.pos.length() : 0;
+      const farBoost = lerp(1.0, 2.9, clamp((farR - 6200) / 12000, 0, 1));
+      this.sunCorona.scale.setScalar(sunR * (3.8 + Math.sin(t * 0.9) * 0.09) * farBoost);
+      if (this.sunHalo) this.sunHalo.scale.setScalar(sunR * 7.2 * lerp(1.0, 2.3, clamp((farR - 6200) / 12000, 0, 1)));
     }
 
     // Update Moons orbiting their parent planets

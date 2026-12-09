@@ -26,9 +26,9 @@ const composer = new CinematicComposer(renderer);
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x050a18);
-scene.fog = new THREE.Fog(0x050a18, 16500, 29000);
+scene.fog = new THREE.Fog(0x050a18, 115000, 175000);
 
-const camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.25, 32000);
+const camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.35, 180000);
 
 const hemiLight = new THREE.HemisphereLight(0xd4e8ff, 0x2d4368, 1.48);
 scene.add(hemiLight);
@@ -50,6 +50,7 @@ function applyViewport(w = window.innerWidth, h = window.innerHeight) {
   composer.resize();
   if (world?.stars?.material?.uniforms?.uDpr) world.stars.material.uniforms.uDpr.value = dpr;
   if (world?.oortGlints?.material?.uniforms?.uDpr) world.oortGlints.material.uniforms.uDpr.value = dpr;
+  if (world?.neighborGlints?.material?.uniforms?.uDpr) world.neighborGlints.material.uniforms.uDpr.value = dpr;
 }
 
 const forcedQuality = PLATFORM.params.get('q') || (SAVE.quality && SAVE.quality !== 'auto' ? SAVE.quality : null);
@@ -62,6 +63,7 @@ const quality = new QualityManager({
     composer.setQuality(tier);
     if (world?.stars?.material?.uniforms?.uDpr) world.stars.material.uniforms.uDpr.value = dpr;
   if (world?.oortGlints?.material?.uniforms?.uDpr) world.oortGlints.material.uniforms.uDpr.value = dpr;
+  if (world?.neighborGlints?.material?.uniforms?.uDpr) world.neighborGlints.material.uniforms.uDpr.value = dpr;
     document.body.dataset.quality = tier.id;
   }
 });
@@ -105,7 +107,7 @@ const orbitPilot = new OrbitPilot();
 const tacticalOverlay = new TacticalOverlay(scene);
 const launchSim = new SpaceportLaunchSim();
 const orbitalStation = new OrbitalStation(world, scene);
-const constellationSky = new ConstellationSky(scene, 13400);
+const constellationSky = new ConstellationSky(scene, 108000);
 constellationSky.setVisible(SAVE.constellationsOn === true);
 const galaxyExplorer = new GalaxyExplorer();
 const solarExtras = new SolarExtras(world, scene);

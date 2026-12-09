@@ -7285,7 +7285,8 @@ const SOLAR_BODIES = [
 // vast interplanetary distances, and moons orbiting cleanly outside planetary rings.
 const ORBIT_SCALE = 11.0;
 const MOON_SCALE = 3.6;
-const WORLD_EDGE = 660 * ORBIT_SCALE + 160; // 7420.0 — outer frontier including Voyagers, Oort Cloud & Planet Nine?
+const SOLAR_RADIUS = 660 * ORBIT_SCALE + 160; // 7420.0 — Sol's outer Oort frontier
+const WORLD_EDGE = 26000;                     // Interstellar sandbox radius (fly well outside Sol's Oort Cloud!)
 const SPACE_SHIP_SCALE = 0.40;
 for (const def of SOLAR_BODIES) {
   def.orbitR = (def.orbitR || 0) * ORBIT_SCALE;
@@ -12730,10 +12731,11 @@ class SolarWorld {
     this._tmpV = new THREE.Vector3();
 
     this.buildStarfield();
-    this.nebulaDome = createNebulaSkyDome(15500);
+    this.nebulaDome = createNebulaSkyDome(125000);
     scene.add(this.nebulaDome);
     this.buildSolarSystem();
     this.buildAsteroidBelts();
+    this.buildNeighborSystems();
     this.buildHalleyComet();
   }
 
@@ -12766,7 +12768,7 @@ class SolarWorld {
     for (let i = 0; i < total; i++) {
       let x, y, z;
       const inMilkyWay = i < 1650;
-      const dist = 13800 + rng() * 1100;
+      const dist = 108000 + rng() * 10000;
       if (inMilkyWay) {
         const theta = rng() * Math.PI * 2;
         const spread = (rng() - 0.5) * 0.24 + (rng() - 0.5) * 0.14;
@@ -12869,7 +12871,7 @@ class SolarWorld {
       // Subtle, crisp anti-aliased orbital track in ecliptic plane (ON by default; boosted in Tactical Overlay)
       if (def.orbitR > 0) {
         const isMajor = def.category === 'planet';
-        const band = clamp(def.orbitR * 0.024, 18, 130);
+        const band = clamp(def.orbitR * 0.032, 24, 180);
         const col = isMajor ? 0x8acaf8 : 0x7d9ec8;
         const opMul = isMajor ? 1.0 : 0.72;
         const track = new THREE.Mesh(
@@ -12924,6 +12926,7 @@ class SolarWorld {
         this.sunCorona = corona;
         const halo = makeCoronaSprite(def.radius * 7.2, 0xff7a20, 0.35);
         group.add(halo);
+        this.sunHalo = halo;
       }
 
       if (atmoMap[def.id]) group.add(createAtmosphereShell(def.radius, atmoMap[def.id], atmoStrMap[def.id] * 0.95));
@@ -13215,11 +13218,13 @@ class SolarWorld {
         void main() {
           vec4 wp = modelMatrix * vec4(position, 1.0);
           float camR = length(cameraPosition);
-          // Subtly luminous from afar, blooming softly as the pilot ventures past Uranus/Neptune toward the Oort frontier
-          vFade = mix(0.46, 0.96, smoothstep(2600.0, 5600.0, camR));
+          // Subtly luminous inside Sol, blooming crisply at the Oort frontier & when viewed from outside Sol!
+          float innerBoost = mix(0.46, 0.96, smoothstep(2600.0, 5600.0, camR));
+          float outerBoost = smoothstep(7200.0, 12000.0, camR) * 0.25;
+          vFade = clamp(innerBoost + outerBoost, 0.0, 1.0);
           float tw = 0.80 + 0.20 * sin(uTime * (0.9 + fract(aPhase) * 1.8) + aPhase * 9.0);
           vCol = color * tw;
-          gl_PointSize = clamp(aSize * uDpr * mix(0.85, 1.35, smoothstep(3200.0, 6200.0, camR)), 1.2, 8.5);
+          gl_PointSize = clamp(aSize * uDpr * mix(0.85, 1.45, smoothstep(3200.0, 9500.0, camR)), 1.3, 9.0);
           gl_Position = projectionMatrix * viewMatrix * wp;
         }`,
       fragmentShader: `
@@ -13268,25 +13273,252 @@ class SolarWorld {
           float lat = abs(d.y);
           // Denser frosted Hills Cloud belt near the ecliptic + wispy 3D spherical dome across the poles
           float hills = exp(-lat * lat * 7.5);
-          float dome = 0.28 + 0.72 * hills;
+          float dome = 0.34 + 0.66 * hills;
           vec3 q = d * 5.2 + vec3(uTime * 0.004, 0.0, -uTime * 0.003);
           float w1 = n3(q);
           float w2 = n3(q * 2.15 + vec3(4.2, 1.7, 6.3));
-          float wisp = smoothstep(0.24, 0.84, w1 * 0.62 + w2 * 0.38);
+          float wisp = smoothstep(0.20, 0.86, w1 * 0.62 + w2 * 0.38);
           float camR = length(cameraPosition);
           float camDist = length(cameraPosition - vW);
-          // Subtle icy frontier glow from inner system; richer luminous cathedral shell out near Kuiper/Sedna/Oort!
-          float visBoost = mix(0.055, 0.175, smoothstep(2600.0, 5800.0, camR));
+          vec3 V = normalize(cameraPosition - vW);
+          // Outside-view feathery 3D spherical cloud halo (soft outer edge — cosmic cloud, never a hard soap bubble!)
+          float outside = smoothstep(6600.0, 10200.0, camR);
+          float ndv = abs(dot(d, V));
+          float softEdge = smoothstep(0.0, 0.24, ndv);
+          float limb = pow(clamp(1.0 - ndv, 0.0, 1.0), 1.45) * softEdge;
+          float insideA = dome * wisp * mix(0.055, 0.175, smoothstep(2600.0, 5800.0, camR));
+          float outsideA = (0.075 * dome * (0.45 + 0.55 * wisp) + 0.36 * limb * (0.50 + 0.50 * wisp)) * (0.72 + 0.28 * hills) * smoothstep(0.0, 0.12, ndv);
           float nearSoft = smoothstep(140.0, 750.0, camDist);
-          float a = dome * wisp * visBoost * nearSoft;
+          float a = mix(insideA, outsideA, outside) * nearSoft;
           if (a < 0.002) discard;
-          vec3 col = mix(vec3(0.46, 0.62, 0.96), vec3(0.66, 0.88, 1.0), clamp(hills * 0.65 + w2 * 0.45, 0.0, 1.0));
-          gl_FragColor = vec4(col * a, clamp(a, 0.0, 0.42));
+          vec3 col = mix(vec3(0.46, 0.65, 0.98), vec3(0.70, 0.90, 1.0), clamp(hills * 0.55 + limb * outside * 0.55 + w2 * 0.35, 0.0, 1.0));
+          gl_FragColor = vec4(col * a, clamp(a, 0.0, 0.52));
         }`
     });
     this.oortShell = new THREE.Mesh(shellGeo, shellMat);
     this.oortShell.frustumCulled = false;
     this.scene.add(this.oortShell);
+  }
+
+  // Distant Neighboring Star Systems & their faint 3D Spherical Oort Clouds visible when flying outside Sol!
+  buildNeighborSystems() {
+    const rng = makeRng(77419);
+    const defs = [
+      {
+        id: 'alpha_cen', name: 'Alpha Centauri', distLabel: '4.37 ly',
+        pos: [33500, 4200, -19500], oortR: 6600,
+        starColor: 0xffeec2, oortColA: 0x8cc8f8, oortColB: 0xf4d8a4,
+        starScale: 2400, glints: 460,
+        companions: [
+          { offset: [620, 180, 260], color: 0xffc67c, scale: 1650 },   // Alpha Cen B
+          { offset: [-1750, -680, 920], color: 0xff7e58, scale: 980 }  // Proxima Centauri
+        ]
+      },
+      {
+        id: 'barnards', name: "Barnard's Star", distLabel: '5.96 ly',
+        pos: [8500, -2500, -40500], oortR: 4800,
+        starColor: 0xff8d5c, oortColA: 0xb68cf0, oortColB: 0xe8a88a,
+        starScale: 1650, glints: 280
+      },
+      {
+        id: 'sirius', name: 'Sirius A & B', distLabel: '8.60 ly',
+        pos: [-34000, -8200, 32500], oortR: 7800,
+        starColor: 0xb0e2ff, oortColA: 0x7bc8ff, oortColB: 0xd4f0ff,
+        starScale: 3100, glints: 460,
+        companions: [
+          { offset: [680, -220, -340], color: 0xe8f6ff, scale: 880 }   // Sirius B white dwarf
+        ]
+      },
+      {
+        id: 'eps_eri', name: 'Epsilon Eridani', distLabel: '10.5 ly',
+        pos: [36500, 10800, 33000], oortR: 5600,
+        starColor: 0xffcc78, oortColA: 0x98c2e8, oortColB: 0xf0c988,
+        starScale: 1950, glints: 280
+      },
+      {
+        id: 'tau_ceti', name: 'Tau Ceti', distLabel: '11.9 ly',
+        pos: [-36500, 11800, -26000], oortR: 5800,
+        starColor: 0xffe4aa, oortColA: 0x84d2e0, oortColB: 0xd0e4ff,
+        starScale: 1850, glints: 280
+      }
+    ];
+
+    this.neighborSystems = [];
+    this.neighborShells = [];
+    const shellGeo = new THREE.SphereGeometry(1, 36, 24);
+    const starPlaneGeo = new THREE.PlaneGeometry(1, 1);
+    markShared(shellGeo, starPlaneGeo);
+
+    // Blazing solid-core distant star billboard (white-hot photosphere core + colored halo + subtle diffraction spikes)
+    const makeDistantStar = (scale, colorHex, strength = 1.0) => {
+      const m = new THREE.ShaderMaterial({
+        transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false,
+        uniforms: { uColor: { value: new THREE.Color(colorHex) }, uStr: { value: strength } },
+        vertexShader: `
+          varying vec2 vUv;
+          void main() {
+            vUv = uv - 0.5;
+            vec4 mv = modelViewMatrix * vec4(0.0, 0.0, 0.0, 1.0);
+            vec2 sc = vec2(length(modelMatrix[0].xyz), length(modelMatrix[1].xyz));
+            mv.xy += position.xy * sc;
+            gl_Position = projectionMatrix * mv;
+          }`,
+        fragmentShader: `
+          uniform vec3 uColor; uniform float uStr;
+          varying vec2 vUv;
+          void main() {
+            float r = length(vUv) * 2.0;
+            if (r > 1.0) discard;
+            float core = exp(-r * r * 72.0);
+            float inner = exp(-r * r * 14.0) * 0.72;
+            float halo = exp(-r * 4.6) * 0.42 * smoothstep(1.0, 0.45, r);
+            float spike = (exp(-abs(vUv.x) * 46.0) * exp(-abs(vUv.y) * 7.0) + exp(-abs(vUv.y) * 46.0) * exp(-abs(vUv.x) * 7.0)) * 0.48 * smoothstep(1.0, 0.35, r);
+            vec3 col = (uColor * (inner + halo + spike) + vec3(1.0, 0.99, 0.96) * (core * 1.45 + inner * 0.35)) * uStr;
+            float a = clamp(core + inner + halo + spike, 0.0, 1.0);
+            gl_FragColor = vec4(col, a);
+          }`
+      });
+      const mesh = new THREE.Mesh(starPlaneGeo, m);
+      mesh.scale.setScalar(scale);
+      mesh.frustumCulled = false;
+      return mesh;
+    };
+
+    const totalGlints = defs.reduce((s, d) => s + d.glints, 0);
+    const gPos = new Float32Array(totalGlints * 3);
+    const gCol = new Float32Array(totalGlints * 3);
+    const gSz = new Float32Array(totalGlints);
+    const gPh = new Float32Array(totalGlints);
+    let gi = 0;
+
+    for (const def of defs) {
+      const grp = new THREE.Group();
+      grp.position.set(def.pos[0], def.pos[1], def.pos[2]);
+      this.scene.add(grp);
+
+      // Luminous solid-core central star + companion stars
+      grp.add(makeDistantStar(def.starScale * 1.35, def.starColor, 1.05));
+      for (const comp of def.companions || []) {
+        const cs = makeDistantStar(comp.scale * 1.25, comp.color, 0.95);
+        cs.position.set(comp.offset[0], comp.offset[1], comp.offset[2]);
+        grp.add(cs);
+      }
+
+      // Faint feathery 3D Spherical Oort Cloud shell (blooms gently once you fly out toward interstellar space!)
+      const mat = new THREE.ShaderMaterial({
+        transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, fog: false,
+        uniforms: {
+          uTime: GLOBAL_TIME,
+          uColA: { value: new THREE.Color(def.oortColA) },
+          uColB: { value: new THREE.Color(def.oortColB) }
+        },
+        vertexShader: `
+          varying vec3 vDir; varying vec3 vW;
+          void main() {
+            vDir = normalize(position);
+            vec4 wp = modelMatrix * vec4(position, 1.0);
+            vW = wp.xyz;
+            gl_Position = projectionMatrix * viewMatrix * wp;
+          }`,
+        fragmentShader: `
+          uniform float uTime; uniform vec3 uColA, uColB;
+          varying vec3 vDir; varying vec3 vW;
+          float h3(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
+          float n3(vec3 p) {
+            vec3 i = floor(p), f = fract(p);
+            f = f * f * (3.0 - 2.0 * f);
+            float a = mix(mix(h3(i), h3(i + vec3(1,0,0)), f.x), mix(h3(i + vec3(0,1,0)), h3(i + vec3(1,1,0)), f.x), f.y);
+            float b = mix(mix(h3(i + vec3(0,0,1)), h3(i + vec3(1,0,1)), f.x), mix(h3(i + vec3(0,1,1)), h3(i + vec3(1,1,1)), f.x), f.y);
+            return mix(a, b, f.z);
+          }
+          void main() {
+            vec3 d = normalize(vDir);
+            vec3 V = normalize(cameraPosition - vW);
+            float camR = length(cameraPosition);
+            // Only faintly reveals itself once you leave the inner Solar System
+            float reveal = smoothstep(5200.0, 10800.0, camR);
+            if (reveal < 0.005) discard;
+            float ndv = abs(dot(d, V));
+            float softEdge = smoothstep(0.0, 0.28, ndv);
+            float limb = pow(clamp(1.0 - ndv, 0.0, 1.0), 1.45) * softEdge;
+            float lat = abs(d.y);
+            float hills = exp(-lat * lat * 5.0);
+            vec3 q = d * 4.4 + vec3(uTime * 0.003, 0.0, -uTime * 0.0025);
+            float wisp = smoothstep(0.20, 0.88, n3(q) * 0.65 + n3(q * 2.2 + 3.1) * 0.35);
+            float a = (0.048 * (0.45 + 0.55 * wisp) * smoothstep(0.0, 0.14, ndv) + 0.25 * limb * (0.50 + 0.50 * wisp)) * (0.70 + 0.30 * hills) * reveal;
+            if (a < 0.002) discard;
+            vec3 col = mix(uColA, uColB, clamp(hills * 0.55 + limb * 0.45, 0.0, 1.0));
+            gl_FragColor = vec4(col * a, clamp(a, 0.0, 0.34));
+          }`
+      });
+      const sh = new THREE.Mesh(shellGeo, mat);
+      sh.scale.setScalar(def.oortR);
+      sh.frustumCulled = false;
+      grp.add(sh);
+      this.neighborShells.push(sh);
+
+      // Populate twinkling frozen comet glints in this neighbor's faint spherical Oort Cloud
+      const cA = new THREE.Color(def.oortColA);
+      const cB = new THREE.Color(def.oortColB);
+      for (let i = 0; i < def.glints; i++) {
+        const rr = def.oortR * (0.76 + rng() * 0.28);
+        const sinL = (rng() * 2 - 1) * 0.95;
+        const cosL = Math.sqrt(Math.max(0, 1 - sinL * sinL));
+        const ang = rng() * Math.PI * 2;
+        gPos[gi * 3] = def.pos[0] + Math.cos(ang) * cosL * rr;
+        gPos[gi * 3 + 1] = def.pos[1] + sinL * rr;
+        gPos[gi * 3 + 2] = def.pos[2] + Math.sin(ang) * cosL * rr;
+        const mixT = rng();
+        const br = 0.38 + Math.pow(rng(), 2.2) * 0.62;
+        gCol[gi * 3] = lerp(cA.r, cB.r, mixT) * br;
+        gCol[gi * 3 + 1] = lerp(cA.g, cB.g, mixT) * br;
+        gCol[gi * 3 + 2] = lerp(cA.b, cB.b, mixT) * br;
+        gSz[gi] = 1.4 + Math.pow(rng(), 2.4) * 2.6;
+        gPh[gi] = rng() * 6.283;
+        gi++;
+      }
+
+      this.neighborSystems.push({
+        id: def.id, name: def.name, distLabel: def.distLabel,
+        pos: new THREE.Vector3(def.pos[0], def.pos[1], def.pos[2]),
+        oortR: def.oortR, color: def.starColor, group: grp
+      });
+    }
+
+    const ngGeo = new THREE.BufferGeometry();
+    ngGeo.setAttribute('position', new THREE.Float32BufferAttribute(gPos, 3));
+    ngGeo.setAttribute('color', new THREE.Float32BufferAttribute(gCol, 3));
+    ngGeo.setAttribute('aSize', new THREE.Float32BufferAttribute(gSz, 1));
+    ngGeo.setAttribute('aPhase', new THREE.Float32BufferAttribute(gPh, 1));
+    const ngMat = new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false,
+      uniforms: { uTime: GLOBAL_TIME, uDpr: { value: Math.min(window.devicePixelRatio || 1, 2) } },
+      vertexShader: `
+        attribute vec3 color; attribute float aSize; attribute float aPhase;
+        uniform float uTime, uDpr;
+        varying vec3 vCol; varying float vFade;
+        void main() {
+          float camR = length(cameraPosition);
+          vFade = smoothstep(5500.0, 11200.0, camR) * 0.72;
+          float tw = 0.80 + 0.20 * sin(uTime * (0.8 + fract(aPhase) * 1.6) + aPhase * 8.0);
+          vCol = color * tw;
+          gl_PointSize = clamp(aSize * uDpr, 1.2, 6.5);
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        }`,
+      fragmentShader: `
+        varying vec3 vCol; varying float vFade;
+        void main() {
+          if (vFade < 0.005) discard;
+          vec2 d = gl_PointCoord - 0.5;
+          float r2 = dot(d, d);
+          float a = (exp(-r2 * 44.0) + exp(-sqrt(r2) * 7.5) * 0.28) * vFade;
+          if (a < 0.008) discard;
+          gl_FragColor = vec4(vCol * a, clamp(a, 0.0, 0.78));
+        }`
+    });
+    this.neighborGlints = new THREE.Points(ngGeo, ngMat);
+    this.neighborGlints.frustumCulled = false;
+    this.scene.add(this.neighborGlints);
   }
 
   getBodyWorldPos(id, out = new THREE.Vector3()) {
@@ -13373,10 +13605,13 @@ class SolarWorld {
       rec.worldPos.copy(rec.group.position);
     }
 
-    // Breathe the Sun corona
+    // Breathe the Sun corona & gently expand beacon scale when viewing Sol from interstellar space
     if (this.sunCorona) {
       const sunR = this.bodies.get('sun')?.radius || 138;
-      this.sunCorona.scale.setScalar(sunR * (3.8 + Math.sin(t * 0.9) * 0.09));
+      const farR = shipState?.pos ? shipState.pos.length() : 0;
+      const farBoost = lerp(1.0, 2.9, clamp((farR - 6200) / 12000, 0, 1));
+      this.sunCorona.scale.setScalar(sunR * (3.8 + Math.sin(t * 0.9) * 0.09) * farBoost);
+      if (this.sunHalo) this.sunHalo.scale.setScalar(sunR * 7.2 * lerp(1.0, 2.3, clamp((farR - 6200) / 12000, 0, 1)));
     }
 
     // Update Moons orbiting their parent planets
@@ -27851,6 +28086,15 @@ class EveHud {
       host.appendChild(sp);
       this._tacLabels.push({ el: sp, r, vis: false });
     }
+    // Lightweight interstellar neighbor & Sol Oort Cloud labels (only shown when flying outside Sol's Oort Cloud!)
+    this._neighborLabels = [];
+    for (let i = 0; i < 6; i++) {
+      const sp = document.createElement('span');
+      sp.className = 'hidden';
+      sp.style.cssText = 'position:fixed;top:0;left:0;pointer-events:none;transform:translate(-50%,-50%);font-size:10.5px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:#cfeaff;text-shadow:0 1px 8px rgba(0,0,0,.95),0 0 12px rgba(70,150,255,.45);white-space:nowrap;padding:2px 6px;border-radius:4px;background:rgba(8,14,28,.45);border:1px solid rgba(140,205,255,.26);';
+      host.appendChild(sp);
+      this._neighborLabels.push({ el: sp, vis: false });
+    }
   }
 
   _bind() {
@@ -28209,8 +28453,14 @@ Object.assign(EveHud.prototype, {
   updateShipHud() {
     // 1. Velocity readout
     const inWarp = warpDrive.stage === 'warp' || (warpDrive.stage === 'decel' && warpDrive.auPerSec > 0.08);
-    const velNum = inWarp ? warpDrive.auPerSec.toFixed(1) : String(Math.round(Math.abs(G.speed) * 1.4));
-    const velUnit = inWarp ? 'AU/s' : 'km/s';
+    const inInterstellar = G.pos.length() > (typeof SOLAR_RADIUS !== 'undefined' ? SOLAR_RADIUS : 7420);
+    const fastDeep = !inWarp && Math.abs(G.speed) > 360;
+    const velNum = inWarp
+      ? warpDrive.auPerSec.toFixed(1)
+      : fastDeep
+        ? (Math.abs(G.speed) / (typeof AU_UNITS !== 'undefined' ? AU_UNITS : 814)).toFixed(2)
+        : String(Math.round(Math.abs(G.speed) * 1.4));
+    const velUnit = (inWarp || fastDeep) ? 'AU/s' : 'km/s';
     setText($('ship-vel-val'), velNum);
     setText($('ship-vel-unit'), velUnit);
 
@@ -28223,6 +28473,7 @@ Object.assign(EveHud.prototype, {
     else if (G.boostT > 0) modeLbl = 'OVERDRIVE';
     else if (orbitPilot.active) modeLbl = 'ORBIT';
     else if (G.targetPos) modeLbl = 'APPROACH';
+    else if (inInterstellar) modeLbl = 'INTERSTELLAR';
     else if (Math.abs(G.speed) > 2) modeLbl = G.speedMode === 'fast' ? 'MAX THRUST' : 'CRUISE';
     const modeEl = $('ship-mode-lbl');
     setText(modeEl, modeLbl);
@@ -28243,9 +28494,10 @@ Object.assign(EveHud.prototype, {
     // 3. Outer Warp Spool / Speed arc (stroke-dasharray path length = 264)
     const outerArc = $('hud-outer-arc');
     if (outerArc) {
+      const speedDenom = inInterstellar ? (G.speedMode === 'fast' ? 1650 : 850) : (G.speedMode === 'fast' ? 135 : 74);
       const frac = warpDrive.active
         ? clamp(warpDrive.spoolFrac, 0, 1)
-        : clamp(Math.abs(G.speed) / (G.speedMode === 'fast' ? 78 : 44), 0, 1) * 0.72;
+        : clamp(Math.abs(G.speed) / speedDenom, 0, 1) * 0.72;
       outerArc.style.strokeDashoffset = String((264 * (1 - frac)).toFixed(1));
       outerArc.classList.toggle('warp', warpDrive.active);
     }
@@ -28305,6 +28557,7 @@ Object.assign(EveHud.prototype, {
     if (!showSpace) {
       for (const b of this._brackets) if (b.vis) { b.el.classList.add('hidden'); b.vis = false; }
       for (const tl of this._tacLabels) if (tl.vis) { tl.el.classList.add('hidden'); tl.vis = false; }
+      for (const nl of this._neighborLabels || []) if (nl.vis) { nl.el.classList.add('hidden'); nl.vis = false; }
       return;
     }
     const w = window.innerWidth, h = window.innerHeight;
@@ -28417,6 +28670,39 @@ Object.assign(EveHud.prototype, {
       }
     } else {
       for (const tl of this._tacLabels) if (tl.vis) { tl.el.classList.add('hidden'); tl.vis = false; }
+    }
+
+    // Distant Neighboring Star Systems & Sol Oort Cloud labels (visible ONLY once outside Sol's Oort Cloud!)
+    const nLabels = this._neighborLabels || [];
+    const camR = G.pos.length();
+    if (camR > 7200 && world?.neighborSystems?.length) {
+      const pois = [
+        { text: '☀ SOL SYSTEM · OORT CLOUD', pos: { x: 0, y: 7400, z: 0 }, tint: '#ffe8a8' },
+        ...world.neighborSystems.map(ns => ({
+          text: `★ ${ns.name} · ${ns.distLabel}`,
+          pos: { x: ns.pos.x, y: ns.pos.y + ns.oortR * 0.55, z: ns.pos.z },
+          tint: '#' + (ns.color || 0xcfeaff).toString(16).padStart(6, '0')
+        }))
+      ];
+      let nSlot = 0;
+      for (const poi of pois) {
+        if (nSlot >= nLabels.length) break;
+        const v = this._v.set(poi.pos.x, poi.pos.y, poi.pos.z).project(camera);
+        if (v.z <= -1 || v.z >= 1) continue;
+        const px = (v.x * 0.5 + 0.5) * w;
+        const py = (-v.y * 0.5 + 0.5) * h;
+        if (px < 48 || px > rightLimit - 48 || py < 62 || py > h - 110) continue;
+        const nl = nLabels[nSlot++];
+        nl.el.style.transform = `translate3d(${px.toFixed(0)}px, ${py.toFixed(0)}px, 0) translate(-50%, -50%)`;
+        nl.el.style.color = poi.tint;
+        setText(nl.el, poi.text);
+        if (!nl.vis) { nl.el.classList.remove('hidden'); nl.vis = true; }
+      }
+      for (let i = nSlot; i < nLabels.length; i++) {
+        if (nLabels[i].vis) { nLabels[i].el.classList.add('hidden'); nLabels[i].vis = false; }
+      }
+    } else {
+      for (const nl of nLabels) if (nl.vis) { nl.el.classList.add('hidden'); nl.vis = false; }
     }
   },
 });
@@ -35418,7 +35704,7 @@ class CockpitRig {
       c.strokeStyle = 'rgba(91,228,255,0.54)'; c.beginPath(); c.moveTo(cx, cy); c.lineTo(cx + Math.cos(sw) * R, cy + Math.sin(sw) * R); c.stroke();
       let cnt = 0;
       if (!info.isLaunch && info.world?.bodies && info.pos) {
-        const edge = typeof WORLD_EDGE !== 'undefined' ? WORLD_EDGE : 7420;
+        const edge = typeof SOLAR_RADIUS !== 'undefined' ? SOLAR_RADIUS : 7420;
         const logEdge = Math.log1p(edge / 55);
         info.world.bodies.forEach((rec, id) => {
           if (!rec?.worldPos) return;
@@ -40685,6 +40971,28 @@ function renderNavigators() {
       });
       grid.appendChild(card);
     }
+    if (sec.title.includes('Oort Cloud')) {
+      const ovCard = document.createElement('div');
+      ovCard.className = 'sc-card';
+      ovCard.innerHTML = `
+        <div class="sc-top">
+          <div class="ov-sel-glyph" style="width:42px;height:42px;font-size:20px;color:#8ee0ff">🌌</div>
+          <div class="sc-info">
+            <b>Interstellar Overlook</b>
+            <small>Outside Sol’s Oort Cloud · View Alpha Centauri &amp; Neighbors</small>
+          </div>
+          <span class="sc-stamps">3D</span>
+        </div>
+        <div class="sc-actions">
+          <button class="sc-btn fly" style="grid-column:span 2">Jump Outside Solar System</button>
+        </div>
+      `;
+      ovCard.querySelector('.fly').addEventListener('click', () => {
+        toggleStarChart(false);
+        flyToInterstellarVantage();
+      });
+      grid.appendChild(ovCard);
+    }
     sc.appendChild(grid);
   }
 
@@ -42319,9 +42627,9 @@ const composer = new CinematicComposer(renderer);
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x050a18);
-scene.fog = new THREE.Fog(0x050a18, 16500, 29000);
+scene.fog = new THREE.Fog(0x050a18, 115000, 175000);
 
-const camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.25, 32000);
+const camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.35, 180000);
 
 const hemiLight = new THREE.HemisphereLight(0xd4e8ff, 0x2d4368, 1.48);
 scene.add(hemiLight);
@@ -42343,6 +42651,7 @@ function applyViewport(w = window.innerWidth, h = window.innerHeight) {
   composer.resize();
   if (world?.stars?.material?.uniforms?.uDpr) world.stars.material.uniforms.uDpr.value = dpr;
   if (world?.oortGlints?.material?.uniforms?.uDpr) world.oortGlints.material.uniforms.uDpr.value = dpr;
+  if (world?.neighborGlints?.material?.uniforms?.uDpr) world.neighborGlints.material.uniforms.uDpr.value = dpr;
 }
 
 const forcedQuality = PLATFORM.params.get('q') || (SAVE.quality && SAVE.quality !== 'auto' ? SAVE.quality : null);
@@ -42355,6 +42664,7 @@ const quality = new QualityManager({
     composer.setQuality(tier);
     if (world?.stars?.material?.uniforms?.uDpr) world.stars.material.uniforms.uDpr.value = dpr;
   if (world?.oortGlints?.material?.uniforms?.uDpr) world.oortGlints.material.uniforms.uDpr.value = dpr;
+  if (world?.neighborGlints?.material?.uniforms?.uDpr) world.neighborGlints.material.uniforms.uDpr.value = dpr;
     document.body.dataset.quality = tier.id;
   }
 });
@@ -42398,7 +42708,7 @@ const orbitPilot = new OrbitPilot();
 const tacticalOverlay = new TacticalOverlay(scene);
 const launchSim = new SpaceportLaunchSim();
 const orbitalStation = new OrbitalStation(world, scene);
-const constellationSky = new ConstellationSky(scene, 13400);
+const constellationSky = new ConstellationSky(scene, 108000);
 constellationSky.setVisible(SAVE.constellationsOn === true);
 const galaxyExplorer = new GalaxyExplorer();
 const solarExtras = new SolarExtras(world, scene);
@@ -43041,6 +43351,37 @@ function triggerDScan() {
   eveHud?.renderOverview(true);
 }
 
+function flyToInterstellarVantage() {
+  if (G.state !== 'run') return;
+  if (G.phase === 'surface') leaveSurfaceToSpace(true);
+  if (G.phase !== 'roam') { G.phase = 'roam'; G.phaseT = 0; }
+  if (G.starChartOpen) toggleStarChart(false);
+  clearAutopilot();
+  if (typeof clearTapFly === 'function') clearTapFly();
+  warpDrive.cancel();
+  orbitPilot.stop();
+  ship.root.scale.setScalar(typeof SPACE_SHIP_SCALE !== 'undefined' ? SPACE_SHIP_SCALE : 0.40);
+  ship.setPilotVisible(true);
+  astronaut.root.visible = false;
+  // Elevated interstellar overlook (~22,000 u out, 31° above ecliptic) framing Sol's 3D Oort Cloud
+  // cleanly below center with Alpha Centauri (upper right) & Barnard's Star (upper left) shining beyond!
+  G.pos.set(-12200, 11200, 14200);
+  G.alt = G.pos.y;
+  G.speed = 0;
+  G.yawVel = 0;
+  if (typeof V5Flight !== 'undefined') { V5Flight.vel3.set(0, 0, 0); V5Flight.climbRate = 0; }
+  G.heading = Math.atan2(2200 - G.pos.x, -1800 - G.pos.z);
+  G.camAz = G.heading + Math.PI;
+  G.camEl = 0.28;
+  G.camDist = 5.4;
+  G.camReady = false;
+  selectTarget('world', 'sun', true);
+  updateControlVisibility();
+  audio?.warpExit?.();
+  composer.flash = Math.max(composer.flash, 0.16);
+  showBanner('<b>Interstellar Overlook</b> · Looking down at Sol’s 3D Oort Cloud · Alpha Centauri &amp; neighbors beyond · Fly freely!', 5.2);
+}
+
 function toggleTacticalOverlay(force) {
   const on = force !== undefined ? !!force : !tacticalOverlay.enabled;
   tacticalOverlay.setEnabled(on, world);
@@ -43587,20 +43928,28 @@ function updateRoam(dt, t) {
     else { G.tapFlyActive = false; G.tapFlyPos = null; }
   }
 
-  // Proximity-aware smooth manual cruise envelope: silky & controllable near planets/moons/stations,
-  // opening gracefully in deep open space (interplanetary hops still use Warp Drive).
-  let nearSurfD = 9999;
+  // 3-zone smooth manual cruise envelope (ship-relative camera eliminates lag at all speeds!):
+  //   1) Near planets/moons/stations: nimble 64 u/s (fast) / 38 u/s (cruise)
+  //   2) Open interplanetary space: brisk 135 u/s (fast) / 74 u/s (cruise)
+  //   3) Beyond Oort Cloud or high above ecliptic: Interstellar Cruise up to 1,650 u/s!
+  let nearSurfD = 99999;
   for (const rec of world.bodies.values()) {
     if (!rec.worldPos) continue;
     const d = G.pos.distanceTo(rec.worldPos) - (rec.radius || 0);
     if (d < nearSurfD) nearSurfD = d;
   }
-  const _st = clamp((nearSurfD - 32) / 158, 0, 1);
+  const _st = clamp((nearSurfD - 36) / 170, 0, 1);
   const openSpaceT = _st * _st * (3 - 2 * _st);
+  const r3 = G.pos.length();
+  const _it = clamp((r3 - 5200) / 5800, 0, 1);
+  const _ht = clamp((Math.abs(G.pos.y) - 380) / 2400, 0, 1);
+  const deepT = Math.max(_it * _it * (3 - 2 * _it), _ht * _ht * (3 - 2 * _ht) * 0.85);
+  const localFast = lerp(64, 135, openSpaceT);
+  const localCruise = lerp(38, 74, openSpaceT);
   const baseMaxSpd = G.speedMode === 'fast'
-    ? lerp(36, 78, openSpaceT)
-    : lerp(22, 44, openSpaceT);
-  const boostMul = G.boostT > 0 ? Math.min(1.52, gearTuning().boostMul) : 1.0;
+    ? lerp(localFast, 1650, deepT)
+    : lerp(localCruise, 850, deepT);
+  const boostMul = G.boostT > 0 ? Math.min(1.55, gearTuning().boostMul) : 1.0;
   let maxSpd = baseMaxSpd * boostMul;
   let warpVisual = 0;
 
@@ -43740,10 +44089,10 @@ function updateRoam(dt, t) {
       const wantSpd = clamp(dist3 * 0.68, 6.5, maxSpd) * clamp(Math.cos(diff), 0.32, 1);
       G.speed = damp(G.speed, wantSpd, 2.4, dt);
       const fx_ = Math.sin(G.heading), fz = Math.cos(G.heading);
-      const vy = clamp(dy * 0.85, -20, 20);
+      const vy = clamp(dy * 0.95, -lerp(34, 480, deepT), lerp(34, 480, deepT));
       G.pos.x += fx_ * G.speed * dt;
       G.pos.z += fz * G.speed * dt;
-      G.pos.y = clamp(G.pos.y + vy * dt, -220, 220);
+      G.pos.y = clamp(G.pos.y + vy * dt, -16000, 16000);
       G.alt = G.pos.y;
       G.pitch = damp(G.pitch, clamp(-vy * 0.015, -0.32, 0.32), 4.5, dt);
       if (typeof V5Flight !== 'undefined') {
@@ -43798,10 +44147,10 @@ function updateRoam(dt, t) {
     const thrust = mv.y >= 0 ? mv.y : mv.y * 0.55;
     if ((gp?.boost || pointer.boostHeld) && G.boostCD <= 0) triggerBoost();
 
-    // Smooth angular velocity eliminates digital keyboard tap jerk
-    G.yawVel = damp(G.yawVel || 0, steer * 1.65, 7.2, dt);
+    // Smooth angular velocity eliminates digital keyboard tap jerk while staying nimble
+    G.yawVel = damp(G.yawVel || 0, steer * 1.90, 8.2, dt);
     G.heading += G.yawVel * dt;
-    const bankTarget = clamp(-G.yawVel * 0.26 - strafeIn * 0.20, -0.52, 0.52);
+    const bankTarget = clamp(-G.yawVel * 0.24 - strafeIn * 0.20, -0.54, 0.54);
     let desiredSpd = thrust * maxSpd;
     if (G.boostT > 0 && desiredSpd <= 0) desiredSpd = maxSpd;
     if (cs.active && Math.abs(mv.y) < 0.05 && G.speed > 5) desiredSpd = G.speed * 0.995; // smooth cursor cruise hold
@@ -43809,52 +44158,55 @@ function updateRoam(dt, t) {
     const fx_ = Math.sin(G.heading), fz = Math.cos(G.heading);
     const rx = Math.cos(G.heading), rz = -Math.sin(G.heading);
     const fa = typeof V5Flight === 'undefined' || V5Flight.flightAssist;
-    const climbGoal = climbIn * (G.boostT > 0 ? 22 : 14);
-    const wantVx = fx_ * desiredSpd + rx * strafeIn * 18;
-    const wantVz = fz * desiredSpd + rz * strafeIn * 18;
+    const climbCap = lerp(lerp(24, 65, openSpaceT), 720, deepT) * (G.boostT > 0 ? 1.45 : 1.0);
+    const climbGoal = climbIn * climbCap;
+    const strafeCap = lerp(24, 180, deepT);
+    const wantVx = fx_ * desiredSpd + rx * strafeIn * strafeCap;
+    const wantVz = fz * desiredSpd + rz * strafeIn * strafeCap;
     if (typeof V5Flight !== 'undefined') {
       if (fa) {
-        // Gentle acceleration ramp (no abrupt lunge on tap) + crisp, comfortable braking
+        // Responsive yet smooth acceleration ramp + crisp comfortable braking
         const curH = Math.hypot(V5Flight.vel3.x, V5Flight.vel3.z);
         const wantH = Math.hypot(wantVx, wantVz);
-        const accelK = wantH > curH + 0.5 ? (G.boostT > 0 ? 2.8 : 2.05) : 3.2;
+        const accelK = wantH > curH + 0.5 ? (G.boostT > 0 ? 3.5 : 2.75) : 3.6;
         V5Flight.vel3.x = damp(V5Flight.vel3.x, wantVx, accelK, dt);
         V5Flight.vel3.z = damp(V5Flight.vel3.z, wantVz, accelK, dt);
-        V5Flight.vel3.y = damp(V5Flight.vel3.y, climbGoal, 2.8, dt);
+        V5Flight.vel3.y = damp(V5Flight.vel3.y, climbGoal, 3.2, dt);
       } else {
         // Newtonian momentum drift: apply acceleration along ship axes with tiny deep-space damping
         if (Math.abs(thrust) > 0.02 || G.boostT > 0) {
-          const acc = (G.boostT > 0 ? 52 : 28) * (G.boostT > 0 && thrust <= 0 ? 1 : thrust);
+          const acc = (G.boostT > 0 ? 88 : 48) * lerp(1, 8, deepT) * (G.boostT > 0 && thrust <= 0 ? 1 : thrust);
           V5Flight.vel3.x += fx_ * acc * dt;
           V5Flight.vel3.z += fz * acc * dt;
         }
         if (Math.abs(strafeIn) > 0.02) {
-          V5Flight.vel3.x += rx * strafeIn * 22 * dt;
-          V5Flight.vel3.z += rz * strafeIn * 22 * dt;
+          V5Flight.vel3.x += rx * strafeIn * 30 * lerp(1, 5, deepT) * dt;
+          V5Flight.vel3.z += rz * strafeIn * 30 * lerp(1, 5, deepT) * dt;
         }
-        V5Flight.vel3.y += climbIn * 18 * dt;
+        V5Flight.vel3.y += climbIn * 28 * lerp(1, 8, deepT) * dt;
         const mag3 = V5Flight.vel3.length();
         const cap3 = maxSpd * 1.15;
         if (mag3 > cap3) V5Flight.vel3.multiplyScalar(cap3 / mag3);
         V5Flight.vel3.multiplyScalar(Math.exp(-0.08 * dt));
       }
       G.pos.addScaledVector(V5Flight.vel3, dt);
-      G.pos.y = clamp(G.pos.y, -220, 220);
-      if (Math.abs(G.pos.y) >= 220) V5Flight.vel3.y *= 0.2;
+      G.pos.y = clamp(G.pos.y, -16000, 16000);
+      if (Math.abs(G.pos.y) >= 16000) V5Flight.vel3.y *= 0.2;
       G.alt = G.pos.y;
       V5Flight.climbRate = V5Flight.vel3.y;
       G.speed = Math.hypot(V5Flight.vel3.x, V5Flight.vel3.z) * (V5Flight.vel3.x * fx_ + V5Flight.vel3.z * fz < -2 ? -1 : 1);
-      G.pitch = damp(G.pitch, clamp(-V5Flight.vel3.y * 0.020, -0.38, 0.38), 5.0, dt);
+      const pitchNorm = Math.max(18, climbCap * 0.85);
+      G.pitch = damp(G.pitch, clamp(-V5Flight.vel3.y / pitchNorm * 0.36, -0.38, 0.38), 5.2, dt);
       V5Flight.emitRCS(dt, steer + strafeIn * 0.8, climbIn);
       const isMoving = manualInput || cs.active || Math.abs(climbIn) > 0.1 || Math.abs(strafeIn) > 0.1;
       V5Flight.applySpaceAutoChase(dt, isMoving, false);
     } else {
-      G.speed = damp(G.speed, desiredSpd, 2.2, dt);
+      G.speed = damp(G.speed, desiredSpd, 2.75, dt);
       G.pos.x += fx_ * G.speed * dt;
       G.pos.z += fz * G.speed * dt;
     }
-    G.bank = damp(G.bank, bankTarget, 5.8, dt);
-    G.fovTarget = 50 + clamp((Math.abs(G.speed) - 18) * 0.11, 0, 7.5) + (G.boostT > 0 ? 4.2 : 0);
+    G.bank = damp(G.bank, bankTarget, 6.0, dt);
+    G.fovTarget = 50 + clamp((Math.abs(G.speed) - 24) / Math.max(1, baseMaxSpd) * 7.5, 0, 7.5) + (G.boostT > 0 ? 4.2 : 0);
   }
   // Keep 3D velocity synced while on autopilot / orbit / warp so exiting into drift feels seamless
   if (typeof V5Flight !== 'undefined' && (warpDrive.active || orbitPilot.active || G.targetPos)) {
@@ -43863,10 +44215,13 @@ function updateRoam(dt, t) {
     if (G.targetPos) V5Flight.applySpaceAutoChase(dt, false, false);
   }
 
-  // World boundary & solid 3D spherical clearance for all bodies including moons (skipped mid-warp tunnel)
+  // World boundary (3D interstellar sphere) & solid 3D spherical clearance for all bodies including moons
   if (!warpDrive.active) {
-    const radial = Math.hypot(G.pos.x, G.pos.z);
-    if (radial > WORLD_EDGE) { G.pos.x *= WORLD_EDGE / radial; G.pos.z *= WORLD_EDGE / radial; }
+    const r3Now = G.pos.length();
+    if (r3Now > WORLD_EDGE) {
+      G.pos.multiplyScalar(WORLD_EDGE / r3Now);
+      G.alt = G.pos.y;
+    }
     for (const rec of world.bodies.values()) {
       if (rec.id === 'comet' || !rec.worldPos) continue;
       const minR = (rec.def?.potato ? rec.radius * 1.25 : rec.radius) + 1.85;
@@ -44104,7 +44459,7 @@ function updateSpaceCamera(dt, t) {
       const sinEl = Math.sin(G.camEl);
       // Bounded subtle dynamic pullback during thrust/boost/warp so ship NEVER flees from camera
       const speedPull = (!warpDrive.active && !orbitPilot.active)
-        ? 1.0 + clamp(Math.abs(G.speed) / 85, 0, 0.13)
+        ? 1.0 + clamp(Math.abs(G.speed) / 145, 0, 0.15)
         : 1.0;
       const boostPull = G.boostT > 0 ? 1.08 : 1.0;
       const warpPull = warpDrive.stage === 'warp' ? 1.08 : 1.0;
@@ -44556,7 +44911,7 @@ class SpaceTriviaBeacons {
       });
     }
     // Keep within Solar System outer boundary
-    const maxEdge = (typeof WORLD_EDGE !== 'undefined' ? WORLD_EDGE : 7420) - 18;
+    const maxEdge = (typeof SOLAR_RADIUS !== 'undefined' ? SOLAR_RADIUS : 7420) - 18;
     const rr = Math.hypot(this._tmpPos.x, this._tmpPos.z);
     if (rr > maxEdge) {
       this._tmpPos.x *= maxEdge / rr;
@@ -45684,7 +46039,7 @@ window.__cosmicGame = {
   isPhotoUnlocked, COSMIC_FRIENDS, onCometShard, updateQuickNavCues,
   // v4 EVE systems
   COSMIC_SIGNATURES, signatures, warpTunnel, warpDrive, orbitPilot, tacticalOverlay, eveHud,
-  selectTarget, beginWarpTo, cancelWarpDrive, beginOrbit, stopOrbit, toggleOrbitTarget,
+  selectTarget, beginWarpTo, cancelWarpDrive, beginOrbit, stopOrbit, toggleOrbitTarget, flyToInterstellarVantage,
   triggerDScan, toggleTacticalOverlay, frameSpaceCameraOn, showSignatureCard, hideSignatureCard,
   computeArrivalPose, fmtSpaceDist, landRangeFor,
   opsState: () => CH,

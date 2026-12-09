@@ -477,7 +477,8 @@ const SOLAR_BODIES = [
 // vast interplanetary distances, and moons orbiting cleanly outside planetary rings.
 const ORBIT_SCALE = 11.0;
 const MOON_SCALE = 3.6;
-const WORLD_EDGE = 660 * ORBIT_SCALE + 160; // 7420.0 — outer frontier including Voyagers, Oort Cloud & Planet Nine?
+const SOLAR_RADIUS = 660 * ORBIT_SCALE + 160; // 7420.0 — Sol's outer Oort frontier
+const WORLD_EDGE = 26000;                     // Interstellar sandbox radius (fly well outside Sol's Oort Cloud!)
 const SPACE_SHIP_SCALE = 0.40;
 for (const def of SOLAR_BODIES) {
   def.orbitR = (def.orbitR || 0) * ORBIT_SCALE;

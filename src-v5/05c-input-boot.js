@@ -617,7 +617,7 @@ window.__cosmicGame = {
   isPhotoUnlocked, COSMIC_FRIENDS, onCometShard, updateQuickNavCues,
   // v4 EVE systems
   COSMIC_SIGNATURES, signatures, warpTunnel, warpDrive, orbitPilot, tacticalOverlay, eveHud,
-  selectTarget, beginWarpTo, cancelWarpDrive, beginOrbit, stopOrbit, toggleOrbitTarget,
+  selectTarget, beginWarpTo, cancelWarpDrive, beginOrbit, stopOrbit, toggleOrbitTarget, flyToInterstellarVantage,
   triggerDScan, toggleTacticalOverlay, frameSpaceCameraOn, showSignatureCard, hideSignatureCard,
   computeArrivalPose, fmtSpaceDist, landRangeFor,
   opsState: () => CH,

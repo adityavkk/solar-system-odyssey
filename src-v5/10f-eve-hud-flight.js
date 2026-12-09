@@ -7,8 +7,14 @@ Object.assign(EveHud.prototype, {
   updateShipHud() {
     // 1. Velocity readout
     const inWarp = warpDrive.stage === 'warp' || (warpDrive.stage === 'decel' && warpDrive.auPerSec > 0.08);
-    const velNum = inWarp ? warpDrive.auPerSec.toFixed(1) : String(Math.round(Math.abs(G.speed) * 1.4));
-    const velUnit = inWarp ? 'AU/s' : 'km/s';
+    const inInterstellar = G.pos.length() > (typeof SOLAR_RADIUS !== 'undefined' ? SOLAR_RADIUS : 7420);
+    const fastDeep = !inWarp && Math.abs(G.speed) > 360;
+    const velNum = inWarp
+      ? warpDrive.auPerSec.toFixed(1)
+      : fastDeep
+        ? (Math.abs(G.speed) / (typeof AU_UNITS !== 'undefined' ? AU_UNITS : 814)).toFixed(2)
+        : String(Math.round(Math.abs(G.speed) * 1.4));
+    const velUnit = (inWarp || fastDeep) ? 'AU/s' : 'km/s';
     setText($('ship-vel-val'), velNum);
     setText($('ship-vel-unit'), velUnit);
 
@@ -21,6 +27,7 @@ Object.assign(EveHud.prototype, {
     else if (G.boostT > 0) modeLbl = 'OVERDRIVE';
     else if (orbitPilot.active) modeLbl = 'ORBIT';
     else if (G.targetPos) modeLbl = 'APPROACH';
+    else if (inInterstellar) modeLbl = 'INTERSTELLAR';
     else if (Math.abs(G.speed) > 2) modeLbl = G.speedMode === 'fast' ? 'MAX THRUST' : 'CRUISE';
     const modeEl = $('ship-mode-lbl');
     setText(modeEl, modeLbl);
@@ -41,9 +48,10 @@ Object.assign(EveHud.prototype, {
     // 3. Outer Warp Spool / Speed arc (stroke-dasharray path length = 264)
     const outerArc = $('hud-outer-arc');
     if (outerArc) {
+      const speedDenom = inInterstellar ? (G.speedMode === 'fast' ? 1650 : 850) : (G.speedMode === 'fast' ? 135 : 74);
       const frac = warpDrive.active
         ? clamp(warpDrive.spoolFrac, 0, 1)
-        : clamp(Math.abs(G.speed) / (G.speedMode === 'fast' ? 78 : 44), 0, 1) * 0.72;
+        : clamp(Math.abs(G.speed) / speedDenom, 0, 1) * 0.72;
       outerArc.style.strokeDashoffset = String((264 * (1 - frac)).toFixed(1));
       outerArc.classList.toggle('warp', warpDrive.active);
     }
@@ -103,6 +111,7 @@ Object.assign(EveHud.prototype, {
     if (!showSpace) {
       for (const b of this._brackets) if (b.vis) { b.el.classList.add('hidden'); b.vis = false; }
       for (const tl of this._tacLabels) if (tl.vis) { tl.el.classList.add('hidden'); tl.vis = false; }
+      for (const nl of this._neighborLabels || []) if (nl.vis) { nl.el.classList.add('hidden'); nl.vis = false; }
       return;
     }
     const w = window.innerWidth, h = window.innerHeight;
@@ -215,6 +224,39 @@ Object.assign(EveHud.prototype, {
       }
     } else {
       for (const tl of this._tacLabels) if (tl.vis) { tl.el.classList.add('hidden'); tl.vis = false; }
+    }
+
+    // Distant Neighboring Star Systems & Sol Oort Cloud labels (visible ONLY once outside Sol's Oort Cloud!)
+    const nLabels = this._neighborLabels || [];
+    const camR = G.pos.length();
+    if (camR > 7200 && world?.neighborSystems?.length) {
+      const pois = [
+        { text: '☀ SOL SYSTEM · OORT CLOUD', pos: { x: 0, y: 7400, z: 0 }, tint: '#ffe8a8' },
+        ...world.neighborSystems.map(ns => ({
+          text: `★ ${ns.name} · ${ns.distLabel}`,
+          pos: { x: ns.pos.x, y: ns.pos.y + ns.oortR * 0.55, z: ns.pos.z },
+          tint: '#' + (ns.color || 0xcfeaff).toString(16).padStart(6, '0')
+        }))
+      ];
+      let nSlot = 0;
+      for (const poi of pois) {
+        if (nSlot >= nLabels.length) break;
+        const v = this._v.set(poi.pos.x, poi.pos.y, poi.pos.z).project(camera);
+        if (v.z <= -1 || v.z >= 1) continue;
+        const px = (v.x * 0.5 + 0.5) * w;
+        const py = (-v.y * 0.5 + 0.5) * h;
+        if (px < 48 || px > rightLimit - 48 || py < 62 || py > h - 110) continue;
+        const nl = nLabels[nSlot++];
+        nl.el.style.transform = `translate3d(${px.toFixed(0)}px, ${py.toFixed(0)}px, 0) translate(-50%, -50%)`;
+        nl.el.style.color = poi.tint;
+        setText(nl.el, poi.text);
+        if (!nl.vis) { nl.el.classList.remove('hidden'); nl.vis = true; }
+      }
+      for (let i = nSlot; i < nLabels.length; i++) {
+        if (nLabels[i].vis) { nLabels[i].el.classList.add('hidden'); nLabels[i].vis = false; }
+      }
+    } else {
+      for (const nl of nLabels) if (nl.vis) { nl.el.classList.add('hidden'); nl.vis = false; }
     }
   },
 });

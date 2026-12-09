@@ -219,6 +219,28 @@ function renderNavigators() {
       });
       grid.appendChild(card);
     }
+    if (sec.title.includes('Oort Cloud')) {
+      const ovCard = document.createElement('div');
+      ovCard.className = 'sc-card';
+      ovCard.innerHTML = `
+        <div class="sc-top">
+          <div class="ov-sel-glyph" style="width:42px;height:42px;font-size:20px;color:#8ee0ff">🌌</div>
+          <div class="sc-info">
+            <b>Interstellar Overlook</b>
+            <small>Outside Sol’s Oort Cloud · View Alpha Centauri &amp; Neighbors</small>
+          </div>
+          <span class="sc-stamps">3D</span>
+        </div>
+        <div class="sc-actions">
+          <button class="sc-btn fly" style="grid-column:span 2">Jump Outside Solar System</button>
+        </div>
+      `;
+      ovCard.querySelector('.fly').addEventListener('click', () => {
+        toggleStarChart(false);
+        flyToInterstellarVantage();
+      });
+      grid.appendChild(ovCard);
+    }
     sc.appendChild(grid);
   }
 

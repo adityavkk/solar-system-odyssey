@@ -204,6 +204,37 @@ function triggerDScan() {
   eveHud?.renderOverview(true);
 }
 
+function flyToInterstellarVantage() {
+  if (G.state !== 'run') return;
+  if (G.phase === 'surface') leaveSurfaceToSpace(true);
+  if (G.phase !== 'roam') { G.phase = 'roam'; G.phaseT = 0; }
+  if (G.starChartOpen) toggleStarChart(false);
+  clearAutopilot();
+  if (typeof clearTapFly === 'function') clearTapFly();
+  warpDrive.cancel();
+  orbitPilot.stop();
+  ship.root.scale.setScalar(typeof SPACE_SHIP_SCALE !== 'undefined' ? SPACE_SHIP_SCALE : 0.40);
+  ship.setPilotVisible(true);
+  astronaut.root.visible = false;
+  // Elevated interstellar overlook (~22,000 u out, 31° above ecliptic) framing Sol's 3D Oort Cloud
+  // cleanly below center with Alpha Centauri (upper right) & Barnard's Star (upper left) shining beyond!
+  G.pos.set(-12200, 11200, 14200);
+  G.alt = G.pos.y;
+  G.speed = 0;
+  G.yawVel = 0;
+  if (typeof V5Flight !== 'undefined') { V5Flight.vel3.set(0, 0, 0); V5Flight.climbRate = 0; }
+  G.heading = Math.atan2(2200 - G.pos.x, -1800 - G.pos.z);
+  G.camAz = G.heading + Math.PI;
+  G.camEl = 0.28;
+  G.camDist = 5.4;
+  G.camReady = false;
+  selectTarget('world', 'sun', true);
+  updateControlVisibility();
+  audio?.warpExit?.();
+  composer.flash = Math.max(composer.flash, 0.16);
+  showBanner('<b>Interstellar Overlook</b> · Looking down at Sol’s 3D Oort Cloud · Alpha Centauri &amp; neighbors beyond · Fly freely!', 5.2);
+}
+
 function toggleTacticalOverlay(force) {
   const on = force !== undefined ? !!force : !tacticalOverlay.enabled;
   tacticalOverlay.setEnabled(on, world);
