@@ -377,7 +377,19 @@ class EveHud {
         for (const m of WORLD_MISSIONS) {
           if (!seen.has(m.bodyId)) ordered.push({ m, isMoon: false });
         }
+        const beltDividers = {
+          vesta: 'MAIN ASTEROID BELT',
+          jupiter: 'OUTER GIANTS',
+          pluto: 'KUIPER BELT',
+          sedna: 'INNER OORT CLOUD'
+        };
         for (const { m, isMoon } of ordered) {
+          if (!isMoon && beltDividers[m.bodyId]) {
+            const dh = document.createElement('div');
+            dh.className = 'ov-sec';
+            dh.textContent = beltDividers[m.bodyId];
+            list.appendChild(dh);
+          }
           const meta = getBodyMeta(m.bodyId);
           const p = worldProgress(m.bodyId);
           const hasPhoto = !!(SAVE.photos && SAVE.photos[m.bodyId]);

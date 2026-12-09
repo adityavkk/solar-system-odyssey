@@ -49,6 +49,7 @@ function applyViewport(w = window.innerWidth, h = window.innerHeight) {
   renderer.setSize(w, h);
   composer.resize();
   if (world?.stars?.material?.uniforms?.uDpr) world.stars.material.uniforms.uDpr.value = dpr;
+  if (world?.oortGlints?.material?.uniforms?.uDpr) world.oortGlints.material.uniforms.uDpr.value = dpr;
 }
 
 const forcedQuality = PLATFORM.params.get('q') || (SAVE.quality && SAVE.quality !== 'auto' ? SAVE.quality : null);
@@ -60,6 +61,7 @@ const quality = new QualityManager({
     renderer.setSize(window.innerWidth, window.innerHeight);
     composer.setQuality(tier);
     if (world?.stars?.material?.uniforms?.uDpr) world.stars.material.uniforms.uDpr.value = dpr;
+  if (world?.oortGlints?.material?.uniforms?.uDpr) world.oortGlints.material.uniforms.uDpr.value = dpr;
     document.body.dataset.quality = tier.id;
   }
 });

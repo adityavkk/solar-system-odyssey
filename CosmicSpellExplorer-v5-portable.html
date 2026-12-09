@@ -13117,9 +13117,11 @@ class SolarWorld {
     this.mainBeltCore = makeBelt(1400, 114 * ORBIT_SCALE, 141 * ORBIT_SCALE, 20, beltCols, 0.45, 1.85, false, 2.05);
     this.mainBeltBand = makeDustBand(104 * ORBIT_SCALE, 152 * ORBIT_SCALE, 0xd8c3a2, 0x9fb0c8, 0.21, true);
 
-    // Icy Kuiper Belt & Scattered Disc beyond Neptune (2,200 icy objects + subtle frost dust band)
-    this.kuiperBelt = makeBelt(2200, 364 * ORBIT_SCALE, 540 * ORBIT_SCALE, 85, [0xaecbe0, 0xd8e8f4, 0x90aec6, 0xe2d6cf], 0.42, 1.75, false, 2.35);
-    this.kuiperBand = makeDustBand(362 * ORBIT_SCALE, 542 * ORBIT_SCALE, 0xa8cde8, 0x7ca2c8, 0.11, false);
+    // Icy Kuiper Belt & Scattered Disc beyond Neptune (3,800 frosted KBOs in outer + classical core + icy dust band)
+    const kuiperCols = [0xa8d4f0, 0xdcf0ff, 0x89b4d6, 0xd8c0bc, 0xc4b8d8];
+    this.kuiperBelt = makeBelt(2200, 364 * ORBIT_SCALE, 560 * ORBIT_SCALE, 105, kuiperCols, 0.55, 2.25, false, 2.25);
+    this.kuiperCore = makeBelt(1600, 395 * ORBIT_SCALE, 520 * ORBIT_SCALE, 42, kuiperCols, 0.62, 2.45, false, 2.05);
+    this.kuiperBand = makeDustBand(360 * ORBIT_SCALE, 568 * ORBIT_SCALE, 0xa8d8ff, 0x8b98d8, 0.22, false);
 
     // L4 (+60°) & L5 (-60°) Trojan Asteroid Swarms sharing beltMat (zero leak)
     const makeTrojan = (count, orbitR, colArr, rSpread = 26, ySpread = 18, minS = 0.11, maxS = 0.40) => {
@@ -13169,9 +13171,122 @@ class SolarWorld {
       this.nepTrojanL5.rotation.y = -(nep.angle - Math.PI / 3);
     }
 
-    // Inner Oort Cloud Distant Halo: 180 tiny luminous frosted icy bodies across a wide spherical band
-    const oortCols = [0xdcf2ff, 0xf2faff, 0xc0e2f8, 0xeae4fc, 0xcdeaff];
-    this.oortCloud = makeBelt(180, 535 * ORBIT_SCALE, 645 * ORBIT_SCALE, 260, oortCols, 0.22, 0.68, true);
+    // 3D Spherical Oort Cloud & Inner Hills Cloud enclosing the entire Solar System:
+    // 1) 1,400 frosted 3D comet nuclei across a true spherical shell + 700 Hills-Cloud bodies near Sedna/Planet Nine
+    const oortCols = [0xdcf4ff, 0xf2faff, 0xb8e0fc, 0xe8dcff, 0x9ed4f5];
+    this.oortCloud = makeBelt(1400, 572 * ORBIT_SCALE, 670 * ORBIT_SCALE, 1050 * ORBIT_SCALE, oortCols, 0.65, 2.35, true, 2.1);
+    this.oortHills = makeBelt(700, 585 * ORBIT_SCALE, 655 * ORBIT_SCALE, 180, oortCols, 0.62, 2.30, false, 2.05);
+
+    // 2) 2,400 twinkling frozen Oort comet-nuclei glints wrapping the full 3D sphere
+    const oCount = 2400;
+    const oPos = new Float32Array(oCount * 3);
+    const oCol = new Float32Array(oCount * 3);
+    const oSz = new Float32Array(oCount);
+    const oPh = new Float32Array(oCount);
+    const oPal = [new THREE.Color(0x9be2ff), new THREE.Color(0xdcf6ff), new THREE.Color(0xc4b8ff), new THREE.Color(0x7fc4f5)];
+    for (let i = 0; i < oCount; i++) {
+      const r = (568 + rng() * 104) * ORBIT_SCALE;
+      // Blend full-sphere distribution with gentle Hills-cloud equatorial enrichment
+      const eqBias = i < 900 ? (rng() - 0.5) * 0.42 : (rng() * 2 - 1) * 0.96;
+      const sinLat = clamp(eqBias, -0.96, 0.96);
+      const cosLat = Math.sqrt(Math.max(0, 1 - sinLat * sinLat));
+      const ang = rng() * Math.PI * 2;
+      oPos[i * 3] = Math.cos(ang) * cosLat * r;
+      oPos[i * 3 + 1] = sinLat * r;
+      oPos[i * 3 + 2] = Math.sin(ang) * cosLat * r;
+      const sc = oPal[Math.floor(rng() * oPal.length)];
+      const br = 0.42 + Math.pow(rng(), 2.2) * 0.78;
+      oCol[i * 3] = sc.r * br; oCol[i * 3 + 1] = sc.g * br; oCol[i * 3 + 2] = sc.b * br;
+      oSz[i] = 1.6 + Math.pow(rng(), 2.6) * 3.2;
+      oPh[i] = rng() * 6.283;
+    }
+    const oGeo = new THREE.BufferGeometry();
+    oGeo.setAttribute('position', new THREE.Float32BufferAttribute(oPos, 3));
+    oGeo.setAttribute('color', new THREE.Float32BufferAttribute(oCol, 3));
+    oGeo.setAttribute('aSize', new THREE.Float32BufferAttribute(oSz, 1));
+    oGeo.setAttribute('aPhase', new THREE.Float32BufferAttribute(oPh, 1));
+    const oMat = new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false,
+      uniforms: { uTime: GLOBAL_TIME, uDpr: { value: Math.min(window.devicePixelRatio || 1, 2) } },
+      vertexShader: `
+        attribute vec3 color; attribute float aSize; attribute float aPhase;
+        uniform float uTime, uDpr;
+        varying vec3 vCol; varying float vFade;
+        void main() {
+          vec4 wp = modelMatrix * vec4(position, 1.0);
+          float camR = length(cameraPosition);
+          // Subtly luminous from afar, blooming softly as the pilot ventures past Uranus/Neptune toward the Oort frontier
+          vFade = mix(0.46, 0.96, smoothstep(2600.0, 5600.0, camR));
+          float tw = 0.80 + 0.20 * sin(uTime * (0.9 + fract(aPhase) * 1.8) + aPhase * 9.0);
+          vCol = color * tw;
+          gl_PointSize = clamp(aSize * uDpr * mix(0.85, 1.35, smoothstep(3200.0, 6200.0, camR)), 1.2, 8.5);
+          gl_Position = projectionMatrix * viewMatrix * wp;
+        }`,
+      fragmentShader: `
+        varying vec3 vCol; varying float vFade;
+        void main() {
+          vec2 d = gl_PointCoord - 0.5;
+          float r2 = dot(d, d);
+          float core = exp(-r2 * 44.0);
+          float halo = exp(-sqrt(r2) * 7.5) * 0.34;
+          float a = (core + halo) * vFade;
+          if (a < 0.01) discard;
+          gl_FragColor = vec4(vCol * a, clamp(a, 0.0, 0.9));
+        }`
+    });
+    this.oortGlints = new THREE.Points(oGeo, oMat);
+    this.oortGlints.frustumCulled = false;
+    this.scene.add(this.oortGlints);
+
+    // 3) Ethereal 3D Spherical Volumetric Oort Cloud Veil enclosing the Solar System (seamless 3D noise)
+    const shellR = 648 * ORBIT_SCALE;
+    const shellGeo = new THREE.SphereGeometry(shellR, 56, 36);
+    const shellMat = new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, fog: false,
+      uniforms: { uTime: GLOBAL_TIME },
+      vertexShader: `
+        varying vec3 vDir; varying vec3 vW;
+        void main() {
+          vDir = normalize(position);
+          vec4 wp = modelMatrix * vec4(position, 1.0);
+          vW = wp.xyz;
+          gl_Position = projectionMatrix * viewMatrix * wp;
+        }`,
+      fragmentShader: `
+        uniform float uTime;
+        varying vec3 vDir; varying vec3 vW;
+        float h3(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
+        float n3(vec3 p) {
+          vec3 i = floor(p), f = fract(p);
+          f = f * f * (3.0 - 2.0 * f);
+          float a = mix(mix(h3(i), h3(i + vec3(1,0,0)), f.x), mix(h3(i + vec3(0,1,0)), h3(i + vec3(1,1,0)), f.x), f.y);
+          float b = mix(mix(h3(i + vec3(0,0,1)), h3(i + vec3(1,0,1)), f.x), mix(h3(i + vec3(0,1,1)), h3(i + vec3(1,1,1)), f.x), f.y);
+          return mix(a, b, f.z);
+        }
+        void main() {
+          vec3 d = normalize(vDir);
+          float lat = abs(d.y);
+          // Denser frosted Hills Cloud belt near the ecliptic + wispy 3D spherical dome across the poles
+          float hills = exp(-lat * lat * 7.5);
+          float dome = 0.28 + 0.72 * hills;
+          vec3 q = d * 5.2 + vec3(uTime * 0.004, 0.0, -uTime * 0.003);
+          float w1 = n3(q);
+          float w2 = n3(q * 2.15 + vec3(4.2, 1.7, 6.3));
+          float wisp = smoothstep(0.24, 0.84, w1 * 0.62 + w2 * 0.38);
+          float camR = length(cameraPosition);
+          float camDist = length(cameraPosition - vW);
+          // Subtle icy frontier glow from inner system; richer luminous cathedral shell out near Kuiper/Sedna/Oort!
+          float visBoost = mix(0.055, 0.175, smoothstep(2600.0, 5800.0, camR));
+          float nearSoft = smoothstep(140.0, 750.0, camDist);
+          float a = dome * wisp * visBoost * nearSoft;
+          if (a < 0.002) discard;
+          vec3 col = mix(vec3(0.46, 0.62, 0.96), vec3(0.66, 0.88, 1.0), clamp(hills * 0.65 + w2 * 0.45, 0.0, 1.0));
+          gl_FragColor = vec4(col * a, clamp(a, 0.0, 0.42));
+        }`
+    });
+    this.oortShell = new THREE.Mesh(shellGeo, shellMat);
+    this.oortShell.frustumCulled = false;
+    this.scene.add(this.oortShell);
   }
 
   getBodyWorldPos(id, out = new THREE.Vector3()) {
@@ -13280,8 +13395,12 @@ class SolarWorld {
     if (this.mainBeltCore) this.mainBeltCore.inst.rotation.y += dt * 0.0046 * orbitFreeze;
     if (this.mainBeltBand) this.mainBeltBand.rotation.z -= dt * 0.0022 * orbitFreeze;
     this.kuiperBelt.inst.rotation.y += dt * 0.0018 * orbitFreeze;
+    if (this.kuiperCore) this.kuiperCore.inst.rotation.y += dt * 0.0021 * orbitFreeze;
     if (this.kuiperBand) this.kuiperBand.rotation.z -= dt * 0.0009 * orbitFreeze;
     if (this.oortCloud) this.oortCloud.inst.rotation.y += dt * 0.00045 * orbitFreeze;
+    if (this.oortHills) this.oortHills.inst.rotation.y += dt * 0.00055 * orbitFreeze;
+    if (this.oortGlints) this.oortGlints.rotation.y += dt * 0.00035 * orbitFreeze;
+    if (this.oortShell) this.oortShell.rotation.y += dt * 0.00025 * orbitFreeze;
     const jupRec = this.bodies.get('jupiter');
     if (jupRec && this.trojanL4 && this.trojanL5) {
       this.trojanL4.rotation.y = -(jupRec.angle + Math.PI / 3);
@@ -13489,11 +13608,24 @@ Object.assign(SolarWorld.prototype, {
     ctx.lineWidth = 1.2 * u;
     ctx.setLineDash([1.6 * u, 2.4 * u]);
     ctx.beginPath(); ctx.arc(cx, cy, (abIn + abOut) * 0.5, 0, Math.PI * 2); ctx.stroke();
-    // Kuiper Belt dashed band
-    ctx.strokeStyle = 'rgba(155, 198, 232, 0.22)';
+    // Shaded + stippled Kuiper Belt band beyond Neptune
+    const kbIn = rr(364 * ORBIT_SCALE), kbOut = rr(545 * ORBIT_SCALE);
+    ctx.strokeStyle = 'rgba(135, 200, 245, 0.15)';
+    ctx.lineWidth = Math.max(2.4 * u, kbOut - kbIn);
+    ctx.beginPath(); ctx.arc(cx, cy, (kbIn + kbOut) * 0.5, 0, Math.PI * 2); ctx.stroke();
+    ctx.strokeStyle = 'rgba(162, 216, 255, 0.38)';
+    ctx.lineWidth = 1.1 * u;
+    ctx.setLineDash([2 * u, 2.8 * u]);
+    ctx.beginPath(); ctx.arc(cx, cy, (kbIn + kbOut) * 0.5, 0, Math.PI * 2); ctx.stroke();
+    // Frosted Inner Oort Cloud spherical halo perimeter
+    const ocIn = rr(572 * ORBIT_SCALE), ocOut = rr(648 * ORBIT_SCALE);
+    ctx.strokeStyle = 'rgba(168, 182, 255, 0.17)';
+    ctx.lineWidth = Math.max(2.2 * u, ocOut - ocIn);
+    ctx.beginPath(); ctx.arc(cx, cy, (ocIn + ocOut) * 0.5, 0, Math.PI * 2); ctx.stroke();
+    ctx.strokeStyle = 'rgba(196, 212, 255, 0.32)';
     ctx.lineWidth = 1 * u;
-    ctx.setLineDash([2 * u, 3 * u]);
-    ctx.beginPath(); ctx.arc(cx, cy, rr(445 * ORBIT_SCALE), 0, Math.PI * 2); ctx.stroke();
+    ctx.setLineDash([1.2 * u, 3.2 * u]);
+    ctx.beginPath(); ctx.arc(cx, cy, (ocIn + ocOut) * 0.5, 0, Math.PI * 2); ctx.stroke();
     ctx.setLineDash([]);
 
     for (const rec of this.bodies.values()) {
@@ -27971,7 +28103,19 @@ class EveHud {
         for (const m of WORLD_MISSIONS) {
           if (!seen.has(m.bodyId)) ordered.push({ m, isMoon: false });
         }
+        const beltDividers = {
+          vesta: 'MAIN ASTEROID BELT',
+          jupiter: 'OUTER GIANTS',
+          pluto: 'KUIPER BELT',
+          sedna: 'INNER OORT CLOUD'
+        };
         for (const { m, isMoon } of ordered) {
+          if (!isMoon && beltDividers[m.bodyId]) {
+            const dh = document.createElement('div');
+            dh.className = 'ov-sec';
+            dh.textContent = beltDividers[m.bodyId];
+            list.appendChild(dh);
+          }
           const meta = getBodyMeta(m.bodyId);
           const p = worldProgress(m.bodyId);
           const hasPhoto = !!(SAVE.photos && SAVE.photos[m.bodyId]);
@@ -40495,7 +40639,8 @@ function renderNavigators() {
   const sections = [
     { title: 'Star & 8 Major Planets', ids: ['sun', 'mercury', 'venus', 'earth', 'mars', 'jupiter', 'saturn', 'uranus', 'neptune'] },
     { title: 'Main Asteroid Belt (Between Mars & Jupiter)', ids: ['vesta', 'ceres', 'pallas', 'hygiea'] },
-    { title: 'Kuiper Belt & Distant Dwarf Worlds', ids: ['pluto', 'haumea', 'makemake', 'eris'] },
+    { title: 'Kuiper Belt (Beyond Neptune · 30–55 AU)', ids: ['pluto', 'haumea', 'quaoar', 'makemake', 'gonggong', 'eris'] },
+    { title: 'Inner Oort Cloud & Interstellar Frontier', ids: ['sedna'] },
     { title: 'Major Moons & Periodic Comet', ids: ['moon', 'europa', 'titan', 'comet'] }
   ];
 
@@ -42197,6 +42342,7 @@ function applyViewport(w = window.innerWidth, h = window.innerHeight) {
   renderer.setSize(w, h);
   composer.resize();
   if (world?.stars?.material?.uniforms?.uDpr) world.stars.material.uniforms.uDpr.value = dpr;
+  if (world?.oortGlints?.material?.uniforms?.uDpr) world.oortGlints.material.uniforms.uDpr.value = dpr;
 }
 
 const forcedQuality = PLATFORM.params.get('q') || (SAVE.quality && SAVE.quality !== 'auto' ? SAVE.quality : null);
@@ -42208,6 +42354,7 @@ const quality = new QualityManager({
     renderer.setSize(window.innerWidth, window.innerHeight);
     composer.setQuality(tier);
     if (world?.stars?.material?.uniforms?.uDpr) world.stars.material.uniforms.uDpr.value = dpr;
+  if (world?.oortGlints?.material?.uniforms?.uDpr) world.oortGlints.material.uniforms.uDpr.value = dpr;
     document.body.dataset.quality = tier.id;
   }
 });

@@ -173,7 +173,8 @@ function renderNavigators() {
   const sections = [
     { title: 'Star & 8 Major Planets', ids: ['sun', 'mercury', 'venus', 'earth', 'mars', 'jupiter', 'saturn', 'uranus', 'neptune'] },
     { title: 'Main Asteroid Belt (Between Mars & Jupiter)', ids: ['vesta', 'ceres', 'pallas', 'hygiea'] },
-    { title: 'Kuiper Belt & Distant Dwarf Worlds', ids: ['pluto', 'haumea', 'makemake', 'eris'] },
+    { title: 'Kuiper Belt (Beyond Neptune · 30–55 AU)', ids: ['pluto', 'haumea', 'quaoar', 'makemake', 'gonggong', 'eris'] },
+    { title: 'Inner Oort Cloud & Interstellar Frontier', ids: ['sedna'] },
     { title: 'Major Moons & Periodic Comet', ids: ['moon', 'europa', 'titan', 'comet'] }
   ];
 

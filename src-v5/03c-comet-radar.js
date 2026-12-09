@@ -128,11 +128,24 @@ Object.assign(SolarWorld.prototype, {
     ctx.lineWidth = 1.2 * u;
     ctx.setLineDash([1.6 * u, 2.4 * u]);
     ctx.beginPath(); ctx.arc(cx, cy, (abIn + abOut) * 0.5, 0, Math.PI * 2); ctx.stroke();
-    // Kuiper Belt dashed band
-    ctx.strokeStyle = 'rgba(155, 198, 232, 0.22)';
+    // Shaded + stippled Kuiper Belt band beyond Neptune
+    const kbIn = rr(364 * ORBIT_SCALE), kbOut = rr(545 * ORBIT_SCALE);
+    ctx.strokeStyle = 'rgba(135, 200, 245, 0.15)';
+    ctx.lineWidth = Math.max(2.4 * u, kbOut - kbIn);
+    ctx.beginPath(); ctx.arc(cx, cy, (kbIn + kbOut) * 0.5, 0, Math.PI * 2); ctx.stroke();
+    ctx.strokeStyle = 'rgba(162, 216, 255, 0.38)';
+    ctx.lineWidth = 1.1 * u;
+    ctx.setLineDash([2 * u, 2.8 * u]);
+    ctx.beginPath(); ctx.arc(cx, cy, (kbIn + kbOut) * 0.5, 0, Math.PI * 2); ctx.stroke();
+    // Frosted Inner Oort Cloud spherical halo perimeter
+    const ocIn = rr(572 * ORBIT_SCALE), ocOut = rr(648 * ORBIT_SCALE);
+    ctx.strokeStyle = 'rgba(168, 182, 255, 0.17)';
+    ctx.lineWidth = Math.max(2.2 * u, ocOut - ocIn);
+    ctx.beginPath(); ctx.arc(cx, cy, (ocIn + ocOut) * 0.5, 0, Math.PI * 2); ctx.stroke();
+    ctx.strokeStyle = 'rgba(196, 212, 255, 0.32)';
     ctx.lineWidth = 1 * u;
-    ctx.setLineDash([2 * u, 3 * u]);
-    ctx.beginPath(); ctx.arc(cx, cy, rr(445 * ORBIT_SCALE), 0, Math.PI * 2); ctx.stroke();
+    ctx.setLineDash([1.2 * u, 3.2 * u]);
+    ctx.beginPath(); ctx.arc(cx, cy, (ocIn + ocOut) * 0.5, 0, Math.PI * 2); ctx.stroke();
     ctx.setLineDash([]);
 
     for (const rec of this.bodies.values()) {
