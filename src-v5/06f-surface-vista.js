@@ -47,7 +47,15 @@ const SURFACE_VISTA = {
   charon: { az: -40, el: 26, sunCol: 0xfff8f2, glowCol: 0xdcc8c4, glow: 0.28, size: 0.006, flare: 0.55, fogNear: 120, fogFar: 395, haze: 7.5 },
   quaoar: { az: 34, el: 25, sunCol: 0xfff7f0, glowCol: 0xe8c8d4, glow: 0.26, size: 0.0055, flare: 0.55, fogNear: 120, fogFar: 395, haze: 7.5 },
   gonggong: { az: 30, el: 24, sunCol: 0xfff6f0, glowCol: 0xc8d8ff, glow: 0.24, size: 0.005, flare: 0.50, fogNear: 120, fogFar: 395, haze: 7 },
-  sedna: { az: 28, el: 23, sunCol: 0xfff8f5, glowCol: 0xc2d4ff, glow: 0.24, size: 0.0045, flare: 0.45, fogNear: 120, fogFar: 395, haze: 6.5 }
+  sedna: { az: 28, el: 23, sunCol: 0xfff8f5, glowCol: 0xc2d4ff, glow: 0.24, size: 0.0045, flare: 0.45, fogNear: 120, fogFar: 395, haze: 6.5 },
+  deimos: { az: -42, el: 30, sunCol: 0xfff8ee, glowCol: 0xffdfc4, glow: 0.28, size: 0.015, flare: 0.80, fogNear: 125, fogFar: 405, haze: 9 },
+  pallas: { az: 36, el: 28, sunCol: 0xfffcf2, glowCol: 0xeef2ff, glow: 0.28, size: 0.012, flare: 0.84, fogNear: 125, fogFar: 405, haze: 8.8 },
+  tethys: { az: -44, el: 29, sunCol: 0xf6fbff, glowCol: 0xd0ecff, glow: 0.28, size: 0.008, flare: 0.70, fogNear: 125, fogFar: 405, haze: 8.5 },
+  dione: { az: -44, el: 28, sunCol: 0xf7fbff, glowCol: 0xd4eaff, glow: 0.28, size: 0.008, flare: 0.70, fogNear: 125, fogFar: 405, haze: 8.5 },
+  rhea: { az: -45, el: 28, sunCol: 0xf9fbff, glowCol: 0xd8e6f5, glow: 0.28, size: 0.008, flare: 0.68, fogNear: 125, fogFar: 405, haze: 8.5 },
+  chariklo: { az: 34, el: 26, sunCol: 0xfffaf4, glowCol: 0xc8e4ff, glow: 0.26, size: 0.0065, flare: 0.62, fogNear: 120, fogFar: 400, haze: 8 },
+  ariel: { az: -42, el: 28, sunCol: 0xf4fcff, glowCol: 0xbaefff, glow: 0.30, size: 0.006, flare: 0.60, fogNear: 125, fogFar: 405, haze: 8 },
+  oberon: { az: -42, el: 27, sunCol: 0xfff8f4, glowCol: 0xdcccd8, glow: 0.28, size: 0.006, flare: 0.58, fogNear: 120, fogFar: 400, haze: 8 }
 };
 
 const SKY_RING_TEX = {};
@@ -151,7 +159,7 @@ Object.assign(PlanetSurfaceWorld.prototype, {
     const cNear = new THREE.Color(this.spec.rockCol).multiplyScalar(0.8);
     const cFar = new THREE.Color(this.spec.fogColor);
     const rng = makeRng(this.bodyId.charCodeAt(1) * 37);
-    const peakAmp = { mars: 34, moon: 22, mercury: 20, earth: 40, pluto: 30, europa: 14, titan: 18, venus: 26, io: 32, enceladus: 18, triton: 16, ganymede: 22, phobos: 24, vesta: 28, callisto: 22, mimas: 20, iapetus: 32, miranda: 28, charon: 26, quaoar: 20, gonggong: 22, sedna: 24 }[this.bodyId] ?? 20;
+    const peakAmp = { mars: 34, moon: 22, mercury: 20, earth: 40, pluto: 30, europa: 14, titan: 18, venus: 26, io: 32, enceladus: 18, triton: 16, ganymede: 22, phobos: 24, vesta: 28, callisto: 22, mimas: 20, iapetus: 32, miranda: 28, charon: 26, quaoar: 20, gonggong: 22, sedna: 24, deimos: 16, pallas: 24, tethys: 18, dione: 20, rhea: 20, chariklo: 20, ariel: 22, oberon: 26 }[this.bodyId] ?? 20;
     for (let i = 0; i <= segs; i++) {
       const a = (i / segs) * Math.PI * 2;
       const n = fbm2(Math.cos(a) * 3 + 11, Math.sin(a) * 3 + 7, 5) * 0.5 + 0.5;
@@ -256,7 +264,7 @@ Object.assign(PlanetSurfaceWorld.prototype, {
         if (this.bodyId === 'ganymede') this._buildAurora(0.32); // delicate intrinsic-magnetosphere aurora
       }
     } else if (p === 'saturnSky') {
-      // Crystal-clear ringed Saturn arching across airless starry skies (Enceladus, huge on Mimas, dramatic tilted ring oval on Iapetus)
+      // Crystal-clear ringed Saturn arching across airless starry skies (Enceladus, Mimas, Tethys, Dione, Rhea, Iapetus)
       const tex = skyRingTex(false);
       if (this.bodyId === 'mimas') {
         this._skyPlanet('saturn', at(8, 15, 395), 86, {
@@ -266,6 +274,31 @@ Object.assign(PlanetSurfaceWorld.prototype, {
           frontLit: true
         });
         this._skyPlanet('enceladus', at(-44, 19, 265), 6.2, { atmo: 0xdff2ff, spin: 0.03, frontLit: true });
+      } else if (this.bodyId === 'tethys') {
+        this._skyPlanet('saturn', at(8, 15.5, 410), 64, {
+          atmo: 0xf5e2b4,
+          rings: { tex, inner: 1.48, outer: 2.48, tiltX: 0.28, tiltZ: -0.18 },
+          spin: 0.02,
+          frontLit: true
+        });
+        this._skyPlanet('enceladus', at(-44, 19, 265), 6.4, { atmo: 0xdff2ff, spin: 0.03, frontLit: true });
+      } else if (this.bodyId === 'dione') {
+        this._skyPlanet('saturn', at(10, 15.5, 415), 52, {
+          atmo: 0xf5e2b4,
+          rings: { tex, inner: 1.48, outer: 2.52, tiltX: 0.30, tiltZ: -0.20 },
+          spin: 0.02,
+          frontLit: true
+        });
+        this._skyPlanet('enceladus', at(-42, 18, 265), 5.0, { atmo: 0xdff2ff, spin: 0.03, frontLit: true });
+        this._skyPlanet('titan', at(46, 21, 275), 5.4, { atmo: 0xffb858, spin: 0.02, frontLit: true });
+      } else if (this.bodyId === 'rhea') {
+        this._skyPlanet('saturn', at(12, 15.5, 425), 40, {
+          atmo: 0xf5e2b4,
+          rings: { tex, inner: 1.48, outer: 2.55, tiltX: 0.34, tiltZ: -0.22 },
+          spin: 0.02,
+          frontLit: true
+        });
+        this._skyPlanet('titan', at(-38, 20, 268), 7.2, { atmo: 0xffb858, spin: 0.02, frontLit: true });
       } else if (this.bodyId === 'iapetus') {
         this._skyPlanet('saturn', at(10, 16, 410), 52, {
           atmo: 0xf5e2b4,
@@ -284,11 +317,16 @@ Object.assign(PlanetSurfaceWorld.prototype, {
         this._skyPlanet('titan', at(-42, 18, 260), 6.5, { atmo: 0xffb858, spin: 0.02, frontLit: true });
       }
     } else if (p === 'uranusSky') {
-      // Large luminous pale-cyan sideways Uranus with vertical tilted rings arching straight up over Miranda + sibling Ariel
+      // Luminous pale-cyan sideways Uranus with vertical tilted rings (huge on Miranda, bright & close on Ariel, regal distant globe on Oberon)
       const tex = skyRingTex(true);
-      const uGrp = this._skyPlanet('uranus', at(14, 15, 360), 76, {
+      const uCfg = this.bodyId === 'ariel'
+        ? { pos: at(14, 15.5, 385), scale: 62, inner: 1.36, outer: 2.00, tiltX: 0.28, tiltZ: 1.36 }
+        : this.bodyId === 'oberon'
+          ? { pos: at(16, 16.5, 405), scale: 42, inner: 1.36, outer: 2.02, tiltX: 0.32, tiltZ: 1.38 }
+          : { pos: at(14, 15, 360), scale: 76, inner: 1.36, outer: 2.02, tiltX: 0.32, tiltZ: 1.38 };
+      const uGrp = this._skyPlanet('uranus', uCfg.pos, uCfg.scale, {
         atmo: 0x8ef4ff,
-        rings: { tex, inner: 1.36, outer: 2.02, tiltX: 0.32, tiltZ: 1.38, opacity: 1.0 },
+        rings: { tex, inner: uCfg.inner, outer: uCfg.outer, tiltX: uCfg.tiltX, tiltZ: uCfg.tiltZ, opacity: 1.0 },
         spin: 0.02,
         frontLit: true
       });
@@ -296,13 +334,86 @@ Object.assign(PlanetSurfaceWorld.prototype, {
       const tiltGrp = uGrp.children.find(c => c.isGroup);
       if (tiltGrp) {
         const eps = new THREE.Mesh(
-          new THREE.RingGeometry(76 * 1.94, 76 * 2.01, 160, 1),
+          new THREE.RingGeometry(uCfg.scale * 1.94, uCfg.scale * 2.01, 160, 1),
           new THREE.MeshBasicMaterial({ color: 0xc2f8ff, transparent: true, opacity: 0.42, side: THREE.DoubleSide, depthWrite: false, fog: false })
         );
         eps.rotation.x = -Math.PI / 2;
         tiltGrp.add(eps);
       }
-      this._skyPlanet('ariel', at(-36, 18, 265), 8.5, { atmo: 0xd0ecf8, spin: 0.03, frontLit: true });
+      if (this.bodyId === 'ariel') {
+        this._skyPlanet('titania', at(-36, 19, 270), 6.2, { atmo: 0xd0e4f0, spin: 0.02, frontLit: true });
+        this._skyPlanet('miranda', at(44, 22, 265), 4.0, { atmo: 0xc4e8f8, spin: 0.03, frontLit: true });
+      } else if (this.bodyId === 'oberon') {
+        this._skyPlanet('titania', at(-34, 19, 268), 6.0, { atmo: 0xd0e4f0, spin: 0.02, frontLit: true });
+        this._skyPlanet('ariel', at(-18, 24, 275), 4.0, { atmo: 0xd0ecf8, spin: 0.03, frontLit: true });
+      } else {
+        this._skyPlanet('ariel', at(-36, 18, 265), 8.5, { atmo: 0xd0ecf8, spin: 0.03, frontLit: true });
+      }
+    } else if (p === 'charikloRingSky') {
+      // Twin razor-sharp narrow icy rings Oiapoque (C1R, inner) & Chuí (C2R, outer) with a crisp dark 9-km gap curving high across Chariklo's sky
+      const inner = 296, outer = 346;
+      const ringGrp = new THREE.Group();
+      ringGrp.position.set(0, -22, 0);
+      ringGrp.rotation.set(-1.16, 0.08, -0.14);
+      const rGeo = new THREE.RingGeometry(inner, outer, 220, 4, -0.22, Math.PI + 0.44);
+      const P = rGeo.attributes.position, U = rGeo.attributes.uv;
+      for (let i = 0; i < P.count; i++) {
+        const px = P.getX(i), py = P.getY(i);
+        const radU = clamp((Math.hypot(px, py) - inner) / (outer - inner), 0, 1);
+        const angU = clamp((Math.atan2(py, px) + 0.22) / (Math.PI + 0.44), 0, 1);
+        U.setXY(i, radU, angU);
+      }
+      const rMat = new THREE.ShaderMaterial({
+        transparent: true, side: THREE.DoubleSide, depthWrite: false, fog: false,
+        uniforms: { uTime: GLOBAL_TIME },
+        vertexShader: `varying vec2 vUv; varying vec3 vW;
+          void main(){ vUv = uv; vec4 wp = modelMatrix * vec4(position, 1.0); vW = wp.xyz; gl_Position = projectionMatrix * viewMatrix * wp; }`,
+        fragmentShader: `uniform float uTime; varying vec2 vUv; varying vec3 vW;
+          void main(){
+            float r = vUv.x;
+            // Inner wider Oiapoque ring (C1R) & outer razor-thin Chuí ring (C2R) framing a clear dark gap (0.45..0.63)
+            float oiCore = smoothstep(0.24, 0.285, r) * smoothstep(0.445, 0.40, r);
+            float oiSub = 0.82 + 0.18 * cos((r - 0.34) * 78.0);
+            float od = max(0.0, abs(r - 0.34) - 0.07) / 0.042;
+            float oiGlow = exp(-od * od) * 0.24 * (1.0 - oiCore);
+            float chCore = smoothstep(0.662, 0.684, r) * smoothstep(0.752, 0.730, r);
+            float cd = max(0.0, abs(r - 0.707) - 0.025) / 0.032;
+            float chGlow = exp(-cd * cd) * 0.18 * (1.0 - chCore);
+            float gapMask = 1.0 - smoothstep(0.43, 0.48, r) * smoothstep(0.66, 0.61, r);
+            float frostGlint = 0.88 + 0.12 * sin(vUv.y * 92.0 - uTime * 0.75 + r * 24.0) * cos(vUv.y * 31.0 + uTime * 0.25);
+            float horizFade = smoothstep(-20.0, 22.0, vW.y);
+            float endFade = smoothstep(0.0, 0.07, vUv.y) * smoothstep(1.0, 0.93, vUv.y);
+            float oi = (oiCore * oiSub * 0.88 + oiGlow) * gapMask;
+            float ch = (chCore * 0.70 + chGlow) * gapMask;
+            float a = clamp(oi + ch, 0.0, 0.88) * horizFade * endFade;
+            if (a < 0.005) discard;
+            vec3 oiCol = vec3(0.88, 0.96, 1.0);
+            vec3 chCol = vec3(0.74, 0.90, 1.0);
+            vec3 col = mix(oiCol, chCol, smoothstep(0.46, 0.64, r)) * frostGlint;
+            gl_FragColor = vec4(col, a);
+          }`
+      });
+      const twinRings = new THREE.Mesh(rGeo, rMat);
+      twinRings.renderOrder = -6;
+      ringGrp.add(twinRings);
+      // Soft icy frost-shimmer sparkle points tracing both narrow rings (Oiapoque & Chuí)
+      const rng = makeRng(10199);
+      const spN = 260, spPos = new Float32Array(spN * 3);
+      for (let i = 0; i < spN; i++) {
+        const onOuter = i >= spN * 0.64;
+        const rad = onOuter ? (inner + (outer - inner) * (0.68 + rng() * 0.06)) : (inner + (outer - inner) * (0.28 + rng() * 0.12));
+        const th = -0.14 + rng() * (Math.PI + 0.28);
+        spPos[i * 3] = Math.cos(th) * rad;
+        spPos[i * 3 + 1] = Math.sin(th) * rad;
+        spPos[i * 3 + 2] = (rng() - 0.5) * 1.4;
+      }
+      const spGeo = new THREE.BufferGeometry();
+      spGeo.setAttribute('position', new THREE.Float32BufferAttribute(spPos, 3));
+      const spPts = new THREE.Points(spGeo, new THREE.PointsMaterial({ color: 0xdff6ff, size: 1.8, map: TEX_DOT, transparent: true, opacity: 0.62, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
+      spPts.renderOrder = -5;
+      ringGrp.add(spPts);
+      this.worldGroup.add(ringGrp);
+      this._buildPinpointSun(265, 36, 0xfff6ea, { strength: 1.06 });
     } else if (p === 'plutoSky') {
       // Huge tidally locked Pluto looming low on Charon's horizon showing pale Tombaugh nitrogen plains & reddish Cthulhu tholin patches
       const plutoGrp = this._skyPlanet('pluto', at(10, 10.5, 355), 82, {
@@ -368,14 +479,24 @@ Object.assign(PlanetSurfaceWorld.prototype, {
         this._skyPlanet('xiangliu', at(-38, 24, 275), 4.0, { spin: 0.04, frontLit: true });
       }
     } else if (p === 'marsSky') {
-      // Huge sunlit warm-terracotta Mars disc with tilted white north polar ice cap looming over Phobos
-      const marsGrp = this._skyPlanet('mars', at(14, 9.5, 365), 86, { atmo: 0xf5ad7c, spin: 0.018, frontLit: true, rotY: -1.02 });
-      marsGrp.rotation.set(0.48, 0, -0.34);
-      const deimos = new THREE.Mesh(GEO.dodeca, sciFiMat(0xb0a396, { roughness: 0.88, metalness: 0.02, rimStrength: 0.15 }));
-      deimos.scale.set(2.0, 1.4, 1.6);
-      deimos.position.copy(at(-44, 18, 250));
-      this.worldGroup.add(deimos);
-      this.skyAnims.push({ obj: deimos, spinY: 0.08 });
+      // Huge sunlit warm-terracotta Mars disc with tilted white north polar ice cap (looming over Phobos; iconic smaller globe + distant Phobos from Deimos)
+      if (this.bodyId === 'deimos') {
+        const marsGrp = this._skyPlanet('mars', at(14, 15, 375), 50, { atmo: 0xf5ad7c, spin: 0.018, frontLit: true, rotY: -1.02 });
+        marsGrp.rotation.set(0.42, 0, -0.30);
+        const phobosDot = new THREE.Mesh(GEO.dodeca, sciFiMat(0xa89b90, { roughness: 0.86, metalness: 0.02, rimStrength: 0.22 }));
+        phobosDot.scale.set(2.5, 1.8, 2.0);
+        phobosDot.position.copy(at(-22, 19, 265));
+        this.worldGroup.add(phobosDot);
+        this.skyAnims.push({ obj: phobosDot, spinY: 0.11 });
+      } else {
+        const marsGrp = this._skyPlanet('mars', at(14, 9.5, 365), 86, { atmo: 0xf5ad7c, spin: 0.018, frontLit: true, rotY: -1.02 });
+        marsGrp.rotation.set(0.48, 0, -0.34);
+        const deimos = new THREE.Mesh(GEO.dodeca, sciFiMat(0xb0a396, { roughness: 0.88, metalness: 0.02, rimStrength: 0.15 }));
+        deimos.scale.set(2.0, 1.4, 1.6);
+        deimos.position.copy(at(-44, 18, 250));
+        this.worldGroup.add(deimos);
+        this.skyAnims.push({ obj: deimos, spinY: 0.08 });
+      }
     } else if (p === 'neptuneSky') {
       // Vivid cobalt-blue banded Neptune disc with pale cirrus streaks, Great Dark Spot & thin rim glow over Triton
       const nepGrp = this._skyPlanet('neptune', at(-14, 12.5, 355), 74, { atmo: 0x70b4ff, spin: 0.022, frontLit: true, rotY: -2.57 });
@@ -421,6 +542,29 @@ Object.assign(PlanetSurfaceWorld.prototype, {
       };
       this.phobos = { mesh: mk(8, 0x8a7a6e), t: 0.36 }; // starts left of Olympus Mons, crossing right
       this.deimos = mk(2.2, 0xa89a8e); this.deimos.position.copy(at(-50, 40, 240));
+    } else if (p === 'beltSky') {
+      // Tilted Main Belt vista for 2 Pallas: distant tumbling silicate asteroids + faint dusty ecliptic twinkle + crisp inner Sun
+      for (let i = 0; i < 10; i++) {
+        const m = new THREE.Mesh(GEO.dodeca, sciFiMat(0x888c96, { roughness: 0.88, metalness: 0.06, rimStrength: 0.18 }));
+        m.position.copy(at(-74 + i * 16, 16 + (i % 3) * 11, 228 + (i % 4) * 12));
+        m.scale.set(1.8 + (i % 3) * 0.7, 1.2 + (i % 2) * 0.6, 1.5);
+        this.worldGroup.add(m);
+        this.skyAnims.push({ obj: m, spinY: 0.16 + i * 0.025, spinZ: 0.08 });
+      }
+      const rng = makeRng(2002);
+      const dn = 280, dPos = new Float32Array(dn * 3);
+      for (let i = 0; i < dn; i++) {
+        const az = -110 + rng() * 220;
+        const tiltEl = 20 + Math.sin(THREE.MathUtils.degToRad(az + 22)) * 11 + (rng() + rng() - 1) * 7.5;
+        const v = at(az, clamp(tiltEl, 8, 56), 244 + rng() * 14);
+        dPos[i * 3] = v.x; dPos[i * 3 + 1] = v.y; dPos[i * 3 + 2] = v.z;
+      }
+      const dGeo = new THREE.BufferGeometry();
+      dGeo.setAttribute('position', new THREE.Float32BufferAttribute(dPos, 3));
+      const dPts = new THREE.Points(dGeo, new THREE.PointsMaterial({ color: 0xffeeda, size: 1.45, map: TEX_DOT, transparent: true, opacity: 0.56, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
+      dPts.renderOrder = -7;
+      this.worldGroup.add(dPts);
+      this._buildPinpointSun(265, 38, 0xfff8e6, { strength: 0.76, zodiacal: true });
     } else if (p === 'asteroidBeltSky') {
       for (let i = 0; i < 9; i++) {
         const m = new THREE.Mesh(GEO.dodeca, sciFiMat(0x6c6a66, { roughness: 0.9, metalness: 0.05 }));

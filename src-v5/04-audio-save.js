@@ -33,6 +33,7 @@ class SpaceAudio {
     this._duck = 0;
     this._jet = null;
     this._scan = null;
+    this._engine = null;
 
     // iOS suspends / "interrupts" the context on backgrounding, calls, Control
     // Center. Suspend while hidden (battery), and try to resume when visible;
@@ -89,6 +90,10 @@ class SpaceAudio {
     this.voiceBus.gain.value = 1.0;
     this.voiceBus.connect(this.master);
 
+    this.engineBus = ctx.createGain();
+    this.engineBus.gain.value = 1.0;
+    this.engineBus.connect(this.master);
+
     this.echoSend = ctx.createGain();
     this.echoSend.gain.value = 0.52;
     const d1 = ctx.createDelay(1.2); d1.delayTime.value = 0.37;
@@ -113,14 +118,16 @@ class SpaceAudio {
   setMuted(m) {
     this.muted = m;
     if (this.master && this.ctx) this.master.gain.setTargetAtTime(m ? 0 : 0.72, this.ctx.currentTime, 0.05);
-    if (m) { this.jet(false); this.scanSweep(null); }
+    if (m) { this.jet(false); this.scanSweep(null); this.stopEngineHum(); }
   }
 
-  // Lower the music while a narrator speaks.
+  // Lower the music & ship engine whir gently while a narrator speaks.
   duck(on) {
     this._duck = on ? 1 : 0;
-    if (!this.musicBus || !this.ctx) return;
-    this.musicBus.gain.setTargetAtTime(on ? MUSIC_VOL * 0.38 : MUSIC_VOL, this.ctx.currentTime, on ? 0.12 : 0.6);
+    if (!this.ctx) return;
+    const now = this.ctx.currentTime;
+    if (this.musicBus) this.musicBus.gain.setTargetAtTime(on ? MUSIC_VOL * 0.38 : MUSIC_VOL, now, on ? 0.12 : 0.6);
+    if (this.engineBus) this.engineBus.gain.setTargetAtTime(on ? 0.36 : 1.0, now, on ? 0.12 : 0.45);
   }
 
   tone(freq, { type = 'sine', dur = 0.24, vol = 0.2, at = 0, slide = null, dest = null, attack = 0.012, lp = 3200, echo = false, abs = null } = {}) {
@@ -398,6 +405,139 @@ class SpaceAudio {
     }
     this._scan.osc.frequency.setTargetAtTime(330 + progress * 990, this.ctx.currentTime, 0.05);
   }
+
+  // Continuous responsive starship ion-engine / fly whir while moving in space.
+  // Smoothly layers warm sub-bass turbine purr, dual-detuned ion drive whir,
+  // crystalline fifth shimmer, and sweeping plasma airflow / banking whoosh.
+  _ensureEngine() {
+    if (this._engine || !this.running || !this.engineBus) return this._engine;
+    const ctx = this.ctx;
+    const out = ctx.createGain();
+    out.gain.value = 0.0001;
+    out.connect(this.engineBus);
+
+    // 1. Sub-bass turbine purr
+    const subOsc = ctx.createOscillator();
+    subOsc.type = 'sine';
+    subOsc.frequency.value = 54;
+    const subG = ctx.createGain();
+    subG.gain.value = 0.0001;
+    subOsc.connect(subG); subG.connect(out);
+
+    // 2. Dual-detuned ion-drive whir (warm triangle + filtered sawtooth shimmer)
+    const whirA = ctx.createOscillator();
+    whirA.type = 'triangle';
+    whirA.frequency.value = 110;
+    const whirB = ctx.createOscillator();
+    whirB.type = 'sawtooth';
+    whirB.frequency.value = 110;
+    whirB.detune.value = 9;
+    const whirFlt = ctx.createBiquadFilter();
+    whirFlt.type = 'lowpass';
+    whirFlt.frequency.value = 260;
+    whirFlt.Q.value = 2.6;
+    const whirG = ctx.createGain();
+    whirG.gain.value = 0.0001;
+    whirA.connect(whirFlt); whirB.connect(whirFlt);
+    whirFlt.connect(whirG); whirG.connect(out);
+
+    // Gentle rotary plasma LFO modulating whir cutoff
+    const lfo = ctx.createOscillator();
+    lfo.type = 'sine';
+    lfo.frequency.value = 4.2;
+    const lfoG = ctx.createGain();
+    lfoG.gain.value = 22;
+    lfo.connect(lfoG); lfoG.connect(whirFlt.frequency);
+
+    // 3. Harmonic fifth singing turbine shimmer (gentle D-Lydian-friendly overtone)
+    const fifthOsc = ctx.createOscillator();
+    fifthOsc.type = 'sine';
+    fifthOsc.frequency.value = 165;
+    const fifthG = ctx.createGain();
+    fifthG.gain.value = 0.0001;
+    fifthOsc.connect(fifthG); fifthG.connect(out);
+
+    // 4. Airy plasma thrust rush & banking whoosh
+    const nSrc = ctx.createBufferSource();
+    nSrc.buffer = this.noiseBuf;
+    nSrc.loop = true;
+    const nFlt = ctx.createBiquadFilter();
+    nFlt.type = 'bandpass';
+    nFlt.frequency.value = 360;
+    nFlt.Q.value = 1.25;
+    const nG = ctx.createGain();
+    nG.gain.value = 0.0001;
+    nSrc.connect(nFlt); nFlt.connect(nG); nG.connect(out);
+
+    subOsc.start(); whirA.start(); whirB.start(); lfo.start(); fifthOsc.start(); nSrc.start();
+    this._engine = { out, subOsc, subG, whirA, whirB, whirFlt, whirG, lfo, lfoG, fifthOsc, fifthG, nSrc, nFlt, nG, state: 'idle' };
+    return this._engine;
+  }
+
+  updateEngineHum({ active = false, speedRatio = 0, thrust = 0, boost = false, turn = 0, inCockpit = false, warp = 0, soft = false } = {}) {
+    if (!active || !this.running || this.muted) {
+      if (this._engine && this.ctx) {
+        this._engine.out.gain.setTargetAtTime(0.0001, this.ctx.currentTime, 0.14);
+        this._engine.state = 'silent';
+      }
+      return;
+    }
+    const e = this._ensureEngine();
+    if (!e) return;
+    const now = this.ctx.currentTime;
+    const spd = Math.max(0, Math.min(1.6, speedRatio || 0));
+    const thr = Math.max(0, Math.min(1.2, thrust || 0));
+    const trn = Math.max(0, Math.min(1.0, Math.abs(turn || 0)));
+    const bst = boost ? 1 : 0;
+    const wp = Math.max(0, Math.min(1, warp || 0));
+    const move = Math.min(1.35, Math.max(spd, thr * 0.85) + bst * 0.32);
+    const scale = (soft ? 0.58 : 1.0) * (1 - wp * 0.45);
+    const cabLP = inCockpit ? 0.78 : 1.0;
+
+    // Master engine presence: subtle bridge hum when hovering, rich warm fly whir in motion
+    const masterLevel = (0.14 + Math.min(1, move) * 0.76 + bst * 0.18 + trn * 0.10) * scale;
+    e.out.gain.setTargetAtTime(masterLevel, now, 0.09);
+
+    // 1. Sub-bass turbine purr (52 Hz idle -> 124 Hz cruise -> 162 Hz overdrive)
+    const baseFreq = 52 + spd * 64 + thr * 14 + bst * 26 + wp * 32;
+    e.subOsc.frequency.setTargetAtTime(baseFreq, now, 0.09);
+    e.subG.gain.setTargetAtTime((0.022 + Math.min(1, move) * 0.068 + (inCockpit ? 0.018 : 0)), now, 0.1);
+
+    // 2. Dual-detuned singing ion-drive whir
+    const whirFreq = 98 + spd * 148 + thr * 34 + bst * 62 + trn * 18;
+    e.whirA.frequency.setTargetAtTime(whirFreq, now, 0.08);
+    e.whirB.frequency.setTargetAtTime(whirFreq * 1.006, now, 0.08);
+    const cut = (210 + spd * 780 + thr * 280 + bst * 520 + trn * 220) * cabLP;
+    e.whirFlt.frequency.setTargetAtTime(Math.min(2600, cut), now, 0.08);
+    e.whirG.gain.setTargetAtTime(0.008 + Math.pow(Math.min(1.2, move), 1.05) * 0.044 + bst * 0.018, now, 0.09);
+    e.lfo.frequency.setTargetAtTime(3.2 + spd * 5.8 + bst * 3.8 + trn * 2.2, now, 0.12);
+    e.lfoG.gain.setTargetAtTime((14 + spd * 68 + bst * 44) * cabLP, now, 0.12);
+
+    // 3. Harmonic fifth shimmer (really sells that smooth sci-fi spaceflight glide)
+    e.fifthOsc.frequency.setTargetAtTime(whirFreq * 1.5, now, 0.10);
+    e.fifthG.gain.setTargetAtTime(Math.max(0.0001, (move - 0.08) * 0.018 + bst * 0.012), now, 0.12);
+
+    // 4. Sweeping plasma airflow rush & subtle banking whoosh
+    const nFreq = (280 + spd * 1120 + thr * 420 + bst * 680 + trn * 480) * cabLP;
+    e.nFlt.frequency.setTargetAtTime(Math.min(3200, nFreq), now, 0.07);
+    e.nFlt.Q.setTargetAtTime(1.15 + trn * 0.9 - bst * 0.25, now, 0.1);
+    const nLevel = 0.002 + Math.pow(Math.min(1.2, spd * 0.72 + thr * 0.55), 1.15) * 0.040 + bst * 0.028 + trn * 0.022;
+    e.nG.gain.setTargetAtTime(nLevel, now, 0.08);
+    e.state = move > 0.12 ? (bst ? 'boost' : 'fly') : 'idle';
+  }
+
+  stopEngineHum() {
+    if (!this._engine || !this.ctx) return;
+    const e = this._engine;
+    this._engine = null;
+    const now = this.ctx.currentTime;
+    try {
+      e.out.gain.setTargetAtTime(0.0001, now, 0.05);
+      const stopAt = now + 0.28;
+      e.subOsc.stop(stopAt); e.whirA.stop(stopAt); e.whirB.stop(stopAt);
+      e.lfo.stop(stopAt); e.fifthOsc.stop(stopAt); e.nSrc.stop(stopAt);
+    } catch {}
+  }
 }
 
 // ============================================================================
@@ -439,6 +579,9 @@ function defaultSave() {
     constellationsOn: false,
     scienceOverlay: false,  // magnetic field overlays removed in v5.2
     exoVisited: {},         // visited exoplanets during star-system free-flight
+    skyDiscovered: {},      // Earth stargazing real-photo/video discoveries
+    skyConstellations: {},  // Earth stargazing completed connect-the-stars constellations
+    skyHighScore: 0,        // Meteor shower catcher high score
     tracks: { astronomy: true, geography: true, physics: true, math: true, words: true, nature: true, culture: true },
     trackMastery: {},       // trackId -> first-try solve count
     descentQuizOn: true,

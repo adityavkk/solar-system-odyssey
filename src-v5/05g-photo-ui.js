@@ -12,7 +12,7 @@ function photoFigureHtml(bodyId, { cls = '', caption = true } = {}) {
   return `
     <figure class="photo-fig ${cls} kind-${p.kind}">
       <button class="photo-open" data-photo="${bodyId}" aria-label="View ${esc(meta.name)} photo full screen">
-        <img src="${photoUrl(bodyId)}" alt="${esc(meta.name)}: ${esc(p.note)}" decoding="async" />
+        <img src="${photoUrl(bodyId)}" data-body-photo="${bodyId}" alt="${esc(meta.name)}: ${esc(p.note)}" decoding="async" />
         <span class="photo-kind">${PHOTO_KIND_LABEL[p.kind]}</span>
         <span class="photo-zoom" aria-hidden="true">⤢</span>
       </button>
@@ -32,8 +32,18 @@ function factBlocksHtml(bodyId) {
     </div>`;
 }
 
-// Wire every .photo-open inside a container to the lightbox.
+// Wire every .photo-open inside a container to the lightbox + graceful offline portrait fallback.
 function bindPhotoButtons(root) {
+  root.querySelectorAll('img[data-body-photo]').forEach(img => {
+    if (img._fbWired) return;
+    img._fbWired = true;
+    img.addEventListener('error', () => {
+      if (img.dataset.fbUsed) return;
+      img.dataset.fbUsed = '1';
+      const id = img.dataset.bodyPhoto;
+      if (typeof photoFallbackUrl === 'function') img.src = photoFallbackUrl(id);
+    });
+  });
   root.querySelectorAll('.photo-open').forEach(b => {
     b.addEventListener('click', e => { e.stopPropagation(); openLightbox(b.dataset.photo); });
   });
@@ -49,6 +59,12 @@ function openLightbox(bodyId) {
   if (!el || !p) return;
   LB.open = true; LB.zoom = false; LB.id = bodyId;
   const img = $('lb-img');
+  img.dataset.fbUsed = '';
+  img.onerror = () => {
+    if (img.dataset.fbUsed) return;
+    img.dataset.fbUsed = '1';
+    if (typeof photoFallbackUrl === 'function') img.src = photoFallbackUrl(bodyId);
+  };
   img.src = photoUrl(bodyId);
   img.alt = `${meta.name}: ${p.note}`;
   img.style.transformOrigin = '50% 50%';
@@ -104,10 +120,21 @@ function showPhotoCard(bodyId, isNew) {
     ${photoFigureHtml(bodyId, { cls: 'pc-fig', caption: false })}
     ${caption ? `<div class="pc-fact">${esc(caption)}</div>` : ''}
     ${p ? `<div class="pc-credit" style="font-size:10.5px;opacity:.6;margin-top:2px">${esc(p.by)} · ${p.year}</div>` : ''}
-    <button type="button" class="ch-next-btn primary" id="btn-pc-trivia" style="width:100%;min-height:44px;margin-top:8px">❓ Bonus Trivia (+15 ◆)</button>
+    <div style="display:flex;gap:6px;margin-top:8px">
+      <button type="button" class="ch-next-btn" id="btn-pc-read" style="min-height:44px;padding:0 12px" aria-label="Read aloud">🔊</button>
+      <button type="button" class="ch-next-btn primary" id="btn-pc-trivia" style="flex:1;min-height:44px">❓ Bonus Trivia (+15 ◆)</button>
+    </div>
   `;
   bindPhotoButtons(card);
   $('btn-pc-close').onclick = e => { e.stopPropagation(); hidePhotoCard(); };
+  $('btn-pc-read').onclick = e => {
+    e.stopPropagation();
+    const line = caption ? `${meta.name}. ${caption}.` : (meta.fact ? `${meta.name} ${meta.fact}` : meta.name);
+    speech?.say?.(line, { pitch: 1.08 });
+  };
+  if (isNew && caption && typeof speech !== 'undefined' && !speech.muted) {
+    speech.say(`${meta.name}. ${caption}.`, { pitch: 1.08 });
+  }
   $('btn-pc-trivia').onclick = e => {
     e.stopPropagation();
     hidePhotoCard();

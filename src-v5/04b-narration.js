@@ -52,6 +52,33 @@ function narrationKey(text) {
   return String(text || '').trim().replace(/\s+/g, ' ');
 }
 
+function narrationLooseKey(text) {
+  return String(text || '')
+    .replace(/<[^>]*>/g, ' ')
+    .replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, ' ')
+    .replace(/[’‘`]/g, "'")
+    .replace(/[“”]/g, '"')
+    .replace(/[—–]/g, ' ')
+    .replace(/\bkm\/s\b/gi, 'kilometers per second')
+    .replace(/\bm\/s[²2]\b/gi, 'meters per second squared')
+    .replace(/\bkm\/h\b/gi, 'kilometers per hour')
+    .replace(/\b(\d+)\s*°\s*C\b/g, '$1 degrees Celsius')
+    .replace(/\b(\d+(?:\.\d+)?)\s*AU\b/g, '$1 astronomical units')
+    .replace(/[^a-zA-Z0-9']+/g, ' ')
+    .trim()
+    .toLowerCase();
+}
+
+const NARRATION_LOOSE_MAP = (() => {
+  if (!NARRATION_MAP) return null;
+  const m = Object.create(null);
+  for (const [k, v] of Object.entries(NARRATION_MAP)) {
+    const lk = narrationLooseKey(k);
+    if (lk && !m[lk]) m[lk] = v;
+  }
+  return m;
+})();
+
 class NarrationPlayer {
   constructor(audio) {
     this.audio = audio;
@@ -131,6 +158,12 @@ class NarrationPlayer {
     const key = narrationKey(fullText);
     let url = NARRATION_MAP[key];
     if (!url && /^Welcome aboard, Captain\b/i.test(key)) url = NARRATION_MAP['Welcome aboard, Captain.'];
+    if (!url && NARRATION_LOOSE_MAP) {
+      url = NARRATION_LOOSE_MAP[narrationLooseKey(key)];
+      if (!url && /^Correct\.\s+/i.test(key)) {
+        url = NARRATION_LOOSE_MAP[narrationLooseKey(key.replace(/^Correct\.\s+/i, ''))];
+      }
+    }
     return url || null;
   }
 

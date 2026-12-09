@@ -31,24 +31,57 @@ const WORLD_PHOTOS = {
   makemake: { kind: 'unresolved', by: 'Hubble Space Telescope (WFC3)', year: 2016, credit: 'NASA, ESA, A. Parker & M. Buie (SwRI), W. Grundy (Lowell Obs.), K. Noll (GSFC)', note: 'The Hubble image that revealed Makemake\'s small dark moon MK2 (labeled). Makemake itself is only a few pixels wide.' },
   eris: { kind: 'unresolved', by: 'Hubble Space Telescope (ACS)', year: 2006, credit: 'NASA, ESA, M. Brown (Caltech)', note: 'Eris (center) and its moon Dysnomia (left) seen by Hubble. Neither world has ever been photographed up close.' },
   comet: { kind: 'telescope', by: 'Ground-based telescope (International Halley Watch)', year: 1986, credit: 'NASA/W. Liller', note: 'Taken on 8 March 1986 from Easter Island during Halley\'s last pass near the Sun.' },
-  vesta: { kind: 'simulated', by: 'Modeled on Dawn Framing Camera maps', year: 2011, credit: 'Synthesized orbital portrait (ref: NASA/JPL-Caltech/UCLA)', note: 'Orbital portrait showing Vesta\'s battered oblate crust, equatorial Divalia canyons, and the south-polar Rheasilvia basin.' },
-  phobos: { kind: 'simulated', by: 'Modeled on Mars Reconnaissance Orbiter HiRISE', year: 2008, credit: 'Synthesized orbital portrait (ref: NASA/JPL-Caltech/UA)', note: 'Orbital portrait of Phobos\'s lumpy potato shape, the huge 9-km Stickney Crater, and parallel surface groove chains.' },
-  io: { kind: 'simulated', by: 'Modeled on Galileo & JunoCam mosaics', year: 2024, credit: 'Synthesized orbital portrait (ref: NASA/JPL-Caltech)', note: 'Orbital portrait of golden sulfur plains, dark active lava calderas like Loki Patera, and the crimson Pele pyroclastic ring.' },
-  ganymede: { kind: 'simulated', by: 'Modeled on Galileo & Juno flyby imagery', year: 2021, credit: 'Synthesized orbital portrait (ref: NASA/JPL-Caltech)', note: 'Orbital portrait contrasting dark ancient Galileo Regio against bright grooved icy bands and fresh ray craters.' },
-  enceladus: { kind: 'simulated', by: 'Modeled on Cassini ISS mosaics', year: 2008, credit: 'Synthesized orbital portrait (ref: NASA/JPL/SSI)', note: 'Orbital portrait showing snow-white ice plains, electric-cyan south-polar Tiger Stripes, and active water-ice geyser plumes.' },
-  triton: { kind: 'simulated', by: 'Modeled on Voyager 2 ISS flyby mosaic', year: 1989, credit: 'Synthesized orbital portrait (ref: NASA/JPL/USGS)', note: 'Orbital portrait highlighting pink-tan dimpled cantaloupe terrain and dark wind-blown nitrogen geyser streaks.' },
+  vesta: { kind: 'spacecraft', by: 'Dawn Framing Camera (PIA14321)', year: 2011, credit: 'NASA/JPL-Caltech/UCLA/MPS/DLR/IDA', note: 'Real Dawn orbital spacecraft view of Vesta\'s battered protoplanet crust, equatorial troughs, and south-polar Rheasilvia basin.' },
+  phobos: { kind: 'spacecraft', by: 'Mars Reconnaissance Orbiter HiRISE (PIA10368)', year: 2008, credit: 'NASA/JPL-Caltech/University of Arizona', note: 'Enhanced-color HiRISE view of Phobos from 6,800 km showing the 9-km Stickney Crater and radiating surface grooves.' },
+  io: { kind: 'spacecraft', by: 'Galileo SSI (PIA02308)', year: 1999, credit: 'NASA/JPL/University of Arizona', note: 'True-color global mosaic of volcanic Io showing golden sulfur plains, dark active calderas, and red pyroclastic deposits.' },
+  ganymede: { kind: 'spacecraft', by: 'Voyager & Galileo Global Mosaic (PIA17902)', year: 2014, credit: 'USGS Astrogeology Science Center/Wheaton/ASU/NASA/JPL-Caltech', note: 'Global spacecraft geological map contrasting ancient dark Galileo Regio against bright grooved icy bands.' },
+  enceladus: { kind: 'spacecraft', by: 'Cassini ISS (PIA11684)', year: 2009, credit: 'NASA/JPL/Space Science Institute', note: 'Cassini view of snowy Enceladus\'s leading hemisphere, sculpted by bright tectonic troughs and fresh plume frost.' },
+  triton: { kind: 'spacecraft', by: 'Voyager 2 ISS (PIA00317)', year: 1989, credit: 'NASA/JPL/USGS', note: 'Global color mosaic from Voyager 2 highlighting Triton\'s pink-tan cantaloupe terrain and dark nitrogen geyser streaks.' },
   sedna: { kind: 'simulated', by: 'Modeled on Palomar & Hubble spectroscopy', year: 2004, credit: 'Synthesized orbital portrait (ref: NASA/ESA/Caltech)', note: 'No spacecraft has visited Sedna yet; telescopes reveal one of the reddest, icy dwarf-planet candidates known.' },
-  callisto: { kind: 'simulated', by: 'Modeled on Galileo SSI global mosaic', year: 2001, credit: 'Synthesized orbital portrait (ref: NASA/JPL/DLR)', note: 'Orbital portrait showing Callisto\'s ancient dark cratered crust peppered with bright ice pips and the huge Valhalla multi-ring basin.' },
-  mimas: { kind: 'simulated', by: 'Modeled on Cassini ISS close flyby', year: 2010, credit: 'Synthesized orbital portrait (ref: NASA/JPL-Caltech/SSI)', note: 'Orbital portrait highlighting the iconic 130-km Herschel Crater and its tall central mountain peak across icy Mimas.' },
-  iapetus: { kind: 'simulated', by: 'Modeled on Cassini ISS two-tone mosaic', year: 2007, credit: 'Synthesized orbital portrait (ref: NASA/JPL/SSI)', note: 'Orbital portrait showing coal-dark Cassini Regio meeting snow-bright Roncevaux Terra across the 20-km equatorial mountain ridge.' },
-  miranda: { kind: 'simulated', by: 'Modeled on Voyager 2 ISS mosaic', year: 1986, credit: 'Synthesized orbital portrait (ref: NASA/JPL-Caltech/USGS)', note: 'Orbital portrait showing Miranda\'s bright icy Inverness Chevron, grooved corona tracks, and sheer Verona Rupes cliff.' },
-  charon: { kind: 'simulated', by: 'Modeled on New Horizons LORRI + MVIC flyby', year: 2015, credit: 'Synthesized orbital portrait (ref: NASA/JHU-APL/SwRI)', note: 'Orbital portrait depicting the crimson Mordor Macula north polar cap, Serenity Chasma canyon belt, and smooth Vulcan Planitia.' },
+  callisto: { kind: 'spacecraft', by: 'Galileo SSI (PIA00514)', year: 1997, credit: 'NASA/JPL/ASU', note: 'Close spacecraft view of Callisto\'s ancient dark cratered crust scarred by a striking chain of bright icy impact craters.' },
+  mimas: { kind: 'spacecraft', by: 'Cassini ISS (PIA12679)', year: 2010, credit: 'NASA/JPL/Space Science Institute', note: 'Cassini close view of battered icy Mimas, known for the colossal 130-km Herschel Crater.' },
+  iapetus: { kind: 'spacecraft', by: 'Cassini ISS (PIA08384)', year: 2007, credit: 'NASA/JPL/Space Science Institute', note: 'Cassini spacecraft mosaic capturing Iapetus\'s extreme contrast between bright snowy terrain and coal-dark Cassini Regio.' },
+  miranda: { kind: 'spacecraft', by: 'Voyager 2 ISS (PIA01490)', year: 1986, credit: 'NASA/JPL/USGS', note: 'South polar Voyager 2 mosaic revealing Miranda\'s bright icy Inverness Chevron, grooved coronae, and sheer tectonic cliffs.' },
+  charon: { kind: 'spacecraft', by: 'New Horizons MVIC (PIA19966)', year: 2015, credit: 'NASA/JHU-APL/SwRI', note: 'Enhanced-color New Horizons portrait showing Charon\'s dark crimson Mordor Macula polar cap and Serenity Chasma canyon belt.' },
   quaoar: { kind: 'simulated', by: 'Modeled on CHEOPS occultation & Webb spectra', year: 2023, credit: 'Synthesized orbital portrait (ref: ESA/NASA/L. Morgado)', note: 'No spacecraft has visited Quaoar; stellar occultations revealed a rule-breaking icy ring orbiting far beyond the Roche limit.' },
   gonggong: { kind: 'simulated', by: 'Modeled on Hubble, Herschel & Webb photometry', year: 2019, credit: 'Synthesized orbital portrait (ref: NASA/ESA/Caltech)', note: 'No spacecraft has visited Gonggong; telescopes indicate a deep ruby-crimson tholin surface with bright water-ice frost.' },
   pallas: { kind: 'simulated', by: 'Modeled on VLT/SPHERE adaptive-optics maps', year: 2020, credit: 'Synthesized orbital portrait (ref: ESO/M. Marsset et al.)', note: 'Orbital portrait showing Pallas\'s heavily overlapping "golf ball" impact craters across an oblate gray silicate crust.' },
   chariklo: { kind: 'simulated', by: 'Modeled on ESO stellar occultation & Webb spectra', year: 2014, credit: 'Synthesized orbital portrait (ref: ESO/Braga-Ribas et al.)', note: 'Orbital portrait illustrating the dark Centaur asteroid encircled by its twin narrow icy rings, Oiapoque and Chuí.' },
   orcus: { kind: 'simulated', by: 'Modeled on Hubble & VLT infrared spectroscopy', year: 2019, credit: 'Synthesized orbital portrait (ref: NASA/ESA/ESO)', note: 'No spacecraft has visited Orcus; infrared spectra show bright crystalline water ice and hints of ammonia frost.' },
-  planet_nine: { kind: 'simulated', by: 'Artist\'s scientific visualization (Hypothetical)', year: 2024, credit: 'Synthesized concept portrait (unconfirmed candidate)', note: 'Planet Nine has NOT been directly observed! Visualization shows a hypothetical cold blue banded super-Earth far beyond Neptune.' }
+  planet_nine: { kind: 'simulated', by: 'Artist\'s scientific visualization (Hypothetical)', year: 2024, credit: 'Synthesized concept portrait (unconfirmed candidate)', note: 'Planet Nine has NOT been directly observed! Visualization shows a hypothetical cold blue banded super-Earth far beyond Neptune.' },
+  // v5.5 new landable & outer worlds
+  deimos: { kind: 'spacecraft', by: 'Mars Reconnaissance Orbiter HiRISE (PIA11826)', year: 2009, credit: 'NASA/JPL-Caltech/University of Arizona', note: 'High-resolution HiRISE view of Mars\'s smooth, dust-blanketed outer moon Deimos.' },
+  tethys: { kind: 'spacecraft', by: 'Cassini ISS (PIA20518)', year: 2016, credit: 'NASA/JPL-Caltech/Space Science Institute', note: 'Cassini spacecraft portrait of pure-ice Tethys showcasing the giant 445-km Odysseus Crater and bright frosty plains.' },
+  dione: { kind: 'spacecraft', by: 'Cassini ISS (PIA18434)', year: 2014, credit: 'NASA/JPL-Caltech/Space Science Institute/Lunar and Planetary Institute', note: 'Global color map from Cassini highlighting Dione\'s dazzling Eurotas Chasmata wispy tectonic ice cliffs.' },
+  rhea: { kind: 'spacecraft', by: 'Cassini ISS (PIA18438)', year: 2014, credit: 'NASA/JPL-Caltech/Space Science Institute/Lunar and Planetary Institute', note: 'Global color map of Saturn\'s second-largest moon Rhea showing Tirawa Basin, wispy ice canyons, and fresh bright ray craters.' },
+  ariel: { kind: 'spacecraft', by: 'Voyager 2 ISS (PIA00037)', year: 1986, credit: 'NASA/JPL', note: 'Closest-approach Voyager 2 view of Uranus\'s brightest moon Ariel sliced by deep icy graben valleys.' },
+  oberon: { kind: 'spacecraft', by: 'Voyager 2 ISS (PIA00034)', year: 1986, credit: 'NASA/JPL', note: 'Closest-approach Voyager 2 photograph of Oberon showing dark-floored Hamlet Crater and bright icy ejecta rays.' },
+  hyperion: { kind: 'simulated', by: 'Modeled on Cassini ISS close flyby', year: 2005, credit: 'Synthesized orbital portrait (ref: NASA/JPL/SSI)', note: 'Orbital portrait showing Hyperion\'s irregular buff sponge-like shape packed with deep, dark-floored porous craters.' },
+  umbriel: { kind: 'simulated', by: 'Modeled on Voyager 2 ISS flyby', year: 1986, credit: 'Synthesized orbital portrait (ref: NASA/JPL/USGS)', note: 'Orbital portrait of dark, ancient cratered Umbriel crowned by the mysterious gleaming white frost ring of Wunda Crater.' },
+  nereid: { kind: 'simulated', by: 'Modeled on Voyager 2 & ground photometry', year: 1989, credit: 'Synthesized orbital portrait (ref: NASA/JPL)', note: 'Orbital portrait of dusty silver-gray Nereid, Neptune\'s distant outer moon on a wildly stretched 0.75-eccentricity orbit.' },
+  hygiea: { kind: 'simulated', by: 'Modeled on VLT/SPHERE adaptive-optics maps', year: 2019, credit: 'Synthesized orbital portrait (ref: ESO/P. Vernazza et al.)', note: 'Orbital portrait showing 10 Hygiea\'s surprisingly round, dark carbon-rich crust smoothed after an ancient giant impact.' },
+  chiron: { kind: 'simulated', by: 'Modeled on stellar occultations & IR spectra', year: 2023, credit: 'Synthesized orbital portrait (ref: Ortiz et al./MIT/ESO)', note: 'No spacecraft has visited 2060 Chiron; occultations reveal an evolving delicate icy ring disc and periodic cometary coma.' }
+};
+
+// Honest fallback labels used automatically if sibling sky-media/worlds/*.jpg is unavailable offline.
+const _SIMULATED_PHOTO_META = {
+  vesta: { by: 'Modeled on Dawn Framing Camera maps', year: 2011, credit: 'Synthesized orbital portrait (ref: NASA/JPL-Caltech/UCLA)', note: 'Orbital portrait showing Vesta\'s battered oblate crust, equatorial Divalia canyons, and the south-polar Rheasilvia basin.' },
+  phobos: { by: 'Modeled on Mars Reconnaissance Orbiter HiRISE', year: 2008, credit: 'Synthesized orbital portrait (ref: NASA/JPL-Caltech/UA)', note: 'Orbital portrait of Phobos\'s lumpy potato shape, the huge 9-km Stickney Crater, and parallel surface groove chains.' },
+  io: { by: 'Modeled on Galileo & JunoCam mosaics', year: 2024, credit: 'Synthesized orbital portrait (ref: NASA/JPL-Caltech)', note: 'Orbital portrait of golden sulfur plains, dark active lava calderas like Loki Patera, and the crimson Pele pyroclastic ring.' },
+  ganymede: { by: 'Modeled on Galileo & Juno flyby imagery', year: 2021, credit: 'Synthesized orbital portrait (ref: NASA/JPL-Caltech)', note: 'Orbital portrait contrasting dark ancient Galileo Regio against bright grooved icy bands and fresh ray craters.' },
+  enceladus: { by: 'Modeled on Cassini ISS mosaics', year: 2008, credit: 'Synthesized orbital portrait (ref: NASA/JPL/SSI)', note: 'Orbital portrait showing snow-white ice plains, electric-cyan south-polar Tiger Stripes, and active water-ice geyser plumes.' },
+  triton: { by: 'Modeled on Voyager 2 ISS flyby mosaic', year: 1989, credit: 'Synthesized orbital portrait (ref: NASA/JPL/USGS)', note: 'Orbital portrait highlighting pink-tan dimpled cantaloupe terrain and dark wind-blown nitrogen geyser streaks.' },
+  callisto: { by: 'Modeled on Galileo SSI global mosaic', year: 2001, credit: 'Synthesized orbital portrait (ref: NASA/JPL/DLR)', note: 'Orbital portrait showing Callisto\'s ancient dark cratered crust peppered with bright ice pips and the huge Valhalla multi-ring basin.' },
+  mimas: { by: 'Modeled on Cassini ISS close flyby', year: 2010, credit: 'Synthesized orbital portrait (ref: NASA/JPL-Caltech/SSI)', note: 'Orbital portrait highlighting the iconic 130-km Herschel Crater and its tall central mountain peak across icy Mimas.' },
+  iapetus: { by: 'Modeled on Cassini ISS two-tone mosaic', year: 2007, credit: 'Synthesized orbital portrait (ref: NASA/JPL/SSI)', note: 'Orbital portrait showing coal-dark Cassini Regio meeting snow-bright Roncevaux Terra across the 20-km equatorial mountain ridge.' },
+  miranda: { by: 'Modeled on Voyager 2 ISS mosaic', year: 1986, credit: 'Synthesized orbital portrait (ref: NASA/JPL-Caltech/USGS)', note: 'Orbital portrait showing Miranda\'s bright icy Inverness Chevron, grooved corona tracks, and sheer Verona Rupes cliff.' },
+  charon: { by: 'Modeled on New Horizons LORRI + MVIC flyby', year: 2015, credit: 'Synthesized orbital portrait (ref: NASA/JHU-APL/SwRI)', note: 'Orbital portrait depicting the crimson Mordor Macula north polar cap, Serenity Chasma canyon belt, and smooth Vulcan Planitia.' },
+  deimos: { by: 'Modeled on MRO HiRISE flyby imagery', year: 2009, credit: 'Synthesized orbital portrait (ref: NASA/JPL-Caltech/UA)', note: 'Orbital portrait of Deimos\'s smooth dust-blanketed irregular shape and muted Swift and Voltaire craters.' },
+  tethys: { by: 'Modeled on Cassini ISS global mosaics', year: 2016, credit: 'Synthesized orbital portrait (ref: NASA/JPL-Caltech/SSI)', note: 'Orbital portrait highlighting colossal 445-km Odysseus Crater and the 2,000-km Ithaca Chasma rift valley.' },
+  dione: { by: 'Modeled on Cassini ISS global mosaics', year: 2014, credit: 'Synthesized orbital portrait (ref: NASA/JPL-Caltech/SSI)', note: 'Orbital portrait showing Dione\'s braided bright Eurotas Chasmata tectonic ice cliffs.' },
+  rhea: { by: 'Modeled on Cassini ISS global mosaics', year: 2014, credit: 'Synthesized orbital portrait (ref: NASA/JPL-Caltech/SSI)', note: 'Orbital portrait displaying ancient Tirawa Basin, wispy fracture canyons, and bright Inktomi ice rays.' },
+  ariel: { by: 'Modeled on Voyager 2 ISS mosaic', year: 1986, credit: 'Synthesized orbital portrait (ref: NASA/JPL)', note: 'Orbital portrait showing Ariel\'s bright icy plains sliced by Kachina Chasmata graben valleys.' },
+  oberon: { by: 'Modeled on Voyager 2 ISS mosaic', year: 1986, credit: 'Synthesized orbital portrait (ref: NASA/JPL)', note: 'Orbital portrait of reddish-gray Oberon featuring dark-floored Hamlet Crater and bright impact rays.' }
 };
 
 const PHOTO_KIND_LABEL = {
@@ -246,6 +279,61 @@ const WORLD_FACTS = {
     records: ['UNCONFIRMED hypothetical world — not yet spotted directly by any telescope.', 'Proposed ~5–6 Earth-mass icy super-Earth to explain clustered extreme Kuiper Belt orbits.', 'If real, its huge orbit could take thousands of Earth years around the Sun.'],
     stand: 'At ~280 AU the Sun would shine nearly 80,000 times fainter than on Earth — only a dazzling pinpoint star above cold sapphire methane clouds.',
     visitors: ['None — Vera C. Rubin Observatory and future deep-sky surveys will test whether it exists!']
+  },
+  deimos: {
+    records: ['Tiny outer moon of Mars (~12.4 km avg width), blanketed in up to 100 m of smooth dust.', 'Orbits beyond Mars\'s synchronous radius (30.3 h), so it slowly drifts outward away from Mars.', 'Its two named craters — Swift and Voltaire — honor authors who wrote of two Martian moons before 1877.'],
+    stand: 'Escape velocity is only ~20 km/h — a strong bike sprint off a ramp could launch you right into orbit around Mars!',
+    visitors: ['Viking 2 (1977 flyby)', 'Mars Reconnaissance Orbiter (2009 HiRISE)', 'Emirates Mars Mission Hope (2023 ultra-close 100-km flyby)', 'MMX (planned flybys)']
+  },
+  tethys: {
+    records: ['Made almost purely of water ice — density 0.98 g/cm³, lighter than liquid water!', 'Odysseus Crater spans 445 km (~42% of Tethys\'s diameter), while Ithaca Chasma stretches ~2,000 km.', 'Shares its orbit with two tiny Trojan moons: Telesto (L4) and Calypso (L5).'],
+    stand: 'You would walk across dazzling snow-white ice refreshed constantly by E-ring spray while Saturn arched huge overhead.',
+    visitors: ['Pioneer 11 (1979)', 'Voyager 1 & 2 (1980-81)', 'Cassini (2005-2017 multiple close flybys)']
+  },
+  dione: {
+    records: ['Braided Eurotas Chasmata "wisps" are sheer bright tectonic ice cliffs hundreds of meters tall.', 'Drives a 2:1 orbital resonance with Enceladus that helps keep Enceladus\'s ocean warm and erupting.', 'Shares its orbit with Trojan moons Helene (L4) and Polydeuces (L5).'],
+    stand: 'Looking up from a dark dusty plain you would see razor-sharp gleaming white fault scarps soaring like frozen skyscrapers.',
+    visitors: ['Voyager 1 & 2 (1980-81)', 'Cassini (five targeted close flybys, closest 99 km in 2011)']
+  },
+  rhea: {
+    records: ['Saturn\'s second-largest moon (~1,528 km across) and 9th-largest moon in the Solar System.', 'Surrounded by a whisper-thin oxygen and carbon dioxide exosphere discovered by Cassini in 2010.', 'Hosts 360-km Tirawa Basin plus blindingly bright young ray crater Inktomi ("The Splat").'],
+    stand: 'Billions of years of crisp overlapping white craters would glitter beneath a faint knife-edge view of Saturn\'s rings.',
+    visitors: ['Voyager 1 & 2 (1980-81)', 'Cassini (multiple flybys, closest 69 km in 2011)']
+  },
+  hyperion: {
+    records: ['Ultra-low density (~0.54 g/cm³) — over 40% empty pore space like a giant cosmic sea sponge!', 'Tumbles chaotically due to a 4:3 orbital resonance with giant Titan; no fixed length of day.', 'Deep dark-floored cup craters trap sunlight while static charge once zapped Cassini with an electron beam.'],
+    stand: 'Every single sunrise would arrive from a wildly unpredictable direction while you floated above honeycomb crater pits.',
+    visitors: ['Voyager 2 (1981)', 'Cassini (dramatic 505-km close flyby in September 2005)']
+  },
+  ariel: {
+    records: ['Brightest and youngest-looking of Uranus\'s five major moons (~1,158 km across).', 'Sliced by Kachina Chasmata and sprawling graben valleys over 600 km long paved by icy resurfacing.', 'JWST detected rich CO₂ and carbon monoxide ice deposits hinting at possible interior replenishment.'],
+    stand: 'Pale turquoise Uranus would loom softly overhead as smooth frozen rift-valley floors stretched between jagged canyon walls.',
+    visitors: ['Voyager 2 (January 1986, imaged ~35% of the moon — its sunlit southern hemisphere)']
+  },
+  umbriel: {
+    records: ['Darkest of Uranus\'s five classic moons — reflects only about half as much light as neighbor Ariel.', 'Ancient, heavily cratered ~1,169-km surface with almost no recent geologic resurfacing.', 'Crowned near the equator by Wunda, a 131-km crater holding a puzzling glowing ring of bright frost.'],
+    stand: 'Even at noon the charcoal-slate ice would look eerily dim — except for the stark white neon-like halo inside Wunda Crater.',
+    visitors: ['Voyager 2 (January 1986 flyby at 325,000 km)']
+  },
+  oberon: {
+    records: ['Outermost and second-largest major moon of Uranus (~1,523 km across), found by Herschel in 1787.', 'Deepest crater bowls like 206-km Hamlet and Othello are flooded with dark reddish-black deposits.', 'Spends part of each 13.5-day orbit outside Uranus\'s magnetosphere, directly facing the solar wind.'],
+    stand: 'Bright white impact rays would slash across rusty-gray hills beneath an 11-km-tall icy mountain silhouette on the horizon.',
+    visitors: ['Voyager 2 (January 1986 flyby at 470,600 km)']
+  },
+  nereid: {
+    records: ['One of the most eccentric moon orbits known (e ≈ 0.75) — distance from Neptune varies 7-fold!', 'Takes 360.1 Earth days (almost a full Earth year!) to loop Neptune once, spinning every 11.6 h.', 'Discovered by Gerard Kuiper in 1949; third-largest moon of Neptune (~357 km wide).'],
+    stand: 'Over the course of a single orbit, sapphire Neptune would swell to seven times wider in your sky and then shrink back down.',
+    visitors: ['Voyager 2 (August 1989 distant flyby at 4.7 million km)']
+  },
+  hygiea: {
+    records: ['Fourth-largest object in the Main Asteroid Belt (~434 km across), discovered in 1849.', '2019 VLT images showed it is surprisingly nearly spherical — making it a potential dwarf planet!', 'Dark carbonaceous surface lacks huge craters after an ancient head-on smash reformed its entire body.'],
+    stand: 'Under a dark slate sky at 3.14 AU, smooth soot-gray plains would curve gently away beneath your 1.8% Earth-gravity boots.',
+    visitors: ['No spacecraft yet. Mapped from Earth by ESO\'s Very Large Telescope (SPHERE).']
+  },
+  chiron: {
+    records: ['Very first Centaur ever discovered (1977) — orbits between Saturn and Uranus at 13.7 AU.', 'Carries dual classification as both asteroid (2060 Chiron) and periodic comet (95P/Chiron)!', 'Surrounded by an evolving halo of delicate icy rings and periodic glowing dusty coma outbursts.'],
+    stand: 'When Chiron warmed near Saturn, faint sunlit dust jets would drift upward through delicate translucent icy ring bands.',
+    visitors: ['No spacecraft yet. Explored via stellar occultations and JWST infrared spectroscopy.']
   }
 };
 
@@ -256,7 +344,7 @@ function synthWorldPortrait(bodyId) {
     return 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
   }
   const S = 256, cx = 128, cy = 128;
-  const R = (bodyId === 'chariklo' || bodyId === 'quaoar') ? 56 : 82;
+  const R = (bodyId === 'chariklo' || bodyId === 'quaoar' || bodyId === 'chiron') ? 56 : 82;
   const c = document.createElement('canvas');
   c.width = S; c.height = S;
   const ctx = c.getContext('2d');
@@ -308,7 +396,18 @@ function synthWorldPortrait(bodyId) {
     pallas: 'rgba(176,180,192,0.12)',
     chariklo: 'rgba(168,210,235,0.16)',
     orcus: 'rgba(186,212,238,0.18)',
-    planet_nine: 'rgba(84,146,255,0.34)'
+    planet_nine: 'rgba(84,146,255,0.34)',
+    deimos: 'rgba(184,166,148,0.12)',
+    tethys: 'rgba(216,236,255,0.22)',
+    dione: 'rgba(206,226,246,0.20)',
+    rhea: 'rgba(204,220,238,0.18)',
+    hyperion: 'rgba(214,192,158,0.14)',
+    umbriel: 'rgba(136,148,168,0.12)',
+    nereid: 'rgba(174,182,196,0.13)',
+    hygiea: 'rgba(138,140,150,0.11)',
+    chiron: 'rgba(148,208,245,0.28)',
+    ariel: 'rgba(204,234,252,0.22)',
+    oberon: 'rgba(178,162,158,0.14)'
   };
   const halo = ctx.createRadialGradient(cx - 10, cy - 10, R * 0.72, cx, cy, R * 1.42);
   halo.addColorStop(0, haloMap[bodyId] || 'rgba(150,185,225,0.14)');
@@ -406,10 +505,28 @@ function synthWorldPortrait(bodyId) {
         ctx.lineWidth = 14;
         ctx.beginPath(); ctx.ellipse(0, 0, R * 1.88, R * 0.52, 0, Math.PI * 1.58, Math.PI * 1.96); ctx.stroke();
       }
+    } else if (bodyId === 'chiron') {
+      ctx.rotate(0.32);
+      // Soft cometary dust-coma halo disc around Chiron
+      ctx.strokeStyle = front ? 'rgba(168,218,248,0.22)' : 'rgba(128,176,212,0.14)';
+      ctx.lineWidth = 16;
+      ctx.beginPath(); ctx.ellipse(0, 0, R * 1.78, R * 0.50, 0, startA, endA); ctx.stroke();
+      // Evolving inner & outer icy ring arcs
+      ctx.strokeStyle = front ? 'rgba(212,240,255,0.76)' : 'rgba(156,192,222,0.46)';
+      ctx.lineWidth = 2.8;
+      ctx.beginPath(); ctx.ellipse(0, 0, R * 1.66, R * 0.46, 0, startA, endA); ctx.stroke();
+      ctx.strokeStyle = front ? 'rgba(186,226,250,0.58)' : 'rgba(138,174,206,0.34)';
+      ctx.lineWidth = 1.9;
+      ctx.beginPath(); ctx.ellipse(0, 0, R * 1.86, R * 0.52, 0, startA, endA); ctx.stroke();
+      if (!front) {
+        ctx.strokeStyle = 'rgba(4,8,18,0.74)';
+        ctx.lineWidth = 16;
+        ctx.beginPath(); ctx.ellipse(0, 0, R * 1.76, R * 0.49, 0, Math.PI * 1.56, Math.PI * 1.96); ctx.stroke();
+      }
     }
     ctx.restore();
   };
-  if (bodyId === 'quaoar' || bodyId === 'chariklo') drawMinorRing(false);
+  if (bodyId === 'quaoar' || bodyId === 'chariklo' || bodyId === 'chiron') drawMinorRing(false);
 
   // Helper: trace silhouette path (potato for Phobos, oblate cratered protoplanet for Vesta/Pallas/Chariklo, sphere otherwise)
   const traceBody = () => {
@@ -445,6 +562,39 @@ function synthWorldPortrait(bodyId) {
       for (let i = 0; i <= steps; i++) {
         const a = (i / steps) * Math.PI * 2;
         const rug = 1 + 0.018 * Math.cos(a * 3 + 0.4) + 0.014 * Math.sin(a * 5 - 0.8);
+        const x = cx + Math.cos(a) * rx * rug;
+        const y = cy + Math.sin(a) * ry * rug;
+        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      }
+      ctx.closePath();
+    } else if (bodyId === 'deimos') {
+      const steps = 48;
+      for (let i = 0; i <= steps; i++) {
+        const a = (i / steps) * Math.PI * 2;
+        const rx = R * 1.06, ry = R * 0.82;
+        const lump = 1 + 0.045 * Math.cos(a * 2 - 0.6) - 0.035 * Math.sin(a * 3 + 0.7) + 0.016 * Math.cos(a * 4);
+        const x = cx + Math.cos(a) * rx * lump;
+        const y = cy + Math.sin(a) * ry * lump;
+        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      }
+      ctx.closePath();
+    } else if (bodyId === 'hyperion') {
+      const steps = 56;
+      for (let i = 0; i <= steps; i++) {
+        const a = (i / steps) * Math.PI * 2;
+        const rx = R * 1.09, ry = R * 0.77;
+        const lump = 1 + 0.07 * Math.cos(a * 2 + 0.2) + 0.05 * Math.sin(a * 3 - 0.9) - 0.032 * Math.cos(a * 5 + 0.6) + 0.022 * Math.sin(a * 7);
+        const x = cx + Math.cos(a) * rx * lump;
+        const y = cy + Math.sin(a) * ry * lump;
+        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      }
+      ctx.closePath();
+    } else if (bodyId === 'nereid' || bodyId === 'chiron') {
+      const steps = 48;
+      const rx = R * 1.04, ry = R * 0.93;
+      for (let i = 0; i <= steps; i++) {
+        const a = (i / steps) * Math.PI * 2;
+        const rug = 1 + 0.022 * Math.cos(a * 3 - 0.3) + 0.015 * Math.sin(a * 4 + 0.9);
         const x = cx + Math.cos(a) * rx * rug;
         const y = cy + Math.sin(a) * ry * rug;
         if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
@@ -1068,6 +1218,232 @@ function synthWorldPortrait(bodyId) {
     ph.addColorStop(0, 'rgba(172,216,255,0.52)'); ph.addColorStop(1, 'rgba(0,0,0,0)');
     ctx.fillStyle = ph; ctx.fillRect(-R, -R, R * 2, R);
     ctx.restore();
+  } else if (bodyId === 'deimos') {
+    // Smooth dusty taupe-tan outer Martian moon with soft downslope dust streaks & muted craters
+    fillBase('#c6b8a9', '#948678', '#4f463d');
+    for (let i = 0; i < 24; i++) {
+      const px = cx + (rng() - 0.5) * R * 1.75, py = cy + (rng() - 0.5) * R * 1.35;
+      const g = ctx.createRadialGradient(px, py, 2, px, py, 14 + rng() * 24);
+      g.addColorStop(0, i % 3 === 0 ? 'rgba(232,220,206,0.28)' : 'rgba(68,58,49,0.22)');
+      g.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(px, py, 36, 0, Math.PI * 2); ctx.fill();
+    }
+    // Soft dust-filled Voltaire & Swift craters with pale ejecta streamers
+    ctx.strokeStyle = 'rgba(228,218,205,0.26)'; ctx.lineWidth = 4.2; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(cx - 22, cy - 10); ctx.quadraticCurveTo(cx - 4, cy + 4, cx + 18, cy + 20); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(cx + 20, cy - 22); ctx.quadraticCurveTo(cx + 30, cy - 4, cx + 42, cy + 12); ctx.stroke();
+    drawCrater(cx - 22, cy - 10, 12, '#7d7063', '#d6c9ba', 0.52);
+    drawCrater(cx + 20, cy - 22, 8.5, '#7c6f62', '#d2c4b4', 0.48);
+    for (let i = 0; i < 16; i++) {
+      drawCrater(cx + (rng() - 0.5) * R * 1.55, cy + (rng() - 0.5) * R * 1.15, 1.8 + rng() * 4.2, '#786b5e', '#cabca9', 0.34);
+    }
+  } else if (bodyId === 'tethys') {
+    // Gleaming pure-water-ice Saturnian moon with colossal Odysseus Crater & Ithaca Chasma rift!
+    fillBase('#f6faff', '#d2dfec', '#8092a6');
+    // Subtle bluish equatorial band (high-energy electron-altered ice)
+    const eq = ctx.createLinearGradient(0, cy - 24, 0, cy + 24);
+    eq.addColorStop(0, 'rgba(170,204,234,0)'); eq.addColorStop(0.5, 'rgba(156,192,226,0.26)'); eq.addColorStop(1, 'rgba(170,204,234,0)');
+    ctx.fillStyle = eq; ctx.fillRect(cx - R, cy - 24, R * 2, 48);
+    for (let i = 0; i < 34; i++) {
+      drawCrater(cx + (rng() - 0.5) * R * 1.7, cy + (rng() - 0.5) * R * 1.7, 1.8 + rng() * 6.2, '#9eb0c2', '#ffffff', 0.55);
+    }
+    // Winding 2,000-km Ithaca Chasma canyon sweeping down eastern hemisphere
+    ctx.save();
+    ctx.strokeStyle = 'rgba(66,82,100,0.68)'; ctx.lineWidth = 6.2; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(cx + 16, cy - R + 2); ctx.bezierCurveTo(cx + 46, cy - 24, cx + 38, cy + 28, cx + 10, cy + R - 2); ctx.stroke();
+    ctx.strokeStyle = 'rgba(246,252,255,0.82)'; ctx.lineWidth = 2.0;
+    ctx.beginPath(); ctx.moveTo(cx + 13, cy - R + 2); ctx.bezierCurveTo(cx + 43, cy - 24, cx + 35, cy + 28, cx + 7, cy + R - 2); ctx.stroke();
+    ctx.restore();
+    // Iconic 445-km Odysseus Crater (softened relaxed bowl + central peak Scheria Montes)
+    const ox = cx - 22, oy = cy - 10, or = 30;
+    const og = ctx.createRadialGradient(ox + 6, oy + 6, 3, ox - 4, oy - 4, or);
+    og.addColorStop(0, '#eef5fc'); og.addColorStop(0.65, '#b6c7d9'); og.addColorStop(1, '#75889c');
+    ctx.fillStyle = og; ctx.beginPath(); ctx.ellipse(ox, oy, or, or * 0.92, -0.18, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,0.78)'; ctx.lineWidth = 2.4;
+    ctx.beginPath(); ctx.ellipse(ox, oy, or, or * 0.92, -0.18, -0.3, Math.PI * 0.92); ctx.stroke();
+    ctx.fillStyle = '#f8fcff'; ctx.beginPath(); ctx.arc(ox - 1, oy - 1, 5.2, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = 'rgba(72,88,108,0.45)'; ctx.beginPath(); ctx.ellipse(ox + 4, oy + 3, 5.6, 3.0, 0.5, 0, Math.PI * 2); ctx.fill();
+  } else if (bodyId === 'dione') {
+    // Luminous silver-ice globe crossed by braided bright Eurotas Chasmata wispy ice cliffs!
+    fillBase('#eef4fa', '#bcc8d6', '#697786');
+    // Slightly darker organic-dusted trailing zone highlighting the bright fractures
+    const dz = ctx.createRadialGradient(cx + 18, cy + 6, 8, cx + 14, cy + 4, R * 0.92);
+    dz.addColorStop(0, 'rgba(74,84,96,0.46)'); dz.addColorStop(1, 'rgba(74,84,96,0)');
+    ctx.fillStyle = dz; ctx.fillRect(cx - R, cy - R, R * 2, R * 2);
+    for (let i = 0; i < 32; i++) {
+      drawCrater(cx + (rng() - 0.5) * R * 1.7, cy + (rng() - 0.5) * R * 1.7, 2 + rng() * 6.5, '#8694a4', '#f4f9ff', 0.56);
+    }
+    // Braided Eurotas Chasmata & Padua Chasmata glowing white tectonic cliff wisps
+    ctx.save();
+    ctx.lineCap = 'round';
+    const wisps = [
+      [[-24, -68], [4, -22], [28, 22], [44, 64], 3.2],
+      [[-8, -72], [18, -18], [14, 28], [26, 70], 2.5],
+      [[14, -64], [38, -12], [48, 24], [34, 62], 2.2],
+      [[-42, -32], [-6, -8], [24, 10], [62, 26], 1.8],
+      [[-18, -42], [10, 4], [40, 34], [58, 52], 1.6]
+    ];
+    for (const [p0, p1, p2, p3, w] of wisps) {
+      ctx.strokeStyle = 'rgba(42,52,66,0.48)'; ctx.lineWidth = w + 2.4;
+      ctx.beginPath(); ctx.moveTo(cx + p0[0] + 2, cy + p0[1] + 2);
+      ctx.bezierCurveTo(cx + p1[0] + 2, cy + p1[1] + 2, cx + p2[0] + 2, cy + p2[1] + 2, cx + p3[0] + 2, cy + p3[1] + 2); ctx.stroke();
+      ctx.strokeStyle = 'rgba(248,252,255,0.88)'; ctx.lineWidth = w;
+      ctx.beginPath(); ctx.moveTo(cx + p0[0], cy + p0[1]);
+      ctx.bezierCurveTo(cx + p1[0], cy + p1[1], cx + p2[0], cy + p2[1], cx + p3[0], cy + p3[1]); ctx.stroke();
+    }
+    ctx.restore();
+  } else if (bodyId === 'rhea') {
+    // Heavily cratered Saturnian ice giant with Tirawa Basin, wispy streaks & blazing Inktomi ray crater!
+    fillBase('#edf2f8', '#bac3ce', '#6d7782');
+    // Subtle broad wispy fracture bands across left/lower hemisphere
+    ctx.save();
+    ctx.strokeStyle = 'rgba(244,250,255,0.44)'; ctx.lineWidth = 2.6;
+    for (let k = 0; k < 4; k++) {
+      ctx.beginPath();
+      ctx.moveTo(cx - 48 + k * 14, cy - 58);
+      ctx.quadraticCurveTo(cx - 26 + k * 16, cy + 4, cx - 8 + k * 15, cy + 64);
+      ctx.stroke();
+    }
+    ctx.restore();
+    // Large ancient Tirawa Basin
+    drawCrater(cx - 18, cy - 22, 23, '#97a1ad', '#eef4fb', 0.65);
+    for (let i = 0; i < 54; i++) {
+      drawCrater(cx + (rng() - 0.5) * R * 1.8, cy + (rng() - 0.5) * R * 1.8, 1.8 + Math.pow(rng(), 1.5) * 7.8, '#858f9b', '#f2f7fc', 0.62);
+    }
+    // Blazing young blue-white Inktomi ("The Splat") ray crater!
+    const ix = cx + 26, iy = cy + 16;
+    ctx.save();
+    for (let r = 0; r < 14; r++) {
+      const a = (r / 14) * Math.PI * 2 + (rng() - 0.5) * 0.25;
+      const len = 16 + rng() * 26;
+      const rg = ctx.createLinearGradient(ix, iy, ix + Math.cos(a) * len, iy + Math.sin(a) * len);
+      rg.addColorStop(0, 'rgba(235,248,255,0.92)');
+      rg.addColorStop(1, 'rgba(210,236,255,0)');
+      ctx.strokeStyle = rg; ctx.lineWidth = 1.6 + rng() * 1.8;
+      ctx.beginPath(); ctx.moveTo(ix, iy); ctx.lineTo(ix + Math.cos(a) * len, iy + Math.sin(a) * len); ctx.stroke();
+    }
+    ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(ix, iy, 5.2, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  } else if (bodyId === 'hyperion') {
+    // Unmistakable warm buff-tan cosmic sea sponge packed with deep dark-floored cup craters!
+    fillBase('#e4d4ba', '#b9a384', '#5c4b36');
+    for (let i = 0; i < 82; i++) {
+      const px = cx + (rng() - 0.5) * R * 1.95, py = cy + (rng() - 0.5) * R * 1.38;
+      const pr = 2.6 + Math.pow(rng(), 1.35) * 10.5;
+      // Sharp bright raised sponge wall surrounding deep umber-black pit!
+      ctx.fillStyle = 'rgba(242,229,204,0.62)';
+      ctx.beginPath(); ctx.arc(px, py, pr * 1.15, 0, Math.PI * 2); ctx.fill();
+      const pit = ctx.createRadialGradient(px + pr * 0.2, py + pr * 0.2, pr * 0.12, px, py, pr);
+      pit.addColorStop(0, '#5a4630');
+      pit.addColorStop(0.55, '#2b1f14');
+      pit.addColorStop(1, '#18100a');
+      ctx.fillStyle = pit;
+      ctx.beginPath(); ctx.arc(px, py, pr * 0.88, 0, Math.PI * 2); ctx.fill();
+    }
+  } else if (bodyId === 'umbriel') {
+    // Lifted cool charcoal-slate ancient heavily cratered Uranian moon + glowing white Wunda ring!
+    fillBase('#8c94a2', '#616976', '#333842');
+    for (let i = 0; i < 52; i++) {
+      drawCrater(cx + (rng() - 0.5) * R * 1.75, cy + (rng() - 0.5) * R * 1.75, 2 + Math.pow(rng(), 1.4) * 8.2, '#434954', '#a4adb9', 0.64);
+    }
+    // Iconic bright white Wunda Crater fluorescent frost ring near upper-left equator!
+    const wx = cx - 8, wy = cy - 42;
+    const wg = ctx.createRadialGradient(wx, wy, 2, wx, wy, 14);
+    wg.addColorStop(0, 'rgba(92,98,110,0.4)');
+    wg.addColorStop(0.45, 'rgba(244,250,255,0.96)');
+    wg.addColorStop(0.76, 'rgba(218,232,248,0.72)');
+    wg.addColorStop(1, 'rgba(218,232,248,0)');
+    ctx.fillStyle = wg; ctx.beginPath(); ctx.ellipse(wx, wy, 13.5, 9.5, -0.15, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#5c6370'; ctx.beginPath(); ctx.ellipse(wx, wy, 5.2, 3.6, -0.15, 0, Math.PI * 2); ctx.fill();
+  } else if (bodyId === 'nereid') {
+    // Dusty silver-gray distant outer moon of Neptune with muted icy crater fields
+    fillBase('#c6cbd6', '#9197a4', '#4e535e');
+    for (let i = 0; i < 28; i++) {
+      const px = cx + (rng() - 0.5) * R * 1.8, py = cy + (rng() - 0.5) * R * 1.65;
+      ctx.fillStyle = i % 2 ? 'rgba(220,228,240,0.18)' : 'rgba(54,58,68,0.22)';
+      ctx.beginPath(); ctx.arc(px, py, 6 + rng() * 14, 0, Math.PI * 2); ctx.fill();
+    }
+    for (let i = 0; i < 34; i++) {
+      drawCrater(cx + (rng() - 0.5) * R * 1.65, cy + (rng() - 0.5) * R * 1.5, 2 + rng() * 6.4, '#646975', '#dce2ec', 0.58);
+    }
+  } else if (bodyId === 'hygiea') {
+    // Warm dark-slate carbonaceous nearly spherical Main Belt giant with subtle crisp crater rims
+    fillBase('#86878e', '#5d5e66', '#2e2f36');
+    for (let i = 0; i < 30; i++) {
+      const px = cx + (rng() - 0.5) * R * 1.85, py = cy + (rng() - 0.5) * R * 1.85;
+      const g = ctx.createRadialGradient(px, py, 2, px, py, 10 + rng() * 20);
+      g.addColorStop(0, i % 3 === 0 ? 'rgba(176,178,186,0.20)' : 'rgba(34,34,40,0.28)');
+      g.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(px, py, 30, 0, Math.PI * 2); ctx.fill();
+    }
+    // Smooth re-accumulated surface with modest small-to-medium craters (no giant Rheasilvia!)
+    for (let i = 0; i < 28; i++) {
+      drawCrater(cx + (rng() - 0.5) * R * 1.65, cy + (rng() - 0.5) * R * 1.65, 1.8 + rng() * 5.6, '#43444b', '#a8aab4', 0.56);
+    }
+  } else if (bodyId === 'chiron') {
+    // Frosty dark blue-gray dual comet-asteroid Centaur framed by delicate icy ring disc
+    fillBase('#9ab2c8', '#607488', '#2a3644');
+    for (let i = 0; i < 26; i++) {
+      const px = cx + (rng() - 0.5) * R * 1.8, py = cy + (rng() - 0.5) * R * 1.6;
+      const g = ctx.createRadialGradient(px, py, 1, px, py, 8 + rng() * 14);
+      g.addColorStop(0, i % 3 === 0 ? 'rgba(218,242,255,0.34)' : 'rgba(28,40,54,0.32)');
+      g.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(px, py, 22, 0, Math.PI * 2); ctx.fill();
+    }
+    for (let i = 0; i < 20; i++) {
+      drawCrater(cx + (rng() - 0.5) * R * 1.5, cy + (rng() - 0.5) * R * 1.4, 1.6 + rng() * 4.8, '#3f5060', '#cfe6f8', 0.58);
+    }
+  } else if (bodyId === 'ariel') {
+    // Brightest Uranian moon sliced by gleaming double-walled Kachina Chasmata graben canyons!
+    fillBase('#f0f6fc', '#c4d2de', '#748594');
+    for (let i = 0; i < 26; i++) {
+      drawCrater(cx + (rng() - 0.5) * R * 1.65, cy + (rng() - 0.5) * R * 1.65, 2 + rng() * 5.5, '#8fa0b0', '#ffffff', 0.5);
+    }
+    // Wide intersecting graben rift valleys (Kachina & Kewpie Chasmata) with smooth sunlit floors
+    ctx.save();
+    ctx.lineCap = 'round';
+    const rifts = [
+      [[-76, -12], [-18, -4], [34, 14], [78, 36], 6.4],
+      [[-64, 34], [-10, 12], [28, -20], [66, -54], 5.2],
+      [[-32, -74], [-4, -18], [10, 32], [22, 76], 4.4],
+      [[-58, -44], [-18, -28], [22, -26], [62, -16], 3.4]
+    ];
+    for (const [p0, p1, p2, p3, w] of rifts) {
+      ctx.strokeStyle = 'rgba(54,68,84,0.72)'; ctx.lineWidth = w + 2.8;
+      ctx.beginPath(); ctx.moveTo(cx + p0[0], cy + p0[1]);
+      ctx.bezierCurveTo(cx + p1[0], cy + p1[1], cx + p2[0], cy + p2[1], cx + p3[0], cy + p3[1]); ctx.stroke();
+      ctx.strokeStyle = 'rgba(214,234,248,0.88)'; ctx.lineWidth = w * 0.52;
+      ctx.beginPath(); ctx.moveTo(cx + p0[0] + 1, cy + p0[1] + 1);
+      ctx.bezierCurveTo(cx + p1[0] + 1, cy + p1[1] + 1, cx + p2[0] + 1, cy + p2[1] + 1, cx + p3[0] + 1, cy + p3[1] + 1); ctx.stroke();
+    }
+    ctx.restore();
+    // Bright fresh frost craters (Yangoor / Domovoy)
+    ctx.fillStyle = 'rgba(255,255,255,0.92)';
+    ctx.beginPath(); ctx.arc(cx - 26, cy + 28, 4.2, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(cx + 34, cy - 12, 3.4, 0, Math.PI * 2); ctx.fill();
+  } else if (bodyId === 'oberon') {
+    // Ancient warm reddish-gray cratered Uranian outer moon + dark-floored Hamlet & Othello basins!
+    fillBase('#c4b6b2', '#8f817d', '#493f3d');
+    for (let i = 0; i < 48; i++) {
+      drawCrater(cx + (rng() - 0.5) * R * 1.75, cy + (rng() - 0.5) * R * 1.75, 2 + Math.pow(rng(), 1.45) * 7.2, '#645855', '#dcd0cc', 0.62);
+    }
+    // Signature bright icy impact rays radiating from Hamlet Crater!
+    const hx = cx + 18, hy = cy - 12;
+    ctx.save();
+    for (let r = 0; r < 10; r++) {
+      const a = (r / 10) * Math.PI * 2 + (rng() - 0.5) * 0.3;
+      const len = 18 + rng() * 28;
+      const rg = ctx.createLinearGradient(hx, hy, hx + Math.cos(a) * len, hy + Math.sin(a) * len);
+      rg.addColorStop(0, 'rgba(244,240,238,0.82)'); rg.addColorStop(1, 'rgba(244,240,238,0)');
+      ctx.strokeStyle = rg; ctx.lineWidth = 1.6 + rng() * 1.5;
+      ctx.beginPath(); ctx.moveTo(hx, hy); ctx.lineTo(hx + Math.cos(a) * len, hy + Math.sin(a) * len); ctx.stroke();
+    }
+    // Dark reddish-black cryo-deposit flooded floors inside Hamlet & Othello
+    drawCrater(hx, hy, 14.5, '#2b201e', '#f2ecea', 0.92);
+    ctx.fillStyle = 'rgba(34,24,22,0.86)'; ctx.beginPath(); ctx.arc(hx, hy, 9.5, 0, Math.PI * 2); ctx.fill();
+    drawCrater(cx - 28, cy + 20, 11.5, '#302422', '#e2d6d2', 0.86);
+    ctx.fillStyle = 'rgba(38,28,26,0.82)'; ctx.beginPath(); ctx.arc(cx - 28, cy + 20, 7.2, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
   } else {
     // Graceful generic fallback for any other scenic moon (ariel, oberon, proteus, vanth, etc.)
     const body = (typeof SOLAR_BODIES !== 'undefined') &&
@@ -1099,22 +1475,94 @@ function synthWorldPortrait(bodyId) {
 
   ctx.restore();
   // Front half of tilted minor-world rings drawn cleanly across the shaded globe
-  if (bodyId === 'quaoar' || bodyId === 'chariklo') drawMinorRing(true);
+  if (bodyId === 'quaoar' || bodyId === 'chariklo' || bodyId === 'chiron') drawMinorRing(true);
   return c.toDataURL('image/png');
 }
 
+// 17 real NASA spacecraft photographs available as sibling files at sky-media/worlds/<id>.jpg.
+// If opened offline without sky-media/, images swap seamlessly to photoFallbackUrl(bodyId).
+const REAL_WORLD_EXTRAS = new Set([
+  'io', 'enceladus', 'triton', 'ganymede', 'phobos', 'vesta', 'callisto',
+  'mimas', 'iapetus', 'miranda', 'charon', 'rhea', 'dione', 'tethys',
+  'ariel', 'oberon', 'deimos'
+]);
+
 // Short object URLs (one decode, no megabyte strings in innerHTML).
-// Keeps exact PHOTO_DATA path for all 18 embedded NASA/ESA photographs; synthesizes
-// crisp 256x256 orbital telescope portraits when a world has no embedded JPEG.
+// Keeps exact PHOTO_DATA path for all 18 embedded NASA/ESA photographs, serves
+// sibling NASA spacecraft photos for REAL_WORLD_EXTRAS, and falls back to crisp
+// 256x256 procedural orbital portraits whenever offline or unavailable.
 const _photoUrls = {};
+const _synthPhotoUrls = {};
+const _failedRealPhotos = new Set();
+
+function photoExtraUrl(bodyId) {
+  return REAL_WORLD_EXTRAS.has(bodyId) ? `sky-media/worlds/${bodyId}.jpg` : null;
+}
+
+function photoFallbackUrl(bodyId) {
+  if (_synthPhotoUrls[bodyId]) return _synthPhotoUrls[bodyId];
+  return (_synthPhotoUrls[bodyId] = synthWorldPortrait(bodyId));
+}
+
 function photoUrl(bodyId) {
   if (_photoUrls[bodyId]) return _photoUrls[bodyId];
   const b64 = PHOTO_DATA[bodyId];
-  if (!b64) return (_photoUrls[bodyId] = synthWorldPortrait(bodyId));
-  const bin = atob(b64);
-  const u8 = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
-  return (_photoUrls[bodyId] = URL.createObjectURL(new Blob([u8], { type: 'image/jpeg' })));
+  if (b64) {
+    const bin = atob(b64);
+    const u8 = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+    return (_photoUrls[bodyId] = URL.createObjectURL(new Blob([u8], { type: 'image/jpeg' })));
+  }
+  if (REAL_WORLD_EXTRAS.has(bodyId) && !_failedRealPhotos.has(bodyId)) {
+    return (_photoUrls[bodyId] = `sky-media/worlds/${bodyId}.jpg`);
+  }
+  return (_photoUrls[bodyId] = photoFallbackUrl(bodyId));
+}
+
+function applyPhotoFallback(img, bodyId) {
+  if (!bodyId) return;
+  _failedRealPhotos.add(bodyId);
+  const fb = photoFallbackUrl(bodyId);
+  _photoUrls[bodyId] = fb;
+  const p = WORLD_PHOTOS[bodyId];
+  const sim = _SIMULATED_PHOTO_META[bodyId];
+  if (p && sim && p.kind !== 'simulated') {
+    p.kind = 'simulated';
+    p.by = sim.by;
+    p.year = sim.year;
+    p.credit = sim.credit;
+    p.note = sim.note;
+  }
+  if (img && img.getAttribute('src') !== fb) {
+    if (img.dataset) img.dataset.fbUsed = '1';
+    img.src = fb;
+    const fig = img.closest && img.closest('.photo-fig');
+    if (fig) {
+      fig.classList.remove('kind-spacecraft');
+      fig.classList.add('kind-simulated');
+      const badge = fig.querySelector('.photo-kind');
+      if (badge) badge.textContent = PHOTO_KIND_LABEL.simulated;
+    }
+    if (img.id === 'lb-img' && p) {
+      const lbTitle = document.getElementById('lb-title');
+      const lbCap = document.getElementById('lb-caption');
+      if (lbTitle && lbTitle.textContent.includes('·')) {
+        lbTitle.textContent = `${lbTitle.textContent.split('·')[0].trim()} · ${PHOTO_KIND_LABEL.simulated}`;
+      }
+      if (lbCap) lbCap.textContent = `${p.by} · ${p.year} · ${p.credit}. ${p.note}`;
+    }
+  }
+}
+
+// Capture-phase fallback intercepts missing sibling sky-media/worlds/<id>.jpg across all UI callers.
+if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+  document.addEventListener('error', e => {
+    const t = e && e.target;
+    if (!t || t.tagName !== 'IMG') return;
+    const raw = t.getAttribute('src') || '';
+    const m = /^sky-media\/worlds\/([a-z0-9_]+)\.jpg$/i.exec(raw);
+    if (m && REAL_WORLD_EXTRAS.has(m[1])) applyPhotoFallback(t, m[1]);
+  }, true);
 }
 
 function photoCaption(bodyId) {

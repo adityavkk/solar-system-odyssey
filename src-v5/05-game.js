@@ -307,7 +307,7 @@ function resumeRunFromOverlay() {
 function syncBodyClasses() {
   const cl = document.body.classList;
   cl.toggle('state-run', G.state === 'run');
-  for (const p of ['roam', 'descent', 'surface', 'liftoff', 'launch', 'galaxy']) cl.toggle('phase-' + p, G.state === 'run' && G.phase === p);
+  for (const p of ['roam', 'descent', 'surface', 'liftoff', 'launch', 'galaxy', 'stargaze']) cl.toggle('phase-' + p, G.state === 'run' && G.phase === p);
   cl.toggle('modal-open', G.challengeOpen || G.starChartOpen || LB.open);
 }
 
@@ -394,6 +394,8 @@ function goHome() {
   launchSim.exit(true);
   launchSim.closePicker();
   galaxyExplorer.exit(true);
+  if (typeof StargazeMode !== 'undefined' && StargazeMode.active) StargazeMode.exit(true);
+  audio.updateEngineHum({ active: false });
   if (typeof CockpitRide !== 'undefined') { CockpitRide.stop(false); CockpitRide.rig?.hide?.(); }
   show('station-modal', false);
   show('eva-tools', false);
@@ -425,6 +427,37 @@ function goHome() {
   placeHomeShowcase();
   updateHomeStats();
   syncBodyClasses();
+}
+
+function openStargaze(mode = 'free', { fromTitle = false } = {}) {
+  if (typeof StargazeMode === 'undefined') return;
+  audio.unlock();
+  audio.startMusic();
+  audio.updateEngineHum({ active: false });
+  const wasTitle = fromTitle || G.state !== 'run';
+  if (wasTitle) startVoyage(G.diff || 'medium');
+  if (typeof launchSim !== 'undefined' && launchSim.active) launchSim.exit(true);
+  if (typeof galaxyExplorer !== 'undefined' && galaxyExplorer.active) galaxyExplorer.exit(true);
+  if (typeof CockpitRide !== 'undefined' && CockpitRide.active) CockpitRide.stop(false);
+  const returnTo = (!wasTitle && G.phase === 'surface') ? 'surface' : 'roam';
+  resetTransient();
+  G.phase = 'stargaze';
+  G.phaseT = 0;
+  show('hud', false);
+  updateControlVisibility();
+  StargazeMode.enter({
+    returnTo,
+    mode,
+    onExit: () => {
+      if (G.state === 'run' && G.phase === 'stargaze') {
+        G.phase = returnTo === 'surface' && surface.active ? 'surface' : 'roam';
+        G.phaseT = 0;
+        show('hud', true);
+        updateControlVisibility();
+        updateHudReadouts();
+      }
+    }
+  });
 }
 
 function openDiffPicker() {

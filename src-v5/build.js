@@ -69,6 +69,8 @@ const JS_FILES = [
   '13-v5-galaxy.js',
   '13c-v5-solar-extras.js',
   '15-v5-cockpit-ride.js',
+  '16b-v5-stargaze-data.js',
+  '16-v5-stargaze.js',
   '05b-hud-ui.js',
   '05k-ops-puzzles.js',
   '05e-challenge.js',
@@ -205,14 +207,19 @@ async function encodeClips(files) {
       if (!fs.existsSync(src)) { failed++; continue; }
       srcBytes += fs.statSync(src).size;
       let bytes;
-      if (haveAfconvert) {
+      const rawBuf = fs.readFileSync(src);
+      const slimRaw = slimMp4(rawBuf);
+      // Clips already pre-encoded & slimmed at target 24 kbps (no free/udta atoms) skip generational re-encode
+      if (KBPS === 24 && CODEC === 'aac' && slimRaw.length === rawBuf.length) {
+        bytes = rawBuf;
+      } else if (haveAfconvert) {
         const out = path.join(dir, path.basename(url));
         if (!fs.existsSync(out) || fs.statSync(out).mtimeMs < fs.statSync(src).mtimeMs) {
           await run('afconvert', ['-f', 'm4af', '-d', `${CODEC}@24000`, '-b', String(KBPS * 1000), '-s', '0', src, out]);
         }
         bytes = slimMp4(fs.readFileSync(out));
       } else {
-        bytes = slimMp4(fs.readFileSync(src));
+        bytes = slimRaw;
       }
       rawBytes += bytes.length;
       data[url] = bytes.toString('base64');

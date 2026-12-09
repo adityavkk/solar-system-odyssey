@@ -70,7 +70,15 @@ const SOLAR_BODIES = [
         landmark: 'Stickney Crater & Groove Chains',
         fact: 'Phobos zooms around Mars three times a day — faster than Mars itself spins — so it rises in the west and sets in the east!'
       },
-      { id: 'deimos', name: 'Deimos', kind: 'Martian Moon', dist: 7.1, radius: 0.4, orbitSpeed: 0.38, startAngle: 3.9, potato: true, color: 0xa89a8e, accent: 0x7c7066 }
+      {
+        id: 'deimos', name: 'Deimos', icon: '🪨', kind: 'Martian Moon', category: 'moon',
+        dist: 7.1, radius: 0.4, orbitSpeed: 0.38, startAngle: 3.9, potato: true,
+        color: 0xa89a8e, accent: 0x7c7066,
+        au: '1.52 AU (Orbits Mars)', diameter: '12.4 km avg', moonsCount: '0',
+        dayLen: '30.3 hours', yearLen: '30.3 hours', gravity: '0.0003g', temp: '-40 °C avg',
+        landmark: 'Swift & Voltaire Craters',
+        fact: 'Deimos is the smaller, smoother outer moon of Mars — buried under a thick blanket of loose dust and drifting slowly outward over millions of years!'
+      }
     ]
   },
   {
@@ -99,6 +107,15 @@ const SOLAR_BODIES = [
     dayLen: '7.8 hours', yearLen: '4.62 Earth years', gravity: '0.021g', temp: '-109 °C',
     landmark: 'Golf-Ball Cratered Silicate Crust',
     fact: '2 Pallas is the third-largest object in the Main Asteroid Belt and travels along a steeply tilted 34.8° orbit, scarred by so many overlapping craters that telescopes nicknamed it a cosmic golf ball!'
+  },
+  {
+    id: 'hygiea', name: '10 Hygiea', icon: '🌑', kind: 'Dwarf Candidate (Main Asteroid Belt)', category: 'dwarf',
+    orbitR: 128, radius: 1.28, tilt: 3.8, rotSpeed: 0.48, orbitSpeed: 0.0131, startAngle: 0.85,
+    color: 0x686b73, accent: 0x42444c,
+    au: '3.14 AU', diameter: '434 km', moonsCount: '0',
+    dayLen: '13.8 hours', yearLen: '5.57 Earth years', gravity: '0.018g', temp: '-109 °C',
+    landmark: 'Smooth Carbon-Rich Spherical Crust',
+    fact: '10 Hygiea is the fourth-largest body in the Main Asteroid Belt — a dark carbon-rich world pulled nearly round after a colossal ancient collision shattered and reformed its parent body!'
   },
   {
     id: 'jupiter', name: 'Jupiter', icon: '🟠', kind: 'Gas Giant', category: 'planet',
@@ -170,16 +187,48 @@ const SOLAR_BODIES = [
         fact: 'Bright snowy Enceladus reflects nearly 100% of sunlight and erupts towering salty water geysers from its warm underground ocean, feeding Saturn’s outer E Ring!'
       },
       {
+        id: 'tethys', name: 'Tethys', icon: '🧊', kind: 'Pure-Ice Cratered Moon', category: 'moon',
+        dist: 19.5, radius: 0.72, orbitSpeed: 0.39, startAngle: 0.5, color: 0xe2eaf2, accent: 0x9aa9b8,
+        au: '9.58 AU (Orbits Saturn)', diameter: '1,062 km', moonsCount: '0',
+        dayLen: '1.89 days', yearLen: '1.89 days', gravity: '0.015g', temp: '-187 °C',
+        landmark: 'Odysseus Crater & Ithaca Chasma',
+        fact: 'Made almost purely of bright water ice, Tethys hosts the colossal 445-km Odysseus Crater and Ithaca Chasma — a sprawling 2,000-km canyon wrapping three-quarters of the way around the moon!'
+      },
+      {
+        id: 'dione', name: 'Dione', icon: '❄️', kind: 'Wispy Ice-Cliff Moon', category: 'moon',
+        dist: 20.8, radius: 0.74, orbitSpeed: 0.35, startAngle: 3.1, color: 0xd8e0e8, accent: 0x8793a0,
+        au: '9.58 AU (Orbits Saturn)', diameter: '1,123 km', moonsCount: '0',
+        dayLen: '2.74 days', yearLen: '2.74 days', gravity: '0.024g', temp: '-186 °C',
+        landmark: 'Eurotas Chasmata Bright Ice Cliffs',
+        fact: 'What Voyager first nicknamed "wispy terrain" on Dione turned out in Cassini close-ups to be dazzling Eurotas Chasmata — braided tectonic cliffs of fresh water ice towering hundreds of meters high!'
+      },
+      {
+        id: 'rhea', name: 'Rhea', icon: '⚪', kind: 'Giant Icy Moon', category: 'moon',
+        dist: 22.2, radius: 0.86, orbitSpeed: 0.31, startAngle: 5.7, color: 0xd4dbe3, accent: 0x8c949e,
+        au: '9.58 AU (Orbits Saturn)', diameter: '1,528 km', moonsCount: '0',
+        dayLen: '4.52 days', yearLen: '4.52 days', gravity: '0.027g', temp: '-174 to -220 °C',
+        landmark: 'Tirawa Basin & Wispy Ice Canyons',
+        fact: 'Saturn’s second-largest moon, Rhea is a heavily cratered icy world scarred by bright wispy fracture canyons, the 360-km Tirawa Basin, and a whisper-thin oxygen and carbon dioxide exosphere!'
+      },
+      {
         id: 'titan', name: 'Titan', icon: '🌫️', kind: 'Hazy Giant Moon', category: 'moon',
-        dist: 20.5, radius: 1.32, orbitSpeed: 0.28, startAngle: 1.4, color: 0xe0a148, accent: 0xb87628,
+        dist: 24.0, radius: 1.32, orbitSpeed: 0.28, startAngle: 1.4, color: 0xe0a148, accent: 0xb87628,
         au: '9.58 AU (Orbits Saturn)', diameter: '5,150 km', moonsCount: '0',
         dayLen: '15.9 days', yearLen: '15.9 days', gravity: '0.14g', temp: '-179 °C',
         landmark: 'Kraken Mare Liquid Methane Sea',
         fact: 'Titan is the only moon with a thick golden atmosphere, complete with clouds, rain, rivers, and huge seas of liquid methane!'
       },
       {
+        id: 'hyperion', name: 'Hyperion', icon: '🧽', kind: 'Chaotic Sponge Moon', category: 'moon',
+        dist: 25.6, radius: 0.50, orbitSpeed: 0.22, startAngle: 3.9, potato: true, color: 0xc8b89f, accent: 0x6e5c46,
+        au: '9.58 AU (Orbits Saturn)', diameter: '270 km avg', moonsCount: '0',
+        dayLen: 'Chaotic tumbling!', yearLen: '21.3 days', gravity: '0.002g', temp: '-180 °C',
+        landmark: 'Deep Sponge-Like Porous Craters',
+        fact: 'Hyperion is a bizarre low-density cosmic sponge over 40% empty space inside! Tugs from giant neighbor Titan keep Hyperion tumbling chaotically so no two days ever repeat the same sunrise.'
+      },
+      {
         id: 'iapetus', name: 'Iapetus', icon: '🌗', kind: 'Two-Tone Icy Moon', category: 'moon',
-        dist: 24.5, radius: 0.88, orbitSpeed: 0.18, startAngle: 5.1, color: 0xd8dce0, accent: 0x3b2c26,
+        dist: 27.2, radius: 0.88, orbitSpeed: 0.18, startAngle: 5.1, color: 0xd8dce0, accent: 0x3b2c26,
         au: '9.58 AU (Orbits Saturn)', diameter: '1,469 km', moonsCount: '0',
         dayLen: '79.3 days', yearLen: '79.3 days', gravity: '0.023g', temp: '-163 °C',
         landmark: 'Equatorial Ridge & Two-Tone Hemispheres',
@@ -188,8 +237,18 @@ const SOLAR_BODIES = [
     ]
   },
   {
+    id: 'chiron', name: '2060 Chiron', icon: '☄️', kind: 'Ringed Comet-Centaur', category: 'dwarf',
+    orbitR: 207, radius: 1.05, tilt: 19, rotSpeed: 0.96, orbitSpeed: 0.0076, startAngle: -1.85,
+    color: 0x768594, accent: 0x4a5562,
+    rings: { inner: 2.1, outer: 2.8, color: 0xbcd8ee, faint: true },
+    au: '13.7 AU', diameter: '210 km', moonsCount: '0 known',
+    dayLen: '5.92 hours', yearLen: '50.7 Earth years', gravity: '0.003g', temp: '-198 °C',
+    landmark: 'Evolving Icy Ring Disc & Cometary Coma',
+    fact: 'Discovered in 1977 as the very first Centaur, 2060 Chiron holds dual status as both asteroid and comet (95P/Chiron) — sporting an evolving halo of delicate icy rings and occasional glowing dust outbursts between Saturn and Uranus!'
+  },
+  {
     id: 'chariklo', name: '10199 Chariklo', icon: '🪐', kind: 'Ringed Centaur Asteroid', category: 'dwarf',
-    orbitR: 205, radius: 1.15, tilt: 23, rotSpeed: 0.88, orbitSpeed: 0.0072, startAngle: 0.55,
+    orbitR: 212, radius: 1.15, tilt: 23, rotSpeed: 0.88, orbitSpeed: 0.0072, startAngle: 0.55,
     color: 0x857f7a, accent: 0x5c5753,
     rings: { inner: 2.3, outer: 3.1, color: 0xd0e8f5, faint: true },
     au: '15.8 AU', diameter: '250 km', moonsCount: '0 known',
@@ -223,10 +282,18 @@ const SOLAR_BODIES = [
         landmark: 'Verona Rupes (20-km Ice Cliff)',
         fact: 'Miranda looks like a cosmic jigsaw puzzle of icy canyons and is home to Verona Rupes — a sheer 20-km-tall cliff, the highest known cliff in the Solar System!'
       },
-      { id: 'titania', name: 'Titania', kind: 'Uranian Moon', dist: 11.2, radius: 0.85, orbitSpeed: 0.34, startAngle: 0.9, color: 0xbec7cc, accent: 0x899299 },
+      {
+        id: 'umbriel', name: 'Umbriel', icon: '🌑', kind: 'Dark Cratered Moon', category: 'moon',
+        dist: 10.6, radius: 0.66, orbitSpeed: 0.40, startAngle: 2.6, color: 0x707782, accent: 0x454a54,
+        au: '19.2 AU (Orbits Uranus)', diameter: '1,169 km', moonsCount: '0',
+        dayLen: '4.14 days', yearLen: '4.14 days', gravity: '0.025g', temp: '-198 °C',
+        landmark: 'Wunda Bright Frost-Ring Crater',
+        fact: 'Umbriel is the darkest, oldest-looking major moon of Uranus — reflecting only half as much light as bright neighbor Ariel, yet crowned by Wunda, a mysterious 131-km crater glowing with a crisp ring of bright ice!'
+      },
+      { id: 'titania', name: 'Titania', kind: 'Uranian Moon', dist: 12.0, radius: 0.85, orbitSpeed: 0.34, startAngle: 0.9, color: 0xbec7cc, accent: 0x899299 },
       {
         id: 'oberon', name: 'Oberon', icon: '🌑', kind: 'Outer Uranian Moon', category: 'moon',
-        dist: 13.4, radius: 0.78, orbitSpeed: 0.22, startAngle: 5.0, color: 0xa69c99, accent: 0x695f5c,
+        dist: 13.6, radius: 0.78, orbitSpeed: 0.22, startAngle: 5.0, color: 0xa69c99, accent: 0x695f5c,
         au: '19.2 AU (Orbits Uranus)', diameter: '1,523 km', moonsCount: '0',
         dayLen: '13.5 days', yearLen: '13.5 days', gravity: '0.036g', temp: '-200 °C',
         landmark: 'Hamlet Crater & Dark-Floored Basins',
@@ -258,6 +325,14 @@ const SOLAR_BODIES = [
         dayLen: '5.88 days (retrograde)', yearLen: '5.88 days', gravity: '0.079g', temp: '-235 °C',
         landmark: 'Cantaloupe Terrain & Nitrogen Geysers',
         fact: 'Triton orbits Neptune backwards and erupts dark geysers of nitrogen gas 8 km high — a strong clue that it was once a free-roaming Kuiper Belt dwarf planet!'
+      },
+      {
+        id: 'nereid', name: 'Nereid', icon: '🪨', kind: 'Eccentric Outer Moon', category: 'moon',
+        dist: 15.2, radius: 0.48, orbitSpeed: 0.08, startAngle: 4.9, color: 0x9ea3ad, accent: 0x626770,
+        au: '30.1 AU (Orbits Neptune)', diameter: '357 km', moonsCount: '0',
+        dayLen: '11.6 hours', yearLen: '360.1 days', gravity: '0.007g', temp: '-223 °C',
+        landmark: 'Wildly Stretched 0.75-Eccentricity Orbit',
+        fact: 'Nereid follows one of the most wildly stretched moon orbits in the Solar System — swinging from 1.4 million to 9.7 million km around Neptune every 360 days, likely flung outward when Neptune captured Triton!'
       }
     ]
   },
@@ -1184,10 +1259,235 @@ const WORLD_MISSIONS = [
         { type: 'math', q: 'Sedna’s elongated orbit reaches from 76 AU at closest approach all the way out to 937 AU at aphelion. What is 937 − 76?', options: ['841 AU', '851 AU', '861 AU', '871 AU'], ans: 2, explain: '937 − 76 = 861 AU — a breathtaking cosmic journey!' }
       ]
     }
+  },
+  // ---- 8 NEW v5.5 LANDABLE WORLDS (32 -> 40 total; appended strictly after sedna!) ----
+  {
+    bodyId: 'deimos', word: 'deimos', friendName: 'Dust-Hop', species: 'lunabunny',
+    baseName: 'Voltaire Dust Micro-Pad', color: 0xb8aa9e,
+    miniGame: {
+      engine: 'climber', title: 'Voltaire Micro-Gravity Drift',
+      landmark: 'Swift & Voltaire Craters',
+      desc: 'In Deimos’s feather-light gravity, tap / Space to drift softly across smooth dust-filled craters and scoop regolith cores!',
+      goal: 7, sky: ['#04050c', '#160f12', '#301d19'], ground: '#8c7f74', accent: '#ffb88c', itemEmoji: '🧪', obstacleEmoji: '🪨', gravity: 0.16
+    },
+    challenges: {
+      easy: [
+        { type: 'trivia', q: 'Which planet does the tiny smooth moon Deimos orbit?', options: ['Venus', 'Mars', 'Saturn', 'Neptune'], ans: 1, explain: 'Deimos is the smaller and farther of Mars’s two tiny moons, alongside inner sibling Phobos!' },
+        { type: 'math', q: 'Phobos is about 22 km wide and Deimos is 12 km wide. How many km wider is Phobos?', options: ['8 km', '10 km', '12 km', '14 km'], ans: 1, explain: '22 − 12 = 10 km! Deimos is tiny enough to fit across a single city.' }
+      ],
+      medium: [
+        { type: 'reading', passage: 'Unlike rugged, grooved Phobos, Deimos looks surprisingly smooth from orbit! Whenever small space rocks hit Deimos, its dusty blankets slide downhill and fill in old crater bowls, softening sharp edges. Its only two named craters honor authors Jonathan Swift and Voltaire.', q: 'Why does Deimos look much smoother than its heavily grooved sibling Phobos?', options: ['Liquid rain washes it flat', 'Thick blankets of loose dust fill in and soften its craters', 'Thick orange clouds hide it', 'Lava oceans cover it weekly'], ans: 1, explain: 'Deep regolith dust up to 100 meters thick softens almost every crater on Deimos!' },
+        { type: 'trivia', q: 'How are the two named craters on Deimos — Swift and Voltaire — famous?', options: ['Named after authors who wrote fictional tales of two Martian moons before their discovery', 'Named after Apollo rockets', 'Named after two ocean storms', 'Named after Martian volcanoes'], ans: 0, explain: 'Both writers imagined Mars having two moons over a century before Asaph Hall discovered them in 1877!' }
+      ],
+      hard: [
+        { type: 'reading', passage: 'While close-in Phobos orbits faster than Mars spins and slowly spirals downward, distant Deimos takes 30.3 hours to circle Mars — longer than a 24.6-hour Martian day! From the Martian surface, Deimos rises lazily in the east and stays in the sky for over two and a half days.', q: 'Which direction does Deimos rise from when viewed by an astronaut standing on Mars?', options: ['The west, like Phobos', 'The east, crossing slowly across the sky', 'Straight up from the north pole', 'It never moves at all'], ans: 1, explain: 'Because Deimos orbits slower than Mars rotates, it rises in the east — just like Earth’s Moon!' },
+        { type: 'math', q: 'Deimos takes about 30 hours to orbit Mars once. How many hours do 4 full orbits take?', options: ['90 hours', '100 hours', '120 hours', '150 hours'], ans: 2, explain: '30 × 4 = 120 hours — exactly 5 Earth days!' }
+      ],
+      adult: [
+        { type: 'trivia', q: 'In Greek myth and astronomy word roots, what does the name "Deimos" mean?', options: ['Swiftness', 'Dread or terror', 'Silver dust', 'Twilight'], ans: 1, explain: 'Mars (Ares) was accompanied by sons Phobos (fear) and Deimos (dread) — fitting names chosen in 1877!' },
+        { type: 'reading', passage: 'Deimos orbits at 23,460 km from Mars’s center — just beyond Mars’s synchronous orbit radius (~20,427 km). That subtle geometry reverses the tidal torque compared to Phobos: Mars’s rotational tidal bulge runs slightly ahead of Deimos, pulling it forward and boosting its orbital energy.', q: 'What long-term orbital fate does tidal torque cause for Deimos?', options: ['It spirals inward to crash into Mars', 'It drifts gradually outward, eventually escaping Mars’s gravity', 'It freezes inside Mars’s north pole', 'It reverses into a retrograde orbit'], ans: 1, explain: 'Just like Earth’s Moon, orbiting outside the synchronous radius makes Deimos slowly migrate outward!' }
+      ]
+    }
+  },
+  {
+    bodyId: 'pallas', word: 'pallas', friendName: 'Tilt-Bot', species: 'craterbot',
+    baseName: 'Inclined Belt Survey Post', color: 0xa8aab4,
+    miniGame: {
+      engine: 'scanner', title: 'Golf-Ball Crater Rim Survey',
+      landmark: 'Golf-Ball Cratered Silicate Crust',
+      desc: 'Click / Tap the overlapping bright-rimmed impact craters across Pallas’s steeply tilted crust before your flyby window closes!',
+      goal: 8, sky: ['#04050c', '#121524', '#262b3b'], surface: '#7c808c', spotColor: '#eef2fa', spotGlow: '#9ec4ff', label: 'Impact Basin'
+    },
+    challenges: {
+      easy: [
+        { type: 'trivia', q: 'Why did astronomers nickname 2 Pallas a cosmic "golf ball"?', options: ['It is bright neon white with green grass', 'Its surface is dimpled with dozens of overlapping craters', 'It is the size of a real golf ball', 'It orbits inside Saturn’s rings'], ans: 1, explain: 'Sharp telescope photos in 2020 revealed Pallas packed tightly with deep overlapping impact craters!' },
+        { type: 'math', q: '2 Pallas was discovered in 1802. How many years passed between 1802 and 2002?', options: ['100 years', '150 years', '200 years', '250 years'], ans: 2, explain: '2002 − 1802 = 200 years! It was the second asteroid ever found, right after Ceres.' }
+      ],
+      medium: [
+        { type: 'reading', passage: 'Most Main Belt asteroids travel near the flat plane of Earth’s orbit, called the ecliptic. Not 2 Pallas! It slices up and down through the belt along a steep 34.8-degree tilt — making it slam into neighboring asteroids at much higher speeds than Ceres or Vesta.', q: 'Why has 2 Pallas suffered more violent, high-speed impacts than nearby Ceres?', options: ['Its steep 34.8° tilted orbit plunges rapidly across the main asteroid plane', 'It sits right next to the Sun', 'Jupiter shoots rocks straight at it', 'It has huge magnetic poles'], ans: 0, explain: 'Crossing the flat belt plane at a steep angle turns routine encounters into fierce head-on impacts!' },
+        { type: 'trivia', q: 'Where does 2 Pallas rank in size among all Main Asteroid Belt objects?', options: ['Largest (1st)', 'Third-largest, after Ceres and Vesta', 'Smallest known pebble', 'Outside the Kuiper Belt'], ans: 1, explain: 'At about 512 km wide, Pallas is the third-largest Main Belt world — right behind Ceres and Vesta!' }
+      ],
+      hard: [
+        { type: 'reading', passage: 'For more than two centuries, no spacecraft has ever flown past 2 Pallas! Even though Pallas orbits at 2.77 AU — the exact same average distance as Ceres — matching its huge 34.8° orbital tilt requires a massive burn of rocket fuel (delta-v) that pushes missions beyond most budgets.', q: 'What makes sending an orbiter to 2 Pallas much harder than visiting Ceres at the same distance?', options: ['Extreme heat like Mercury', 'The huge fuel penalty needed to tilt a spacecraft’s orbit by 34.8°', 'Crushing surface atmosphere', 'Dense rings blocking every approach'], ans: 1, explain: 'Changing orbital inclination in deep space costs tremendous delta-v compared to staying near the ecliptic!' },
+        { type: 'math', q: 'Pallas spins once every 7.8 hours. Rounding to 8 hours, how many spins fit in 24 hours?', options: ['2 spins', '3 spins', '4 spins', '6 spins'], ans: 1, explain: '24 ÷ 8 = 3 full rotations on Pallas during a single Earth day!' }
+      ],
+      adult: [
+        { type: 'trivia', q: 'Which precious metal element discovered in 1803 was named directly after 2 Pallas?', options: ['Platinum', 'Palladium', 'Titanium', 'Iridium'], ans: 1, explain: 'Chemist William Hyde Wollaston named palladium (atomic number 46) after newly found Pallas — just as cerium honored Ceres!' },
+        { type: 'math', q: 'Ceres is 940 km wide and Pallas is 512 km wide. How many km wider is Ceres than Pallas?', options: ['388 km', '418 km', '428 km', '448 km'], ans: 2, explain: '940 − 512 = 428 km wider, and Pallas also likely holds bright salt-rich deposits excavated in its southern hemisphere!' }
+      ]
+    }
+  },
+  {
+    bodyId: 'tethys', word: 'tethys', friendName: 'Chasm-Cat', species: 'astrocat',
+    baseName: 'Odysseus Basin Frost Dock', color: 0xe2eaf2,
+    miniGame: {
+      engine: 'slalom', title: 'Ithaca Chasma Ice-Canyon Run',
+      landmark: 'Odysseus Crater & Ithaca Chasma',
+      desc: 'Steer Left/Right (A/D, Arrows, or Drag/Tap) along Tethys’s 2,000-km Ithaca Chasma rift to collect pure water-ice prisms and dodge frost crags!',
+      goal: 8, sky: ['#040b1c', '#102642', '#3a6285'], accent: '#b8f0ff', itemEmoji: '🧊', hazardEmoji: '⛰️'
+    },
+    challenges: {
+      easy: [
+        { type: 'trivia', q: 'Which ringed gas giant does the bright pure-ice moon Tethys orbit?', options: ['Jupiter', 'Saturn', 'Uranus', 'Neptune'], ans: 1, explain: 'Tethys is one of Saturn’s classic mid-sized icy moons, orbiting between Enceladus and Dione!' },
+        { type: 'math', q: 'Odysseus Crater spans about 450 km across Tethys. What is 450 × 2?', options: ['750 km', '800 km', '900 km', '950 km'], ans: 2, explain: '450 × 2 = 900 km — Odysseus Crater alone covers over two-fifths of Tethys’s 1,062 km diameter!' }
+      ],
+      medium: [
+        { type: 'reading', passage: 'Stretching roughly 2,000 kilometers across Tethys is Ithaca Chasma — a breathtaking icy canyon up to 100 km wide and 3 to 5 km deep! It wraps about three-quarters of the way around the entire moon, likely formed as an ancient subsurface ocean froze and expanded.', q: 'How far around Tethys does the giant canyon Ithaca Chasma stretch?', options: ['Only 10 kilometers', 'About three-quarters of the way around the whole moon (~2,000 km)', 'Only inside one small crater', 'Into Saturn’s cloud tops'], ans: 1, explain: 'Ithaca Chasma is one of the longest valleys in the entire Solar System relative to its world’s size!' },
+        { type: 'trivia', q: 'What is the name of the colossal 445-km impact basin stamped into Tethys’s leading side?', options: ['Odysseus Crater', 'Stickney Crater', 'Valhalla Basin', 'Caloris Basin'], ans: 0, explain: 'Named after the Greek hero of Ithaca, Odysseus softened over time as warm ice slowly relaxed its floor!' }
+      ],
+      hard: [
+        { type: 'reading', passage: 'Tethys does not travel around Saturn completely alone! Locked safely 60 degrees ahead of Tethys sits the tiny moon Telesto, and 60 degrees behind sits Calypso. These stable gravitational balance points are known as Lagrange points L4 and L5.', q: 'What are the two tiny Trojan moons sharing Tethys’s exact orbit at L4 and L5?', options: ['Phobos and Deimos', 'Telesto and Calypso', 'Io and Europa', 'Charon and Vanth'], ans: 1, explain: 'Telesto leads 60° ahead and Calypso trails 60° behind in Tethys’s co-orbital Trojan lanes!' },
+        { type: 'math', q: 'Rounding Tethys’s 1.89-day orbit to 2 days, about how many orbits does it finish in 30 days?', options: ['10 orbits', '12 orbits', '15 orbits', '20 orbits'], ans: 2, explain: '30 ÷ 2 = 15 full laps around Saturn in a single Earth month!' }
+      ],
+      adult: [
+        { type: 'trivia', q: 'Tethys’s bulk density is just 0.98 g/cm³ — slightly less than liquid water. What does that imply?', options: ['It is almost pure water ice with under ~6% rock and slight porosity', 'It has a huge solid iron core', 'It is hollow steel', 'It is made of liquid sulfuric acid'], ans: 0, explain: 'Tethys has the lowest density of any major round moon in the Solar System — nearly pure H₂O ice!' },
+        { type: 'reading', passage: 'In 2015, enhanced-color Cassini mosaics revealed mysterious narrow red arcs hundreds of kilometers long painted across Tethys’s snowy northern plains. Scientists think they are geologically young — because bright E-ring ice snow from Enceladus steadily coats and erases older color stains.', q: 'Why do Cassini scientists know Tethys’s faint red arcs must be relatively young?', options: ['Fresh white ice particles from Enceladus’s E Ring constantly dust over and fade old surface markings', 'Rainstorms wash them away yearly', 'Sunlight turns ice bright blue in a week', 'Tethys melts completely every orbit'], ans: 0, explain: 'Continuous E-ring sandblasting keeps Tethys super-bright (~1.23 geometric albedo) and buries older stains!' }
+      ]
+    }
+  },
+  {
+    bodyId: 'dione', word: 'dione', friendName: 'Wisp-Owl', species: 'iceowl',
+    baseName: 'Eurotas Cliff Relay', color: 0xd8e0e8,
+    miniGame: {
+      engine: 'buoyancy', title: 'Eurotas Ice-Cliff Skimmer',
+      landmark: 'Eurotas Chasmata Bright Ice Cliffs',
+      desc: 'Hold Space or Press/Hold to float your probe alongside Dione’s shimmering bright Eurotas Chasmata ice cliffs! Grab frost crystals and dodge canyon ledges!',
+      goal: 8, sky: ['#050d1e', '#142a47', '#4b6c8c'], volcanoColor: '#253242', accent: '#a8f0ff', itemEmoji: '💎', hazardEmoji: '⛰️'
+    },
+    challenges: {
+      easy: [
+        { type: 'trivia', q: 'What did Cassini discover Dione’s bright white "wispy" streaks actually are?', options: ['Towering tectonic cliffs of exposed fresh water ice', 'Fluffy rain clouds', 'Painted highway stripes', 'Green moss trails'], ans: 0, explain: 'Bright fractured ice walls up to hundreds of meters tall cut across Dione’s darker trailing side!' },
+        { type: 'math', q: 'Dione is 1,123 km wide and neighbor Tethys is 1,062 km wide. How many km wider is Dione?', options: ['41 km', '51 km', '61 km', '71 km'], ans: 2, explain: '1,123 − 1,062 = 61 km wider — yet Dione is almost twice as massive because it holds far more rock!' }
+      ],
+      medium: [
+        { type: 'reading', passage: 'When Voyager 1 flew past Saturn in 1980, distant photos showed hazy white streaks draping Dione’s trailing hemisphere, and scientists guessed they were frost sprayed from old ice volcanoes. In 2004, Cassini zoomed close and solved the mystery: crisp bright canyons like Eurotas Chasmata!', q: 'Which spacecraft zoomed in during 2004–2015 to prove Dione’s wisps were bright ice cliffs?', options: ['Cassini', 'Apollo 11', 'MESSENGER', 'New Horizons'], ans: 0, explain: 'Cassini’s sharp imaging revealed steep fault scarps where dark surface dust slides away to expose gleaming ice!' },
+        { type: 'trivia', q: 'Why is Dione’s density (1.48 g/cm³) noticeably higher than Tethys’s (0.98 g/cm³)?', options: ['Dione contains a much larger share of dense silicate rock inside', 'Dione is filled with helium gas', 'Dione orbits closer to the Sun than Mars', 'Dione is made of pure snow'], ans: 0, explain: 'Roughly half of Dione’s mass is rocky silicate wrapped inside a thick mantle of water ice!' }
+      ],
+      hard: [
+        { type: 'reading', passage: 'Dione acts as a cosmic metronome for active neighbor Enceladus! For every ONE orbit Dione makes (2.74 days), Enceladus completes TWO orbits (1.37 days). Those regular gravitational nudges keep Enceladus’s orbit slightly oval so Saturn’s tides continuously flex and heat its geyser ocean!', q: 'How does Dione help keep neighbor Enceladus’s south-polar geysers erupting?', options: ['A 2:1 orbital resonance nudges Enceladus into a tidal-heating oval orbit', 'Dione shines hot sunlight onto it', 'Dione sprays warm water onto it', 'Dione blocks Saturn’s wind'], ans: 0, explain: 'Without Dione’s rhythmic 2:1 tug, Enceladus’s orbit would circularize and its geysers could eventually freeze!' },
+        { type: 'math', q: 'Enceladus loops twice per Dione orbit (2:1 resonance). In 14 Enceladus loops, how many does Dione make?', options: ['5 loops', '7 loops', '14 loops', '28 loops'], ans: 1, explain: '14 ÷ 2 = 7 full orbits of Dione!' }
+      ],
+      adult: [
+        { type: 'trivia', q: 'Which pair of Trojan moons share Dione’s orbit at its L4 and L5 Lagrange points?', options: ['Telesto and Calypso', 'Helene and Polydeuces', 'Janus and Epimetheus', 'Atlas and Prometheus'], ans: 1, explain: 'Smooth icy Helene rides 60° ahead at L4, while tiny Polydeuces (only ~3 km wide) librates near L5!' },
+        { type: 'reading', passage: 'Gravity measurements taken during Cassini’s close flybys showed that Dione’s ~100-km-thick outer ice shell bends slightly beneath a 1.5-km-tall mountain ridge called Janiculum Dorsa. Combined with libration models, scientists suspect a quiet global ocean may still lie hidden beneath Dione’s ice.', q: 'What geological clue on Dione alongside Cassini gravity data supports a possible buried ocean?', options: ['A thick ice shell flexing smoothly under the weight of the mountain ridge Janiculum Dorsa', 'Active liquid-water rivers on the equator', 'Tall basalt volcanoes erupting red lava', 'Bright auroral cities near the pole'], ans: 0, explain: 'Flexure models indicate heat flowed through Dione’s crust as it floated over a deep decoupling liquid layer!' }
+      ]
+    }
+  },
+  {
+    bodyId: 'rhea', word: 'rhea', friendName: 'Tirawa-Bear', species: 'terrabear',
+    baseName: 'Tirawa Basin Beacon', color: 0xd4dbe3,
+    miniGame: {
+      engine: 'scanner', title: 'Tirawa Ray-Crater Scanner',
+      landmark: 'Tirawa Basin & Wispy Ice Canyons',
+      desc: 'Click / Tap the dazzling bright blue-white ice rays around Rhea’s Tirawa Basin and young Inktomi crater before starlight shifts!',
+      goal: 8, sky: ['#040712', '#131d30', '#2b394d'], surface: '#9ca5b0', spotColor: '#ffffff', spotGlow: '#8ee8ff', label: 'Ice Ray Crater'
+    },
+    challenges: {
+      easy: [
+        { type: 'trivia', q: 'Where does Rhea rank in size among Saturn’s 270+ known moons?', options: ['Smallest moon', 'Second-largest, right after giant Titan', 'Larger than Saturn itself', 'Tenth-largest'], ans: 1, explain: 'At 1,528 km wide, Rhea is Saturn’s second-largest moon and the ninth-largest moon in the whole Solar System!' },
+        { type: 'math', q: 'Titan is 5,150 km wide and Rhea is 1,528 km wide. How many km wider is Titan?', options: ['3,422 km', '3,522 km', '3,622 km', '3,722 km'], ans: 2, explain: '5,150 − 1,528 = 3,622 km wider! Titan holds over 96% of all mass orbiting Saturn.' }
+      ],
+      medium: [
+        { type: 'reading', passage: 'Rhea wears an ancient, heavily battered white ice crust marked by giant basins like 360-km-wide Tirawa. Yet one bright star-like splash named Inktomi stands out sharply: its blazing rays of freshly excavated blue-white water ice stretch across hundreds of kilometers, earning it the nickname "The Splat"!', q: 'Why does the young crater Inktomi ("The Splat") shine so much brighter than older craters on Rhea?', options: ['It blasted up clean, fresh water ice that has not yet been darkened by space weathering', 'It glows with hot magma', 'It holds a pool of blue paint', 'Astronauts polished it'], ans: 0, explain: 'Freshly exposed ice reflects far more sunlight than ancient dust-coated crater floors!' },
+        { type: 'trivia', q: 'What whisper-thin gases did Cassini sniff right around Rhea during a 2010 close flyby?', options: ['Oxygen and carbon dioxide', 'Pure neon and gold vapor', 'Sulfuric acid rain', 'Thick orange methane smog'], ans: 0, explain: 'Cassini directly sampled a fragile exosphere of O₂ and CO₂ — trillions of times thinner than Earth’s air!' }
+      ],
+      hard: [
+        { type: 'reading', passage: 'How does frozen, airless Rhea produce oxygen molecules without a single tree or blade of grass? Energetic charged particles trapped inside Saturn’s magnetic field slam relentlessly into Rhea’s water-ice surface, splitting H₂O molecules apart into hydrogen and oxygen — a process called radiolysis.', q: 'What process creates the tiny trace of oxygen gas hovering above icy Rhea?', options: ['Photosynthesis by hidden ice algae', 'Charged magnetospheric particles splitting surface water-ice molecules (radiolysis)', 'Oxygen leaking from Saturn’s core', 'Comets boiling inside lava caves'], ans: 1, explain: 'Radiolysis proves oxygen gas can form naturally on icy worlds without life — vital context when studying exoplanets!' },
+        { type: 'math', q: 'Rhea is about 75% water ice and 25% rock by mass. In a 400 kg sample, how many kg are rock?', options: ['50 kg', '100 kg', '200 kg', '300 kg'], ans: 1, explain: '25% is one-quarter, and 400 ÷ 4 = 100 kg of silicate rock!' }
+      ],
+      adult: [
+        { type: 'trivia', q: 'In 2008 Cassini briefly hinted Rhea might host faint rings. What did follow-up optical searches find?', options: ['Three thick rocky rings wider than Saturn’s', 'No confirmed rings — leaving only a curious narrow blue-ice equatorial streak', 'A liquid helium ring', 'A metal satellite swarm'], ans: 1, explain: 'Direct imaging at multiple phase angles found no ring, though tiny discrete bluish smudges along the equator may mark old de-orbited debris!' },
+        { type: 'reading', passage: 'Astronomer Giovanni Domenico Cassini discovered four Saturnian moons between 1671 and 1684: Iapetus, Rhea, Tethys, and Dione. He originally grouped them as the "Sidera Lodoicea" (Stars of Louis) honoring King Louis XIV, before John Herschel later gave them the mythological Titan names we use today.', q: 'Which famous 17th-century astronomer discovered Rhea, Tethys, Dione, and Iapetus?', options: ['Galileo Galilei', 'Giovanni Domenico Cassini', 'Edwin Hubble', 'Clyde Tombaugh'], ans: 1, explain: 'The NASA/ESA Cassini orbiter was named in his honor — returning to map all four of his discovered moons in HD!' }
+      ]
+    }
+  },
+  {
+    bodyId: 'chariklo', word: 'chariklo', friendName: 'Twin-Bot', species: 'gyrobot',
+    baseName: 'Oiapoque Ring Station', color: 0x9cb8cc,
+    miniGame: {
+      engine: 'spintime', title: 'Twin-Ring Occultation Lock',
+      landmark: 'Oiapoque & Chuí Twin Icy Rings',
+      desc: 'Tap / press Space right as Chariklo’s twin narrow icy rings cross a distant star to capture sharp stellar occultation dips!',
+      goal: 7, sky: ['#040814', '#101d33', '#243a52'], accent: '#a8e8ff', coreColor: '#857f7a', targetLabel: 'Oiapoque Ring'
+    },
+    challenges: {
+      easy: [
+        { type: 'trivia', q: 'What astonishing record does the 250-km Centaur asteroid 10199 Chariklo hold?', options: ['Smallest known object in our Solar System with rings', 'Hottest rocky planet', 'Closest asteroid to Earth', 'Brightest star in the sky'], ans: 0, explain: 'Until Chariklo’s rings were spotted in 2013, astronomers thought only the four giant planets had rings!' },
+        { type: 'math', q: 'Chariklo’s inner ring is 7 km wide and its outer ring is 3 km wide. How wide are both combined?', options: ['8 km', '9 km', '10 km', '12 km'], ans: 2, explain: '7 + 3 = 10 km total — razor-thin icy ribbons separated by a crisp 9-km dark gap!' }
+      ],
+      medium: [
+        { type: 'reading', passage: 'Centaurs are icy wanderers orbiting in the unstable zone between the giant planets. 10199 Chariklo — the largest known Centaur at ~250 km wide — loops between Saturn and Uranus at an average distance of 15.8 AU. Because giant planets tug on Centaurs, their orbits typically last only millions of years.', q: 'Which two giant planets frame the orbit of 10199 Chariklo?', options: ['Mercury and Venus', 'Earth and Mars', 'Saturn and Uranus', 'Mars and Jupiter'], ans: 2, explain: 'Chariklo circles at 15.8 AU, right between Saturn (9.6 AU) and Uranus (19.2 AU)!' },
+        { type: 'trivia', q: 'How did South American observatories discover Chariklo’s twin rings in June 2013?', options: ['By seeing two brief extra blinks of starlight before and after Chariklo blocked a star', 'By landing a rover on it', 'From a Voyager 2 photo', 'Through binoculars in daylight'], ans: 0, explain: 'Watching a distant star blink during a stellar occultation exposed rings way too faint to see directly!' }
+      ],
+      hard: [
+        { type: 'reading', passage: 'Chariklo’s rings are razor-sharp: inner Oiapoque is ~7 km wide, followed by a clean 9-km gap, then outer Chuí at ~3 km wide. Left alone, colliding ice pebbles would quickly spread out into a blurry sheet — so astronomers suspect tiny unseen "shepherd moons" only a kilometer or two across may keep the edges tidy!', q: 'What hidden helpers might keep Chariklo’s two narrow icy rings from spreading out?', options: ['Tiny unseen icy shepherd moons gravitationally corralling the ring edges', 'Solar flares freezing the gap', 'Thick nitrogen rainclouds', 'Jupiter’s magnetic belt'], ans: 0, explain: 'Just like Prometheus and Pandora around Saturn’s F Ring, tiny moons can sculpt crisp narrow rings!' },
+        { type: 'math', q: 'Chariklo orbits the Sun once every 63 Earth years. How many Earth years do 3 orbits take?', options: ['169 years', '179 years', '189 years', '199 years'], ans: 2, explain: '63 × 3 = 189 Earth years!' }
+      ],
+      adult: [
+        { type: 'trivia', q: 'After what geographic landmarks were Chariklo’s twin rings Oiapoque and Chuí nicknamed?', options: ['Two volcanoes in Iceland', 'The northernmost and southernmost coastal rivers of Brazil', 'Two craters on Earth’s Moon', 'Two stars in Centaurus'], ans: 1, explain: 'The Brazilian-led discovery team honored the two rivers flanking Brazil’s coastline from north to south!' },
+        { type: 'reading', passage: 'In October 2022, the James Webb Space Telescope observed its very first stellar occultation by tracking Chariklo — then aimed its NIRSpec spectrometer straight at the system, revealing three clear absorption bands of crystalline water ice belonging to the rings and body.', q: 'Why did earlier ground spectra notice Chariklo’s water-ice signature fading when its rings turned edge-on?', options: ['Much of the crystalline water ice resides in the rings, whose visible cross-section shrinks edge-on', 'The ice completely evaporated every winter', 'Saturn blocked the telescope', 'Chariklo swapped places with Chiron'], ans: 0, explain: 'Seeing the water-ice bands wax and wane with viewing tilt became classic proof of icy ring composition!' }
+      ]
+    }
+  },
+  {
+    bodyId: 'ariel', word: 'ariel', friendName: 'Canyon-Peng', species: 'icepenguin',
+    baseName: 'Kachina Valley Outpost', color: 0xd8e6f2,
+    miniGame: {
+      engine: 'slalom', title: 'Kachina Chasmata Frost Glide',
+      landmark: 'Kachina Chasmata Ice Valleys',
+      desc: 'Steer Left/Right (A/D, Arrows, or Drag/Tap) down Ariel’s gleaming bright Kachina Chasmata canyons to collect CO₂ frost samples and dodge ice walls!',
+      goal: 8, sky: ['#051324', '#14334d', '#5d95b0'], accent: '#c4f5ff', itemEmoji: '❄️', hazardEmoji: '🧊'
+    },
+    challenges: {
+      easy: [
+        { type: 'trivia', q: 'What standout look separates Ariel from Uranus’s other four big moons?', options: ['It is the brightest and youngest-looking, sliced by wide icy canyons', 'It is covered in red sand dunes', 'It is bright yellow with lava lakes', 'It has huge thick orange clouds'], ans: 0, explain: 'Ariel reflects nearly 40% of sunlight — twice as bright as dark neighbor Umbriel!' },
+        { type: 'math', q: 'Ariel circles Uranus once every 2.5 Earth days. How many Earth days do 4 orbits take?', options: ['8 days', '10 days', '12 days', '15 days'], ans: 1, explain: '2.5 × 4 = 10.0 Earth days!' }
+      ],
+      medium: [
+        { type: 'reading', passage: 'Voyager 2’s 1986 flyby caught Ariel split open by dramatic steep-walled valleys called graben — the grandest being Kachina Chasmata, running over 620 km long! Smooth ridged plains fill the canyon floors, showing that slushy warm ice once oozed upward to resurface the moon.', q: 'What geological clues inside Ariel’s valleys show the moon was once geologically active?', options: ['Smooth frozen plains where slushy icy material once flooded canyon floors', 'Tall green redwood forests', 'Active iron mines', 'Ocean coral reefs'], ans: 0, explain: 'Cryovolcanic resurfacing erased Ariel’s oldest giant craters and paved its deep fault troughs!' },
+        { type: 'trivia', q: 'Where does the name "Ariel" — along with Uranus’s other major moons — come from?', options: ['Characters from William Shakespeare and Alexander Pope', 'Types of Earth clouds', 'Ancient Egyptian rivers', 'Names of rocket fuels'], ans: 0, explain: 'Ariel honors the bright spirit in Pope’s "The Rape of the Lock" and Shakespeare’s "The Tempest"!' }
+      ],
+      hard: [
+        { type: 'reading', passage: 'Because Uranus rolls sideways at a 97.8° tilt, its equatorial moons share that extreme season cycle! When Voyager 2 zipped through in January 1986, Ariel’s southern hemisphere faced the Sun while its northern hemisphere was locked in decades-long winter night — so only ~35% of Ariel has ever been photographed!', q: 'Why has humanity mapped only about 35% of Ariel’s surface so far?', options: ['Thick dust storms hid the rest', 'Uranus’s 97.8° tilt plunged Ariel’s northern hemisphere into pitch-black winter during Voyager 2’s flyby', 'Voyager 2 ran out of film after one photo', 'Rings covered the north pole'], ans: 1, explain: 'A future Uranus orbiter mission would finally map the unseen northern hemispheres of all five big moons!' },
+        { type: 'math', q: 'Ariel is 1,158 km wide and Miranda is 472 km wide. How many km wider is Ariel than Miranda?', options: ['586 km', '646 km', '686 km', '716 km'], ans: 2, explain: '1,158 − 472 = 686 km wider!' }
+      ],
+      adult: [
+        { type: 'trivia', q: 'Which frozen carbon-bearing gases did the James Webb Space Telescope highlight on Ariel’s trailing side?', options: ['Carbon dioxide and carbon monoxide ices', 'Pure helium and neon snow', 'Liquid gasoline lakes', 'Solid chlorine clouds'], ans: 0, explain: 'JWST detected strikingly rich CO₂ and CO deposits plus carbonate hints — sparking fresh interest in a buried ocean!' },
+        { type: 'reading', passage: 'In 2024, researchers studying Ariel’s JWST spectra noted that carbon monoxide should rapidly escape or erode at Ariel’s distance unless replenished or trapped below. One exciting hypothesis proposes chemical products bubbling up through Ariel’s vast chasmata cracks from an ancient subsurface ocean!', q: 'Why do abundant CO₂ and CO ices concentrated on Ariel’s trailing side intrigue ocean-world scientists?', options: ['They may be continuously fed from radiolysis or upwelling out of a hidden internal ocean beneath fractured crust', 'They prove Ariel drifted inward from Venus', 'They show sunlight is warmer at 19 AU than at 1 AU', 'They turn solid rock into copper'], ans: 0, explain: 'Ariel now ranks high on NASA’s priority target list for a flagship Uranus Orbiter and Probe!' }
+      ]
+    }
+  },
+  {
+    bodyId: 'oberon', word: 'oberon', friendName: 'Hamlet-Fox', species: 'spacefox',
+    baseName: 'Hamlet Basin Listening Post', color: 0xb4a8a4,
+    miniGame: {
+      engine: 'climber', title: 'Hamlet Crater Rim Ascent',
+      landmark: 'Hamlet Crater & Dark-Floored Basins',
+      desc: 'Tap / Space to bound across Oberon’s ancient reddish crater rims and jump over dark flooded bowls inside 206-km Hamlet Crater!',
+      goal: 7, sky: ['#04050c', '#18141a', '#382e30'], ground: '#786d6a', accent: '#ffd0b8', itemEmoji: '🪨', obstacleEmoji: '⛰️', gravity: 0.23
+    },
+    challenges: {
+      easy: [
+        { type: 'trivia', q: 'Which position does Oberon hold among Uranus’s five classic major moons?', options: ['Closest and smallest', 'Outermost and second-largest', 'Orbiting backwards around Neptune', 'Sitting inside Earth’s orbit'], ans: 1, explain: 'At 1,523 km wide, Oberon is the farthest out and second-largest of Uranus’s five major moons!' },
+        { type: 'math', q: 'Titania is 1,578 km wide and Oberon is 1,523 km wide. How many km wider is Titania?', options: ['35 km', '45 km', '55 km', '65 km'], ans: 2, explain: '1,578 − 1,523 = 55 km! Titania and Oberon are nearly twin-sized icy worlds.' }
+      ],
+      medium: [
+        { type: 'reading', passage: 'Oberon wears the most heavily cratered ancient crust of Uranus’s five major moons. Inside the deepest bowls of huge craters like Hamlet and Othello sit smooth pools of mysterious dark reddish-black material — possibly dirty carbonaceous cryo-lava that welled up after giant impacts long ago!', q: 'What unusual feature coats the flat floors of Oberon’s largest craters like Hamlet and Othello?', options: ['Puddles of mysterious dark reddish-black material', 'Bright neon-yellow sulfur springs', 'Liquid blue seawater', 'Rings of green crystal'], ans: 0, explain: 'Dark deposits flooding ancient crater floors contrast vividly against bright white fresh impact rays!' },
+        { type: 'trivia', q: 'During Voyager 2’s flyby, an icy peak roughly 11 km tall poked off Oberon’s edge. What likely built it?', options: ['A massive impact crater’s central peak or rim wall', 'An underwater coral reef', 'A stack of sand dunes', 'An astronaut tower'], ans: 0, explain: 'Though barely on the limb in 1986 photos, that ~11-km mountain rivals tall peaks across the outer Solar System!' }
+      ],
+      hard: [
+        { type: 'reading', passage: 'On the very same winter night — January 11, 1787 — astronomer William Herschel peered through his handmade reflecting telescope and spotted TWO new moons orbiting Uranus: Titania and Oberon! That came six years after he discovered Uranus itself in 1781.', q: 'Which pair of Uranian moons did William Herschel discover together on January 11, 1787?', options: ['Titania and Oberon', 'Miranda and Ariel', 'Phobos and Deimos', 'Triton and Proteus'], ans: 0, explain: 'Titania and Oberon were the first two moons ever discovered at Uranus, 64 years before Ariel and Umbriel!' },
+        { type: 'math', q: 'Oberon finishes one orbit around Uranus every 13.5 Earth days. How many days do 2 orbits take?', options: ['24 days', '25 days', '27 days', '29 days'], ans: 2, explain: '13.5 × 2 = 27.0 Earth days — almost identical to Earth’s Moon!' }
+      ],
+      adult: [
+        { type: 'trivia', q: 'Oberon’s surface craters — Hamlet, Othello, Macbeth, and Romeo — share what literary naming theme?', options: ['Heroes of ancient Greek myths', 'Tragic characters from William Shakespeare’s plays', 'Characters from Norse sagas', 'Renaissance astronomers'], ans: 1, explain: 'Oberon itself is the fairy king in "A Midsummer Night’s Dream", and its craters honor Shakespearean characters!' },
+        { type: 'reading', passage: 'Orbiting at 583,500 km from Uranus, Oberon spends part of its orbit OUTSIDE Uranus’s tilted magnetosphere! That means its dusty leading hemisphere sweeps up dark reddish debris drifting inward from irregular outer moons while also experiencing direct solar-wind bombardment.', q: 'Why is Oberon’s leading hemisphere noticeably redder than its trailing side?', options: ['It sweeps up dark reddish dust spiraling inward from Uranus’s tiny irregular outer moons', 'Red volcanoes erupt only on the front side', 'Sunlight hits only the front hemisphere', 'Mars’s dust storms blow all the way to Uranus'], ans: 0, explain: 'A gentler cousin of the Phoebe-to-Iapetus effect gently tints Oberon’s leading face slightly redder!' }
+      ]
+    }
   }
 ];
 
-// Keep COSMIC_FRIENDS alias for Codex / Portraits compatibility (maps all 32 iconic Solar System worlds!)
+// Keep COSMIC_FRIENDS alias for Codex / Portraits compatibility (maps all 40 iconic Solar System worlds!)
 const COSMIC_FRIENDS = WORLD_MISSIONS.map(m => {
   const b = SOLAR_BODIES.find(x => x.id === m.bodyId) ||
     SOLAR_BODIES.flatMap(x => x.moons || []).find(x => x.id === m.bodyId) ||

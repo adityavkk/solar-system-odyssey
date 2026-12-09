@@ -1,6 +1,6 @@
 // ============================================================================
 // 10-eve-signatures.js — Directional Scanner (D-Scan) expanding holographic
-// pulse + 24 authentic deep-space Cosmic Signatures with bespoke 3D models,
+// pulse + 32 authentic deep-space Cosmic Signatures with bespoke 3D models,
 // live signal telemetry, Golden Record lore, and rewards:
 //   1. James Webb Space Telescope (Sun-Earth L2)
 //   2. Parker Solar Probe (Solar Corona perihelion)
@@ -26,6 +26,14 @@
 //  22. Europa Clipper Flagship (Europa Flyby Orbit)
 //  23. Shepherd Moon Daphnis (Saturn A-Ring Keeler Gap)
 //  24. 2I/Borisov Interstellar Comet (Outbound Interstellar)
+//  25. DART & Didymos–Dimorphos (Near-Earth Binary Impact)
+//  26. Hayabusa2 & 162173 Ryugu (Near-Earth Carbonaceous Top)
+//  27. Chandra X-Ray Observatory (High Elliptical Earth Orbit)
+//  28. NASA Dawn Ion Orbiter (4 Vesta Orbit)
+//  29. Pioneer 10 & Golden Plaque (Outer Heliosphere)
+//  30. 99942 Apophis & OSIRIS-APEX (Near-Earth 2029 Approach)
+//  31. Lunar Reconnaissance Orbiter (Lunar Polar Orbit)
+//  32. ESA JUICE Icy Moons Explorer (Ganymede Orbit)
 // ============================================================================
 
 const COSMIC_SIGNATURES = [
@@ -629,6 +637,206 @@ const COSMIC_SIGNATURES = [
       'Discovered in August 2019 by amateur astronomer Gennadiy Borisov using a custom 0.65-meter telescope he designed and built himself.',
       'Its dramatic hyperbolic orbital eccentricity of 3.36 proved it arrived straight from interstellar space, hurtling through our Solar System at up to 177,000 km/h.',
       'Telescopes measured far higher carbon-monoxide ice ratios than in most native comets—a chemical fingerprint of forming far out in a freezing alien protoplanetary disc.'
+    ]
+  },
+  {
+    id: 'dart_dimorphos',
+    code: 'NEA-005',
+    name: 'DART & Didymos–Dimorphos',
+    shortName: 'DART Impact',
+    kind: 'Planetary Defense Binary Impact',
+    sigClass: 'ANOMALY',
+    agency: 'NASA / JHU-APL / ASI',
+    launched: 'Nov 24, 2021 (Impact Sep 2022)',
+    au: '1.24 AU (Near-Earth Cruise)',
+    telemetry: '780 m + 160 m · -33 min orbit · 10,000 km plume',
+    signalFreq: '8.4 GHz X-Band · LICIACube Echo',
+    rewardCrystals: 30,
+    rewardStars: 1,
+    color: 0xffb454,
+    orbitRadius: 7.0,
+    scanRange: 28,
+    anchor: 'earth_dart',
+    summary: 'In humanity’s first planetary defense test, NASA’s DART spacecraft intentionally slammed into asteroid moonlet Dimorphos as it orbited spinning primary Didymos—blasting a dazzling 10,000-kilometer sunlit plume of boulders and dust straight across space.',
+    lore: [
+      'Striking Dimorphos head-on at 22,500 kilometers per hour shortened its orbit around Didymos by 33 minutes—over four times more than needed for success.',
+      'More than a million kilograms of sunlit gravel and house-sized boulders burst backward from the crater, acting like a giant natural rocket push.',
+      'Italy’s companion CubeSat LICIACube snapped close-up photos of the fiery ejecta rays, and Europe’s Hera mission is flying out to survey the reshaped rubble moonlet.'
+    ]
+  },
+  {
+    id: 'hayabusa2_ryugu',
+    code: 'NEA-006',
+    name: 'Hayabusa2 & 162173 Ryugu',
+    shortName: 'Ryugu & Hayabusa2',
+    kind: 'Diamond Rubble-Pile & Sample Probe',
+    sigClass: 'SPACECRAFT',
+    agency: 'JAXA (Sample Returned 2020)',
+    launched: 'Dec 3, 2014',
+    au: '1.19 AU (Near-Earth Orbit)',
+    telemetry: '900 m top · 7.6 h spin · 5.4 g sample',
+    signalFreq: '8.4 / 32 GHz X & Ka-Band',
+    rewardCrystals: 28,
+    rewardStars: 1,
+    color: 0x8ef5c8,
+    orbitRadius: 6.4,
+    scanRange: 26,
+    anchor: 'mars_ryugu',
+    summary: 'Hovering above the spinning diamond-top rubble-pile asteroid 162173 Ryugu, Japan’s gold-wrapped Hayabusa2 orbiter lowers its tapered sampling horn past gleaming twin white dishes and cobalt solar paddles.',
+    lore: [
+      'Fired a copper impactor plate to carve an artificial crater on Ryugu, letting Hayabusa2 scoop pristine underground gravel never baked by sunlight.',
+      'Dropped tiny hopping MINERVA-II micro-rovers and the German-French MASCOT lander that bounced gently across Ryugu’s jagged charcoal boulders.',
+      'Returned 5.4 grams of untouched asteroid dust to Earth in December 2020—packed with water-bearing clay, over 20 amino acids, and vitamin B3.'
+    ]
+  },
+  {
+    id: 'chandra',
+    code: 'HEO-007',
+    name: 'Chandra X-Ray Observatory',
+    shortName: 'Chandra X-Ray',
+    kind: 'Grazing-Incidence X-Ray Telescope',
+    sigClass: 'SPACECRAFT',
+    agency: 'NASA / SAO',
+    launched: 'Jul 23, 1999',
+    au: '1.00 AU (High Elliptical Orbit)',
+    telemetry: '139,000 km apogee · 4 nested Ir mirrors',
+    signalFreq: '2.25 GHz S-Band (DSN)',
+    rewardCrystals: 26,
+    rewardStars: 1,
+    color: 0x9cd6ff,
+    orbitRadius: 6.2,
+    scanRange: 26,
+    anchor: 'earth_chandra',
+    summary: 'Gliding high above Earth in a sweeping elliptical orbit, NASA’s long gleaming silver Chandra X-Ray Observatory funnels searing high-energy X-rays off four nested gold-and-iridium barrel mirrors to unveil black holes and exploded stars.',
+    lore: [
+      'Ordinary flat mirrors swallow X-rays like bullets, so Chandra’s ultra-smooth nested iridium barrels skip them gently at shallow angles—just like skipping stones across a pond.',
+      'Its soaring 64-hour orbit climbs more than a third of the way to the Moon, staying far outside Earth’s noisy radiation belts for crisp deep exposures.',
+      'Captured glowing X-ray rings rippling around black holes, painted the colorful shockwaves of the Crab and Cassiopeia A supernovae, and weighed invisible dark matter.'
+    ]
+  },
+  {
+    id: 'dawn_vesta',
+    code: 'BEL-008',
+    name: 'NASA Dawn Ion Orbiter',
+    shortName: 'Dawn Probe',
+    kind: 'Dual-World Xenon Ion Explorer',
+    sigClass: 'SPACECRAFT',
+    agency: 'NASA / JPL / DLR / ASI',
+    launched: 'Sep 27, 2007',
+    au: '2.36 AU (4 Vesta Orbit)',
+    telemetry: '19.7 m span · 3× Xe ion · 11.5 km/s Δv',
+    signalFreq: '8.4 GHz X-Band · 1.5 m Dish',
+    rewardCrystals: 28,
+    rewardStars: 1,
+    color: 0x7ce8ff,
+    orbitRadius: 6.4,
+    scanRange: 26,
+    anchor: 'vesta_dawn',
+    summary: 'Unfurling nearly 20 meters of ultra-wide cobalt-blue solar wings, NASA’s Dawn became the first spacecraft ever to orbit two distinct worlds beyond Earth—cruising from giant protoplanet Vesta to dwarf planet Ceres on triple blue xenon ion engines.',
+    lore: [
+      'Its three glowing blue xenon ion engines pushed as gently as a single sheet of paper resting on your palm, yet fired steadily for years to change speed by over 41,000 kilometers per hour.',
+      'Orbiting 4 Vesta for 14 months revealed an iron-cored rocky protoplanet scarred by Rheasilvia—a colossal south-polar basin with a central peak rivaling Olympus Mons.',
+      'Proved that bright basalt meteorites found here on Earth actually chipped straight off ancient Vesta during giant asteroid impacts billions of years ago.'
+    ]
+  },
+  {
+    id: 'pioneer10',
+    code: 'HEL-009',
+    name: 'Pioneer 10 & Golden Plaque',
+    shortName: 'Pioneer 10',
+    kind: 'Interstellar Pioneer & Plaque Relic',
+    sigClass: 'SPACECRAFT',
+    agency: 'NASA / Ames',
+    launched: 'Mar 3, 1972',
+    au: '136 AU (Toward Aldebaran)',
+    telemetry: '20.3B km · 4× SNAP-19 RTG · Gold Plaque',
+    signalFreq: '2.292 GHz S-Band (Last TX 2003)',
+    rewardCrystals: 38,
+    rewardStars: 2,
+    color: 0xffd97d,
+    orbitRadius: 6.6,
+    scanRange: 28,
+    anchor: 'outer_pioneer10',
+    summary: 'Launched in 1972 as humanity’s first trailblazer past Jupiter, spinning Pioneer 10 sails silently through the outer heliosphere at 136 AU carrying a gleaming anodized-gold greeting plaque bound toward the red star Aldebaran.',
+    lore: [
+      'Became the very first spacecraft to cross the Main Asteroid Belt safely and brave Jupiter’s fierce radiation belts in December 1973, beaming home our first close-ups of the Great Red Spot.',
+      'Bolted to its strut frame shines a gold-anodized aluminum plaque engraved with a hydrogen atom clock, a 14-pulsar map pointing to our Sun, and a drawing of our Solar System.',
+      'Its faint radio whisper was last heard on Earth in January 2003, and it will coast across interstellar space toward Aldebaran in Taurus over the next two million years.'
+    ]
+  },
+  {
+    id: 'apophis',
+    code: 'NEA-010',
+    name: '99942 Apophis & OSIRIS-APEX',
+    shortName: 'Apophis 2029',
+    kind: '2029 Earth-Flyby Bilobed NEO',
+    sigClass: 'ANOMALY',
+    agency: 'NASA / UA (OSIRIS-APEX)',
+    launched: 'Flyby Apr 13, 2029',
+    au: '0.92 AU (Near-Earth Approach)',
+    telemetry: '370 m peanut · 31,600 km pass · Zero risk',
+    signalFreq: '8.4 GHz X-Band · S-Type Radar',
+    rewardCrystals: 30,
+    rewardStars: 1,
+    color: 0xff9b7a,
+    orbitRadius: 6.4,
+    scanRange: 26,
+    anchor: 'earth_apophis',
+    summary: 'Gently tumbling like a reddish-buff silicate peanut, asteroid 99942 Apophis will glide safely inside Earth’s geostationary satellite ring on April 13, 2029—chased into orbit by NASA’s renamed OSIRIS-APEX spacecraft.',
+    lore: [
+      'Passing just 31,600 kilometers above Earth’s surface, Apophis will shine like a moving star visible to two billion people without a telescope—with zero risk of hitting Earth.',
+      'Earth’s tugging gravity is expected to twist Apophis’s slow tumble and set off tiny micro-quakes and dusty landslides across its bilobed rocky hills.',
+      'Shortly after the flyby, OSIRIS-APEX will spend 18 months mapping Apophis and even fire its thrusters near the ground to blow away loose dust and expose fresh rock beneath.'
+    ]
+  },
+  {
+    id: 'lro_apollo',
+    code: 'LUN-011',
+    name: 'Lunar Reconnaissance Orbiter',
+    shortName: 'LRO Orbiter',
+    kind: 'Polar Lunar Laser Mapper',
+    sigClass: 'SPACECRAFT',
+    agency: 'NASA / GSFC',
+    launched: 'Jun 18, 2009',
+    au: '1.00 AU (Lunar Polar Orbit)',
+    telemetry: '50 km polar · 0.5 m LROC · LOLA laser',
+    signalFreq: '25.6 GHz Ka-Band · 100 Mbps',
+    rewardCrystals: 24,
+    rewardStars: 1,
+    color: 0xe6eef8,
+    orbitRadius: 5.6,
+    scanRange: 25,
+    anchor: 'moon_lro',
+    summary: 'Sweeping from pole to pole just kilometers above the Moon, NASA’s gold-clad Lunar Reconnaissance Orbiter snaps razor-sharp images of Apollo astronaut footprints and maps shadowy polar water-ice craters with pulsing laser altimetry.',
+    lore: [
+      'Its twin LROC telephoto cameras are sharp enough to spot Apollo lunar lander bases, parked Moon buggies, and dark boot-track trails untouched for over fifty years.',
+      'Fires five crisp LOLA laser pulses 28 times every second to sculpt the most detailed 3D elevation map ever built for another world.',
+      'Measured permanently shadowed craters near the Moon’s south pole plunging below minus 240 degrees Celsius—cold traps storing ancient water ice for Artemis explorers.'
+    ]
+  },
+  {
+    id: 'juice',
+    code: 'JUP-E12',
+    name: 'ESA JUICE Icy Moons Explorer',
+    shortName: 'ESA JUICE',
+    kind: 'Cruciform Icy-Moons Orbiter',
+    sigClass: 'SPACECRAFT',
+    agency: 'ESA / Airbus',
+    launched: 'Apr 14, 2023 (Arr. 2031)',
+    au: '5.20 AU (Ganymede Orbit)',
+    telemetry: '85 m² cross wings · 10 panels · RIME radar',
+    signalFreq: '8.4 / 32 GHz · 9 MHz Ice Radar',
+    rewardCrystals: 32,
+    rewardStars: 1,
+    color: 0x74caff,
+    orbitRadius: 6.8,
+    scanRange: 28,
+    anchor: 'ganymede_juice',
+    summary: 'Unfurling unmistakable twin giant cross-shaped solar wings made of ten massive deep-blue panels totaling 85 square meters, Europe’s JUICE flagship is bound to become the very first spacecraft to orbit another planet’s moon: Ganymede.',
+    lore: [
+      'Because sunlight at Jupiter is 25 times dimmer than at Earth, JUICE spreads two colossal plus-shaped solar wings stretching 27 meters wide to power its ten science instruments.',
+      'Its 16-meter RIME ice-penetrating radar boom peers up to nine kilometers beneath frozen crusts to chart vast hidden saltwater oceans inside Ganymede, Callisto, and Europa.',
+      'After 35 gravity-assist flybys around Jupiter’s icy moons, JUICE will slip into dedicated orbit around Ganymede—the only moon in our Solar System with its own magnetic field.'
     ]
   }
 ];

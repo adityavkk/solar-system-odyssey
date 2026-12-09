@@ -176,8 +176,24 @@ function updateRun(dt, t) {
   pointer.syncControlsVisibility?.();
   if (typeof V5Flight !== 'undefined') V5Flight.pollGamepad(dt);
 
-  if (G.phase === 'launch') { document.body.classList.remove('drone-active'); launchSim.update(dt, t, camera); return; }
-  if (G.phase === 'galaxy') { document.body.classList.remove('drone-active'); galaxyExplorer.update(dt, t, camera); return; }
+  if (G.phase === 'launch') { document.body.classList.remove('drone-active'); audio.updateEngineHum({ active: false }); launchSim.update(dt, t, camera); return; }
+  if (G.phase === 'stargaze') { document.body.classList.remove('drone-active'); audio.updateEngineHum({ active: false }); if (typeof StargazeMode !== 'undefined') StargazeMode.update(dt, t); return; }
+  if (G.phase === 'galaxy') {
+    document.body.classList.remove('drone-active');
+    galaxyExplorer.update(dt, t, camera);
+    const exoFly = !!galaxyExplorer?.flyMode;
+    const exoVel = exoFly && galaxyExplorer._flyVel ? galaxyExplorer._flyVel.length() : 0;
+    audio.updateEngineHum({
+      active: exoFly && !G.challengeOpen,
+      speedRatio: clamp(exoVel / 22, 0, 1.3),
+      thrust: exoFly && (exoVel > 1.2) ? clamp(exoVel / 18, 0.25, 1) : 0,
+      boost: exoFly && !!(keysDown.has('Shift') || pointer?.boostHeld),
+      turn: 0,
+      inCockpit: !!galaxyExplorer?.flyCockpit,
+      soft: true
+    });
+    return;
+  }
   if (G.phase === 'surface') { updateSurfacePhase(dt, t); return; }
   document.body.classList.remove('drone-active');
 
@@ -272,6 +288,15 @@ function updateSurfacePhase(dt, t) {
     }
   }
   G.surfJumpQueued = false;
+  // Soft hover hum only when piloting Hover-Rover or aerial Scout Drone; quiet on foot
+  const roverOn = !!surface.rover?.active;
+  const droneOn = !!surface.drone?.active;
+  if (canMove && (roverOn || droneOn)) {
+    const vSpd = roverOn ? Math.abs(surface.rover.speed || 0) / 26 : (Math.hypot(inMx, inMy, climbIn) * 0.75);
+    audio.updateEngineHum({ active: true, speedRatio: clamp(vSpd, 0, 1.0), thrust: clamp(Math.hypot(inMx, inMy), 0, 0.8), boost: roverOn && (keysDown.has('Shift') || !!pointer.boostHeld), soft: true });
+  } else {
+    audio.updateEngineHum({ active: false });
+  }
   surface.updateCamera(camera, dt);
   updateSurfaceFrameHud();
 }

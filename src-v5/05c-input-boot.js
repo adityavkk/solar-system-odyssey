@@ -255,6 +255,10 @@ window.addEventListener('keydown', e => {
     if (k === 'Escape' || k === 'g') { e.preventDefault(); galaxyExplorer.exit(); }
     return;
   }
+  if (G.phase === 'stargaze') {
+    if (k === 'u' && !e.repeat) { e.preventDefault(); StargazeMode?.exit?.(); }
+    return;
+  }
   if (G.starChartOpen) return;
 
   if (G.phase === 'surface') {
@@ -271,6 +275,7 @@ window.addEventListener('keydown', e => {
     }
     else if (k === 'b') { e.preventDefault(); if (!e.repeat) surface.openPhysicsLab?.(); }
     else if (k === 'g') { e.preventDefault(); if (!e.repeat) galaxyExplorer.open('milkyway'); }
+    else if (k === 'u') { e.preventDefault(); if (!e.repeat) openStargaze('free'); }
     else if (k === 'v') { e.preventDefault(); if (!e.repeat) triggerRover(); }
     else if (k === 'p') { e.preventDefault(); if (!e.repeat) triggerProbe(); }
     else if (k === 'e') {
@@ -305,6 +310,7 @@ window.addEventListener('keydown', e => {
     else if (k === 'o') { e.preventDefault(); toggleTacticalOverlay(); }
     else if (k === 'n') { e.preventDefault(); launchSim.openPicker(); }
     else if (k === 'g') { e.preventDefault(); galaxyExplorer.open('milkyway'); }
+    else if (k === 'u') { e.preventDefault(); openStargaze('free'); }
     else if (k === 'k') {
       e.preventDefault();
       const on = !(SAVE.constellationsOn !== false);
@@ -354,10 +360,12 @@ bindBtn('btn-mute', toggleMute);
 bindBtn('btn-mute-home', toggleMute);
 bindBtn('btn-starchart', () => toggleStarChart());
 bindBtn('btn-galaxy', () => galaxyExplorer.open('milkyway'));
+bindBtn('btn-stargaze', () => openStargaze('free'));
 bindBtn('btn-launch', () => launchSim.openPicker());
 bindBtn('btn-ride', () => CockpitRide?.toggle?.());
 bindBtn('btn-title-ride', () => CockpitRide?.start?.({ fromTitle: true }));
 bindBtn('btn-title-launch', () => launchSim.openPicker('apollo11'));
+bindBtn('btn-title-stargaze', () => openStargaze('free', { fromTitle: true }));
 bindBtn('btn-station', () => orbitalStation.openMuseum());
 bindBtn('btn-tactical', () => toggleTacticalOverlay());
 bindBtn('btn-cammode', () => V5Flight.cycleCamMode());
@@ -544,9 +552,12 @@ function tick() {
     GLOBAL_GROUND_COL.value.setHex(0x101828);
     ship.update(simTime, { thrust: 0.14, landed: G.state === 'hangar' });
     astronaut.update(simTime, G.cheerT > 0 ? 'happy' : 'idle');
+    audio.updateEngineHum({ active: false });
   }
 
-  if (G.state === 'run' && G.phase === 'launch') {
+  if (G.state === 'run' && G.phase === 'stargaze' && typeof StargazeMode !== 'undefined') {
+    StargazeMode.render(renderer);
+  } else if (G.state === 'run' && G.phase === 'launch') {
     composer.warpIntensity = 0;
     composer.bloomStrength = 0.42;
     composer.updateFlare(camera, launchSim.sunL.position, true, 0, () => 0, dt);
@@ -610,5 +621,8 @@ window.__cosmicGame = {
   // v5 systems
   V5Flight, V5Learning, launchSim, orbitalStation, EARTH_SPACEPORTS, HISTORICAL_MISSIONS,
   constellationSky, galaxyExplorer, solarExtras, CONSTELLATIONS, EXOPLANET_SYSTEMS, DEEP_SKY_WONDERS, SOLAR_ERAS,
-  CockpitRide
+  CockpitRide, openStargaze,
+  StargazeMode: typeof StargazeMode !== 'undefined' ? StargazeMode : null,
+  STARGAZE_TARGETS: typeof STARGAZE_TARGETS !== 'undefined' ? STARGAZE_TARGETS : [],
+  STARGAZE_CONSTELLATIONS: typeof STARGAZE_CONSTELLATIONS !== 'undefined' ? STARGAZE_CONSTELLATIONS : []
 };

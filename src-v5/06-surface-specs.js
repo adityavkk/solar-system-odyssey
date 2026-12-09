@@ -579,5 +579,125 @@ const SURFACE_SPECS = {
       { id: 'oort_beacon', name: 'Inner Oort Frontier Beacon', kind: 'beacon', x: -33, z: -12, r: 11, h: 2.0, ringR: 4.5, col: 0xd9a8c8, glow: 0x8ce8ff,
         fact: 'Sedna follows an astonishing 11,400-year orbit reaching 937 AU from the Sun! Last time it stood near its 2076 perihelion, Earth’s Ice Age was ending — from here the Sun looks like a blazing star!' }
     ]
+  },
+  deimos: {
+    mode: 'solid', gravity: 3.1, jumpVel: 10.4, // Ultra-low outer-Martian moon microgravity for soaring leaps!
+    skyTop: 0x070b1a, skyMid: 0x161d34, skyHoriz: 0x4e4652, // Crisp starry sky lifted by soft terracotta Mars-shine
+    fogColor: 0x342f3a, fogNear: 100, fogFar: 375,
+    groundA: 0xc8baab, groundB: 0x988b7d, rockCol: 0xa89b8d,
+    skyProp: 'marsSky', weather: 'none',
+    features: [
+      { id: 'swift_crater', name: 'Swift Dust-Filled Crater', kind: 'craterpeak', x: -2, z: -42, r: 22, h: 6.2, ringR: 4.8, col: 0xd4c7b8, glow: 0xffc684,
+        fact: 'Swift Crater is a 3-kilometer-wide basin softened by a thick blanket of fine dust! Named after author Jonathan Swift — who imagined two Martian moons 150 years before their discovery — its slopes stay smooth and rounded.' },
+      { id: 'voltaire_basin', name: 'Voltaire Regolith Basin', kind: 'saltcrater', x: -35, z: -14, r: 17, h: -2.2, ringR: 4.6, col: 0xe0d5c8, glow: 0x9ee6ff,
+        fact: 'Voltaire Crater sits buried beneath tens of meters of bright, powdery regolith drifting across Deimos! Named for the French writer who also guessed Mars had two moons, it shows far softer rims than craters on Phobos.' },
+      { id: 'mars_eclipse_ridge', name: 'Mars-Rise Overlook Ridge', kind: 'ridge', x: 34, z: -12, r: 16, h: 9.2, len: 42, w: 13, dir: -0.32, curve: 3.0, ringR: 4.6, col: 0xc2b3a3, glow: 0xffa870,
+        fact: 'Because Deimos is tidally locked to Mars, Mars hangs frozen over this quiet ridge at twenty times the width of Earth’s full Moon! In Deimos’s feather-light gravity, a vigorous jump could lift you higher than a skyscraper.' }
+    ]
+  },
+  pallas: {
+    mode: 'solid', gravity: 4.6, jumpVel: 9.8,
+    skyTop: 0x080e20, skyMid: 0x17233e, skyHoriz: 0x45526b, // Crisp Main Belt sky with luminous silver-slate horizon
+    fogColor: 0x2d374c, fogNear: 100, fogFar: 375,
+    groundA: 0xb6b9c2, groundB: 0x828691, rockCol: 0x9599a4,
+    skyProp: 'beltSky', weather: 'none',
+    features: [
+      { id: 'pallas_golfball', name: '“Golf-Ball” Crater Plains', kind: 'craterpeak', x: -2, z: -44, r: 24, h: 10.5, multiRing: true, ejecta: true, ringR: 4.8, col: 0xc8ccd6, glow: 0x8ce8ff,
+        fact: 'Steeply tilted at 35 degrees to the Solar System, 2 Pallas plunges repeatedly through the Asteroid Belt at blistering speed! That wild cosmic hailstorm hammered its silver-slate surface into a densely dimpled "golf-ball" of overlapping craters.' },
+      { id: 'pallas_family_basin', name: 'Collisional Family Scar', kind: 'canyon', x: 33, z: -10, cx: 45.5, cz: -12, r: 15, h: -11.5, len: 68, w: 10.8, dir: 0.16, curve: 4.2, ringR: 4.8, col: 0x8d919e, glow: 0x70e8ff,
+        fact: 'Long ago, a giant collision carved a 400-kilometer equatorial basin right out of Pallas, blasting a whole family of sibling asteroids into space! Some rocky fragments even spawned the yearly Geminid meteor shower seen from Earth.' },
+      { id: 'hydrated_clay_scarp', name: 'Silicate-Salt Escarpment', kind: 'cliff', x: -35, z: -14, r: 16, h: 10.0, len: 46, w: 12, dir: -0.34, curve: 3.0, ringR: 4.6, col: 0xd0d6e0, glow: 0xffe094,
+        fact: 'Bright veins along Pallas’s faulted scarps expose hydrated clay minerals and sparkling salty deposits! At 512 km wide, Pallas is the third-largest body in the Asteroid Belt and holds water locked inside ancient rock.' }
+    ]
+  },
+  tethys: {
+    mode: 'solid', gravity: 4.2, jumpVel: 10.0, // Pure water-ice low-G moon
+    skyTop: 0x081328, skyMid: 0x183258, skyHoriz: 0x5682b0, // Crisp starry Saturnian sky brightened by frosty ice-bounce
+    fogColor: 0x365980, fogNear: 100, fogFar: 380,
+    groundA: 0xeef5fc, groundB: 0xc2d5e8, rockCol: 0xd2e2f0,
+    skyProp: 'saturnSky', weather: 'sparkle',
+    features: [
+      { id: 'odysseus_crater', name: 'Odysseus Giant Basin', kind: 'craterpeak', x: -3, z: -46, r: 27, h: 12.0, multiRing: true, ejecta: true, ringR: 5.0, col: 0xf4f9ff, glow: 0x80eeff,
+        fact: 'Odysseus Crater spans 450 kilometers — over two-fifths the entire diameter of Tethys! Over billions of years, Tethys’s pure water-ice shell slowly sagged to flatten the giant basin’s floor and central peak cluster.' },
+      { id: 'ithaca_chasma', name: 'Ithaca Chasma Great Rift', kind: 'canyon', x: 33, z: -10, cx: 46, cz: -12, r: 16, h: -13.5, len: 78, w: 11.6, dir: 0.16, curve: 4.4, ringR: 4.8, col: 0x9ec4e0, glow: 0x70f2ff,
+        fact: 'Ithaca Chasma is a colossal frozen canyon stretching 2,000 kilometers — three-quarters of the way around Tethys! Up to 5 km deep, this grand tectonic rift tore open as an ancient subsurface ocean froze and expanded.' },
+      { id: 'red_arcs_plains', name: 'Mysterious Red Arc Streaks', kind: 'ridge', x: -35, z: -14, r: 16, h: 8.8, len: 46, w: 12, dir: 0.36, curve: 3.4, doubleRidge: true, ringR: 4.6, col: 0xd99a8e, glow: 0xffa696,
+        fact: 'NASA’s Cassini orbiter spotted puzzling narrow reddish arcs sweeping hundreds of kilometers across Tethys’s bright ivory plains! Scientists think they may be young fractures stained by rusty ice or dust drifting in Saturn’s rings.' }
+    ]
+  },
+  dione: {
+    mode: 'solid', gravity: 4.7, jumpVel: 9.9,
+    skyTop: 0x081226, skyMid: 0x172c4e, skyHoriz: 0x4f76a0, // Bright Saturn-shine sky over gleaming ice cliffs
+    fogColor: 0x335070, fogNear: 100, fogFar: 375,
+    groundA: 0xe2eaf2, groundB: 0xaab8c8, rockCol: 0xbecad6,
+    skyProp: 'saturnSky', weather: 'sparkle',
+    features: [
+      { id: 'eurotas_chasmata', name: 'Eurotas Wispy Ice Cliffs', kind: 'cliff', x: -35, z: -14, r: 17, h: 12.5, len: 50, w: 12.5, dir: -0.34, curve: 3.2, icePeaks: true, ringR: 4.8, col: 0xf2f8ff, glow: 0x8cf2ff,
+        fact: 'Eurotas Chasmata gleams with vertical water-ice fault cliffs hundreds of meters tall slicing across Dione’s trailing face! Earlier telescopes thought these luminous lines were frost wisps until Cassini revealed sheer tectonic canyons.' },
+      { id: 'evander_basin', name: 'Evander Cryo-Crater', kind: 'craterpeak', x: -2, z: -44, r: 24, h: 11.0, multiRing: true, ejecta: true, ringR: 4.8, col: 0xd8e4f0, glow: 0x80e6ff,
+        fact: 'At 350 kilometers wide, Evander is the largest impact basin on Dione, sculpted into thick frozen water ice over a dense rocky core! Its crisp stepped rim preserves hints of ancient flexing from Saturn’s gravity.' },
+      { id: 'dione_oxygen_beacon', name: 'Faint Oxygen Exosphere Probe', kind: 'beacon', x: 33, z: -12, r: 11, h: 2.0, ringR: 4.5, col: 0xd8f0ff, glow: 0x62f5ff,
+        fact: 'Cassini discovered an ultra-thin oxygen exosphere clinging to Dione — roughly as tenuous as Earth’s air 480 km above the ground! Energetic particles trapped in Saturn’s magnetic belt knock oxygen molecules straight out of the ice.' }
+    ]
+  },
+  rhea: {
+    mode: 'solid', gravity: 5.0, jumpVel: 9.8,
+    skyTop: 0x091124, skyMid: 0x192846, skyHoriz: 0x526b8c, // Crisp starry Saturnian sky w/ silver-blue ice glow
+    fogColor: 0x374a64, fogNear: 100, fogFar: 375,
+    groundA: 0xdce0e6, groundB: 0xa4aab4, rockCol: 0xb6bcc6,
+    skyProp: 'saturnSky', weather: 'none',
+    features: [
+      { id: 'tirawa_basin', name: 'Tirawa Multi-Ring Basin', kind: 'craterpeak', x: -2, z: -45, r: 25, h: 11.8, multiRing: true, ejecta: true, ringR: 4.8, col: 0xe4e8ee, glow: 0x98e6ff,
+        fact: 'Tirawa is an ancient 360-kilometer impact basin scarred across Rhea, Saturn’s second-largest moon! Packed with younger overlapping craters, its bright dirty-snow crust is about three-quarters water ice and one-quarter rock.' },
+      { id: 'inktomi_splat', name: 'Inktomi Fresh Blue-Ice Ray Crater', kind: 'saltcrater', x: -35, z: -14, r: 17, h: -3.2, icePool: true, ringR: 4.6, col: 0xd2f4ff, glow: 0x62f0ff,
+        fact: 'Nicknamed "The Splat," young 47-kilometer Inktomi Crater blasted dazzling fresh blue-white water ice straight across Rhea’s dusty plains! Because its bright rays haven’t faded yet, Inktomi is one of the newest major craters in the Saturn system.' },
+      { id: 'kumlai_chasmata', name: 'Wispy Fracture Canyons', kind: 'canyon', x: 33, z: -10, cx: 45.5, cz: -12, r: 15, h: -11.8, len: 72, w: 11.2, dir: 0.17, curve: 4.2, ringR: 4.8, col: 0xb4c2d0, glow: 0x7ceeff,
+        fact: 'Bright wispy fracture canyons carve across Rhea’s trailing hemisphere where ancient geologic stresses cracked open clean subsurface ice! Cassini also tasted trace oxygen and carbon dioxide clinging softly above these icy walls.' }
+    ]
+  },
+  chariklo: {
+    mode: 'solid', gravity: 3.3, jumpVel: 10.3, // Ultra-low Centaur gravity beneath twin icy rings!
+    skyTop: 0x090e26, skyMid: 0x1b244c, skyHoriz: 0x56648a, // Deep indigo Centaur sky lifted by twin-ring ice bounce
+    fogColor: 0x384260, fogNear: 100, fogFar: 375,
+    groundA: 0x96857d, groundB: 0x6a5c56, rockCol: 0x8f99a8,
+    skyProp: 'charikloRingSky', weather: 'sparkle',
+    features: [
+      { id: 'oiapoque_overlook', name: 'Twin-Ring Horizon Overlook', kind: 'cliff', x: -35, z: -14, r: 16, h: 10.5, len: 46, w: 12, dir: -0.34, curve: 2.8, icePeaks: true, ringR: 4.8, col: 0xb4c8de, glow: 0x88f2ff,
+        fact: 'Discovered in 2013 during a star eclipse, 10199 Chariklo was the very first asteroid or Centaur ever found wearing rings! Look skyward to see its razor-sharp twin icy bands, Oiapoque and Chuí, separated by a crisp 9-kilometer dark gap.' },
+      { id: 'centaur_ice_vent', name: 'Buried Water-Ice Cryo-Dome', kind: 'icedome', x: -2, z: -42, r: 16, h: 10.2, geyserVent: true, ringR: 4.8, col: 0xd4eaf8, glow: 0x74f0ff,
+        fact: 'Beneath Chariklo’s dark carbon-rich chocolate-slate dust lies frozen water ice revealed by the James Webb Space Telescope! Wandering between Saturn and Uranus, this 250-kilometer Centaur links icy Kuiper Belt worlds to active comets.' },
+      { id: 'chariklo_shepherd_beacon', name: 'Ring-Arc Laser Relay', kind: 'beacon', x: 33, z: -12, r: 11, h: 2.0, ringR: 4.5, col: 0xc2d8ee, glow: 0x6ef2ff,
+        fact: 'Astronomers suspect tiny kilometer-sized shepherd moons keep Chariklo’s narrow 7-kilometer and 3-kilometer rings from spreading apart! This laser relay sweeps the twin arcs for subtle waves sculpted by hidden moonlets.' }
+    ]
+  },
+  ariel: {
+    mode: 'solid', gravity: 4.8, jumpVel: 9.9,
+    skyTop: 0x071528, skyMid: 0x163452, skyHoriz: 0x528eb0, // Luminous turquoise-tinted sky from sideways Uranus-shine
+    fogColor: 0x34627e, fogNear: 100, fogFar: 380,
+    groundA: 0xdcebf2, groundB: 0xa4bccb, rockCol: 0xb4cad8,
+    skyProp: 'uranusSky', weather: 'sparkle',
+    features: [
+      { id: 'kachina_chasmata', name: 'Kachina Chasmata Rift', kind: 'canyon', x: 33, z: -10, cx: 46, cz: -12, r: 16, h: -13.2, len: 76, w: 11.5, dir: 0.16, curve: 4.4, ringR: 4.8, col: 0x8eb8cf, glow: 0x74f5ff,
+        fact: 'Kachina Chasmata is Ariel’s longest canyon system, slashing 620 kilometers across the bright, youthful moon! Its broad terraced walls drop several kilometers to smooth valley floors flooded by past icy eruptions.' },
+      { id: 'kewpie_plains', name: 'Smooth Cryolava Valley', kind: 'icedome', x: -2, z: -42, r: 16, h: 9.6, flatTop: true, ringR: 4.8, col: 0xe6f4fa, glow: 0x88f4ff,
+        fact: 'Ariel is the brightest and geologically youngest of Uranus’s five major moons! Broad sinuous valleys like Kewpie Chasma were resurfaced by thick, slushy flows of water, ammonia, and carbon-dioxide ice rising from below.' },
+      { id: 'yangoor_crater', name: 'Yangoor Bright Frost Crater', kind: 'saltcrater', x: -35, z: -14, r: 17, h: -3.0, icePool: true, ringR: 4.6, col: 0xf0fbff, glow: 0x70f4ff,
+        fact: 'At 78 kilometers wide, Yangoor is the largest named crater mapped on Ariel by Voyager 2 in 1986! Its bright powdery rim exposes crisp water ice and frozen dry ice (CO₂) excavated from deep beneath the plains.' }
+    ]
+  },
+  oberon: {
+    mode: 'solid', gravity: 5.4, jumpVel: 9.8,
+    skyTop: 0x0a1124, skyMid: 0x1c2844, skyHoriz: 0x5c6882, // Deep starry outer Uranian sky w/ warm slate-rose bounce
+    fogColor: 0x3b4459, fogNear: 100, fogFar: 375,
+    groundA: 0xc2b2b0, groundB: 0x8a7b79, rockCol: 0x9b8c8a,
+    skyProp: 'uranusSky', weather: 'none',
+    features: [
+      { id: 'hamlet_crater', name: 'Hamlet Dark-Floored Crater', kind: 'saltcrater', x: -2, z: -43, r: 22, h: -3.4, ringR: 4.8, col: 0x4b4244, glow: 0xffb8a6,
+        fact: 'Spanning 206 kilometers, Hamlet Crater is Oberon’s grandest landmark — ringed by bright icy ejecta rays yet floored with mysterious dark charcoal material! Scientists think dirty, carbon-rich icy slush flooded up into its basin long ago.' },
+      { id: 'mommur_chasma', name: 'Mommur Fault Chasm', kind: 'canyon', x: 33, z: -10, cx: 46, cz: -12, r: 16, h: -13.0, len: 74, w: 11.4, dir: 0.16, curve: 4.4, ringR: 4.8, col: 0x7a6c6e, glow: 0x8ce8ff,
+        fact: 'Mommur Chasma cuts over 500 kilometers across Oberon’s ancient, heavily cratered rose-grey crust! Named after the enchanted forest king’s home in Shakespearean folklore, this deep fault opened as Oberon’s frozen interior expanded.' },
+      { id: 'oberon_limb_peak', name: '11-km Limb Mountain Spire', kind: 'ridge', x: -35, z: -15, r: 18, h: 15.5, len: 46, w: 13, dir: 0.38, curve: 3.0, snowCap: true, ringR: 4.8, col: 0xc8baba, glow: 0xffd0c2,
+        fact: 'During its brief 1986 flyby, Voyager 2 caught a towering 11-kilometer mountain poking straight off Oberon’s edge — taller than Mount Everest! It is likely the giant central rebound peak of an enormous hidden impact basin.' }
+    ]
   }
 };

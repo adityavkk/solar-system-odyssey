@@ -107,6 +107,14 @@ class SignatureSystem {
       else if (def.id === 'europa_clipper') { model = buildEuropaClipperModel(); model.scale.multiplyScalar(1.06); }
       else if (def.id === 'dragonfly_cruise') { model = buildDaphnisModel(); model.scale.multiplyScalar(1.08); }
       else if (def.id === 'borisov') { model = buildBorisovModel(); model.scale.multiplyScalar(1.18); }
+      else if (def.id === 'dart_dimorphos') { model = buildDartModel(); model.scale.multiplyScalar(1.08); }
+      else if (def.id === 'hayabusa2_ryugu') { model = buildHayabusa2Model(); model.scale.multiplyScalar(1.08); }
+      else if (def.id === 'chandra') { model = buildChandraModel(); model.scale.multiplyScalar(1.12); }
+      else if (def.id === 'dawn_vesta') { model = buildDawnModel(); model.scale.multiplyScalar(1.06); }
+      else if (def.id === 'pioneer10') { model = buildPioneer10Model(); model.scale.multiplyScalar(1.16); }
+      else if (def.id === 'apophis') { model = buildApophisModel(); model.scale.multiplyScalar(1.10); }
+      else if (def.id === 'lro_apollo') { model = buildLROModel(); model.scale.multiplyScalar(1.06); }
+      else if (def.id === 'juice') { model = buildJuiceModel(); model.scale.multiplyScalar(1.04); }
       if (model) {
         model.userData.sigId = def.id;
         group.add(model);
@@ -131,7 +139,15 @@ class SignatureSystem {
         lucy: 0,
         europa_clipper: -0.65,
         dragonfly_cruise: 1.45,
-        borisov: 0.92
+        borisov: 0.92,
+        dart_dimorphos: -2.12,
+        hayabusa2_ryugu: -0.98,
+        chandra: 1.92 - Math.PI * 0.72,
+        dawn_vesta: 0.58,
+        pioneer10: -1.36,
+        apophis: -1.65,
+        lro_apollo: 1.1 + Math.PI, // co-phased 180° opposite Lunar Gateway (initial 1.1)
+        juice: -1.24
       };
       const rec = {
         id: def.id,
@@ -161,9 +177,12 @@ class SignatureSystem {
     const venus = this.world.bodies.get('venus');
     const earth = this.world.bodies.get('earth');
     const moon = this.world.bodies.get('moon');
+    const mars = this.world.bodies.get('mars');
+    const vesta = this.world.bodies.get('vesta');
     const ceres = this.world.bodies.get('ceres');
     const jupiter = this.world.bodies.get('jupiter');
     const europa = this.world.bodies.get('europa');
+    const ganymede = this.world.bodies.get('ganymede');
     const saturn = this.world.bodies.get('saturn');
     const enceladus = this.world.bodies.get('enceladus');
     const comet = this.world.bodies.get('comet');
@@ -205,6 +224,20 @@ class SignatureSystem {
         );
         it.group.position.copy(it.worldPos);
         it.group.lookAt(it.worldPos.x - s * 12, it.worldPos.y, it.worldPos.z + c * 12);
+      } else if (a === 'earth_chandra' && earth) {
+        // High elliptical inclined Earth orbit — well clear of ISS, Hubble, Orbital Station, JWST & Moon
+        if (!freezeOrbits) it.angle += dt * 0.095;
+        const baseR = (earth.radius || 3.7) + 18.5;
+        const rx = baseR * 1.12, rz = baseR * 0.94;
+        const c = Math.cos(it.angle), s = Math.sin(it.angle);
+        it.worldPos.set(
+          earth.worldPos.x + c * rx + baseR * 0.08,
+          earth.worldPos.y + 9.2,
+          earth.worldPos.z + s * rz
+        );
+        it.group.position.copy(it.worldPos);
+        // Aim gleaming open HRMA grazing-incidence mirror mouth outward into deep space
+        it.group.lookAt(it.worldPos.x + c * 14, it.worldPos.y + 4.8, it.worldPos.z + s * 14);
       } else if (a === 'mercury_bepi' && mercury) {
         // High inclined polar orbit around Mercury with white MOSIF sunshield turned sunward
         if (!freezeOrbits) it.angle += dt * 0.21;
@@ -248,10 +281,42 @@ class SignatureSystem {
           it.worldPos.y + c * r * 0.62,
           it.worldPos.z + c * r * 0.78
         );
+      } else if (a === 'moon_lro' && moon) {
+        // Close polar orbit around Moon co-phased 180° opposite Lunar Gateway (zero collision risk)
+        if (!freezeOrbits) it.angle += dt * 0.19;
+        const r = (moon.radius || 1.4) + 3.9;
+        const c = Math.cos(it.angle), s = Math.sin(it.angle);
+        it.worldPos.set(
+          moon.worldPos.x + c * r,
+          moon.worldPos.y + s * r * 0.94 - 0.5,
+          moon.worldPos.z + s * r * 0.34
+        );
+        it.group.position.copy(it.worldPos);
+        it.group.lookAt(moon.worldPos); // Nadir LROC cameras & sweeping LOLA laser aimed at Moon!
       } else if (a === 'inner_bennu') {
         if (!freezeOrbits) it.angle += dt * 0.011;
         const r = 81 * ORBIT_SCALE;
         it.worldPos.set(Math.cos(it.angle) * r, Math.sin(it.angle * 2.0) * 3.6 + 2.4, Math.sin(it.angle) * r);
+        it.group.position.copy(it.worldPos);
+      } else if (a === 'earth_dart') {
+        // Inner near-Earth heliocentric cruise well clear of Bennu (81) & Earth (70)
+        if (!freezeOrbits) it.angle += dt * 0.010;
+        const r = 86 * ORBIT_SCALE;
+        it.worldPos.set(Math.cos(it.angle) * r, 6.5, Math.sin(it.angle) * r);
+        it.group.position.copy(it.worldPos);
+        it.group.lookAt(0, 0, 0); // Sunlit boulder/dust ejecta plume trails anti-sunward (-Z)!
+      } else if (a === 'earth_apophis') {
+        // Near-Earth 2029 approach arc gliding between Venus (50) and Earth (70)
+        if (!freezeOrbits) it.angle += dt * 0.0135;
+        const r = 62 * ORBIT_SCALE;
+        it.worldPos.set(Math.cos(it.angle) * r, -5.4, Math.sin(it.angle) * r);
+        it.group.position.copy(it.worldPos);
+      } else if (a === 'mars_ryugu') {
+        // Mars-crossing asteroid belt inner edge cleanly below Mars's orbital plane
+        if (!freezeOrbits) it.angle += dt * 0.0088;
+        const r = 95 * ORBIT_SCALE;
+        const baseY = mars ? mars.worldPos.y : 0;
+        it.worldPos.set(Math.cos(it.angle) * r, baseY - 7.2, Math.sin(it.angle) * r);
         it.group.position.copy(it.worldPos);
       } else if (a === 'sun_corona') {
         if (!freezeOrbits) it.angle += dt * 0.08;
@@ -266,6 +331,19 @@ class SignatureSystem {
         const ca = t * 0.14 + 2.1;
         it.worldPos.set(ceres.worldPos.x + Math.cos(ca) * 5.2, ceres.worldPos.y + 1.4, ceres.worldPos.z + Math.sin(ca) * 5.2);
         it.group.position.copy(it.worldPos);
+      } else if (a === 'vesta_dawn' && vesta) {
+        // Active ion-drive mapping orbit around giant protoplanet 4 Vesta
+        if (!freezeOrbits) it.angle += dt * 0.16;
+        const r = (vesta.radius || 1.45) + 5.2;
+        const c = Math.cos(it.angle), s = Math.sin(it.angle);
+        it.worldPos.set(
+          vesta.worldPos.x + c * r,
+          vesta.worldPos.y + 2.2,
+          vesta.worldPos.z + s * r
+        );
+        it.group.position.copy(it.worldPos);
+        // Triple aft blue xenon ion plumes (-Z) trail gracefully along orbital tangent
+        it.group.lookAt(it.worldPos.x - s * 12, it.worldPos.y, it.worldPos.z + c * 12);
       } else if (a === 'belt_psyche') {
         if (!freezeOrbits) it.angle += dt * 0.0055;
         const r = 121 * ORBIT_SCALE;
@@ -297,6 +375,18 @@ class SignatureSystem {
         );
         it.group.position.copy(it.worldPos);
         it.group.lookAt(europa.worldPos); // REASON nadir deck & pulsing radar aimed at Europa!
+      } else if (a === 'ganymede_juice' && ganymede) {
+        // Dedicated icy-moon survey orbit around Ganymede showcasing giant cross-shaped solar wings
+        if (!freezeOrbits) it.angle += dt * 0.17;
+        const r = (ganymede.radius || 1.55) + 5.6;
+        const c = Math.cos(it.angle), s = Math.sin(it.angle);
+        it.worldPos.set(
+          ganymede.worldPos.x + c * r,
+          ganymede.worldPos.y + 2.4,
+          ganymede.worldPos.z + s * r
+        );
+        it.group.position.copy(it.worldPos);
+        it.group.lookAt(ganymede.worldPos); // RIME ice-penetrating radar & nadir deck aimed at Ganymede!
       } else if (a === 'jupiter_juno' && jupiter) {
         // High-inclination polar pass well above Jupiter's equatorial moons
         if (!freezeOrbits) it.angle += dt * 0.11;
@@ -366,6 +456,13 @@ class SignatureSystem {
         it.worldPos.set(Math.cos(ang) * r, -22, Math.sin(ang) * r);
         it.group.position.copy(it.worldPos);
         it.group.lookAt(0, 0, 0); // Coma faces Sun so sweeping CO/cyanide tail streams anti-sunward!
+      } else if (a === 'outer_pioneer10') {
+        // Deep heliosphere opposite hemisphere from Borisov (485) and between Borisov & Voyagers (520/548)
+        const r = 498 * ORBIT_SCALE;
+        const ang = it.angle;
+        it.worldPos.set(Math.cos(ang) * r, 26, Math.sin(ang) * r);
+        it.group.position.copy(it.worldPos);
+        it.group.lookAt(0, 0, 0); // Classic white parabolic dish pointed faithfully back toward Earth/Sun!
       } else if (a === 'outer_v1') {
         // Outer heliosphere north-northeast trajectory beyond Borisov (485) and inside Planet Nine (568)
         const r = 548 * ORBIT_SCALE;
@@ -424,13 +521,13 @@ class SignatureSystem {
       .sort((a, b) => a.d - b.d);
 
     // Detect everything within expanded D-Scan sweep AND lock deep-space
-    // triangulation bearings on at least the closest 6 unresolved signatures so
-    // ~3–4 pulses reveal all 24 signatures cleanly across ORBIT_SCALE = 4.2.
+    // triangulation bearings on at least the closest 8 unresolved signatures so
+    // ~3–4 pulses reveal all 32 signatures cleanly across ORBIT_SCALE = 4.2.
     const orbitScale = (typeof ORBIT_SCALE === 'number' && ORBIT_SCALE > 0) ? ORBIT_SCALE : 4.2;
     const sweepR = Math.max(265, 160 * orbitScale);
     let lockedCount = 0;
     for (const entry of unresolved) {
-      if (entry.d <= sweepR || lockedCount < 6) {
+      if (entry.d <= sweepR || lockedCount < 8) {
         SAVE.discoveredSigs[entry.it.id] = Date.now();
         entry.it.justPinged = 4.5;
         newly.push(entry.it);

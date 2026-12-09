@@ -89,7 +89,7 @@ const Missions = {
     const m = this.def();
     const spaceOnlyEvs = new Set(['dscan', 'signature', 'photo', 'orbit', 'shard', 'assist']);
     const isSpaceOnly = m && !Array.isArray(m.ev) && spaceOnlyEvs.has(m.ev);
-    if (!m || G.state !== 'run' || (G.phase === 'surface' && isSpaceOnly) || G.phase === 'galaxy' || G.phase === 'launch') {
+    if (!m || G.state !== 'run' || (G.phase === 'surface' && isSpaceOnly) || G.phase === 'galaxy' || G.phase === 'launch' || G.phase === 'stargaze') {
       el.classList.add('hidden'); return;
     }
     el.classList.remove('hidden');

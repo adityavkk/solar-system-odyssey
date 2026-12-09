@@ -32,7 +32,15 @@ const WORLD_STRATA = {
   charon:    [['Red Tholin Atmospheric Fallout', '#8c4232', '0–0.8 m'], ['Pale Crystalline Water Ice', '#d2d0ce', '0.8–12 m'], ['Ammonia-Hydrate Cryo-Sheet', '#9ea6b2', '12–34 m'], ['Frozen Ancient Ocean Shell', '#5c7c99', '34+ m']],
   quaoar:    [['Dusty Rose Tholin Frost', '#b88e7c', '0–1 m'], ['Methane & Ethane Ice Veneer', '#d4b8aa', '1–10 m'], ['Crystalline Water-Ice Flows', '#9bc2d9', '10–34 m'], ['Dense Hydrated Rock Mantle', '#5c5350', '34+ m']],
   gonggong:  [['Ruby-Red Irradiated Tholins', '#b46958', '0–1 m'], ['Frozen Methane (CH₄) Frost', '#d69c8b', '1–11 m'], ['Dark Crystalline Water Ice', '#8a6f74', '11–35 m'], ['Dense Rock-Ice Mantle', '#544649', '35+ m']],
-  sedna:     [['Deep Crimson Oort Tholins', '#b56252', '0–1 m'], ['Frozen Nitrogen (N₂) Basin Ice', '#9bc4de', '1–10 m'], ['Methane & Methanol Frost Crust', '#94626e', '10–32 m'], ['Primordial Water-Ice Bedrock', '#546b82', '32+ m']]
+  sedna:     [['Deep Crimson Oort Tholins', '#b56252', '0–1 m'], ['Frozen Nitrogen (N₂) Basin Ice', '#9bc4de', '1–10 m'], ['Methane & Methanol Frost Crust', '#94626e', '10–32 m'], ['Primordial Water-Ice Bedrock', '#546b82', '32+ m']],
+  deimos:    [['Deep Fluffy Regolith Dust', '#c8baab', '0–4 m'], ['Blanketed Impact Breccia', '#9c8f82', '4–22 m'], ['Porous Carbonaceous Blocks', '#6e645b', '22–50 m'], ['Loose Rubble-Pile Voids', '#47403a', '50+ m']],
+  pallas:    [['Cratered Silicate Regolith', '#b6b9c2', '0–2 m'], ['Hydrated Phyllosilicate Clay', '#8e96a3', '2–14 m'], ['Saline Brine-Altered Breccia', '#cfd6e0', '14–36 m'], ['Dense Chondritic Rock', '#555b66', '36+ m']],
+  tethys:    [['Dazzling Pure Ice Frost', '#f2f8ff', '0–1.5 m'], ['Porous Sintered Snow Sheet', '#d6e7f7', '1.5–12 m'], ['Red-Arc Stained Ice Layer', '#cfa6a0', '12–28 m'], ['Solid Pure Water-Ice Shell', '#8cbce0', '28+ m']],
+  dione:     [['Bright Trailing-Face Frost', '#e8f0f7', '0–1.2 m'], ['Fractured Chasmata Ice', '#c2d6e8', '1.2–14 m'], ['Solid Water-Ice Lithosphere', '#8ab4d4', '14–40 m'], ['Possible Deep Liquid Ocean', '#0284c7', '40+ m']],
+  rhea:      [['Ancient Dirty-Snow Regolith', '#dce0e6', '0–1.5 m'], ['Fresh Blue-Ice Ray Ejecta', '#c8eefc', '1.5–10 m'], ['Cratered Water-Ice Bedrock', '#98a8b8', '10–38 m'], ['Compressed Ice-Rock Matrix', '#626c78', '38+ m']],
+  chariklo:  [['Dark Carbon-Tholin Dust', '#7a6c66', '0–1 m'], ['Silicate & Organic Breccia', '#96857d', '1–10 m'], ['Buried Crystalline Water Ice', '#a8d6f0', '10–32 m'], ['Porous Centaur Rock-Ice Mix', '#545c6b', '32+ m']],
+  ariel:     [['Bright Water & CO₂ Frost', '#e8f5fa', '0–1.2 m'], ['Smooth Cryolava Flow Sheet', '#bcdbe8', '1.2–14 m'], ['Ammonia-Water Ice Crust', '#84b8d2', '14–38 m'], ['Tectonic Silicate-Ice Layer', '#5c7282', '38+ m']],
+  oberon:    [['Dusty Rose Irradiated Ice', '#c2b2b0', '0–1.5 m'], ['Dark Charcoal Crater Floor', '#4b4244', '1.5–11 m'], ['Ancient Water-Ice Crust', '#94a2b0', '11–38 m'], ['Deep Rock-Ice Transition', '#5d575a', '38+ m']]
 };
 const DEFAULT_STRATA = [['Upper Cryo / Cloud Condensate', '#8bb6da', '0–4 m'], ['Ammonia / Methane Ice Layer', '#6089b0', '4–18 m'], ['Volatile Molecular Envelope', '#3a5d85', '18–45 m'], ['Deep High-Pressure Matrix', '#1d3252', '45+ m']];
 
@@ -59,7 +67,15 @@ const WORLD_INTERIORS = {
   charon:    [{ r: 100, c: '#b6b2b0', n: 'Cracked Water-Ice Crust' }, { r: 78, c: '#93c5fd', n: 'Refrozen Ocean Ice Mantle' }, { r: 56, c: '#78716c', n: 'Silicate-Metal Core' }],
   quaoar:    [{ r: 100, c: '#b88e7c', n: 'Tholin-Dusted Ice Crust' }, { r: 84, c: '#7dd3fc', n: 'Crystalline Ice Layer' }, { r: 68, c: '#78716c', n: 'Large Dense Rock Core' }],
   gonggong:  [{ r: 100, c: '#b46958', n: 'Red Methane-Tholin Crust' }, { r: 82, c: '#93c5fd', n: 'Water-Ice Mantle' }, { r: 64, c: '#6b7280', n: 'Dense Silicate Core' }],
-  sedna:     [{ r: 100, c: '#b56252', n: 'Crimson Tholin & N₂ Crust' }, { r: 82, c: '#7dd3fc', n: 'Deep Water-Ice Shell' }, { r: 58, c: '#78716c', n: 'Rocky Silicate Core' }]
+  sedna:     [{ r: 100, c: '#b56252', n: 'Crimson Tholin & N₂ Crust' }, { r: 82, c: '#7dd3fc', n: 'Deep Water-Ice Shell' }, { r: 58, c: '#78716c', n: 'Rocky Silicate Core' }],
+  deimos:    [{ r: 100, c: '#c8baab', n: 'Thick Smooth Dust Mantle' }, { r: 80, c: '#7a7066', n: 'Porous C-Type Rubble Pile' }, { r: 42, c: '#4a433d', n: 'Low-Density Fractured Core' }],
+  pallas:    [{ r: 100, c: '#b6b9c2', n: 'Cratered Silicate-Clay Crust' }, { r: 84, c: '#7b8796', n: 'Hydrated Salt-Rock Mantle' }, { r: 48, c: '#575c66', n: 'Compact Silicate-Metal Core' }],
+  tethys:    [{ r: 100, c: '#eef5fc', n: 'Pure Water-Ice Crust' }, { r: 86, c: '#93c5fd', n: 'Deep Water-Ice Mantle (94%!)' }, { r: 30, c: '#64748b', n: 'Tiny Silicate Rock Core' }],
+  dione:     [{ r: 100, c: '#e2eaf2', n: 'Wispy Ice-Cliff Shell' }, { r: 82, c: '#38bdf8', n: 'Suspected Subsurface Ocean' }, { r: 64, c: '#64748b', n: 'Large Dense Silicate Core' }],
+  rhea:      [{ r: 100, c: '#dce0e6', n: 'Cratered Water-Ice Crust' }, { r: 84, c: '#93c5fd', n: 'Clean Ice Mantle Shell' }, { r: 62, c: '#6b7280', n: 'Mixed Ice-Silicate Core' }],
+  chariklo:  [{ r: 100, c: '#8a7a73', n: 'Carbon-Rich Dusty Crust' }, { r: 82, c: '#7dd3fc', n: 'Porous Water-Ice Layer' }, { r: 54, c: '#57534e', n: 'Silicate-Carbon Core' }],
+  ariel:     [{ r: 100, c: '#dcebf2', n: 'Bright Canyon Ice Crust' }, { r: 82, c: '#7dd3fc', n: 'Water-CO₂-Ammonia Mantle' }, { r: 62, c: '#64748b', n: 'Rocky Silicate Core' }],
+  oberon:    [{ r: 100, c: '#c2b2b0', n: 'Ancient Rose-Grey Ice Crust' }, { r: 82, c: '#93c5fd', n: 'Water-Ice Mantle (50%)' }, { r: 60, c: '#6b6568', n: 'Large Silicate Rock Core' }]
 };
 const DEFAULT_INTERIOR = [{ r: 100, c: '#94a3b8', n: 'Outer Ice/Rock Crust' }, { r: 76, c: '#38bdf8', n: 'Mantle / Volatile Ice' }, { r: 42, c: '#f59e0b', n: 'Rocky-Metallic Core' }];
 
@@ -88,7 +104,15 @@ const WORLD_ATMO_LAB = {
   charon:    { g: 0.29,  drag: 0.00, sound: 'vacuum',  freq: 140,   vol: 0.0,  note: 'Airless 0.03g Kuiper vacuum beneath Pluto — zero drag, total silence, and an exact hammer-feather tie!' },
   quaoar:    { g: 0.45,  drag: 0.00, sound: 'vacuum',  freq: 140,   vol: 0.0,  note: 'Subtle 0.046g gravity beneath Quaoar’s beyond-Roche ring — both objects tie silently in crisp deep-space vacuum!' },
   gonggong:  { g: 0.50,  drag: 0.00, sound: 'vacuum',  freq: 140,   vol: 0.0,  note: 'Crisp 0.051g Scattered Disc vacuum! Even heavy iron hammers and feathers accelerate identically at 0.50 m/s².' },
-  sedna:     { g: 0.36,  drag: 0.00, sound: 'vacuum',  freq: 140,   vol: 0.0,  note: 'Frozen 0.037g inner Oort Cloud vacuum! Any thin atmosphere is frozen solid on the plains — silent exact tie!' }
+  sedna:     { g: 0.36,  drag: 0.00, sound: 'vacuum',  freq: 140,   vol: 0.0,  note: 'Frozen 0.037g inner Oort Cloud vacuum! Any thin atmosphere is frozen solid on the plains — silent exact tie!' },
+  deimos:    { g: 0.003, drag: 0.00, sound: 'vacuum',  freq: 140,   vol: 0.0,  timeScale: 9,   note: 'Ultra-tiny 0.0003g microgravity (9× timelapse drop)! A real 5.2 m fall takes nearly 59 seconds in silent total vacuum.' },
+  pallas:    { g: 0.21,  drag: 0.00, sound: 'vacuum',  freq: 140,   vol: 0.0,  timeScale: 1.5, note: 'Airless 0.021g Main Belt giant (1.5× timelapse drop)! Both hammer & feather tie silently in a real 7.04 s drop.' },
+  tethys:    { g: 0.146, drag: 0.00, sound: 'vacuum',  freq: 140,   vol: 0.0,  timeScale: 1.8, note: 'Feather-light 0.015g pure-ice gravity (1.8× timelapse drop)! A real 5.2 m fall drifts down in 8.44 s in vacuum.' },
+  dione:     { g: 0.232, drag: 0.00, sound: 'vacuum',  freq: 140,   vol: 0.0,  note: 'Gentle 0.024g gravity under a whisper-thin oxygen exosphere — total silence and a dead-even vacuum tie!' },
+  rhea:      { g: 0.264, drag: 0.00, sound: 'vacuum',  freq: 140,   vol: 0.0,  note: 'Crisp 0.027g gravity with trace oxygen-CO₂ exosphere — hammer & feather drop identically in 6.28 s of silence!' },
+  chariklo:  { g: 0.04,  drag: 0.00, sound: 'vacuum',  freq: 140,   vol: 0.0,  timeScale: 3.2, note: 'Tiny 0.004g Centaur gravity beneath twin rings (3.2× timelapse drop)! A real 5.2 m fall floats down in 16.12 s.' },
+  ariel:     { g: 0.249, drag: 0.00, sound: 'vacuum',  freq: 140,   vol: 0.0,  note: 'Low 0.025g Uranian vacuum — zero air drag means hammer & feather hit the bright ice together in 6.46 s!' },
+  oberon:    { g: 0.354, drag: 0.00, sound: 'vacuum',  freq: 140,   vol: 0.0,  note: 'Gentle 0.036g vacuum on Uranus’s outermost major moon — total silence and a precise 5.42 s hammer-feather tie!' }
 };
 
 Object.assign(PlanetSurfaceWorld.prototype, {

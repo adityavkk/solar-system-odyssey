@@ -240,7 +240,15 @@ const SIG_QUICK_TRIVIA = {
   lucy: { q: 'Which mysterious swarms of ancient asteroids is NASA’s Lucy spacecraft visiting?', choices: ['Jupiter’s Trojan asteroids', 'Saturn’s inner icy rings', 'Martian sand dunes', 'Earth’s ocean trenches'], answer: 0, explain: 'Lucy surveys fossil asteroids trapped 60° ahead of and behind Jupiter’s orbit!' },
   europa_clipper: { q: 'Why does Europa Clipper carry giant radar antennas past Jupiter’s moon Europa?', choices: ['To peer through the ice crust into a hidden ocean', 'To play radio songs to Jupiter', 'To lasso passing comets', 'To warm up the Moon'], answer: 0, explain: 'Europa’s ice shell hides a deep salty ocean with twice as much water as all of Earth’s oceans!' },
   dragonfly_cruise: { q: 'What happens to Saturn’s A-ring edges when tiny shepherd moon Daphnis passes through the Keeler Gap?', choices: ['Its gravity pulls graceful scalloped waves', 'The rings melt into rain', 'The rings vanish completely', 'The gap turns bright red'], answer: 0, explain: 'Only 8 km wide, Daphnis raises vertical and horizontal wave ripples along both gap edges!' },
-  borisov: { q: 'What made comet 2I/Borisov extraordinary when spotted in August 2019?', choices: ['First confirmed interstellar comet from another star', 'Closest comet to the Sun’s core', 'Largest planet beyond Neptune', 'A fragment of Earth’s Moon'], answer: 0, explain: '2I/Borisov passed through our Solar System packed with carbon-monoxide ice from an alien star system!' }
+  borisov: { q: 'What made comet 2I/Borisov extraordinary when spotted in August 2019?', choices: ['First confirmed interstellar comet from another star', 'Closest comet to the Sun’s core', 'Largest planet beyond Neptune', 'A fragment of Earth’s Moon'], answer: 0, explain: '2I/Borisov passed through our Solar System packed with carbon-monoxide ice from an alien star system!' },
+  dart_dimorphos: { q: 'What did NASA’s 2022 DART spacecraft prove by intentionally slamming into moonlet Dimorphos?', choices: ['We can nudge an asteroid’s orbit to defend Earth', 'Asteroids are made of hollow glass', 'Dimorphos stopped orbiting the Sun', 'Rockets can melt an entire planet'], answer: 0, explain: 'DART shortened Dimorphos’s orbit around Didymos by 33 minutes, proving kinetic planetary defense works!' },
+  hayabusa2_ryugu: { q: 'What unusual shape does asteroid 162173 Ryugu share with a spinning toy?', choices: ['A spinning diamond top', 'A long flat banana', 'A hollow metal ring', 'A smooth glass marble'], answer: 0, explain: 'Ryugu’s fast rotation piled loose rubble around its equator, giving it a classic spinning-top shape!' },
+  chandra: { q: 'What kind of extreme cosmic objects does the Chandra X-Ray Observatory excel at studying?', choices: ['Black holes, supernovas, and super-hot gas', 'Rain clouds on Earth', 'Quiet cold pebbles on the Moon', 'Sand dunes on Mars'], answer: 0, explain: 'Chandra uses ultra-smooth nested mirrors to focus high-energy X-rays from black holes and exploded stars!' },
+  dawn_vesta: { q: 'Which two giant Main Belt worlds did NASA’s ion-powered Dawn spacecraft uniquely orbit?', choices: ['Vesta and Ceres', 'Pluto and Eris', 'Phobos and Deimos', 'Io and Europa'], answer: 0, explain: 'Dawn’s gentle blue xenon ion engines let it become the first probe to orbit two worlds beyond Earth!' },
+  pioneer10: { q: 'What historic golden artifact is bolted to Pioneer 10 as a greeting to deep space?', choices: ['An anodized gold plaque showing humans and Earth’s location', 'A tiny solid-gold bicycle', 'A stack of paper newspapers', 'A glass snow globe'], answer: 0, explain: 'Designed by Carl Sagan and Frank Drake, the Pioneer Plaque maps our Sun using 14 cosmic pulsars!' },
+  apophis: { q: 'How close will asteroid 99942 Apophis safely fly past Earth on April 13, 2029?', choices: ['Closer than our geostationary TV satellites', 'Farther than Jupiter', 'Inside the Sun’s corona', 'Landing softly in the ocean'], answer: 0, explain: 'Apophis will safely skim about 32,000 km above Earth — close enough to see with the naked eye!' },
+  lro_apollo: { q: 'What historic human traces has the Lunar Reconnaissance Orbiter photographed from above the Moon?', choices: ['Apollo landers, rover tracks, and astronaut boot trails', 'Ancient lunar skyscrapers', 'Ocean ships in lunar seas', 'Active green forests'], answer: 0, explain: 'Flying as low as 20 to 50 km up, LRO’s cameras clearly spot Apollo descent stages and rover tracks!' },
+  juice: { q: 'Which giant Jovian moon will ESA’s cross-winged JUICE spacecraft become the first to orbit?', choices: ['Ganymede', 'Titan', 'Triton', 'Charon'], answer: 0, explain: 'Ganymede is the largest moon in the Solar System and the only moon with its own magnetic field!' }
 };
 
 function showSignatureCard(item, isNew) {
@@ -260,10 +268,18 @@ function showSignatureCard(item, isNew) {
     ${firstLore}
     ${isNew ? `<div class="dc-reward">+${d.rewardCrystals} ◆ · +${d.rewardStars} ★</div>` : ''}
     <div style="margin-top:8px;display:flex;gap:6px">
+      <button type="button" class="ap-btn" id="btn-sg-read" aria-label="Listen to dossier" style="padding:0 11px">🔊 Listen</button>
       <button type="button" class="ap-btn land" id="btn-sg-trivia" style="flex:1">❓ Quick Trivia (+15 ◆)</button>
     </div>
   `;
   $('btn-sg-close').onclick = e => { e.stopPropagation(); hideSignatureCard(); };
+  $('btn-sg-read').onclick = e => {
+    e.stopPropagation();
+    if (typeof speech !== 'undefined') speech.say(`${d.name}. ${d.summary}`, { pitch: 1.06 });
+  };
+  if (isNew && typeof speech !== 'undefined' && !speech.muted) {
+    speech.say(`${d.name}. ${d.summary}`, { pitch: 1.06 });
+  }
   $('btn-sg-trivia').onclick = e => {
     e.stopPropagation();
     hideSignatureCard();

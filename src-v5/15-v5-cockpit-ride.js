@@ -405,13 +405,13 @@ class CockpitRig {
 // ============================================================================
 const CockpitRide = {
   STOPS: [
-    'earth', { kind: 'sig', id: 'iss' }, 'moon', { kind: 'sig', id: 'hubble' },
-    'mars', 'phobos', 'vesta', 'ceres', { kind: 'sig', id: 'rosetta' },
-    { kind: 'sig', id: 'lucy' }, 'jupiter', 'io', 'europa', 'ganymede', 'callisto',
-    'saturn', 'mimas', 'enceladus', 'titan', 'iapetus',
-    'uranus', 'miranda', 'neptune', 'triton',
-    'pluto', 'charon', 'quaoar', { kind: 'sig', id: 'arrokoth' }, 'sedna',
-    { kind: 'sig', id: 'oumuamua' }, { kind: 'sig', id: 'borisov' }, { kind: 'sig', id: 'voyager1' }, 'sun'
+    'earth', { kind: 'sig', id: 'iss' }, { kind: 'sig', id: 'chandra' }, 'moon', { kind: 'sig', id: 'lro_apollo' }, { kind: 'sig', id: 'hubble' },
+    { kind: 'sig', id: 'dart_dimorphos' }, 'mars', 'phobos', 'deimos',
+    'vesta', { kind: 'sig', id: 'dawn_vesta' }, 'ceres', 'pallas', { kind: 'sig', id: 'rosetta' },
+    { kind: 'sig', id: 'lucy' }, 'jupiter', 'io', 'europa', 'ganymede', { kind: 'sig', id: 'juice' }, 'callisto',
+    'saturn', 'mimas', 'enceladus', 'tethys', 'dione', 'rhea', 'titan', 'iapetus',
+    'chariklo', 'uranus', 'miranda', 'ariel', 'oberon', 'neptune', 'triton',
+    'pluto', 'charon', 'quaoar', 'sedna', { kind: 'sig', id: 'borisov' }, { kind: 'sig', id: 'pioneer10' }, { kind: 'sig', id: 'voyager1' }, 'sun'
   ],
   active: false, paused: false, stopIdx: 0, dwellT: 0, dwellDur: 11.5,
   rig: new CockpitRig(),

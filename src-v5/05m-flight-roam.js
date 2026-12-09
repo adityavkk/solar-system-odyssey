@@ -303,12 +303,29 @@ function updateRoam(dt, t) {
   // Update Exploration Frigate mesh & restrained ion trail
   ship.root.position.copy(G.pos);
   ship.root.rotation.set(0, G.heading, 0);
+  const thrAmt = clamp(Math.abs(G.speed) / 32, 0.08, 1.15);
   ship.update(t, {
-    thrust: clamp(Math.abs(G.speed) / 32, 0.08, 1.15),
+    thrust: thrAmt,
     bank: G.bank,
     pitch: G.pitch,
     landed: false,
     boost: G.boostT > 0,
+    warp: warpVisual
+  });
+
+  // Responsive continuous starship engine / fly whir in space (including cruise, orbit & boost)
+  const spd3 = typeof V5Flight !== 'undefined' && V5Flight.vel3 ? V5Flight.vel3.length() : Math.abs(G.speed);
+  const spdRatio = clamp(Math.max(Math.abs(G.speed), spd3) / Math.max(1, baseMaxSpd), 0, 1.45);
+  const activeThrust = (manualInput || climbTouch || G.tapFlyActive || !!G.targetPos)
+    ? clamp(Math.max(mv.mag, Math.abs(pointer.climbInput || 0), (G.tapFlyActive || G.targetPos) ? 0.65 : 0), 0, 1)
+    : orbitPilot.active ? 0.32 : 0;
+  audio.updateEngineHum({
+    active: G.state === 'run' && G.phase === 'roam' && !G.challengeOpen && !G.starChartOpen,
+    speedRatio: spdRatio,
+    thrust: activeThrust,
+    boost: G.boostT > 0 || !!G.inTail,
+    turn: Math.abs(G.bank) * 1.45 + Math.abs(G.pitch) * 0.7,
+    inCockpit: typeof V5Flight !== 'undefined' && V5Flight.camMode === 'cockpit',
     warp: warpVisual
   });
 
@@ -384,6 +401,7 @@ function updateDescent(dt, t) {
   G.heading = damp(G.heading, heading, 4, dt);
   ship.root.rotation.set(0, G.heading, 0);
   ship.update(t, { thrust: 1.2, bank: Math.sin(t * 2.8) * 0.12, pitch: 0.30 * e, landed: false, boost: true });
+  audio.updateEngineHum({ active: true, speedRatio: 0.65 + e * 0.55, thrust: 0.9, boost: true, turn: 0.25, inCockpit: typeof V5Flight !== 'undefined' && V5Flight.camMode === 'cockpit', warp: 0.25 });
   if (Math.random() < 0.65 * quality.tier.particles) {
     fx.spawn(p.clone().add(new THREE.Vector3((Math.random() - 0.5) * 1.8, (Math.random() - 0.5) * 1.8, (Math.random() - 0.5) * 1.8)), {
       color: Math.random() < 0.5 ? 0xffb066 : 0xff6a3a, size: 0.45 + e * 0.45, life: 0.34, drag: 1.5,

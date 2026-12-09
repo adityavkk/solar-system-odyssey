@@ -53,7 +53,16 @@ const PLANET_PARAMS = {
   planet_nine: { style: 'ICEGIANT', a: 0x82b0ff, b: 0x26438c, band: 6.2, spot: 0.65, atmo: 0x78a8ff, atmoStr: 0.68 },
   ariel: { style: 'EUROPA', a: 0xe0e9f0, b: 0x8e9da9, spot: 0, atmo: 0xc6dae8, atmoStr: 0.05 },
   oberon: { style: 'ROCKY', a: 0xb0a5a2, b: 0x615653, maria: 0.48, crater: 1.35, spot: [-0.45, 0.8, 0.34], spotCol: 0x3b312f, ice: 0.15, atmo: 0x9c9492, atmoStr: 0.03 },
-  proteus: { style: 'ROCKY', a: 0x747880, b: 0x404349, maria: 0.42, crater: 1.55, spot: [-0.25, 0.6, 0.56], spotCol: 0x32353b, atmo: 0x6c727c, atmoStr: 0.02 }
+  proteus: { style: 'ROCKY', a: 0x747880, b: 0x404349, maria: 0.42, crater: 1.55, spot: [-0.25, 0.6, 0.56], spotCol: 0x32353b, atmo: 0x6c727c, atmoStr: 0.02 },
+  // v5.5 new bodies (lifted natural brightness, distinct surface contrast)
+  tethys: { style: 'ROCKY', a: 0xeaf1f8, b: 0xb6c4d4, maria: 0.22, crater: 1.35, spot: [0.24, -0.55, 0.56], spotCol: 0xc2d0de, ice: 0.42, atmo: 0xd4e8fa, atmoStr: 0.06 },
+  dione: { style: 'EUROPA', a: 0xe4ecf4, b: 0xa4b2c2, spot: 0.85, atmo: 0xcce2f5, atmoStr: 0.06 },
+  rhea: { style: 'ROCKY', a: 0xdde4ec, b: 0x9aa4b0, maria: 0.28, crater: 1.45, spot: [0.58, 0.85, 0.36], spotCol: 0xf4f9ff, ice: 0.34, atmo: 0xc8daf0, atmoStr: 0.05 },
+  hyperion: { style: 'ROCKY', a: 0xd8c8ae, b: 0x7b674f, maria: 0.48, crater: 1.95, spot: [-0.15, 0.45, 0.34], spotCol: 0x5d4c38, atmo: 0xc4b299, atmoStr: 0.03 },
+  umbriel: { style: 'ROCKY', a: 0x7e8591, b: 0x545b66, maria: 0.38, crater: 1.35, spot: [-0.12, 0.38, 0.22], spotCol: 0xe6eef8, ice: 0.12, atmo: 0x8692a6, atmoStr: 0.04 },
+  nereid: { style: 'ROCKY', a: 0xb2b7c2, b: 0x7a808c, maria: 0.32, crater: 1.2, ice: 0.18, atmo: 0x9ea8ba, atmoStr: 0.03 },
+  hygiea: { style: 'ROCKY', a: 0x7a7b82, b: 0x525359, maria: 0.30, crater: 0.95, spot: [0.32, -0.8, 0.24], spotCol: 0x9698a0, atmo: 0x84868f, atmoStr: 0.03 },
+  chiron: { style: 'ROCKY', a: 0x8ca0b4, b: 0x58687a, maria: 0.42, crater: 1.15, ice: 0.28, spot: [-0.28, 0.65, 0.26], spotCol: 0xd4e8f6, atmo: 0x9ec8e8, atmoStr: 0.14 }
 };
 
 function planetOctaves() {

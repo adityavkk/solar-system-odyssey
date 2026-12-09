@@ -108,6 +108,7 @@ function updateControlVisibility() {
   show('tactical-brackets', inSpace);
   show('btn-tactical', inSpace);
   show('btn-galaxy', inSpace || onSurface);
+  show('btn-stargaze', inSpace || onSurface);
   show('btn-launch', inSpace);
   show('btn-ride', inSpace);
   show('btn-station', inSpace);
@@ -286,10 +287,22 @@ function renderSurfaceHud() {
     });
     listEl.appendChild(btn);
   }
-  // Two big actions only: Trivia Quiz + Back to Ship (facts / next world live elsewhere).
+  // Two big actions: Trivia Quiz + Back to Ship (plus Stargaze right from Earth!).
   setText($('btn-surf-challenges'), 'Trivia Quiz');
   setText($('btn-surf-launch'), 'Back to Ship');
   for (const id of ['btn-surf-facts', 'btn-surf-next']) { const b = $(id); if (b) b.style.display = 'none'; }
+  let sgBtn = $('btn-surf-stargaze');
+  if (!sgBtn && $('btn-surf-challenges')?.parentNode) {
+    sgBtn = document.createElement('button');
+    sgBtn.type = 'button';
+    sgBtn.id = 'btn-surf-stargaze';
+    sgBtn.className = 'sh-btn';
+    sgBtn.style.cssText = 'background:linear-gradient(135deg,rgba(44,68,142,0.85),rgba(20,38,88,0.92));border-color:rgba(138,205,255,0.52);color:#e6f4ff;';
+    sgBtn.textContent = 'Stargaze Night Sky';
+    sgBtn.addEventListener('click', () => { if (typeof openStargaze === 'function') openStargaze('free'); });
+    $('btn-surf-challenges').parentNode.insertBefore(sgBtn, $('btn-surf-launch'));
+  }
+  if (sgBtn) sgBtn.style.display = surface.bodyId === 'earth' ? '' : 'none';
   renderSurfaceProgress();
   buildCompass();
 }
