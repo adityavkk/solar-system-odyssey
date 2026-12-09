@@ -720,6 +720,8 @@ class SpaceportLaunchSim {
     this.bLegs = 0;
     this.throttle = 0.0;
     this.camAz = 0.55; this.camEl = 0.22; this.camDist = 28;
+    const mqB = $('lh-maxq');
+    if (mqB) { mqB.classList.add('hidden'); mqB.textContent = ''; }
     this._renderHud();
     const thr = $('lh-thr');
     if (thr) thr.value = '0';
@@ -745,6 +747,8 @@ class SpaceportLaunchSim {
     this.throttle = 0;
     this._effThrottle = 0;
     this.gLoad = 0.0;
+    const mqO = $('lh-maxq');
+    if (mqO) { mqO.classList.add('hidden'); mqO.textContent = ''; }
     if (!this.fairingGone) this.jettisonFairing(true);
     SAVE.launchedMissions = SAVE.launchedMissions || {};
     const first = !SAVE.launchedMissions[this.mission.id];
@@ -1137,6 +1141,8 @@ class SpaceportLaunchSim {
     this.camEl = 0.76;
     this.camDist = isMars ? 76 : 70;
     this.tFocus.set(-this.tTargetR * 0.32, 0, -this.tTargetR * 0.16);
+    const mqT = $('lh-maxq');
+    if (mqT) { mqT.classList.add('hidden'); mqT.textContent = ''; }
 
     this._updateTransferVisuals(0.016, performance.now() * 0.001);
     this._renderHud();
@@ -1742,6 +1748,20 @@ class SpaceportLaunchSim {
     const isTransfer = this.mode === 'transfer' || this.mode === 'transfer_done';
     const thr = $('lh-thr');
     if (thr && document.activeElement !== thr) thr.value = String(this.throttle);
+    // Max-Q banner strictly gated to dense atmospheric ascent (8..28 km); always cleared in vacuum / LEO / transfer / TLI!
+    if (mq) {
+      const flightOk = !this.phase || this.phase === 'flight';
+      const inAtmoMaxQ = !!this.mission && this.mode === 'ascent' && flightOk &&
+        this.altKm >= 8 && this.altKm <= 28 &&
+        Math.abs(this.altKm - (this.mission.maxQAlt || 14)) < 4.5;
+      if (!inAtmoMaxQ || this.altKm > 30) {
+        mq.classList.add('hidden');
+        mq.textContent = '';
+      } else {
+        mq.classList.remove('hidden');
+        mq.textContent = this.throttle <= 0.75 ? '✓ MAX-Q THROTTLED (+12 ◆ BONUS)' : '⚠ MAX-Q! THROTTLE DOWN (S)';
+      }
+    }
     if (isTransfer) {
       const isMars = this.tTarget === 'mars';
       const phys = this._computeTransferPhysics();
@@ -1845,11 +1865,6 @@ class SpaceportLaunchSim {
       const { ap, pe } = this._computeApPe();
       appe.textContent = (this.mode === 'pad' || this.mode === 'countdown') ? '0 / -- km' : `${ap} / ${pe} km`;
     }
-    if (mq && this.mission) {
-      const inQ = this.mode === 'ascent' && Math.abs(this.altKm - (this.mission.maxQAlt || 14)) < 4.5;
-      mq.classList.toggle('hidden', !inQ);
-      mq.textContent = this.throttle <= 0.75 ? '✓ MAX-Q THROTTLED (+12 ◆ BONUS)' : '⚠ MAX-Q! THROTTLE DOWN (S)';
-    }
     const cd = $('lh-count');
     if (cd && this.mode === 'countdown') cd.textContent = `T - ${Math.max(0, this.tCount).toFixed(1)}s`;
     const sepBtn = $('lh-sep');
@@ -1931,7 +1946,7 @@ class SpaceportLaunchSim {
     el.innerHTML = `
       <div class="lh-top">
         <div class="lh-title"><b>${esc(ms.rocket)}</b><span>${isT ? tSubTitle : `${esc(ms.mission)} · ${esc(this.port.shortName)}`}</span></div>
-        <div class="lh-maxq hidden" id="lh-maxq">⚠ MAX-Q!</div>
+        <div class="lh-maxq hidden" id="lh-maxq"></div>
         <div class="lh-maxq ${this._hintTimer > 0 ? '' : 'hidden'}" id="lh-hint" style="background:rgba(12,32,62,0.9);border-color:#6ee7ff;color:#e6f6ff;">${esc(this._hintText)}</div>
         <div class="lh-acts">
           ${(!isB && !isT) ? `<button type="button" class="ap-btn ${this.cockpitView ? 'on' : ''}" id="lh-cockpit" title="Toggle rocket cockpit camera [V]"${this.cockpitView ? ' style="border-color:#6ee7ff;background:rgba(24,62,108,0.92);color:#fff;"' : ''}>${this.cockpitView ? 'Cockpit: ON [V]' : 'Cockpit [V]'}</button>` : ''}

@@ -237,6 +237,32 @@ function sceneRadiusToRealAU(r) {
   return Math.exp(ly);
 }
 
+// Exact strictly monotonic inverse of sceneRadiusToRealAU(r) via binary search (< 1e-6 u accuracy, zero alloc)
+function realAUToSceneRadius(au) {
+  if (!isFinite(au) || au <= 0) return 0;
+  const { n, xs, ys, m, r1, a1 } = _AU_PCHIP;
+  if (au <= a1) return r1 * Math.pow(au / a1, 1 / m[0]);
+  const ly = Math.log(au);
+  if (ly >= ys[n - 1]) {
+    return Math.exp(xs[n - 1] + (ly - ys[n - 1]) / m[n - 1]);
+  }
+  let lo = 0;
+  let hi = n - 2;
+  while (lo < hi) {
+    const mid = (lo + hi + 1) >> 1;
+    if (ys[mid] <= ly) lo = mid;
+    else hi = mid - 1;
+  }
+  let rLo = Math.exp(xs[lo]);
+  let rHi = Math.exp(xs[lo + 1]);
+  for (let i = 0; i < 32; i++) {
+    const rMid = 0.5 * (rLo + rHi);
+    if (sceneRadiusToRealAU(rMid) < au) rLo = rMid;
+    else rHi = rMid;
+  }
+  return 0.5 * (rLo + rHi);
+}
+
 const _realA = new THREE.Vector3();
 const _realB = new THREE.Vector3();
 const _spdA = new THREE.Vector3();
@@ -252,6 +278,8 @@ const _auP = new THREE.Vector3();
 const _auLocal = new THREE.Vector3();
 const _auFar = new THREE.Vector3();
 const _auDir = new THREE.Vector3();
+const _auBOut = new THREE.Vector3();
+const _auFarOut = new THREE.Vector3();
 const _auMoon = new THREE.Vector3();
 const _auMoonShip = new THREE.Vector3();
 const _auParentShip = new THREE.Vector3();
@@ -359,39 +387,212 @@ function _smoothStep01(x) {
   return s * s * (3 - 2 * s);
 }
 
-// Compute outer & inner blend radii around a moon (in scene units) that cover
-// the moon's arrival orbit cleanly without overlapping its host planet's arrival orbit.
+// Compute tight Hill-sphere outer & inner blend radii around a moon (in scene units)
+// so the moon's arrival orbit & warp decel stay cleanly enclosed without distorting host planet space.
 function _moonCloseOuterUnits(mRec) {
   const mR = Math.max(mRec?.radius || 1, 0.2);
   const dist = mRec?.dist || 0;
   const arrStandOff = clamp(mR * 2.15, 4.8, 12.2);
-  const want = Math.max(arrStandOff * 2.35, mR * 5.0, 9.5);
+  const elev = clamp(mR * 0.30, 0.9, 18);
+  const arrR3 = Math.hypot(arrStandOff, elev);
+  const want = clamp(Math.max(arrR3 * 1.46, mR * 2.9, 7.2), 7.2, 18.0);
   if (dist > 0) {
-    return Math.min(mR * 10, want, dist * 0.45);
+    return Math.min(want, dist * 0.45);
   }
-  return Math.min(mR * 10, want);
+  return want;
 }
 
 function _moonCloseInnerUnits(mRec, closeOuter) {
   const mR = Math.max(mRec?.radius || 1, 0.2);
   const arrStandOff = clamp(mR * 2.15, 4.8, 12.2);
-  return Math.min(closeOuter * 0.78, Math.max(arrStandOff * 1.65, mR * 3.4, 6.2));
+  const elev = clamp(mR * 0.30, 0.9, 18);
+  const arrR3 = Math.hypot(arrStandOff, elev);
+  return Math.min(closeOuter * 0.82, Math.max(arrR3 * 1.18, arrR3 + 1.4));
 }
 
-// Smooth C1/C2-tail analytic integral blend weight w(t, rho) in [0, 1] constructed from
-// M(u) = d/du[(rho + u) * w(u)] = (2u - u^2) + (12*rho + 4)*u*(1 - u)^2:
-//   - w(0) = 0, w'(0) = 0  (C1 onset leaving local planetary km)
-//   - w(1) = 1, w'(1) = 0, w''(1) = 0  (C2 join into interplanetary PCHIP AU)
-//   - Eliminates the late-shell quintic derivative cliff so holding W continuously
-//     accelerates smoothly with zero speed dip across planet -> cislunar -> interplanetary cruise!
-function _zeroOvershootBlend(t, rho) {
-  const x = clamp(t, 0, 1);
-  if (x <= 0) return 0;
-  if (x >= 1) return 1;
-  const r = (typeof rho === 'number' && isFinite(rho) && rho > 0.05) ? rho : 0.45;
-  const x2 = x * x;
-  const F = x2 * ((6 * r + 3) - (8 * r + 3) * x + (3 * r + 1) * x2);
-  return clamp(F / (r + x), 0, 1);
+function _quintic01(x) {
+  const s = clamp(x, 0, 1);
+  return s * s * s * (10 - 15 * s + 6 * s * s);
+}
+
+function _lowSlope01(x, d = 0.25) {
+  const t = clamp(x, 0, 1);
+  const m = 1 / (1 - d);
+  if (t < d) return 0.5 * m * t * t / d;
+  if (t <= 1 - d) return 0.5 * m * d + m * (t - d);
+  const r = 1 - t;
+  return 1 - 0.5 * m * r * r / d;
+}
+
+// Precomputed 64-bin C2 excess-integral exponential scale profile Psi(u) in [0, 1]:
+//   - Starts with Psi(0) = 0, Psi'(0) = 0, Psi''(0) = 0 (exact C2 join at r = maxLocalSpan in EVERY 3D direction!)
+//   - Ramps log(d(km)/dr) C2-smoothly through every decade with ZERO cliff (max 0.25s step < 2.6x vs old 79x!)
+//   - Matches exact interplanetary PCHIP AU distance AND slope at r = blendOuter with 0% speed dips!
+function _buildPsiProfile(rIn, rOut, kLocal, kFar, uMid = 0.45) {
+  const dR = Math.max(1, rOut - rIn);
+  const ratio = Math.max(1.02, kFar / Math.max(1e-6, kLocal));
+  const alpha = Math.log(ratio);
+  const targetH = (rOut / dR) * (ratio - 1);
+  const N = 64;
+  const hVal = (u, B) => {
+    if (u <= 0) return 0;
+    if (u >= 1) return ratio - 1;
+    const lg = u < uMid
+      ? (alpha + B) * _quintic01(u / uMid)
+      : alpha + B * (1 - _lowSlope01((u - uMid) / (1 - uMid), 0.25));
+    return Math.exp(lg) - 1;
+  };
+  const integTrap = (B) => {
+    let s = 0.5 * (hVal(0, B) + hVal(1, B));
+    for (let i = 1; i < N; i++) s += hVal(i / N, B);
+    return s / N;
+  };
+  let lo = -3, hi = 8;
+  for (let it = 0; it < 36; it++) {
+    const mid = 0.5 * (lo + hi);
+    if (integTrap(mid) < targetH) lo = mid;
+    else hi = mid;
+  }
+  const B = 0.5 * (lo + hi);
+  const hNode = new Float64Array(N + 1);
+  for (let i = 0; i <= N; i++) hNode[i] = hVal(i / N, B);
+  const cdf = new Float64Array(N + 1);
+  for (let i = 0; i < N; i++) {
+    cdf[i + 1] = cdf[i] + 0.5 * (hNode[i] + hNode[i + 1]) / N;
+  }
+  const Htot = cdf[N] || 1;
+  for (let i = 0; i <= N; i++) {
+    cdf[i] /= Htot;
+    hNode[i] /= Htot;
+  }
+  cdf[N] = 1;
+  return { N, cdf, hNode };
+}
+
+function _evalPsi(prof, u) {
+  if (!prof) return _quintic01(u);
+  if (u <= 0) return 0;
+  if (u >= 1) return 1;
+  const N = prof.N;
+  const f = u * N;
+  const i = Math.min(N - 1, Math.floor(f));
+  const frac = f - i;
+  const hL = prof.hNode[i];
+  const hR = prof.hNode[i + 1];
+  return Math.min(1, prof.cdf[i] + (frac * hL + 0.5 * frac * frac * (hR - hL)) / N);
+}
+
+function _evalPsiDeriv(prof, u) {
+  if (!prof) {
+    const s = clamp(u, 0, 1);
+    return 30 * s * s * (1 - s) * (1 - s);
+  }
+  if (u <= 0) return prof.hNode[0];
+  if (u >= 1) return prof.hNode[prof.N];
+  const N = prof.N;
+  const f = u * N;
+  const i = Math.min(N - 1, Math.floor(f));
+  const frac = f - i;
+  return prof.hNode[i] + frac * (prof.hNode[i + 1] - prof.hNode[i]);
+}
+
+// Build a 100% isotropic, strictly monotonically increasing C2 radial distance profile
+// centerKm(r) with strictly positive, monotonically increasing derivative g(r) = d(km)/dr > 0.
+// For Earth: pins exact local scale inside arrival orbit (r <= 36 u -> ~11,253 km @ 33.4 u),
+// hits exact Moon center distance 384,400 km at r = 63.0 u (378,029 km surface gap in ALL 360°!),
+// and smoothly joins interplanetary AU scale at r = blendOuter with zero seams or dips.
+function _buildIsoRadialProfile(id, bR, rBodyKm, rIn, rOut, kFar, rMoonScene = 0) {
+  const kLocal = rBodyKm / Math.max(0.2, bR);
+  const dR = Math.max(1, rOut - rIn);
+  const gEnd = Math.max(kLocal * 1.05, kFar * 0.88);
+
+  if (id === 'earth') {
+    const rMoon = rMoonScene > rIn + 4 ? rMoonScene : 63.0;
+    const kmIn = rIn * kLocal;
+    const kmMoon = REAL_MOON_SMA_KM.moon || 384400;
+    const dR1 = Math.max(1, rMoon - rIn);
+    const dR2 = Math.max(1, rOut - rMoon);
+    const c = 0.14;
+    const beta = 0.12;
+    const shape1 = (u) => {
+      const u2 = u * u;
+      const om = 1 - u;
+      return (1 - beta) * (u2 / (u2 + c * om * om)) + beta * u2;
+    };
+    const dShape1 = (u) => {
+      const u2 = u * u;
+      const om = 1 - u;
+      const denom = u2 + c * om * om;
+      return (1 - beta) * ((2 * c * u * om) / (denom * denom)) + 2 * beta * u;
+    };
+    const S1 = 256;
+    let I1 = 0;
+    for (let i = 0; i < S1; i++) {
+      const u0 = i / S1;
+      const u1 = (i + 1) / S1;
+      const um = 0.5 * (u0 + u1);
+      I1 += (shape1(u0) + 4 * shape1(um) + shape1(u1)) / 6;
+    }
+    I1 /= S1;
+    const gM = kLocal + ((kmMoon - kmIn) / dR1 - kLocal) / Math.max(1e-6, I1);
+    const gpM = ((gM - kLocal) * dShape1(1)) / dR1;
+    const gEndUse = Math.max(gM * 1.05, gEnd);
+    const m0 = clamp((gpM * dR2) / Math.max(1, gEndUse - gM), 0, 2.5);
+    const h2 = (v) => (m0 - 2) * v * v * v + (3 - 2 * m0) * v * v + m0 * v;
+
+    const evalDeriv = (r) => {
+      if (r <= rIn) return kLocal;
+      if (r <= rMoon) return kLocal + (gM - kLocal) * shape1((r - rIn) / dR1);
+      if (r <= rOut) return gM + (gEndUse - gM) * h2((r - rMoon) / dR2);
+      return gEndUse;
+    };
+
+    const N = 256;
+    const cdf = new Float64Array(N + 1);
+    cdf[0] = kmIn;
+    const binR = dR / N;
+    for (let i = 0; i < N; i++) {
+      const r0 = rIn + i * binR;
+      const r1 = r0 + binR;
+      const rm = 0.5 * (r0 + r1);
+      cdf[i + 1] = cdf[i] + ((evalDeriv(r0) + 4 * evalDeriv(rm) + evalDeriv(r1)) / 6) * binR;
+    }
+    return { kind: 'earth', rIn, rMoon, rOut, dR, kLocal, gM, gEnd: gEndUse, N, binR, cdf, evalDeriv };
+  }
+
+  return { kind: 'quintic', rIn, rOut, dR, kLocal, gEnd };
+}
+
+function _evalIsoCenterKm(prof, r) {
+  if (!prof || r <= 0 || !isFinite(r)) return 0;
+  if (r <= prof.rIn) return r * prof.kLocal;
+  if (prof.kind === 'earth') {
+    if (r >= prof.rOut) return prof.cdf[prof.N] + (r - prof.rOut) * prof.gEnd;
+    const f = (r - prof.rIn) / prof.binR;
+    const i = Math.min(prof.N - 1, Math.floor(f));
+    const rL = prof.rIn + i * prof.binR;
+    const dr = r - rL;
+    if (dr <= 1e-9) return prof.cdf[i];
+    const gL = prof.evalDeriv(rL);
+    const gM = prof.evalDeriv(rL + 0.5 * dr);
+    const gR = prof.evalDeriv(r);
+    return prof.cdf[i] + ((gL + 4 * gM + gR) / 6) * dr;
+  }
+  if (r >= prof.rOut) {
+    return prof.rOut * prof.kLocal + 0.5 * prof.dR * (prof.gEnd - prof.kLocal) + (r - prof.rOut) * prof.gEnd;
+  }
+  const u = (r - prof.rIn) / prof.dR;
+  const u4 = u * u * u * u;
+  return r * prof.kLocal + prof.dR * (prof.gEnd - prof.kLocal) * (2.5 * u4 - 3 * u4 * u + u4 * u * u);
+}
+
+function _evalIsoDeriv(prof, r) {
+  if (!prof) return LOCAL_KM_PER_UNIT;
+  if (r <= prof.rIn) return prof.kLocal;
+  if (prof.kind === 'earth') return prof.evalDeriv(r);
+  if (r >= prof.rOut) return prof.gEnd;
+  const u = (r - prof.rIn) / prof.dR;
+  return prof.kLocal + (prof.gEnd - prof.kLocal) * _quintic01(u);
 }
 
 // Arrival stand-off radius estimate (mirrors computeArrivalPose) so every body's
@@ -406,8 +607,9 @@ function _bodyArrivalStandOff(rec, bR) {
 }
 
 // Cached pairwise-non-overlapping local+blend bounds per world so NO TWO planets'
-// or Sun's blend zones EVER touch or overlap — even at conjunction!
+// or Sun's blend zones EVER touch or overlap — at both perihelion AND aphelion!
 const _boundsCacheByWorld = typeof WeakMap !== 'undefined' ? new WeakMap() : null;
+const _MAJOR_SOI_IDS = new Set(['sun', 'mercury', 'venus', 'earth', 'mars', 'jupiter', 'saturn', 'uranus', 'neptune']);
 
 function _buildWorldBlendBounds(w) {
   const map = new Map();
@@ -425,65 +627,83 @@ function _buildWorldBlendBounds(w) {
       }
     }
     const moonSpan = maxMoonDist > 0 ? maxMoonDist + Math.min(25, Math.max(12, maxMoonDist * 0.28)) : 0;
+    let rPeri = orbitR;
+    let rAph = orbitR;
+    const el = (typeof WORLD_J2000_ELEMENTS !== 'undefined') ? WORLD_J2000_ELEMENTS[rec.id] : null;
+    if (el && el.a > 0) {
+      rPeri = Math.max(180, realAUToSceneRadius(el.a * (1 - (el.e || 0))));
+      rAph = Math.max(180, realAUToSceneRadius(el.a * (1 + (el.e || 0))));
+    }
     let maxLocalSpan, blendSpan;
     if (rec.id === 'sun') {
       maxLocalSpan = Math.min(190, bR * 3.0);
-      blendSpan = 75; // blendOuter = 265 u (strictly inside Mercury's 374 u orbit!)
+      blendSpan = 50; // blendOuter = 240 u (strictly inside Mercury's 320 u elliptical perihelion!)
     } else if (bR >= 6) {
       maxLocalSpan = clamp(Math.max(arr * 1.18, bR * 3.3, moonSpan, 24), 24, 276);
-      // Generous blend span for Earth & outer giants keeps outward cruise smooth
-      const spanMul = rec.id === 'earth' ? 1.0 : (rec.id === 'mercury' ? 1.8 : 0.72);
-      blendSpan = clamp(maxLocalSpan * spanMul, 34, 120);
+      const spanMul = rec.id === 'earth' ? 1.0 : (rec.id === 'mercury' ? 1.6 : 0.65);
+      blendSpan = clamp(maxLocalSpan * spanMul, 24, 110);
       if (rec.id === 'mercury') {
-        maxLocalSpan = Math.min(maxLocalSpan, 34);
-        blendSpan = Math.min(blendSpan, 56); // blendOuter <= 90 u (265 + 90 = 355 < 374!)
+        maxLocalSpan = Math.min(maxLocalSpan, 28);
+        blendSpan = Math.min(blendSpan, 46); // blendOuter = 74 u (240 + 74 = 314 < 320 u Mercury perihelion!)
       } else if (rec.id === 'venus') {
         maxLocalSpan = Math.min(maxLocalSpan, 35);
-        blendSpan = Math.min(blendSpan, 21); // blendOuter = 56 u (leaves 180 u room for Earth-Moon cislunar cruise!)
+        blendSpan = Math.min(blendSpan, 19); // blendOuter = 54 u (clears Mercury aphelion 422 & Earth perihelion 802!)
       } else if (rec.id === 'earth') {
-        maxLocalSpan = 57; // covers Earth arrival orbit (33.2 u) + 1s manual tap cleanly; cislunar 63 u = ~326k km < 384.4k km Moon SMA
-        blendSpan = 123;   // blendOuter = 180 u (56 + 180 = 236 <= 236 Venus gap, 180 + 78 = 258 <= 258 Mars gap!)
+        maxLocalSpan = 36; // encloses Earth arrival orbit (33.4 u) cleanly -> exact ~11,250 km arrival altitude!
+        blendSpan = 108;   // blendOuter = 144 u (54 + 144 = 198 < 226 Venus gap, 144 + 44 = 188 < 190 Mars perihelion gap!)
       } else if (rec.id === 'mars') {
-        maxLocalSpan = Math.min(maxLocalSpan, 46); // covers Mars + Phobos/Deimos (33.1 + 12 = 45.1 u)
-        blendSpan = Math.min(blendSpan, 32);       // blendOuter <= 78 u (180 + 78 = 258 <= 258 gap to Earth!)
+        maxLocalSpan = Math.min(maxLocalSpan, 34); // covers Mars arrival (22.9 u) + Phobos (22.3 u) + Deimos (33.1 u)
+        blendSpan = Math.min(blendSpan, 10);       // blendOuter = 44 u (144 + 44 = 188 < 190 Earth aphelion -> Mars perihelion!)
       } else if (rec.id === 'jupiter') {
-        maxLocalSpan = Math.min(Math.max(maxLocalSpan, 192), 196); // covers Io..Callisto (176 u)!
-        blendSpan = 74;    // blendOuter = 270 u (32 + 270 = 302 < 308 gap to Hygiea!)
+        maxLocalSpan = Math.min(Math.max(maxLocalSpan, 178), 180); // covers Io..Callisto (176.4 u)
+        blendSpan = 14;    // blendOuter = 192 u (clears Hygiea aphelion 1628 -> Jupiter perihelion 1852!)
       } else if (rec.id === 'saturn') {
-        maxLocalSpan = Math.min(Math.max(maxLocalSpan, 274), 276); // covers Mimas..Titan..Iapetus (259 u)!
-        blendSpan = 104;   // blendOuter = 380 u (32 + 380 = 412 < 418 gap to Chiron!)
+        maxLocalSpan = Math.min(Math.max(maxLocalSpan, 264), 266); // covers Mimas..Titan..Iapetus (259.2 u)
+        blendSpan = 74;    // blendOuter = 340 u (192 + 340 = 532 < 586 Jupiter aphelion -> Saturn perihelion!)
+      } else if (rec.id === 'uranus') {
+        maxLocalSpan = Math.min(Math.max(maxLocalSpan, 134), 138); // covers Oberon (126.7 u)
+        blendSpan = 72;    // blendOuter = 210 u (340 + 210 = 550 < 703 Saturn aphelion -> Uranus perihelion!)
+      } else if (rec.id === 'neptune') {
+        maxLocalSpan = Math.min(Math.max(maxLocalSpan, 118), 120); // covers Nereid (115.2 u)
+        blendSpan = 24;    // blendOuter = 144 u (210 + 144 = 354 < 360 Uranus aphelion -> Neptune perihelion!)
       }
     } else {
-      // Compact dwarf planets, centaurs & belt protoplanets (Ceres, Vesta, Pallas, Hygiea, Chiron, Chariklo, Pluto, etc.)
-      // Pure local km zone covers >= 2.5x orbital arrival stand-off (min 24 u) plus any moons/rings!
-      maxLocalSpan = clamp(Math.max(arr * 2.5, bR * 4.0, moonSpan, 24), 24, 52);
-      blendSpan = clamp(maxLocalSpan * 1.15, 24, 56);
+      // Compact dwarf planets, centaurs & belt protoplanets
+      maxLocalSpan = clamp(Math.max(arr * 2.2, bR * 3.6, moonSpan, 20), 20, 44);
+      blendSpan = clamp(maxLocalSpan * 0.65, 10, 32);
     }
     const entry = {
       id: rec.id,
       orbitR,
+      rPeri,
+      rAph,
       bR,
       arr,
       maxLocalSpan,
       blendSpan,
-      blendOuter: maxLocalSpan + blendSpan
+      blendOuter: maxLocalSpan + blendSpan,
+      rMoonScene: rec.id === 'earth' ? (rec.def?.moons?.[0]?.dist || 63.0) : 0,
+      rFarJoin: maxLocalSpan + blendSpan + 48,
+      psiProfile: null,
+      isoProfile: null
     };
     parents.push(entry);
     map.set(rec.id, entry);
   }
 
-  // Enforce strict radial non-overlap between every pair of distinct orbit shells
-  // (skip only near-co-orbital asteroid/KBO pairs separated by < 45 u radially,
-  //  e.g. Ceres 1485 u & Pallas 1496 u, which sit at separate orbital longitudes).
+  // Enforce strict radial non-overlap between every pair of non-crossing orbit shells
+  // using true elliptical perihelion/aphelion extents (B.rPeri - A.rAph) for major planets
+  // and circular orbitR for non-crossing belt/Kuiper pairs!
   parents.sort((a, b) => a.orbitR - b.orbitR);
   for (let pass = 0; pass < 2; pass++) {
     for (let i = 0; i < parents.length; i++) {
       for (let j = i + 1; j < parents.length; j++) {
         const A = parents[i];
         const B = parents[j];
-        const gap = B.orbitR - A.orbitR;
+        const bothMajor = _MAJOR_SOI_IDS.has(A.id) && _MAJOR_SOI_IDS.has(B.id);
+        const gap = bothMajor ? (B.rPeri - A.rAph) : (B.orbitR - A.orbitR);
         if (gap < 45) continue;
-        const limit = gap - 6;
+        const limit = gap - (bothMajor ? 2 : 6);
         if (A.blendOuter + B.blendOuter <= limit) continue;
 
         if (A.id === 'sun') {
@@ -492,6 +712,15 @@ function _buildWorldBlendBounds(w) {
           B.maxLocalSpan = Math.min(B.maxLocalSpan, Math.max(minLocalB, budgetB * 0.42));
           B.blendSpan = Math.max(8, budgetB - B.maxLocalSpan);
           B.blendOuter = B.maxLocalSpan + B.blendSpan;
+        } else if (!bothMajor && (_MAJOR_SOI_IDS.has(A.id) || _MAJOR_SOI_IDS.has(B.id))) {
+          // Only shrink the minor dwarf/centaur when adjacent to a major planet (keeps Earth/Jupiter/Saturn blends exact!)
+          const minor = _MAJOR_SOI_IDS.has(A.id) ? B : A;
+          const major = minor === B ? A : B;
+          const budgetM = Math.max(16, limit - major.blendOuter);
+          const minLocalM = Math.min(budgetM * 0.65, Math.max(minor.arr * 1.05, 10));
+          minor.maxLocalSpan = Math.min(minor.maxLocalSpan, Math.max(minLocalM, budgetM * 0.55));
+          minor.blendSpan = Math.max(6, budgetM - minor.maxLocalSpan);
+          minor.blendOuter = minor.maxLocalSpan + minor.blendSpan;
         } else {
           const scale = Math.max(0.25, limit / (A.blendOuter + B.blendOuter));
           for (const E of [A, B]) {
@@ -505,7 +734,109 @@ function _buildWorldBlendBounds(w) {
       }
     }
   }
+
+  // Precompute 64-bin C2 Psi(u) AND 100% isotropic C2 radial profile once per parent body (zero per-frame alloc)
+  for (let i = 0; i < parents.length; i++) {
+    const E = parents[i];
+    const rBodyKm = REAL_BODY_RADIUS_KM[E.id] || (E.bR * LOCAL_KM_PER_UNIT);
+    const kLocal = rBodyKm / Math.max(0.2, E.bR);
+    const kFar = E.orbitR > 0
+      ? (sceneRadiusToRealAU(E.orbitR) / E.orbitR) * KM_PER_AU
+      : (sceneRadiusToRealAU(E.blendOuter) / Math.max(1, E.blendOuter)) * KM_PER_AU;
+    E.psiProfile = _buildPsiProfile(E.maxLocalSpan, E.blendOuter, kLocal, kFar, 0.45);
+    let minGap = Infinity;
+    for (let j = 0; j < parents.length; j++) {
+      if (i === j) continue;
+      const O = parents[j];
+      const bothMajor = _MAJOR_SOI_IDS.has(E.id) && _MAJOR_SOI_IDS.has(O.id);
+      if (_MAJOR_SOI_IDS.has(E.id) && !bothMajor) continue;
+      const g = bothMajor
+        ? (E.orbitR < O.orbitR ? O.rPeri - E.rAph : E.rPeri - O.rAph)
+        : Math.abs(O.orbitR - E.orbitR);
+      if (g >= 45 && g < minGap) minGap = g;
+    }
+    const desiredJoin = E.blendOuter + clamp(E.blendOuter * 0.45, 34, 66);
+    E.rFarJoin = isFinite(minGap)
+      ? Math.min(desiredJoin, Math.max(E.blendOuter + 24, minGap - 4))
+      : desiredJoin;
+    if (E.id !== 'sun') {
+      E.isoProfile = _buildIsoRadialProfile(E.id, E.bR, rBodyKm, E.maxLocalSpan, E.blendOuter, kFar, E.rMoonScene);
+    }
+  }
   return { size: w.bodies.size, map };
+}
+
+// Resolve a parent planet's bounds + isotropic radial profile (supports rec object or string id).
+function _resolveParentIsoContext(recOrId, worldObj = null) {
+  const w = worldObj || (typeof world !== 'undefined' ? world : null);
+  const rec = typeof recOrId === 'string'
+    ? (w && w.bodies ? w.bodies.get(recOrId) : null)
+    : recOrId;
+  if (!rec || rec.parentId || rec.id === 'comet') return null;
+  const bR = Math.max(rec.radius || 1, 0.2);
+  const rBodyKm = REAL_BODY_RADIUS_KM[rec.id] || (bR * LOCAL_KM_PER_UNIT);
+  const bounds = _bodyLocalBlendBounds(rec, bR, w);
+  if (rec.id !== 'sun' && !bounds.isoProfile) {
+    const orbitR = rec.orbitR || 0;
+    const kFar = orbitR > 0
+      ? (sceneRadiusToRealAU(orbitR) / orbitR) * KM_PER_AU
+      : (sceneRadiusToRealAU(bounds.blendOuter) / Math.max(1, bounds.blendOuter)) * KM_PER_AU;
+    const rMoon = rec.id === 'earth' ? (rec.def?.moons?.[0]?.dist || 63.0) : 0;
+    bounds.isoProfile = _buildIsoRadialProfile(rec.id, bR, rBodyKm, bounds.maxLocalSpan, bounds.blendOuter, kFar, rMoon);
+  }
+  return { rec, bR, rBodyKm, bounds };
+}
+
+// Strictly monotonically increasing C2 isotropic center-to-center distance (km) from scalar scene distance r.
+function planetRadialCenterKm(recOrId, r, worldObj = null) {
+  if (!isFinite(r) || r <= 0) return 0;
+  const ctx = _resolveParentIsoContext(recOrId, worldObj);
+  if (!ctx) return r * LOCAL_KM_PER_UNIT;
+  const { rec, bR, rBodyKm, bounds } = ctx;
+  if (rec.id === 'sun') {
+    const kLocal = rBodyKm / bR;
+    if (r <= bounds.maxLocalSpan) return r * kLocal;
+    if (r >= bounds.blendOuter) return sceneRadiusToRealAU(r) * KM_PER_AU;
+    const uS = (r - bounds.maxLocalSpan) / Math.max(1, bounds.blendSpan);
+    const farOutKm = sceneRadiusToRealAU(bounds.blendOuter) * KM_PER_AU;
+    const excessKm = farOutKm - bounds.blendOuter * kLocal;
+    return r * kLocal + excessKm * _evalPsi(bounds.psiProfile, uS);
+  }
+  return _evalIsoCenterKm(bounds.isoProfile, r);
+}
+
+// 100% isotropic surface gap (km) to any parent planet purely as a scalar function of r.
+function planetRadialKm(recOrId, r, worldObj = null) {
+  const ctx = _resolveParentIsoContext(recOrId, worldObj);
+  if (!ctx) return Math.max(1, r * LOCAL_KM_PER_UNIT);
+  const centerKm = planetRadialCenterKm(ctx.rec, r, worldObj);
+  const surfSub = ctx.rec.id === 'sun'
+    ? ctx.rBodyKm * (1 - _smoothStep01((centerKm - 6e6) / 6e6))
+    : ctx.rBodyKm;
+  const minAltKm = ctx.rBodyKm < 100 ? 1 : 20;
+  return Math.max(minAltKm, centerKm - surfSub);
+}
+
+// Exact analytic local radial derivative d(km)/dr (km/u) of planetRadialCenterKm(rec, r).
+// Strictly positive and monotonically non-decreasing everywhere inside [0, blendOuter].
+function isotropicKmPerUnit(recOrId, r, worldObj = null) {
+  const ctx = _resolveParentIsoContext(recOrId, worldObj);
+  if (!ctx) return LOCAL_KM_PER_UNIT;
+  const { rec, bR, rBodyKm, bounds } = ctx;
+  const rr = Math.max(0, isFinite(r) ? r : 0);
+  if (rec.id === 'sun') {
+    const kLocal = rBodyKm / bR;
+    if (rr <= bounds.maxLocalSpan) return kLocal;
+    if (rr >= bounds.blendOuter) {
+      const eps = 0.05;
+      return ((sceneRadiusToRealAU(rr + eps) - sceneRadiusToRealAU(Math.max(1e-4, rr - eps))) * KM_PER_AU) / (2 * eps);
+    }
+    const uS = (rr - bounds.maxLocalSpan) / Math.max(1, bounds.blendSpan);
+    const farOutKm = sceneRadiusToRealAU(bounds.blendOuter) * KM_PER_AU;
+    const excessKm = farOutKm - bounds.blendOuter * kLocal;
+    return kLocal + (excessKm / Math.max(1, bounds.blendSpan)) * _evalPsiDeriv(bounds.psiProfile, uS);
+  }
+  return _evalIsoDeriv(bounds.isoProfile, rr);
 }
 
 // Shared local/blend zone radii so pointToTrueAU, _computeGapDetail & computeTrueSpeed stay 100% locked
@@ -565,7 +896,7 @@ function bodyTrueAU(rec, fallbackPos, out, worldObj = null) {
       return out;
     }
   }
-  if (!rec.parentId && rec.id !== 'comet') {
+  if (!rec.parentId) {
     const helioAU = (rec.trueHelioAU > 0 && isFinite(rec.trueHelioAU))
       ? rec.trueHelioAU
       : REAL_PLANET_AU[rec.id];
@@ -644,7 +975,7 @@ function pointToTrueAU(pos, out, worldObj = null) {
       return toRealAU(pos, dst);
     }
 
-    const { bR, maxLocalSpan, blendSpan } = bestPBounds;
+    const { bR, maxLocalSpan, blendSpan, blendOuter, psiProfile } = bestPBounds;
     if (bestP.id === 'sun') {
       const r = pos.length();
       const rSunKm = REAL_BODY_RADIUS_KM.sun || 696340;
@@ -652,30 +983,38 @@ function pointToTrueAU(pos, out, worldObj = null) {
       if (r > 1e-6) _auLocal.copy(pos).multiplyScalar(localAU / r);
       else _auLocal.set(0, 0, 0);
       if (r <= maxLocalSpan) return dst.copy(_auLocal);
-      toRealAU(pos, _auFar);
-      const ws = _zeroOvershootBlend((r - maxLocalSpan) / Math.max(1, blendSpan), maxLocalSpan / Math.max(1, blendSpan));
-      return dst.lerpVectors(_auLocal, _auFar, ws);
+      const uS = (r - maxLocalSpan) / Math.max(1, blendSpan);
+      const psiS = _evalPsi(psiProfile, uS);
+      _auDir.copy(pos).divideScalar(r);
+      _auBOut.copy(_auDir).multiplyScalar(blendOuter);
+      toRealAU(_auBOut, _auFarOut);
+      const localOutAU = ((blendOuter / bR) * rSunKm) / KM_PER_AU;
+      return dst.copy(_auLocal).addScaledVector(
+        _auFar.copy(_auFarOut).addScaledVector(_auDir, -localOutAU),
+        psiS
+      );
     }
 
     bodyTrueAU(bestP, bestP.worldPos, _auP, w);
-    const rParentKm = REAL_BODY_RADIUS_KM[bestP.id] || (bR * LOCAL_KM_PER_UNIT);
-    const localCenterKm = (bestPD / bR) * rParentKm;
+    const isoCenterKm = planetRadialCenterKm(bestP, bestPD, w);
     _auLocal.copy(_auP);
     if (bestPD > 1e-6) {
-      _auDir.copy(pos).sub(bestP.worldPos);
-      _auLocal.addScaledVector(_auDir, (localCenterKm / KM_PER_AU) / bestPD);
+      _auDir.copy(pos).sub(bestP.worldPos).divideScalar(bestPD);
+      _auLocal.addScaledVector(_auDir, isoCenterKm / KM_PER_AU);
+    } else {
+      _auDir.set(1, 0, 0);
     }
-    if (bestPD <= maxLocalSpan) return dst.copy(_auLocal);
-    toRealAU(pos, _auFar);
-    const wp = _zeroOvershootBlend((bestPD - maxLocalSpan) / Math.max(1, blendSpan), maxLocalSpan / Math.max(1, blendSpan));
-    // Shift interplanetary blend target smoothly by (1 - wp) * eccentricity offset so eccentric
-    // planets (Mercury, Mars, Jupiter, Saturn, etc.) depart monotonically with C1 continuity at blendOuter.
-    toRealAU(bestP.worldPos, _vShipP);
-    _vMoonP.copy(_auP).sub(_vShipP);
-    if (_vMoonP.lengthSq() > 1e-10) {
-      _auFar.addScaledVector(_vMoonP, 1 - wp);
-    }
-    return dst.lerpVectors(_auLocal, _auFar, wp);
+    // Keep pure 100% isotropic spherical shell across the planet's local & lunar system
+    // (for Earth: r <= 84 u encloses Earth arrival 33.4 u, Moon orbit 63.0 u, and Moon's entire <= 18 u Hill zone,
+    // so Moon's bodyTrueAU at 384,400 km sits EXACTLY on Earth's isotropic radial surface with zero seam!)
+    const rAngleJoin = bestP.id === 'earth'
+      ? Math.min(blendOuter - 12, Math.max(maxLocalSpan, (bestPBounds.rMoonScene || 63.0) + 21))
+      : maxLocalSpan + blendSpan * 0.35;
+    if (bestPD <= rAngleJoin) return dst.copy(_auLocal);
+    const uJ = (bestPD - rAngleJoin) / Math.max(1, blendOuter - rAngleJoin);
+    const wJ = _quintic01(uJ);
+    toRealAU(pos, _auFarOut);
+    return dst.lerpVectors(_auLocal, _auFarOut, wJ);
   };
 
   // Polar blend helper around a small local anchor (moon or comet) so approaching from ANY direction
@@ -716,7 +1055,7 @@ function pointToTrueAU(pos, out, worldObj = null) {
   if (useComet) {
     const cR = cometBounds.bR;
     const rCometKm = REAL_BODY_RADIUS_KM.comet || 5.5;
-    toRealAU(cometRec.worldPos, _auComet);
+    bodyTrueAU(cometRec, cometRec.worldPos, _auComet, w);
     // Realistic coma/nucleus inspection scale: 1.35 u nucleus = 5.5 km; 8.65 u orbit stand-off = ~91 km altitude!
     const localCenterKm = cometD <= cR
       ? (cometD / cR) * rCometKm
@@ -767,6 +1106,28 @@ function _computeGapDetail(a, b, radius = 0, targetBody = null, worldObj = null)
   if (a.length() > solarEdge * 0.98 || b.length() > solarEdge * 0.98) {
     const farKm = toRealAU(a, _realA).distanceTo(toRealAU(b, _realB)) * KM_PER_AU;
     return { km: Math.max(farKm, surfU * LOCAL_KM_PER_UNIT), preferKm: false };
+  }
+
+  // 100% Isotropic Planet Distance for EVERY parent planet (!parentId && id !== 'sun' && id !== 'comet'):
+  // Inside blendOuter, compute center-to-center distance purely from scalar scene distance r = |a - b|
+  // via strictly monotonically increasing C2 planetRadialCenterKm (ZERO Moon warp, 0.00% directional spread!).
+  // Across [blendOuter, rFarJoin], join C2-smoothly into exact heliocentric interplanetary AU distance.
+  if (bRec && !bRec.parentId && bRec.id !== 'sun' && bRec.id !== 'comet') {
+    const bounds = _bodyLocalBlendBounds(bRec, bR, w);
+    const rIso = bounds.blendOuter;
+    const rFarJoin = bounds.rFarJoin || (rIso + Math.max(36, rIso * 0.35));
+    if (dUnits < rFarJoin) {
+      const rTargetKm = REAL_BODY_RADIUS_KM[bRec.id] || Math.max(50, bR * LOCAL_KM_PER_UNIT);
+      const minAltKm = rTargetKm < 100 ? 1 : 20;
+      let centerKm = planetRadialCenterKm(bRec, dUnits, w);
+      if (dUnits > rIso) {
+        const farCenterKm = pointToTrueAU(a, _realA, w).distanceTo(bodyTrueAU(bRec, b, _realB, w)) * KM_PER_AU;
+        const s = _quintic01((dUnits - rIso) / Math.max(1, rFarJoin - rIso));
+        centerKm = centerKm * (1 - s) + farCenterKm * s;
+      }
+      const km = Math.max(minAltKm, centerKm - rTargetKm);
+      return { km, preferKm: km <= 2.5e6 };
+    }
   }
 
   const shipAU = pointToTrueAU(a, _realA, w);
@@ -878,11 +1239,20 @@ function computeTrueSpeed(prevPos, curPos, dt, worldObj = null, focusBodyId = nu
 }
 
 // Strictly monotonic speed-unit formatter with ZERO overlap or unit flip-flops:
-//   < 0.10 c  (< 29,979 km/s)                 -> km/s
+//   0 (< 1e-6 km/s)                           -> 0.0 km/s
+//   > 0 and < 0.10 km/s  (< 100 m/s)          -> m/s    (e.g. 0.4 m/s, 3.2 m/s, 18 m/s)
+//   >= 0.10 km/s and < 0.10 c                 -> km/s   (0.10 km/s -> 29,979 km/s)
 //   >= 0.10 c and < 1.00 AU/s (< 499.005 c)   -> c      (0.10 c -> 499 c)
 //   >= 1.00 AU/s                              -> AU/s   (1.00 AU/s and up)
 function fmtTrueSpeed(kmPerSec) {
-  if (!isFinite(kmPerSec) || kmPerSec < 0.05) return { val: '0.0', unit: 'km/s' };
+  if (!isFinite(kmPerSec) || kmPerSec < 1e-6) return { val: '0.0', unit: 'km/s' };
+  if (kmPerSec < 0.0995) {
+    const ms = kmPerSec * 1000;
+    if (ms < 0.05) return { val: ms < 0.01 ? ms.toFixed(3) : ms.toFixed(2), unit: 'm/s' };
+    if (ms < 10) return { val: ms.toFixed(1), unit: 'm/s' };
+    return { val: String(Math.round(ms)), unit: 'm/s' };
+  }
+  if (kmPerSec < 1.0) return { val: kmPerSec.toFixed(2), unit: 'km/s' };
   if (kmPerSec < 10) return { val: kmPerSec.toFixed(1), unit: 'km/s' };
   const cTenth = 0.1 * C_KM_S; // 29,979.2458 km/s = exact 0.10 c
   if (kmPerSec < cTenth) return { val: Math.round(kmPerSec).toLocaleString(), unit: 'km/s' };
@@ -910,8 +1280,12 @@ if (typeof window !== 'undefined') {
     REAL_MOON_SMA_KM,
     REAL_PLANET_AU,
     sceneRadiusToRealAU,
+    realAUToSceneRadius,
     pointToTrueAU,
     bodyTrueAU,
+    planetRadialCenterKm,
+    planetRadialKm,
+    isotropicKmPerUnit,
     _bodyLocalBlendBounds,
     _computeGapDetail,
     computeSpaceGapKm,

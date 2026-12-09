@@ -165,11 +165,13 @@ function showPhotoCard(bodyId, isNew) {
   };
   show('photo-card', true);
   G.photoCardT = 12;
+  window.ModalStack?.push?.('photo-card', hidePhotoCard);
 }
 
 function hidePhotoCard() {
   G.photoCardT = 0;
   show('photo-card', false);
+  window.ModalStack?.remove?.('photo-card');
 }
 
 // --- Viewfinder overlay -------------------------------------------------------------

@@ -13,6 +13,63 @@
 const ASSIST_BAND = 4.5;      // half-width of the sweet spot (world units)
 const ASSIST_SHOW = 85;       // arc fades in within this distance of the band
 const ASSIST_COOLDOWN = 25;   // seconds before the same planet can assist again
+const ASSIST_THETA_START = -0.8;
+const ASSIST_THETA_LEN = 1.6;
+
+function makeAssistArcMat(innerR, outerR, thetaStart, thetaLen, isEdge = false) {
+  return new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    side: THREE.DoubleSide,
+    fog: false,
+    uniforms: {
+      uColor: { value: new THREE.Color(isEdge ? 0xe8a838 : 0xffd268) },
+      uCoreCol: { value: new THREE.Color(0xfff1c4) },
+      uOpacity: { value: 0 },
+      uTime: typeof GLOBAL_TIME !== 'undefined' ? GLOBAL_TIME : { value: 0 },
+      uInnerR: { value: innerR },
+      uOuterR: { value: outerR },
+      uThetaStart: { value: thetaStart },
+      uThetaLen: { value: thetaLen },
+      uSharp: { value: isEdge ? 4.5 : 18.0 },
+      uIsEdge: { value: isEdge ? 1.0 : 0.0 }
+    },
+    vertexShader: `
+      varying vec2 vLocal;
+      varying vec3 vWorldPos;
+      void main() {
+        vLocal = position.xy;
+        vec4 wp = modelMatrix * vec4(position, 1.0);
+        vWorldPos = wp.xyz;
+        gl_Position = projectionMatrix * viewMatrix * wp;
+      }`,
+    fragmentShader: `
+      uniform vec3 uColor, uCoreCol;
+      uniform float uOpacity, uTime, uInnerR, uOuterR, uThetaStart, uThetaLen, uSharp, uIsEdge;
+      varying vec2 vLocal;
+      varying vec3 vWorldPos;
+      void main() {
+        float r = length(vLocal);
+        float rNorm = clamp((r - uInnerR) / max(uOuterR - uInnerR, 0.0001), 0.0, 1.0);
+        float dR = (rNorm - 0.5) * 2.0;
+        // Radial Gaussian feather brightest along delicate central hairline, strictly 0.0 at inner & outer borders
+        float radBorder = smoothstep(0.0, 0.18, rNorm) * smoothstep(1.0, 0.82, rNorm);
+        float radGauss = exp(-dR * dR * uSharp) * radBorder;
+        // Smooth angular fade to 0.0 at both arc ends
+        float ang = atan(vLocal.y, vLocal.x);
+        float aNorm = clamp((ang - uThetaStart) / max(uThetaLen, 0.0001), 0.0, 1.0);
+        float angFade = smoothstep(0.0, 0.24, aNorm) * smoothstep(1.0, 0.76, aNorm);
+        // Smooth camera-proximity fade so close approaches never show a flat yellow slab
+        float proxFade = smoothstep(6.0, 22.0, length(cameraPosition - vWorldPos));
+        float flow = 0.88 + 0.12 * sin(aNorm * 16.0 - uTime * 2.4);
+        float a = clamp(uOpacity, 0.0, 0.22) * radGauss * angFade * proxFade * flow;
+        if (a < 0.001) discard;
+        vec3 col = mix(uColor, uCoreCol, (1.0 - uIsEdge) * exp(-dR * dR * 42.0) * 0.55);
+        gl_FragColor = vec4(col * a, a);
+      }`
+  });
+}
 
 class GravityAssists {
   constructor(world, scene) {
@@ -20,14 +77,11 @@ class GravityAssists {
     for (const rec of world.bodies.values()) {
       if (rec.parentId || rec.def.category !== 'planet') continue;
       const rs = (rec.def?.rings ? rec.def.rings.outer : rec.radius) + clamp(rec.radius * 0.45, 7, 26) + 8; // outside rings & base pad
-      const mat = new THREE.MeshBasicMaterial({
-        color: 0xffc94a, transparent: true, opacity: 0, side: THREE.DoubleSide,
-        depthWrite: false, blending: THREE.AdditiveBlending, fog: false
-      });
-      const arc = new THREE.Mesh(new THREE.RingGeometry(rs - 1.1, rs + 1.1, 64, 1, -0.8, 1.6), mat);
+      const mat = makeAssistArcMat(rs - 1.1, rs + 1.1, ASSIST_THETA_START, ASSIST_THETA_LEN, false);
+      const arc = new THREE.Mesh(new THREE.RingGeometry(rs - 1.1, rs + 1.1, 64, 1, ASSIST_THETA_START, ASSIST_THETA_LEN), mat);
       arc.rotation.x = -Math.PI / 2;
-      const edgeMat = mat.clone();
-      const edge = new THREE.Mesh(new THREE.RingGeometry(rs - ASSIST_BAND, rs + ASSIST_BAND, 64, 1, -0.8, 1.6), edgeMat);
+      const edgeMat = makeAssistArcMat(rs - ASSIST_BAND, rs + ASSIST_BAND, ASSIST_THETA_START, ASSIST_THETA_LEN, true);
+      const edge = new THREE.Mesh(new THREE.RingGeometry(rs - ASSIST_BAND, rs + ASSIST_BAND, 64, 1, ASSIST_THETA_START, ASSIST_THETA_LEN), edgeMat);
       edge.rotation.x = -Math.PI / 2;
       const pivot = new THREE.Group();
       pivot.add(arc, edge);
@@ -69,8 +123,8 @@ class GravityAssists {
       const inBand = show && off < ASSIST_BAND;
       const want = show ? clamp(1 - (off - ASSIST_BAND) / (ASSIST_SHOW - ASSIST_BAND), 0, 1) : 0;
       it.glow = damp(it.glow, want, 5, dt);
-      it.mat.opacity = it.glow * (0.55 + 0.25 * Math.sin(t * 4)) + (inBand ? 0.3 : 0);
-      it.edgeMat.opacity = it.glow * 0.08 + (inBand ? 0.12 : 0);
+      it.mat.uniforms.uOpacity.value = Math.min(0.17, it.glow * (0.11 + 0.025 * Math.sin(t * 4)) + (inBand ? 0.035 : 0));
+      it.edgeMat.uniforms.uOpacity.value = Math.min(0.05, it.glow * 0.032 + (inBand ? 0.018 : 0));
       it.pivot.visible = it.glow > 0.01;
       if (it.pivot.visible) {
         it.pivot.position.set(c.x, shipState.pos.y - 0.3, c.z);
@@ -90,7 +144,12 @@ class GravityAssists {
   }
 
   hideAll() {
-    for (const it of this.items) { it.glow = 0; it.pivot.visible = false; }
+    for (const it of this.items) {
+      it.glow = 0;
+      it.mat.uniforms.uOpacity.value = 0;
+      it.edgeMat.uniforms.uOpacity.value = 0;
+      it.pivot.visible = false;
+    }
     this.hint = null;
     this.manualTime = 0;
     this.cooldownT = Math.max(this.cooldownT, 3.5);

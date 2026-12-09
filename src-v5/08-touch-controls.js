@@ -30,12 +30,13 @@ function detectTouchDevice() {
 }
 
 class PointerRouter {
-  constructor({ el, stickEl, knobEl, canUseStick, onTap }) {
+  constructor({ el, stickEl, knobEl, canUseStick, onTap, onDown = null }) {
     this.el = el;
     this.stickEl = stickEl || $('vstick') || $('stick');
     this.knobEl = knobEl || $('vstick-knob') || $('knob');
     this.canUseStick = canUseStick;
     this.onTap = onTap;
+    this.onDown = onDown;
 
     this.isTouchDevice = detectTouchDevice();
     this.touchUI = false;
@@ -426,6 +427,9 @@ class PointerRouter {
     }
     if (e.pointerType === 'mouse' && e.button !== 0) return;
     try { this.el.setPointerCapture(e.pointerId); } catch {}
+    if (this.looks.size === 0 && this.stick.id === null) {
+      this.onDown?.(e.clientX, e.clientY);
+    }
 
     // Left 40% movement zone: arm pending stick gesture (never eats quick taps!)
     const inLeftZone = e.clientX < Math.min(window.innerWidth * 0.40, 420) && e.clientY > window.innerHeight * 0.30;

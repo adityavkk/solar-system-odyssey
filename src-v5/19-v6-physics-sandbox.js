@@ -83,6 +83,7 @@ class PhysicsSandboxSystem {
     this._vCurFlank = new THREE.Vector3();
     this._vUp = new THREE.Vector3(0, 1, 0);
     this._vTmp = new THREE.Vector3();
+    this._vCamDir = new THREE.Vector3();
     this._camFramePos = new THREE.Vector3();
     this._camFrameLook = new THREE.Vector3();
     this._camDesiredPos = new THREE.Vector3();
@@ -723,6 +724,7 @@ class PhysicsSandboxSystem {
 
     const mat = new THREE.ShaderMaterial({
       transparent: true,
+      depthTest: true,
       depthWrite: false,
       blending: THREE.AdditiveBlending,
       side: THREE.DoubleSide,
@@ -731,11 +733,11 @@ class PhysicsSandboxSystem {
         uTime: typeof GLOBAL_TIME !== 'undefined' ? GLOBAL_TIME : { value: 0 },
         uLen: { value: isIon ? 140.0 : 115.0 },
         uWidth: { value: isIon ? 1.0 : 1.35 },
-        uCurve: { value: isIon ? 0.0 : 0.0042 },
-        uBright: { value: isIon ? 1.15 : 0.92 },
-        uColorCore: { value: new THREE.Color(isIon ? 0xdffbff : 0xfff0cc) },
-        uColorMid: { value: new THREE.Color(isIon ? 0x3ecbff : 0xf4be62) },
-        uColorEdge: { value: new THREE.Color(isIon ? 0x1a68e8 : 0xc8742a) },
+        uCurve: { value: isIon ? 0.0 : 0.0048 },
+        uBright: { value: isIon ? 1.15 : 1.45 },
+        uColorCore: { value: new THREE.Color(isIon ? 0xdffbff : 0xfff4d4) },
+        uColorMid: { value: new THREE.Color(isIon ? 0x3ecbff : 0xf6c36a) },
+        uColorEdge: { value: new THREE.Color(isIon ? 0x1a68e8 : 0xd07c2e) },
         uIsIon: { value: isIon ? 1.0 : 0.0 }
       },
       vertexShader: `
@@ -746,7 +748,7 @@ class PhysicsSandboxSystem {
         void main() {
           vUv = uv;
           float u = position.z;
-          float z = 0.6 + u * uLen;
+          float z = 1.05 + u * uLen;
           // Smooth physical flare: narrow luminous plasma beam vs broad graceful sweeping dust fan
           float halfW = (uIsIon > 0.5)
             ? (1.15 + pow(max(u, 0.0001), 0.85) * uLen * 0.058) * uWidth
@@ -794,8 +796,8 @@ class PhysicsSandboxSystem {
           float crossEnv = (uIsIon > 0.5)
             ? exp(-r2 * 7.8) + 0.36 * exp(-r2 * 24.0)
             : exp(-r2 * 4.4) * (1.0 - 0.18 * smoothstep(0.0, 1.0, s));
-          // Seamless fade-in inside coma -> silky long exponential tail fade-out
-          float axialEnv = smoothstep(0.0, 0.055, u) * pow(max(1.0 - u, 0.0001), uIsIon > 0.5 ? 1.45 : 1.65);
+          // Seamless root attachment right out of the glowing cyan coma -> silky long exponential tail fade-out
+          float axialEnv = smoothstep(0.0, 0.028, u) * pow(max(1.0 - u, 0.0001), uIsIon > 0.5 ? 1.45 : 1.55);
 
           float flowSpd = uIsIon > 0.5 ? 1.55 : 0.34;
           float nA = noise2(vec2(u * (uIsIon > 0.5 ? 6.5 : 3.2) - uTime * flowSpd, s * (uIsIon > 0.5 ? 9.5 : 4.2)));
@@ -855,7 +857,7 @@ class PhysicsSandboxSystem {
           float isDust = step(0.45, aSeed.w - 0.5);
           vGold = isDust;
           float u = fract(aSeed.x + uTime * (isDust > 0.5 ? 0.022 : 0.055) * aSeed.w);
-          float z = 1.2 + u * uLen * (isDust > 0.5 ? 0.85 : 1.0);
+          float z = 2.0 + u * uLen * (isDust > 0.5 ? 0.85 : 1.0);
           float r = (0.8 + z * (isDust > 0.5 ? 0.11 : 0.045)) * aSeed.z;
           float bend = isDust > 0.5 ? uCurve * z * z : 0.0;
           vec3 p = vec3(cos(aSeed.y) * r + bend * 0.58, sin(aSeed.y) * r + bend * 0.78, z);
@@ -1072,18 +1074,30 @@ class PhysicsSandboxSystem {
     const nucleus = nucBuilt.group;
     body.add(nucleus);
 
-    // Soft Gaussian cyan-white coma halo (transparent enough to show the sculpted craggy nucleus, zero shell rim!)
+    // Soft Gaussian cyan-white coma halo strictly offset behind the entire ±2.3 u bilobed nucleus
+    // along -camDir (both per-frame AND at render time) so ZERO back lobe can ever poke behind it!
     const comaTex = this._getComaTex();
     const comaIn = new THREE.Sprite(new THREE.SpriteMaterial({
       map: comaTex, color: 0xe6fdff, transparent: true, opacity: 0.58,
-      blending: THREE.AdditiveBlending, depthWrite: false, fog: false
+      blending: THREE.AdditiveBlending, depthTest: true, depthWrite: false, fog: false
     }));
-    comaIn.scale.set(9.5, 9.5, 1);
+    comaIn.scale.set(10.5, 10.5, 1);
     const comaOut = new THREE.Sprite(new THREE.SpriteMaterial({
       map: comaTex, color: 0x4ad8ff, transparent: true, opacity: 0.34,
-      blending: THREE.AdditiveBlending, depthWrite: false, fog: false
+      blending: THREE.AdditiveBlending, depthTest: true, depthWrite: false, fog: false
     }));
-    comaOut.scale.set(22, 22, 1);
+    comaOut.scale.set(24, 24, 1);
+    const placeComaBehind = (sp, backDist) => (_r, _s, cam) => {
+      if (!cam || !this._cometBody) return;
+      this._vCamDir.copy(cam.position).sub(this._cometPos);
+      if (this._vCamDir.lengthSq() > 1e-6) this._vCamDir.normalize();
+      else this._vCamDir.set(0, 0, 1);
+      sp.position.copy(this._vCamDir).multiplyScalar(-backDist);
+      sp.updateMatrix();
+      sp.matrixWorld.multiplyMatrices(this._cometBody.matrixWorld, sp.matrix);
+    };
+    comaIn.onBeforeRender = placeComaBehind(comaIn, 3.8);
+    comaOut.onBeforeRender = placeComaBehind(comaOut, 4.5);
     body.add(comaOut, comaIn);
 
     // Anti-sunward twin silky tapered volumetric ribbon tails (straight blue ION + curved warm-gold DUST)
@@ -1568,15 +1582,29 @@ class PhysicsSandboxSystem {
       }
     }
 
+    // Place both additive coma sprites strictly BEHIND the ±2.3 u tumbling nucleus from the camera's perspective
+    // so opaque nucMesh (depthWrite: true) ALWAYS sits cleanly in front with ZERO ghost-shell bleed at any tumble angle!
+    if (this.cometFollow) {
+      this._computeCometCamPos(this._vCamDir).sub(p);
+    } else if (typeof camera !== 'undefined' && camera) {
+      this._vCamDir.copy(camera.position).sub(p);
+    } else {
+      this._vCamDir.set(0, 0, 1);
+    }
+    if (this._vCamDir.lengthSq() > 1e-6) this._vCamDir.normalize();
+    else this._vCamDir.set(0, 0, 1);
+
     if (this._cometComaIn) {
-      const sIn = lerp(6.8, 16.5, heatNorm) * (0.95 + 0.05 * Math.sin(t * 5.2));
+      const sIn = lerp(8.2, 19.5, heatNorm) * (0.95 + 0.05 * Math.sin(t * 5.2));
+      this._cometComaIn.position.copy(this._vCamDir).multiplyScalar(-3.8);
       this._cometComaIn.scale.set(sIn, sIn, 1);
-      this._cometComaIn.material.opacity = lerp(0.46, 0.76, heatNorm);
+      this._cometComaIn.material.opacity = lerp(0.48, 0.78, heatNorm);
     }
     if (this._cometComaOut) {
-      const sOut = lerp(16.5, 38.0, heatNorm) * (0.96 + 0.04 * Math.cos(t * 3.4));
+      const sOut = lerp(19.5, 44.0, heatNorm) * (0.96 + 0.04 * Math.cos(t * 3.4));
+      this._cometComaOut.position.copy(this._vCamDir).multiplyScalar(-4.5);
       this._cometComaOut.scale.set(sOut, sOut, 1);
-      this._cometComaOut.material.opacity = lerp(0.24, 0.48, heatNorm);
+      this._cometComaOut.material.opacity = lerp(0.26, 0.50, heatNorm);
     }
 
     // Anti-sunward alignment: +Z of tailPivot ALWAYS streams directly away from the Sun (0,0,0)!
@@ -1587,7 +1615,7 @@ class PhysicsSandboxSystem {
 
     const ionLen = lerp(82, 265, heatNorm);
     const dustLen = lerp(68, 215, heatNorm);
-    const dustCurve = 0.0052 * (110 / Math.max(70, dustLen));
+    const dustCurve = 0.0062 * (110 / Math.max(70, dustLen));
     if (this._cometIon?.material?.uniforms) {
       const u = this._cometIon.material.uniforms;
       u.uLen.value = ionLen;
@@ -1598,8 +1626,8 @@ class PhysicsSandboxSystem {
     if (this._cometDust?.material?.uniforms) {
       const u = this._cometDust.material.uniforms;
       u.uLen.value = dustLen;
-      u.uBright.value = lerp(0.85, 1.65, heatNorm);
-      u.uWidth.value = lerp(0.96, 1.48, heatNorm);
+      u.uBright.value = lerp(1.30, 2.25, heatNorm);
+      u.uWidth.value = lerp(1.02, 1.54, heatNorm);
       if (u.uCurve) u.uCurve.value = dustCurve; // graceful curved warm-gold dust plume
     }
     if (this._cometSparkles?.material?.uniforms) {

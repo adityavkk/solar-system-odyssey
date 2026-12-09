@@ -5,7 +5,7 @@
 // Hover-Rover in the lower-centre third above the touch buttons, and a glance
 // that follows a launched drop-probe over the deck rim.
 // ============================================================================
-const SURFACE_INTRO_T = 3.6;
+const SURFACE_INTRO_T = 1.8;
 
 // Chase-cam framing while driving: a bit closer and higher than walking, aimed
 // just ahead of and above the rover so it sits in the lower-centre third.
@@ -102,7 +102,7 @@ Object.assign(PlanetSurfaceWorld.prototype, {
 
     const clampedDist = clamp(this.camDist, 6, 36);
     const baseDist = driving ? clampedDist * ROVER_CAM.distK + ROVER_CAM.distAdd : clampedDist;
-    const dist = baseDist + ease * 10 + this.probeCamW * 2 + (this.scanCamW || 0) * 5;
+    const dist = baseDist + ease * 6 + this.probeCamW * 2 + (this.scanCamW || 0) * 5;
     let pitch = driving ? clamp(this.camPitch, ROVER_CAM.pitchMin, ROVER_CAM.pitchMax) : this.camPitch;
     // Gentle terrain slope look-ahead: pitch subtly tilts down when cresting ridges, up when climbing
     if (!driving && !this.lookHeld && this.grounded && this.spec?.mode !== 'clouddeck') {
@@ -124,7 +124,7 @@ Object.assign(PlanetSurfaceWorld.prototype, {
     const lookY = this.pos.y + (driving ? ROVER_CAM.lookH : 1.55);
     const goalPos = new THREE.Vector3(
       this.pos.x + Math.sin(this.camYaw) * Math.cos(pitch) * dist,
-      lookY + 0.55 + Math.sin(pitch) * dist + ease * 2.5,
+      lookY + 0.55 + Math.sin(pitch) * dist + ease * 1.4,
       this.pos.z + Math.cos(this.camYaw) * Math.cos(pitch) * dist
     );
     // Spherical spring-arm terrain & deep-canyon clearance (e.g. Valles Marineris walls)

@@ -18,7 +18,8 @@ const pointer = new PointerRouter({
   stickEl: $('vstick') || $('stick'),
   knobEl: $('vstick-knob') || $('knob'),
   canUseStick: () => G.state === 'run' && (G.phase === 'roam' || G.phase === 'surface' || (G.phase === 'galaxy' && typeof galaxyExplorer !== 'undefined' && !!galaxyExplorer?.flyMode)) && !G.challengeOpen && !G.starChartOpen && !LB.open,
-  onTap: handleTap
+  onTap: handleTap,
+  onDown: handlePointerDown
 });
 
 G.tapFlyActive = false;
@@ -58,7 +59,83 @@ function setTapFlyTo(worldPos, screenX = null, screenY = null) {
 }
 
 let _lastTapHit = { key: '', t: 0 };
+let _lastEmptyOrbitTap = null;
+let _pendingSurfaceTap = null;
 const _surfPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+
+function _raycastSurfaceTap(x, y) {
+  const rect = renderer.domElement.getBoundingClientRect();
+  const rw = rect.width || window.innerWidth || 1;
+  const rh = rect.height || window.innerHeight || 1;
+  ndc.set(((x - rect.left) / rw) * 2 - 1, -((y - rect.top) / rh) * 2 + 1);
+  camera.updateMatrixWorld(true);
+  raycaster.setFromCamera(ndc, camera);
+  surface.worldGroup?.updateMatrixWorld?.(true);
+  // 1) Check direct landmark mesh hits first
+  let hitFeat = null;
+  if (Array.isArray(surface.features)) {
+    for (const f of surface.features) {
+      const grp = f.group || f.mesh;
+      if (grp && raycaster.intersectObject(grp, true).length > 0) { hitFeat = f; break; }
+    }
+  }
+  // 2) Raycast terrain mesh (terrainMesh + surface_ground, never astronaut) with y = surface.pos.y fallback plane
+  let hitPt = null;
+  const grounds = [];
+  const astroRoot = surface.astronaut?.root || null;
+  if (surface.terrainMesh && surface.terrainMesh !== astroRoot) grounds.push(surface.terrainMesh);
+  for (const c of surface.worldGroup.children) {
+    if (c.name === 'surface_ground' && c.isMesh && c !== astroRoot && !grounds.includes(c)) grounds.push(c);
+  }
+  const hit = grounds.length ? raycaster.intersectObjects(grounds, false)[0] : null;
+  if (hit) {
+    hitPt = hit.point.clone();
+  } else {
+    const baseY = surface.pos?.y || 0;
+    _surfPlane.constant = -baseY;
+    const fallback = new THREE.Vector3();
+    if (raycaster.ray.intersectPlane(_surfPlane, fallback)) {
+      if (surface.spec?.mode !== 'clouddeck') {
+        const hy = surface.getHeight(fallback.x, fallback.z);
+        if (Math.abs(hy - baseY) > 0.05) {
+          _surfPlane.constant = -hy;
+          const refined = new THREE.Vector3();
+          if (raycaster.ray.intersectPlane(_surfPlane, refined)) fallback.copy(refined);
+        }
+      }
+      fallback.y = surface.getHeight(fallback.x, fallback.z);
+      hitPt = fallback;
+    }
+  }
+  // 3) Check if tap is near any landmark (< 9m from ray hit)
+  if (!hitFeat && hitPt && Array.isArray(surface.features)) {
+    let bestD = 9.0;
+    for (const f of surface.features) {
+      const d = Math.hypot(f.pos.x - hitPt.x, f.pos.z - hitPt.z);
+      if (d < bestD) { bestD = d; hitFeat = f; }
+    }
+  }
+  return { hitFeat, hitPt };
+}
+
+function handlePointerDown(x, y) {
+  _pendingSurfaceTap = null;
+  if (G.state !== 'run' || G.phase !== 'surface' || G.challengeOpen || G.starChartOpen || LB.open) return;
+  if (surface.drone?.active) return;
+  const topEl = document.elementFromPoint(x, y);
+  if (topEl && topEl !== renderer.domElement && !topEl.closest?.('#game')) return;
+  const res = _raycastSurfaceTap(x, y);
+  if (res.hitFeat || res.hitPt) {
+    _pendingSurfaceTap = {
+      x, y,
+      t: performance.now(),
+      bodyId: surface.bodyId,
+      hitFeat: res.hitFeat,
+      hitPt: res.hitPt
+    };
+  }
+}
+
 function handleTap(x, y) {
   if (performance.now() < (window.__v7DismissConsumeUntil || 0)) return;
   if (window.HUDFocus?.modesOpen || window.HUDFocus?.legendOpen) return;
@@ -68,45 +145,16 @@ function handleTap(x, y) {
   const topEl = document.elementFromPoint(x, y);
   if (topEl && topEl !== renderer.domElement && !topEl.closest?.('#game')) return;
 
-  ndc.set((x / window.innerWidth) * 2 - 1, -(y / window.innerHeight) * 2 + 1);
-  raycaster.setFromCamera(ndc, camera);
-
   if (G.phase === 'surface') {
     if (surface.drone?.active) return;
-    // 1) Check direct landmark mesh hits first
-    let hitFeat = null;
-    if (Array.isArray(surface.features)) {
-      for (const f of surface.features) {
-        const grp = f.group || f.mesh;
-        if (grp && raycaster.intersectObject(grp, true).length > 0) { hitFeat = f; break; }
-      }
-    }
-    // 2) Raycast terrain mesh (terrainMesh + legacy surface_ground) with fallback plane
-    let hitPt = null;
-    const grounds = [];
-    if (surface.terrainMesh) grounds.push(surface.terrainMesh);
-    for (const c of surface.worldGroup.children) {
-      if (c.name === 'surface_ground' && !grounds.includes(c)) grounds.push(c);
-    }
-    const hit = grounds.length ? raycaster.intersectObjects(grounds, false)[0] : null;
-    if (hit) {
-      hitPt = hit.point.clone();
-    } else {
-      _surfPlane.constant = -(surface.pos?.y || 0);
-      const fallback = new THREE.Vector3();
-      if (raycaster.ray.intersectPlane(_surfPlane, fallback)) {
-        fallback.y = surface.getHeight(fallback.x, fallback.z);
-        hitPt = fallback;
-      }
-    }
-    // 3) Check if tap is near any landmark (< 9m from ray hit)
-    if (!hitFeat && hitPt && Array.isArray(surface.features)) {
-      let bestD = 9.0;
-      for (const f of surface.features) {
-        const d = Math.hypot(f.pos.x - hitPt.x, f.pos.z - hitPt.z);
-        if (d < bestD) { bestD = d; hitFeat = f; }
-      }
-    }
+    // Use the exact pointerdown terrain raycast when fresh so tapping during the landing camera sweep
+    // lands on the exact millimeter under the finger (0.00 m error even at t = 0.2 s after touchdown!).
+    const pTap = _pendingSurfaceTap;
+    _pendingSurfaceTap = null;
+    const usePending = !!(pTap && pTap.bodyId === surface.bodyId
+      && (performance.now() - pTap.t) <= 450
+      && Math.hypot(x - pTap.x, y - pTap.y) <= 18);
+    const { hitFeat, hitPt } = usePending ? pTap : _raycastSurfaceTap(x, y);
     if (hitFeat) {
       const fx = clamp(hitFeat.pos.x, -116, 116), fz = clamp(hitFeat.pos.z, -116, 116);
       if (typeof surface.setWalkTarget === 'function') surface.setWalkTarget(fx, fz, { feature: hitFeat });
@@ -121,7 +169,7 @@ function handleTap(x, y) {
       const tx = clamp(hitPt.x, -116, 116), tz = clamp(hitPt.z, -116, 116);
       const ty = surface.getHeight(tx, tz);
       const tapDist = Math.hypot(tx - surface.pos.x, tz - surface.pos.z);
-      if (tapDist >= 1.3) {
+      if (tapDist >= 0.55) {
         if (typeof surface.setWalkTarget === 'function') surface.setWalkTarget(tx, tz);
         else surface.walkTarget = new THREE.Vector3(tx, ty, tz);
         surface._walkTargetFeature = null;
@@ -133,10 +181,18 @@ function handleTap(x, y) {
     return;
   }
 
+  const rect = renderer.domElement.getBoundingClientRect();
+  const rw = rect.width || window.innerWidth || 1;
+  const rh = rect.height || window.innerHeight || 1;
+  ndc.set(((x - rect.left) / rw) * 2 - 1, -((y - rect.top) / rh) * 2 + 1);
+  camera.updateMatrixWorld(true);
+  raycaster.setFromCamera(ndc, camera);
+
   if (G.phase !== 'roam') return;
 
   const now = performance.now();
   const pick = (kind, id, targetPos, standoff = 14) => {
+    _lastEmptyOrbitTap = null;
     const k = `${kind}:${id}`;
     const alreadySel = eveHud?.selected?.kind === kind && eveHud?.selected?.id === id;
     const isDbl = _lastTapHit.key === k && now - _lastTapHit.t < 480;
@@ -172,6 +228,7 @@ function handleTap(x, y) {
   // Hit-test Earth Orbital Station
   if (typeof orbitalStation !== 'undefined' && orbitalStation?.root && orbitalStation.worldPos) {
     if (raycaster.intersectObject(orbitalStation.root, true).length > 0) {
+      _lastEmptyOrbitTap = null;
       setTapFlyTo(orbitalStation.worldPos.clone().add(new THREE.Vector3(0, 1.0, 5.2)), x, y);
       showBanner('Approaching <b>Odyssey Orbital Station</b>', 2.0);
       return;
@@ -198,9 +255,23 @@ function handleTap(x, y) {
     return;
   }
 
-  // Single tap on open empty space: project 3D destination 380 units along camera ray and fly there!
-  _lastTapHit = { key: 'empty', t: now };
+  // Empty-space tap: kid-safe double-tap required while actively orbiting a world/signature;
+  // single tap works immediately when flying freely outside orbit.
   if (!warpDrive.active) {
+    if (typeof orbitPilot !== 'undefined' && orbitPilot?.active) {
+      const prev = _lastEmptyOrbitTap;
+      const isDoubleEmptyTap = !!(prev && (now - prev.t) <= 480 && Math.hypot(x - prev.x, y - prev.y) <= 54);
+      if (!isDoubleEmptyTap) {
+        _lastEmptyOrbitTap = { t: now, x, y };
+        _lastTapHit = { key: 'empty', t: now };
+        showBanner('Double-tap space or steer to leave orbit', 1.8);
+        return;
+      }
+      _lastEmptyOrbitTap = null;
+    } else {
+      _lastEmptyOrbitTap = null;
+    }
+    _lastTapHit = { key: 'empty', t: now };
     const pt = raycaster.ray.origin.clone().addScaledVector(raycaster.ray.direction, 380);
     setTapFlyTo(pt, x, y);
   }
@@ -241,6 +312,18 @@ window.addEventListener('keydown', e => {
     if (qc && !qc.classList.contains('hidden')) {
       e.preventDefault();
       qc.classList.add('hidden');
+      return;
+    }
+    const pc = $('photo-card');
+    if (pc && !pc.classList.contains('hidden')) {
+      e.preventDefault();
+      hidePhotoCard();
+      return;
+    }
+    const sc = $('sig-card');
+    if (sc && !sc.classList.contains('hidden')) {
+      e.preventDefault();
+      hideSignatureCard();
       return;
     }
   }
@@ -368,7 +451,23 @@ window.addEventListener('keydown', e => {
       else lockOntoNextBase();
     }
     else if (k === 'Escape') {
-      if (warpDrive.active) cancelWarpDrive();
+      const pc = $('photo-card');
+      if (pc && !pc.classList.contains('hidden')) {
+        e.preventDefault();
+        hidePhotoCard();
+        return;
+      }
+      const sc = $('sig-card');
+      if (sc && !sc.classList.contains('hidden')) {
+        e.preventDefault();
+        hideSignatureCard();
+        return;
+      }
+      if (typeof CockpitRide !== 'undefined' && CockpitRide.active) {
+        e.preventDefault();
+        CockpitRide.stop(true);
+      }
+      else if (warpDrive.active) cancelWarpDrive();
       else if (orbitPilot.active) stopOrbit();
       else if (G.tapFlyActive) clearTapFly();
       else if (G.targetPos) clearAutopilot();

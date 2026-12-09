@@ -593,9 +593,11 @@ const CockpitRide = {
 
     if (!manual) {
       this.goStop(stopIdx, fromTitle);
+      window.ModalStack?.push?.('cockpit-ride', () => this.stop(true));
       show('cockpit-tour-hud', true); show('autopilot-hud', false);
       this.renderHud(true);
     } else {
+      window.ModalStack?.remove?.('cockpit-ride');
       show('cockpit-tour-hud', false);
       showBanner('<b>3D Cockpit Bridge</b> · Drag to look around · Double-click to center', 2.8);
     }
@@ -603,18 +605,29 @@ const CockpitRide = {
   },
 
   stop(returnToChase = false) {
-    this.active = false; this.paused = false; this._hudKey = '';
+    const wasActive = this.active;
+    this.active = false; this.paused = false; this.dwellT = 0; this._narratedIdx = -1; this._hudKey = '';
+    window.ModalStack?.remove?.('cockpit-ride');
+    if (returnToChase && typeof cancelWarpDrive === 'function' && typeof warpDrive !== 'undefined' && warpDrive?.active) {
+      cancelWarpDrive();
+    }
+    if (wasActive && returnToChase && typeof speech !== 'undefined') speech.stop();
     show('cockpit-tour-hud', false); $('btn-ride')?.classList.remove('on');
     if (returnToChase && typeof V5Flight !== 'undefined') { V5Flight.setCamMode('chase', false); this.rig.hide(); }
     if (typeof updateControlVisibility === 'function') updateControlVisibility();
   },
 
+  disengage(returnToChase = true) {
+    this.stop(returnToChase);
+  },
+
   toggle() { if (this.active) this.stop(true); else this.start(); audio?.tick(); },
 
   takeControls() {
-    this.active = false; this.paused = false; this._hudKey = '';
+    this.active = false; this.paused = false; this.dwellT = 0; this._narratedIdx = -1; this._hudKey = '';
+    window.ModalStack?.remove?.('cockpit-ride');
     if (typeof stopOrbit === 'function') stopOrbit();
-    if (typeof cancelWarpDrive === 'function' && warpDrive?.active) cancelWarpDrive();
+    if (typeof cancelWarpDrive === 'function' && typeof warpDrive !== 'undefined' && warpDrive?.active) cancelWarpDrive();
     show('cockpit-tour-hud', false); $('btn-ride')?.classList.remove('on');
     if (typeof V5Flight !== 'undefined' && V5Flight.camMode !== 'cockpit') V5Flight.setCamMode('cockpit', false);
     audio?.tick();

@@ -60,32 +60,46 @@ const BODY_GM_KM3_S2 = {
   xiangliu: 0.2,
   sedna: 66.7,
   planet_nine: 2000000,
-  comet: 0.000015
+  comet: 1.468e-5
 };
 
 // Shared truthful local orbital / station-keeping speed (km/s) used by both OrbitPilot HUD & WarpDrive decel
+// Supports both object targetRef ({ kind, id }, shipPos, worldObj, sigsObj, boostMul)
+// and direct shorthand computeOrbitSpeedKmS('comet', altKm, boostMul).
 function computeOrbitSpeedKmS(targetRef, shipPos, worldObj, sigsObj, boostMul = 1.0) {
   if (!targetRef) return 1.0 * boostMul;
+  if (typeof targetRef === 'string') {
+    const gmStr = BODY_GM_KM3_S2[targetRef];
+    const altKm = (typeof shipPos === 'number' && isFinite(shipPos)) ? Math.max(0, shipPos) : 0;
+    const bMul = (typeof worldObj === 'number' && isFinite(worldObj)) ? worldObj : 1.0;
+    if (gmStr > 0) {
+      const rBody = (typeof REAL_BODY_RADIUS_KM !== 'undefined' && REAL_BODY_RADIUS_KM[targetRef]) || 5.5;
+      const rKm = Math.max(rBody + altKm, 1);
+      return Math.max(1e-6, Math.min(Math.sqrt(gmStr / rKm), 450)) * bMul;
+    }
+    return 0.5 * bMul;
+  }
+
   const w = worldObj || (typeof world !== 'undefined' ? world : null);
   const s = sigsObj || (typeof signatures !== 'undefined' ? signatures : null);
 
   if (targetRef.kind === 'sig') {
-    if (targetRef.id === 'halley_core') return 0.6 * boostMul;
     const it = s && typeof s.get === 'function' ? s.get(targetRef.id) : null;
-    const linked = it?.def?.linkedBody;
-    if (linked === 'comet') return 0.6 * boostMul;
+    const linked = targetRef.id === 'halley_core' ? 'comet' : it?.def?.linkedBody;
     if (linked && BODY_GM_KM3_S2[linked] && w?.bodies && shipPos && typeof computeSpaceGapKm === 'function') {
       const lRec = w.bodies.get(linked);
       if (lRec && lRec.worldPos) {
         const dUnits = shipPos.distanceTo(lRec.worldPos);
-        const soiLim = lRec.parentId
-          ? (typeof _moonCloseOuterUnits === 'function' ? _moonCloseOuterUnits(lRec) : 28)
-          : (typeof getBodySoiUnits === 'function' ? getBodySoiUnits(lRec) : 140);
+        const soiLim = linked === 'comet'
+          ? 48
+          : lRec.parentId
+            ? (typeof _moonCloseOuterUnits === 'function' ? _moonCloseOuterUnits(lRec) : 28)
+            : (typeof getBodySoiUnits === 'function' ? getBodySoiUnits(lRec) : 140);
         if (dUnits <= soiLim) {
           const altKm = computeSpaceGapKm(shipPos, lRec.worldPos, lRec.radius, lRec, w);
-          const rKm = ((typeof REAL_BODY_RADIUS_KM !== 'undefined' && REAL_BODY_RADIUS_KM[linked]) || 500) + altKm;
-          const vGrav = Math.sqrt(BODY_GM_KM3_S2[linked] / Math.max(rKm, 10));
-          return Math.max(0.2, Math.min(vGrav, 450)) * boostMul;
+          const rKm = Math.max(((typeof REAL_BODY_RADIUS_KM !== 'undefined' && REAL_BODY_RADIUS_KM[linked]) || 500) + altKm, 1);
+          const vGrav = Math.sqrt(BODY_GM_KM3_S2[linked] / rKm);
+          return Math.max(1e-6, Math.min(vGrav, 450)) * boostMul;
         }
       }
     }
@@ -93,17 +107,14 @@ function computeOrbitSpeedKmS(targetRef, shipPos, worldObj, sigsObj, boostMul = 
   }
 
   const id = targetRef.id;
-  if (id === 'comet') return 0.6 * boostMul; // Realistic Halley's Comet local inspection / station-keeping speed
   const gm = BODY_GM_KM3_S2[id];
   if (gm > 0 && w?.bodies && shipPos && typeof computeSpaceGapKm === 'function' && typeof REAL_BODY_RADIUS_KM !== 'undefined') {
     const orbRec = w.bodies.get(id);
     if (orbRec && orbRec.worldPos) {
       const altKm = computeSpaceGapKm(shipPos, orbRec.worldPos, orbRec.radius, orbRec, w);
-      const rKm = (REAL_BODY_RADIUS_KM[id] || 500) + altKm;
-      const vGrav = Math.sqrt(gm / Math.max(rKm, 10));
-      // Ultra-low-gravity asteroids/small moons (Phobos, Deimos, Chiron, etc.) use gentle thruster station-keeping
-      const minLocal = gm < 5 ? 0.2 : 0.1;
-      return Math.max(minLocal, vGrav) * boostMul;
+      const rKm = Math.max((REAL_BODY_RADIUS_KM[id] || 500) + altKm, 1);
+      const vGrav = Math.sqrt(gm / rKm);
+      return Math.max(1e-6, Math.min(vGrav, 450)) * boostMul;
     }
   }
   return 0.5 * boostMul;
@@ -271,6 +282,9 @@ Object.assign(EveHud.prototype, {
       this._hasPrevShipPos = false;
       this._emaSpeedKms = 0;
       this._lastSpeedFrameT = -1;
+      this._wasOrbiting = false;
+      this._lastOrbitKmS = 0;
+      this._lastOrbitBodyId = null;
       this._lastWarpStage = 'idle';
       this._prevWarpGapKm = null;
       this._prevWarpTargetKey = '';
@@ -320,6 +334,7 @@ Object.assign(EveHud.prototype, {
     if (camDirBusy) {
       this._prevShipPos.copy(G.pos);
       this._hasPrevShipPos = true;
+      this._wasOrbiting = false;
       this._emaSpeedKms = 0;
       this._lastSpeedFrameT = curFrameT;
       trueSpeedKms = 0;
@@ -333,6 +348,7 @@ Object.assign(EveHud.prototype, {
         ? warpDrive.displaySpeedKmS
         : Math.max(0, (warpDrive.auPerSec || 0) * (typeof KM_PER_AU !== 'undefined' ? KM_PER_AU : 149597870.7));
       trueSpeedKms = analyticSpd;
+      this._wasOrbiting = false;
       this._emaSpeedKms = trueSpeedKms;
       this._prevShipPos.copy(G.pos);
       this._hasPrevShipPos = true;
@@ -352,9 +368,36 @@ Object.assign(EveHud.prototype, {
       velUnit = fmt.unit;
       this._prevShipPos.copy(G.pos);
       this._hasPrevShipPos = true;
+      this._wasOrbiting = true;
+      this._lastOrbitKmS = trueSpeedKms;
+      if (orbitPilot.target.kind === 'world') {
+        this._lastOrbitBodyId = orbitPilot.target.id;
+      } else if (orbitPilot.target.kind === 'sig') {
+        const sigIt = typeof signatures !== 'undefined' && typeof signatures.get === 'function'
+          ? signatures.get(orbitPilot.target.id) : null;
+        this._lastOrbitBodyId = orbitPilot.target.id === 'halley_core'
+          ? 'comet'
+          : (sigIt?.def?.linkedBody || null);
+      } else {
+        this._lastOrbitBodyId = null;
+      }
       this._emaSpeedKms = trueSpeedKms;
       this._lastSpeedFrameT = curFrameT;
     } else {
+      if (this._wasOrbiting) {
+        this._wasOrbiting = false;
+        // Carry prior orbital speed seamlessly into manual W thrust (NEVER reset to 0 or jump 78x);
+        // only clear to 0 when orbit was explicitly halted to a stationary stop (e.g. pressing C).
+        const v5SeedKmS = (typeof V5Flight !== 'undefined' && V5Flight._orbitSeedKmS > 0) ? V5Flight._orbitSeedKmS : 0;
+        const exitingWithThrust = Math.abs(G.speed || 0) > 1e-4
+          || v5SeedKmS > 0
+          || (typeof V5Flight !== 'undefined' && (V5Flight._wThrottle || 0) > 0);
+        if (exitingWithThrust) {
+          this._emaSpeedKms = Math.max(this._emaSpeedKms || 0, this._lastOrbitKmS || 0, v5SeedKmS);
+        } else {
+          this._emaSpeedKms = 0;
+        }
+      }
       if (!this._hasPrevShipPos || G.phase !== 'roam') {
         this._prevShipPos.copy(G.pos);
         this._hasPrevShipPos = true;
@@ -364,65 +407,182 @@ Object.assign(EveHud.prototype, {
         const dUnitsSq = this._prevShipPos.distanceToSquared(G.pos);
         const isDupFrame = curFrameT >= 0 && curFrameT === this._lastSpeedFrameT && dUnitsSq <= 1e-10;
         if (!isDupFrame) {
+          const stepDt = (this._lastSpeedFrameT >= 0 && curFrameT > this._lastSpeedFrameT)
+            ? clamp(curFrameT - this._lastSpeedFrameT, 0.001, 0.12)
+            : dt;
           const dUnits = Math.sqrt(dUnitsSq);
           // Ignore one-frame teleports (e.g. warp snap / respawn / followComet)
-          const maxStepU = Math.max(280, Math.abs(G.speed || 0) * dt * 8 + 100);
+          const maxStepU = Math.max(280, Math.abs(G.speed || 0) * stepDt * 8 + 100);
           if (dUnits <= maxStepU) {
-            // If ship is co-moving inside a planet, moon, or comet's local zone, remove that body's orbital drift
+            // Replicate 05d-flight.js exact SOI co-moving displacement subtraction so manual flight
+            // always measures true planet-relative 3D speed |Δpos_rel| / dt with zero planetary drift or lead!
             this._adjPrevPos.copy(this._prevShipPos);
-            if (dUnits > 1e-6 && world?.bodies && typeof getBodySoiUnits === 'function') {
-              let hostBody = null;
-              let hostD = Infinity;
-              let hostPriority = 2; // 0 = moon/comet close local, 1 = parent planet SOI
+            const manualStationKeep = !G.tapFlyActive && !G.targetPos;
+            if (manualStationKeep && world?.bodies) {
+              let holdBody = null;
+              let holdW = 0;
               for (const rec of world.bodies.values()) {
                 if (!rec || !rec.worldPos || !rec._prevWorldPos || rec.id === 'sun') continue;
-                const d = G.pos.distanceTo(rec.worldPos);
                 if (rec.id === 'comet') {
-                  if (d <= 48 && (hostPriority > 0 || d < hostD)) { hostPriority = 0; hostD = d; hostBody = rec; }
+                  const dC = G.pos.distanceTo(rec.worldPos);
+                  if (dC < 48) {
+                    holdBody = rec;
+                    holdW = clamp(1 - (dC - 28) / 20, 0, 1);
+                    break;
+                  }
                 } else if (rec.parentId) {
-                  const mLim = typeof _moonCloseOuterUnits === 'function' ? _moonCloseOuterUnits(rec) : 28;
-                  if (d <= mLim && (hostPriority > 0 || d < hostD)) { hostPriority = 0; hostD = d; hostBody = rec; }
-                } else if (hostPriority >= 1) {
-                  if (d <= getBodySoiUnits(rec) && d < hostD) { hostPriority = 1; hostD = d; hostBody = rec; }
+                  const mOuter = typeof _moonCloseOuterUnits === 'function' ? _moonCloseOuterUnits(rec) : 28;
+                  const mInner = typeof _moonCloseInnerUnits === 'function' ? _moonCloseInnerUnits(rec, mOuter) : 16;
+                  const dM = G.pos.distanceTo(rec.worldPos);
+                  if (dM < mOuter) {
+                    holdBody = rec;
+                    holdW = clamp(1 - (dM - mInner) / Math.max(1, mOuter - mInner), 0, 1);
+                    break;
+                  }
                 }
               }
-              if (hostBody) {
-                const dxP = hostBody.worldPos.x - hostBody._prevWorldPos.x;
-                const dyP = hostBody.worldPos.y - hostBody._prevWorldPos.y;
-                const dzP = hostBody.worldPos.z - hostBody._prevWorldPos.z;
-                const pStepSq = dxP * dxP + dyP * dyP + dzP * dzP;
-                if (pStepSq > 1e-12 && pStepSq < 100) {
-                  const rx = (G.pos.x - this._prevShipPos.x) - dxP;
-                  const ry = (G.pos.y - this._prevShipPos.y) - dyP;
-                  const rz = (G.pos.z - this._prevShipPos.z) - dzP;
-                  if (rx * rx + ry * ry + rz * rz < dUnitsSq) {
-                    this._adjPrevPos.x += dxP;
-                    this._adjPrevPos.y += dyP;
-                    this._adjPrevPos.z += dzP;
-                  }
+              if (!holdBody && typeof _findContainingParentSOI === 'function') {
+                const soiBody = _findContainingParentSOI(G.pos, world);
+                if (soiBody && soiBody._prevWorldPos && soiBody.worldPos) {
+                  const dSoi = G.pos.distanceTo(soiBody.worldPos);
+                  const soiR = typeof getBodySoiUnits === 'function' ? getBodySoiUnits(soiBody) : 140;
+                  holdBody = soiBody;
+                  holdW = clamp(1 - (dSoi - soiR * 0.55) / Math.max(10, soiR * 0.45), 0, 1);
+                }
+              }
+              if (holdBody && holdW > 0.001) {
+                const dpx = (holdBody.worldPos.x - holdBody._prevWorldPos.x) * holdW;
+                const dpy = (holdBody.worldPos.y - holdBody._prevWorldPos.y) * holdW;
+                const dpz = (holdBody.worldPos.z - holdBody._prevWorldPos.z) * holdW;
+                const pStepSq = dpx * dpx + dpy * dpy + dpz * dpz;
+                if (pStepSq > 1e-14 && pStepSq < 1600) {
+                  this._adjPrevPos.x += dpx;
+                  this._adjPrevPos.y += dpy;
+                  this._adjPrevPos.z += dpz;
                 }
               }
             }
             const focusId = this.selected?.kind === 'world' ? this.selected.id : null;
-            const instKms = typeof computeTrueSpeed === 'function'
-              ? computeTrueSpeed(this._adjPrevPos, G.pos, dt, world, focusId)
-              : 0;
-            if (instKms < 0.05 && Math.abs(G.speed || 0) < 0.15) {
-              this._emaSpeedKms *= Math.exp(-dt * 8);
-              if (this._emaSpeedKms < 0.05) this._emaSpeedKms = 0;
-            } else if (this._emaSpeedKms <= 0.05) {
+            const relStepU = G.pos.distanceTo(this._adjPrevPos);
+            const relSpeedU = relStepU / stepDt;
+            let instKms = 0;
+            if (relStepU > 1e-7) {
+              const solarEdge = typeof SOLAR_RADIUS !== 'undefined' ? SOLAR_RADIUS : 7420;
+              if (!inInterstellar && G.pos.length() <= solarEdge * 0.98 && world?.bodies
+                && typeof isotropicKmPerUnit === 'function' && typeof _bodyLocalBlendBounds === 'function') {
+                // Isotropic analytic near-planet speedometer: |Δpos_rel| / dt * isotropicKmPerUnit(rec, r),
+                // smoothly joining interplanetary computeTrueSpeed across [blendOuter, rFarJoin].
+                let nearParent = null;
+                let nearParentD = Infinity;
+                let nearParentBounds = null;
+                let nearMoon = null;
+                let nearMoonD = Infinity;
+                let nearMoonOuter = 0;
+                let cometRec = null;
+                let cometD = Infinity;
+                for (const rec of world.bodies.values()) {
+                  if (!rec || !rec.worldPos) continue;
+                  const d = G.pos.distanceTo(rec.worldPos);
+                  if (rec.id === 'comet') {
+                    if (d < 48) { cometRec = rec; cometD = d; }
+                    continue;
+                  }
+                  if (rec.parentId) {
+                    const mOuter = typeof _moonCloseOuterUnits === 'function' ? _moonCloseOuterUnits(rec) : 18;
+                    if (d < mOuter && d < nearMoonD) {
+                      nearMoon = rec;
+                      nearMoonD = d;
+                      nearMoonOuter = mOuter;
+                    }
+                  } else {
+                    const b = _bodyLocalBlendBounds(rec, rec.radius || 1, world);
+                    const rJoin = b.rFarJoin || (b.blendOuter + Math.max(36, b.blendOuter * 0.35));
+                    if (d < rJoin && d < nearParentD) {
+                      nearParent = rec;
+                      nearParentD = d;
+                      nearParentBounds = b;
+                    }
+                  }
+                }
+                if (this._lastOrbitBodyId && !nearParent && !nearMoon && !cometRec) {
+                  this._lastOrbitBodyId = null;
+                } else if (this._lastOrbitBodyId && nearParent && nearParent.id !== this._lastOrbitBodyId
+                  && !nearMoon && !cometRec && nearParentD > (nearParentBounds?.blendOuter || 144)) {
+                  this._lastOrbitBodyId = null;
+                }
+
+                if (cometRec) {
+                  const farKms = typeof computeTrueSpeed === 'function'
+                    ? computeTrueSpeed(this._adjPrevPos, G.pos, stepDt, world, focusId)
+                    : relSpeedU * (typeof LOCAL_KM_PER_UNIT !== 'undefined' ? LOCAL_KM_PER_UNIT : 528);
+                  const localKms = relSpeedU * 12.5;
+                  if (cometD <= 28) {
+                    instKms = localKms;
+                  } else {
+                    const kc = clamp((cometD - 28) / 20, 0, 1);
+                    const sc = kc * kc * (3 - 2 * kc);
+                    instKms = localKms * (1 - sc) + farKms * sc;
+                  }
+                } else if (nearMoon && this._lastOrbitBodyId !== nearMoon.parentId) {
+                  const rMoonKm = (typeof REAL_BODY_RADIUS_KM !== 'undefined' && REAL_BODY_RADIUS_KM[nearMoon.id]) || 1737.4;
+                  const moonKmPerU = rMoonKm / Math.max(0.2, nearMoon.radius || 1);
+                  const mInner = typeof _moonCloseInnerUnits === 'function'
+                    ? _moonCloseInnerUnits(nearMoon, nearMoonOuter)
+                    : nearMoonOuter * 0.8;
+                  const localKms = relSpeedU * moonKmPerU;
+                  if (nearMoonD <= mInner) {
+                    instKms = localKms;
+                  } else {
+                    const pRec = nearParent || world.bodies.get(nearMoon.parentId);
+                    const parentKms = pRec && pRec.worldPos
+                      ? relSpeedU * isotropicKmPerUnit(pRec, G.pos.distanceTo(pRec.worldPos), world)
+                      : (typeof computeTrueSpeed === 'function' ? computeTrueSpeed(this._adjPrevPos, G.pos, stepDt, world, focusId) : localKms);
+                    const km = clamp((nearMoonD - mInner) / Math.max(0.5, nearMoonOuter - mInner), 0, 1);
+                    const sm = km * km * (3 - 2 * km);
+                    instKms = localKms * (1 - sm) + parentKms * sm;
+                  }
+                } else if (nearParent) {
+                  const isoKms = relSpeedU * isotropicKmPerUnit(nearParent, nearParentD, world);
+                  const rIso = nearParentBounds.blendOuter;
+                  const rJoin = nearParentBounds.rFarJoin || (rIso + Math.max(36, rIso * 0.35));
+                  if (nearParentD <= rIso) {
+                    instKms = isoKms;
+                  } else {
+                    const farKms = typeof computeTrueSpeed === 'function'
+                      ? computeTrueSpeed(this._adjPrevPos, G.pos, stepDt, world, focusId)
+                      : isoKms;
+                    const uJ = clamp((nearParentD - rIso) / Math.max(1, rJoin - rIso), 0, 1);
+                    const sJ = uJ * uJ * uJ * (10 - 15 * uJ + 6 * uJ * uJ);
+                    instKms = isoKms * (1 - sJ) + farKms * sJ;
+                  }
+                } else {
+                  instKms = typeof computeTrueSpeed === 'function'
+                    ? computeTrueSpeed(this._adjPrevPos, G.pos, stepDt, world, focusId)
+                    : 0;
+                }
+              } else {
+                instKms = typeof computeTrueSpeed === 'function'
+                  ? computeTrueSpeed(this._adjPrevPos, G.pos, stepDt, world, focusId)
+                  : 0;
+              }
+            }
+            const zeroFloor = 1e-5;
+            if (instKms < zeroFloor && Math.abs(G.speed || 0) < 0.05) {
+              this._emaSpeedKms *= Math.exp(-stepDt * 8);
+              if (this._emaSpeedKms < zeroFloor) this._emaSpeedKms = 0;
+            } else if (this._emaSpeedKms <= zeroFloor) {
               this._emaSpeedKms = instKms;
-            } else if (instKms > 0.05) {
+            } else if (instKms > zeroFloor) {
               // Adaptive geometric / log-space EMA: light anti-jitter at steady speed, tight (<8%) tracking across scale blends
               const logDiff = Math.abs(Math.log(instKms) - Math.log(this._emaSpeedKms));
-              const baseAlpha = 1 - Math.exp(-dt * 28);
+              const baseAlpha = 1 - Math.exp(-stepDt * 28);
               const alpha = clamp(Math.max(baseAlpha, Math.min(0.88, logDiff * 4.5)), 0.12, 0.92);
               this._emaSpeedKms = Math.exp(
                 Math.log(this._emaSpeedKms) * (1 - alpha) + Math.log(instKms) * alpha
               );
             } else {
-              this._emaSpeedKms *= Math.exp(-dt * 6);
-              if (this._emaSpeedKms < 0.05) this._emaSpeedKms = 0;
+              this._emaSpeedKms *= Math.exp(-stepDt * 6);
+              if (this._emaSpeedKms < zeroFloor) this._emaSpeedKms = 0;
             }
           }
           this._prevShipPos.copy(G.pos);
@@ -839,10 +999,12 @@ function showSignatureCard(item, isNew) {
   };
   show('sig-card', true);
   G.sigCardT = 15;
+  window.ModalStack?.push?.('sig-card', hideSignatureCard);
   layoutLeftStack();
 }
 
 function hideSignatureCard() {
+  window.ModalStack?.remove?.('sig-card');
   G.sigCardT = 0;
   show('sig-card', false);
 }

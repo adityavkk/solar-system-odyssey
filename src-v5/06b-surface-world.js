@@ -406,6 +406,11 @@ class PlanetSurfaceWorld {
     this.introT = SURFACE_INTRO_T;
     this.camPos.set(0, sy + 9, 34);
     this.camLook.set(0, sy + 6, -10);
+    if (this.astronaut?.root) {
+      this.astronaut.root.position.copy(this.pos);
+      this.astronaut.root.rotation.set(0, this.yaw, 0);
+    }
+    if (this.shadow) this.shadow.position.set(0, sy + 0.06, 13);
   }
 
   exit() {
@@ -422,6 +427,7 @@ class PlanetSurfaceWorld {
     this.walkTarget = null;
     this.walkTargetOpts = null;
     disposeChildren(this.worldGroup);
+    this.terrainMesh = null;
     this.astronaut = this.ship = this.companion = this.scanBeam = this.shadow = this.weatherPts = null;
     this.features = [];
     this.samples = [];
@@ -549,7 +555,8 @@ class PlanetSurfaceWorld {
   setWalkTarget(x, z, opts = null) {
     if (!this.active) return;
     let cx = clamp(x, -116, 116), cz = clamp(z, -116, 116);
-    const shore = this._clampLakeShorePos(cx, cz, 0.8);
+    const shoreMargin = opts?.feature ? 0.8 : 0.15;
+    const shore = this._clampLakeShorePos(cx, cz, shoreMargin);
     if (shore.clamped) { cx = shore.x; cz = shore.z; }
     const cy = this.getHeight(cx, cz);
     this.walkTarget = new THREE.Vector3(cx, cy, cz);
@@ -626,7 +633,7 @@ class PlanetSurfaceWorld {
   update(dt, t, input, callbacks) {
     if (!this.active) return;
     const spec = this.spec;
-    if (this.introT > 0) this.introT = Math.max(0, this.introT - dt * (Math.hypot(input.mx, input.my) > 0.1 ? 4 : 1));
+    if (this.introT > 0) this.introT = Math.max(0, this.introT - dt * ((Math.hypot(input.mx, input.my) > 0.1 || this.walkTarget) ? 4 : 1));
 
     // Rover driving (also supports tap-to-drive walkTarget!)
     if (this.rover?.active) {
@@ -636,7 +643,7 @@ class PlanetSurfaceWorld {
       } else if (this.walkTarget) {
         const dx = this.walkTarget.x - this.pos.x, dz = this.walkTarget.z - this.pos.z;
         const dist = Math.hypot(dx, dz);
-        const rvStopR = this.walkTargetOpts?.feature ? 5.5 : 2.6;
+        const rvStopR = this.walkTargetOpts?.feature ? 5.5 : 1.4;
         if (dist < rvStopR) {
           this._onWalkTargetArrive();
         } else {
@@ -646,7 +653,7 @@ class PlanetSurfaceWorld {
           while (dh < -Math.PI) dh += Math.PI * 2;
           rvInput = Object.assign({}, input, {
             mx: clamp(-dh * 1.4, -1, 1),
-            my: Math.abs(dh) > 1.3 ? 0.35 : clamp(dist / 12, 0.4, 1)
+            my: Math.abs(dh) > 1.3 ? 0.35 : clamp(dist / 10, 0.28, 1)
           });
         }
       }
@@ -685,6 +692,9 @@ class PlanetSurfaceWorld {
     const rgtX = Math.cos(this.camYaw), rgtZ = -Math.sin(this.camYaw);
     let wantX = 0, wantZ = 0;
     const inMag = Math.min(1, Math.hypot(input.mx, input.my));
+    let groundWalkArrive = false;
+    let groundWalkDist = Infinity;
+    let groundSnapped = false;
     if (inMag > 0.02) {
       this._clearWalkTarget();
       wantX = fwdX * input.my + rgtX * input.mx;
@@ -694,22 +704,56 @@ class PlanetSurfaceWorld {
     } else if (this.walkTarget) {
       const dx = this.walkTarget.x - this.pos.x, dz = this.walkTarget.z - this.pos.z;
       const dist = Math.hypot(dx, dz);
-      const stopR = this.walkTargetOpts?.feature ? 4.5 : 1.25;
-      if (dist < stopR) this._onWalkTargetArrive();
-      else {
-        const k = clamp(dist / (stopR === 1.25 ? 3.5 : 6), 0.38, 1);
+      const isGroundTarget = !this.walkTargetOpts?.feature;
+      const stopR = isGroundTarget ? 0.16 : 4.5;
+      const towardSpd = dist > 1e-4 ? Math.max(0, (this.vel.x * dx + this.vel.z * dz) / dist) : 0;
+      if (isGroundTarget) groundWalkDist = dist;
+      if (isGroundTarget && dist <= Math.max(stopR, Math.min(0.45, towardSpd * dt * 1.15))) {
+        // Exact ground-target landing: eliminates slow exponential braking tail & low-FPS undershoot/overshoot
+        this.pos.x = clamp(this.walkTarget.x, -118, 118);
+        this.pos.z = clamp(this.walkTarget.z, -118, 118);
+        this.vel.x = 0;
+        this.vel.z = 0;
+        groundWalkArrive = true;
+        groundSnapped = true;
+        this._onWalkTargetArrive();
+      } else if (!isGroundTarget && dist < stopR) {
+        this._onWalkTargetArrive();
+      } else {
+        const k = isGroundTarget ? clamp(dist / 1.6, 0.26, 1) : clamp(dist / 6, 0.38, 1);
         wantX = (dx / dist) * k;
         wantZ = (dz / dist) * k;
       }
     }
     const topSpeed = input.jetpack ? 16.5 : 11.2;
-    const accel = this.grounded ? 11 : 3.2; // limited air control feels weighty in low-G
-    this.vel.x = damp(this.vel.x, wantX * topSpeed, accel, dt);
-    this.vel.z = damp(this.vel.z, wantZ * topSpeed, accel, dt);
+    if (!groundSnapped) {
+      const accel = this.grounded ? ((groundWalkArrive || groundWalkDist < 2.2) ? 18 : 13) : 3.2; // crisp arrival braking; weighty air control in low-G
+      this.vel.x = damp(this.vel.x, wantX * topSpeed, accel, dt);
+      this.vel.z = damp(this.vel.z, wantZ * topSpeed, accel, dt);
+      const stepX = this.vel.x * dt;
+      const stepZ = this.vel.z * dt;
+      if (this.walkTarget && !this.walkTargetOpts?.feature) {
+        const remX = this.walkTarget.x - this.pos.x;
+        const remZ = this.walkTarget.z - this.pos.z;
+        const remLenSq = remX * remX + remZ * remZ;
+        if (remLenSq > 0 && (stepX * remX + stepZ * remZ) >= remLenSq) {
+          this.pos.x = clamp(this.walkTarget.x, -118, 118);
+          this.pos.z = clamp(this.walkTarget.z, -118, 118);
+          this.vel.x = 0;
+          this.vel.z = 0;
+          this._onWalkTargetArrive();
+        } else {
+          // v5: 3x larger explorable terrain (matches full 320x320 sculpted world!)
+          this.pos.x = clamp(this.pos.x + stepX, -118, 118);
+          this.pos.z = clamp(this.pos.z + stepZ, -118, 118);
+        }
+      } else {
+        // v5: 3x larger explorable terrain (matches full 320x320 sculpted world!)
+        this.pos.x = clamp(this.pos.x + stepX, -118, 118);
+        this.pos.z = clamp(this.pos.z + stepZ, -118, 118);
+      }
+    }
     const planar = Math.hypot(this.vel.x, this.vel.z);
-    // v5: 3x larger explorable terrain (matches full 320x320 sculpted world!)
-    this.pos.x = clamp(this.pos.x + this.vel.x * dt, -118, 118);
-    this.pos.z = clamp(this.pos.z + this.vel.z * dt, -118, 118);
     // Titan Kraken Mare shoreline wade & stop constraint: admire the glassy sea from the shallow pebble edge!
     const shoreRes = this._clampLakeShorePos(this.pos.x, this.pos.z, 0);
     if (shoreRes.wading && this.pos.y <= shoreRes.waterY + 1.5) {

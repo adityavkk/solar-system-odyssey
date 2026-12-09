@@ -13,10 +13,56 @@ function updateRoam(dt, t) {
   const mv = readMove();
   const manualInput = mv.mag > 0.14;
   const climbTouch = Math.abs(pointer.climbInput || 0) > 0.1;
-  if (manualInput || climbTouch) {
+  // Release fresh orbital capture latch as soon as the player lifts forward thrust, steers away, reverses, or climbs
+  if (G._captureHoldLatch) {
+    if (!manualInput || Math.abs(mv.x) > 0.35 || mv.y < -0.15 || climbTouch) {
+      G._captureHoldLatch = false;
+    }
+  }
+  const canBreakOrbit = !G._captureHoldLatch;
+  if ((manualInput || climbTouch) && canBreakOrbit) {
     if (G.tapFlyActive && typeof clearTapFly === 'function') clearTapFly();
     if (G.targetPos) clearAutopilot();
-    if (orbitPilot.active) stopOrbit();
+    if (orbitPilot.active) {
+      // Capture prior orbital speed before stopOrbit() zeroes velocity so Frame 1 of manual W
+      // spools smoothly from 4.8 km/s -> ~6-12 km/s with zero 78x jump!
+      let priorOrbKmS = 0;
+      let localKmPerU = typeof LOCAL_KM_PER_UNIT !== 'undefined' ? LOCAL_KM_PER_UNIT : 528;
+      const orbTg = orbitPilot.target;
+      G._captureReleaseBodyId = orbTg?.kind === 'world' ? orbTg.id : null;
+      G._captureReleaseUntil = performance.now() + 2800;
+      if (orbTg && typeof computeOrbitSpeedKmS === 'function') {
+        priorOrbKmS = computeOrbitSpeedKmS(orbTg, G.pos, world, signatures, G.boostT > 0 ? 1.32 : 1.0);
+      }
+      if (orbTg?.kind === 'world' && world?.bodies) {
+        const orbRec = world.bodies.get(orbTg.id);
+        if (orbRec && orbRec.worldPos) {
+          if (orbRec.id === 'comet') {
+            localKmPerU = 12.5;
+          } else if (orbRec.parentId) {
+            const rKm = (typeof REAL_BODY_RADIUS_KM !== 'undefined' && REAL_BODY_RADIUS_KM[orbRec.id]) || 1737.4;
+            localKmPerU = rKm / Math.max(0.2, orbRec.radius || 1);
+          } else if (typeof isotropicKmPerUnit === 'function') {
+            localKmPerU = isotropicKmPerUnit(orbRec, G.pos.distanceTo(orbRec.worldPos), world);
+          }
+        }
+      } else if (orbTg?.kind === 'sig' && orbTg.id === 'halley_core') {
+        localKmPerU = 12.5;
+      }
+      stopOrbit();
+      const seedU = priorOrbKmS > 0
+        ? clamp(priorOrbKmS / Math.max(1, localKmPerU), 0.0001, 2.5)
+        : 0;
+      if (typeof V5Flight !== 'undefined') {
+        V5Flight._wThrottle = 0;
+        V5Flight._orbitSeedU = seedU;
+        V5Flight._orbitSeedKmS = priorOrbKmS;
+        if (V5Flight.vel3) {
+          V5Flight.vel3.set(Math.sin(G.heading) * seedU, 0, Math.cos(G.heading) * seedU);
+        }
+      }
+      G.speed = seedU;
+    }
     if (warpDrive.stage === 'align') cancelWarpDrive();
   }
   if ((warpDrive.active || orbitPilot.active) && G.tapFlyActive) {
@@ -24,25 +70,32 @@ function updateRoam(dt, t) {
     else { G.tapFlyActive = false; G.tapFlyPos = null; }
   }
 
-  // 3-zone smooth manual cruise envelope (ship-relative camera eliminates lag at all speeds!):
-  //   1) Near planets/moons/cislunar zone: gentle 20 u/s (fast) / 14 u/s (cruise) for crisp 250ms/1s hand-flight
-  //   2) Smooth geometric ramp into open interplanetary space: 112 u/s (fast) / 72 u/s (cruise), paired with
-  //      10a's C2-tail scale blend so holding W continuously produces strictly non-decreasing displayed speed!
+  // 3-zone isotropic manual cruise envelope (ship-relative camera eliminates lag at all speeds!):
+  //   1) Near parent planets & Earth-Moon cislunar space (dSurf <= 53 u, i.e., r_earth <= 65 u):
+  //      graceful sub-light 2.85 u/s (fast) / 2.0 u/s (cruise) -> <= 0.19 c at Moon orbit (384,400 km)!
+  //      Parent-body-only clearance ensures flying past the Moon NEVER creates directional dips.
+  //   2) C1 low-slope geometric ramp past cislunar into open interplanetary space (r_earth 65 -> 180+ u):
+  //      smoothly accelerates 2.85 -> 112 u/s (fast) / 2.0 -> 72 u/s (cruise), sweeping 0.2 c -> 0.8 c -> 2.5 c -> 6 c+!
   //   3) Beyond Oort Cloud or high above ecliptic: Interstellar Cruise up to 1,650 u/s!
   let nearSurfD = 99999;
   for (const rec of world.bodies.values()) {
-    if (!rec.worldPos) continue;
+    if (!rec.worldPos || rec.parentId) continue;
     const d = G.pos.distanceTo(rec.worldPos) - (rec.radius || 0);
     if (d < nearSurfD) nearSurfD = d;
   }
-  const _st = clamp((nearSurfD - 52) / 145, 0, 1);
-  const openSpaceT = _st * _st * (3 - 2 * _st);
+  const _st = clamp((nearSurfD - 53) / 115, 0, 1);
+  const _dSlope = 0.22;
+  const openSpaceT = _st <= _dSlope
+    ? (_st * _st) / (2 * _dSlope * (1 - _dSlope))
+    : _st >= 1 - _dSlope
+      ? 1 - ((1 - _st) * (1 - _st)) / (2 * _dSlope * (1 - _dSlope))
+      : (_st - _dSlope * 0.5) / (1 - _dSlope);
   const r3 = G.pos.length();
   const _it = clamp((r3 - 5200) / 5800, 0, 1);
   const _ht = clamp((Math.abs(G.pos.y) - 380) / 2400, 0, 1);
   const deepT = Math.max(_it * _it * (3 - 2 * _it), _ht * _ht * (3 - 2 * _ht) * 0.85);
-  const localFast = 20 * Math.pow(112 / 20, openSpaceT);
-  const localCruise = 14 * Math.pow(72 / 14, openSpaceT);
+  const localFast = 2.85 * Math.pow(112 / 2.85, openSpaceT);
+  const localCruise = 2.0 * Math.pow(72 / 2.0, openSpaceT);
   const baseMaxSpd = G.speedMode === 'fast'
     ? lerp(localFast, 1650, deepT)
     : lerp(localCruise, 850, deepT);
@@ -267,31 +320,174 @@ function updateRoam(dt, t) {
     G.yawVel = damp(G.yawVel || 0, steer * 1.90, 8.2, dt);
     G.heading += G.yawVel * dt;
     const bankTarget = clamp(-G.yawVel * 0.24 - strafeIn * 0.20, -0.54, 0.54);
-    let desiredSpd = thrust * maxSpd;
-    if (G.boostT > 0 && desiredSpd <= 0) desiredSpd = maxSpd;
-    if (cs.active && Math.abs(mv.y) < 0.05 && G.speed > 5) desiredSpd = G.speed * 0.995; // smooth cursor cruise hold
+
+    // Smooth manual engine spool-up V5Flight._wThrottle (0 -> 1 over ~1.8 s cubic ease-in-out,
+    // fast decay on release) so takeoff from orbit or standstill never spikes 78x on Frame 1!
+    const thrustHeld = Math.abs(thrust) > 0.05 || G.boostT > 0;
+    let wEase = 1;
+    if (typeof V5Flight !== 'undefined') {
+      const curWt = V5Flight._wThrottle || 0;
+      const nextWt = thrustHeld
+        ? clamp(curWt + dt / 1.8, 0, 1)
+        : Math.max(0, curWt - dt * 3.2);
+      V5Flight._wThrottle = nextWt;
+      if (!thrustHeld && nextWt <= 0.001) {
+        V5Flight._orbitSeedU = 0;
+        V5Flight._orbitSeedKmS = 0;
+      }
+      wEase = nextWt * nextWt * (3 - 2 * nextWt);
+    }
+
+    let desiredSpd = 0;
+    if (thrustHeld) {
+      const rawSpd = (G.boostT > 0 && thrust <= 0) ? maxSpd : thrust * maxSpd;
+      const dirSign = rawSpd >= 0 ? 1 : -1;
+      const magTarget = Math.abs(rawSpd);
+      const seedFloor = (dirSign > 0 && typeof V5Flight !== 'undefined' && (V5Flight._orbitSeedU || 0) > 0)
+        ? Math.min(V5Flight._orbitSeedU, magTarget)
+        : 0;
+      desiredSpd = dirSign * (seedFloor + (magTarget - seedFloor) * wEase);
+    } else if (cs.active && Math.abs(mv.y) < 0.05 && G.speed > 5) {
+      desiredSpd = G.speed * 0.995; // smooth cursor cruise hold
+    }
 
     const fx_ = Math.sin(G.heading), fz = Math.cos(G.heading);
     const rx = Math.cos(G.heading), rz = -Math.sin(G.heading);
     const fa = typeof V5Flight === 'undefined' || V5Flight.flightAssist;
-    const climbCap = lerp(lerp(24, 65, openSpaceT), 720, deepT) * (G.boostT > 0 ? 1.45 : 1.0);
-    const climbGoal = climbIn * climbCap;
-    const strafeCap = lerp(24, 180, deepT);
-    const wantVx = fx_ * desiredSpd + rx * strafeIn * strafeCap;
-    const wantVz = fz * desiredSpd + rz * strafeIn * strafeCap;
-    if (typeof V5Flight !== 'undefined') {
+    const climbCap = lerp(lerp(6, 65, openSpaceT), 720, deepT) * (G.boostT > 0 ? 1.45 : 1.0);
+    let climbGoal = climbIn * climbCap;
+    const strafeCap = lerp(lerp(6, 36, openSpaceT), 180, deepT);
+    let wantVx = fx_ * desiredSpd + rx * strafeIn * strafeCap;
+    let wantVz = fz * desiredSpd + rz * strafeIn * strafeCap;
+
+    // Directional head-on proximity braking, local SOI target-chip handoff & smooth orbital capture:
+    //   • Strictly directional (closing > 0.42 & collision-course missD): flying AWAY or SIDEWAYS past
+    //     Earth or the Moon is 100% untouched (0.00% dips, 0.00% isotropy distortion!).
+    //   • Flying straight AT a moon or planet smoothly decelerates over ~18 u, switches #v7-target-chip
+    //     to the approached world, and glides into a stable circular capture orbit instead of slamming!
+    let approachBrakeK = 0;
+    let captureRec = null;
+    let captureDist = Infinity;
+    {
+      const nowMs = performance.now();
+      const vCurX = typeof V5Flight !== 'undefined' && V5Flight.vel3 ? V5Flight.vel3.x : fx_ * G.speed;
+      const vCurY = typeof V5Flight !== 'undefined' && V5Flight.vel3 ? V5Flight.vel3.y : 0;
+      const vCurZ = typeof V5Flight !== 'undefined' && V5Flight.vel3 ? V5Flight.vel3.z : fz * G.speed;
+      const vCurLen = Math.hypot(vCurX, vCurY, vCurZ);
+      const vDirX = vCurLen > 0.05 ? vCurX / vCurLen : fx_;
+      const vDirY = vCurLen > 0.05 ? vCurY / vCurLen : 0;
+      const vDirZ = vCurLen > 0.05 ? vCurZ / vCurLen : fz;
+      const wLen = Math.hypot(wantVx, climbGoal, wantVz);
+      const wDirX = wLen > 0.05 ? wantVx / wLen : vDirX;
+      const wDirY = wLen > 0.05 ? climbGoal / wLen : vDirY;
+      const wDirZ = wLen > 0.05 ? wantVz / wLen : vDirZ;
+
+      let bestApproachCap = Infinity;
+      let soiRec = null;
+      let soiScore = Infinity;
+
+      for (const rec of world.bodies.values()) {
+        if (rec.id === 'comet' || !rec.worldPos) continue;
+        const toX = rec.worldPos.x - G.pos.x;
+        const toY = rec.worldPos.y - G.pos.y;
+        const toZ = rec.worldPos.z - G.pos.z;
+        const dist = Math.hypot(toX, toY, toZ);
+        if (dist < 1e-4) continue;
+        const r = rec.radius || 3;
+        const dSurf = dist - r;
+        const hasRings = !!(rec.def && rec.def.rings);
+        const capR = rec.id === 'sun'
+          ? r * 2.65
+          : (hasRings
+            ? (rec.def.rings.outer + clamp(r * 0.8, 5.5, 22))
+            : (rec.parentId ? clamp(r * 2.15, 4.8, 12.2) : clamp(r * 2.75, 5.4, 155)));
+        const stopGap = Math.max(1.8, capR - r);
+        const brakeSurf = rec.parentId
+          ? Math.max(stopGap + 8.5, r * 2.7)
+          : Math.max(stopGap * 1.65, 22);
+        if (dSurf >= brakeSurf) continue;
+
+        const invD = 1 / dist;
+        const tX = toX * invD, tY = toY * invD, tZ = toZ * invD;
+        const closeVel = vDirX * tX + vDirY * tY + vDirZ * tZ;
+        const closeWant = wDirX * tX + wDirY * tY + wDirZ * tZ;
+        const closing = Math.max(closeVel, closeWant);
+
+        // Local SOI target chip auto-switch when approaching a moon or close non-Sun world
+        const soiLim = rec.parentId ? Math.max(stopGap + 10, r * 3.0) : (rec.id !== 'sun' ? Math.max(stopGap * 1.35, 18) : 0);
+        if (soiLim > 0 && dSurf < soiLim && closing > 0.25 && dSurf < soiScore) {
+          soiScore = dSurf;
+          soiRec = rec;
+        }
+
+        const isReleased = rec.id === G._captureReleaseBodyId && nowMs < (G._captureReleaseUntil || 0);
+        if (isReleased || closing <= 0.42) continue;
+
+        const alignCos = clamp(closeVel > 0.42 ? closeVel : closeWant, 0, 1);
+        const missD = dist * Math.sqrt(Math.max(0, 1 - alignCos * alignCos));
+        if (missD >= Math.max(capR * 1.25, r * 2.4)) continue;
+
+        const u = clamp((dSurf - stopGap) / Math.max(2.5, brakeSurf - stopGap), 0, 1);
+        const s = u * u * (3 - 2 * u);
+        const approachFloor = rec.parentId ? 0.55 : 0.95;
+        const capSpd = lerp(approachFloor, maxSpd, Math.pow(s, 0.85));
+        if (capSpd < bestApproachCap) {
+          bestApproachCap = capSpd;
+          approachBrakeK = Math.max(approachBrakeK, lerp(6.0, 3.6, s));
+        }
+
+        if (rec.id !== 'sun' && dist <= capR + 0.85 && dist < captureDist) {
+          captureDist = dist;
+          captureRec = rec;
+        }
+      }
+
+      if (soiRec && (eveHud?.selected?.kind !== 'world' || eveHud?.selected?.id !== soiRec.id)) {
+        selectTarget('world', soiRec.id, true);
+      }
+
+      if (bestApproachCap < Infinity) {
+        const curWantMag = Math.hypot(wantVx, climbGoal, wantVz);
+        if (curWantMag > bestApproachCap && curWantMag > 1e-4) {
+          const sc = bestApproachCap / curWantMag;
+          wantVx *= sc;
+          wantVz *= sc;
+          climbGoal *= sc;
+        }
+      }
+    }
+
+    if (captureRec) {
+      selectTarget('world', captureRec.id, true);
+      orbitPilot.engage({ kind: 'world', id: captureRec.id }, G.pos, world, signatures);
+      if (typeof V5Flight !== 'undefined') {
+        V5Flight._wThrottle = 0;
+        V5Flight._orbitSeedU = 0;
+        V5Flight._orbitSeedKmS = 0;
+      }
+      G._captureHoldLatch = manualInput;
+      G.camIdleT = Math.max(G.camIdleT || 0, 3.4);
+      audio.orbitEngage();
+      const cMeta = getBodyMeta(captureRec.id);
+      showBanner(`Captured in <b>${cMeta.name}</b> orbit · Release &amp; press <b>W</b> to depart · <b>E</b> Land`, 3.6);
+      missionEvent('orbit', { bodyId: captureRec.id });
+    } else if (typeof V5Flight !== 'undefined') {
       if (fa) {
-        // Responsive yet smooth acceleration ramp + crisp comfortable braking
+        // Track cubic throttle spool cleanly during takeoff, then smooth responsive cruise & braking
         const curH = Math.hypot(V5Flight.vel3.x, V5Flight.vel3.z);
         const wantH = Math.hypot(wantVx, wantVz);
-        const accelK = wantH > curH + 0.5 ? (G.boostT > 0 ? 3.5 : 2.75) : 3.6;
+        const spooling = thrustHeld && (V5Flight._wThrottle || 0) < 0.99;
+        const accelK = wantH > curH + 1e-4
+          ? (spooling ? 8.5 : (G.boostT > 0 ? 3.5 : 3.2))
+          : Math.max(3.6, approachBrakeK);
         V5Flight.vel3.x = damp(V5Flight.vel3.x, wantVx, accelK, dt);
         V5Flight.vel3.z = damp(V5Flight.vel3.z, wantVz, accelK, dt);
-        V5Flight.vel3.y = damp(V5Flight.vel3.y, climbGoal, 3.2, dt);
+        V5Flight.vel3.y = damp(V5Flight.vel3.y, climbGoal, Math.max(3.2, approachBrakeK), dt);
       } else {
-        // Newtonian momentum drift: apply acceleration along ship axes with tiny deep-space damping
+        // Newtonian momentum drift: smooth spool-scaled thrust along ship axes with tiny deep-space damping
         if (Math.abs(thrust) > 0.02 || G.boostT > 0) {
-          const acc = (G.boostT > 0 ? 88 : 48) * lerp(1, 8, deepT) * (G.boostT > 0 && thrust <= 0 ? 1 : thrust);
+          const accScale = lerp(0.06, 1.0, wEase);
+          const acc = (G.boostT > 0 ? 88 : 48) * accScale * lerp(1, 8, deepT) * (G.boostT > 0 && thrust <= 0 ? 1 : thrust);
           V5Flight.vel3.x += fx_ * acc * dt;
           V5Flight.vel3.z += fz * acc * dt;
         }
@@ -325,10 +521,15 @@ function updateRoam(dt, t) {
     G.fovTarget = 50 + clamp((Math.abs(G.speed) - 24) / Math.max(1, baseMaxSpd) * 7.5, 0, 7.5) + (G.boostT > 0 ? 4.2 : 0);
   }
   // Keep 3D velocity synced while on autopilot / orbit / warp so exiting into drift feels seamless
-  if (typeof V5Flight !== 'undefined' && (warpDrive.active || orbitPilot.active || G.targetPos)) {
-    V5Flight.vel3.set(Math.sin(G.heading) * G.speed, 0, Math.cos(G.heading) * G.speed);
-    V5Flight.climbRate = 0;
-    if (G.targetPos) V5Flight.applySpaceAutoChase(dt, false, false);
+  if (typeof V5Flight !== 'undefined' && (warpDrive.active || orbitPilot.active || G.targetPos || G.tapFlyActive)) {
+    V5Flight._wThrottle = 0;
+    V5Flight._orbitSeedU = 0;
+    V5Flight._orbitSeedKmS = 0;
+    if (warpDrive.active || orbitPilot.active || G.targetPos) {
+      V5Flight.vel3.set(Math.sin(G.heading) * G.speed, 0, Math.cos(G.heading) * G.speed);
+      V5Flight.climbRate = 0;
+      if (G.targetPos) V5Flight.applySpaceAutoChase(dt, false, false);
+    }
   }
 
   // World boundary (3D interstellar sphere) & solid 3D spherical clearance for all bodies including moons
@@ -346,15 +547,32 @@ function updateRoam(dt, t) {
       const dz = G.pos.z - rec.worldPos.z;
       const d = Math.hypot(dx, dy, dz);
       if (d < minR) {
+        let nx = 0, ny = 1, nz = 0;
         if (d > 0.001) {
-          const push = (minR - d) / d;
-          G.pos.x += dx * push;
-          G.pos.y += dy * push;
-          G.pos.z += dz * push;
+          nx = dx / d; ny = dy / d; nz = dz / d;
+          const push = minR - d;
+          G.pos.x += nx * push;
+          G.pos.y += ny * push;
+          G.pos.z += nz * push;
         } else {
           G.pos.y += minR;
         }
         G.alt = G.pos.y;
+        // Project out inward radial velocity so touching a clearance shell slides cleanly
+        // and NEVER displays "MAX THRUST 340 km/s" while pinned!
+        if (typeof V5Flight !== 'undefined' && V5Flight.vel3) {
+          const vn = V5Flight.vel3.x * nx + V5Flight.vel3.y * ny + V5Flight.vel3.z * nz;
+          if (vn < 0) {
+            V5Flight.vel3.x -= nx * vn;
+            V5Flight.vel3.y -= ny * vn;
+            V5Flight.vel3.z -= nz * vn;
+          }
+          V5Flight.vel3.multiplyScalar(0.82);
+          V5Flight._wThrottle = Math.min(V5Flight._wThrottle || 0, 0.15);
+          G.speed = Math.hypot(V5Flight.vel3.x, V5Flight.vel3.z);
+        } else {
+          G.speed = Math.min(Math.abs(G.speed), 0.2);
+        }
       }
     }
   }

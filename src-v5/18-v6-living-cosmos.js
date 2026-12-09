@@ -31,14 +31,15 @@ const KEPLER_J2000 = {
   chariklo: { a:  15.8000, L0: 193.2000, n: 0.01564000, e: 0.1720, wBar: 182.6000 },
   uranus:   { a:  19.1913, L0: 314.0550, n: 0.01173129, e: 0.0457, wBar: 173.0052 },
   neptune:  { a:  30.0690, L0: 304.3487, n: 0.00598106, e: 0.0113, wBar:  48.1203 },
-  pluto:    { a:  39.4820, L0: 238.9288, n: 0.00397557, e: 0.2488, wBar: 224.0668 },
+  pluto:    { a:  39.4820, L0: 238.9288, n: 0.00397557, e: 0.2488, wBar: 224.0668, incDeg: 17.16, nodeDeg: 110.30, argPeriDeg: 113.83 },
   orcus:    { a:  39.4200, L0: 147.8000, n: 0.00401900, e: 0.2270, wBar: 141.7000 },
   haumea:   { a:  43.1300, L0: 196.4000, n: 0.00348130, e: 0.1950, wBar:   1.1000 },
   quaoar:   { a:  43.6900, L0: 249.4000, n: 0.00342200, e: 0.0390, wBar: 344.2000 },
   makemake: { a:  45.7900, L0: 174.5000, n: 0.00321870, e: 0.1610, wBar:  14.4000 },
   eris:     { a:  67.8600, L0:  20.5000, n: 0.00176300, e: 0.4360, wBar: 187.5900 },
   gonggong: { a:  67.4900, L0: 318.2000, n: 0.00177900, e: 0.5030, wBar: 304.1000 },
-  sedna:    { a: 506.0000, L0:  93.2830, n: 0.00008646, e: 0.8496, wBar:  95.7000 }
+  sedna:    { a: 506.0000, L0:  93.2830, n: 0.00008646, e: 0.8496, wBar:  95.7000 },
+  comet:    { a:  17.834144, e: 0.967143, incDeg: 162.26269, nodeDeg: 58.42008, argPeriDeg: 111.33249, TperiMs: Date.UTC(1986, 1, 9, 11, 0, 0), periodDays: 27563.25 }
 };
 
 const GALILEAN_ECLIPSERS = ['io', 'europa', 'ganymede'];
@@ -63,27 +64,78 @@ function _lcMarkShared(obj) {
   return typeof markShared === 'function' ? markShared(obj) : obj;
 }
 
+function _lcFormatUtcDate(utcMs) {
+  const dt = new Date(Number.isFinite(utcMs) ? utcMs : Date.now());
+  const y = dt.getUTCFullYear();
+  const m = dt.getUTCMonth() + 1;
+  const d = dt.getUTCDate();
+  const pad4 = n => (n < 0 ? '-' : '') + String(Math.abs(n)).padStart(4, '0');
+  const pad2 = n => String(n).padStart(2, '0');
+  return `${pad4(y)}-${pad2(m)}-${pad2(d)}`;
+}
+
 function _lcSolveKeplerState(el, daysSinceJ2000) {
-  const L = (el.L0 + el.n * daysSinceJ2000) * DEG_TO_RAD;
   const wBar = (el.wBar ?? el.wbar ?? 0) * DEG_TO_RAD;
-  let M = (L - wBar) % TWO_PI;
-  if (M > Math.PI) M -= TWO_PI;
-  else if (M < -Math.PI) M += TWO_PI;
+  let M;
+  if (typeof el.TperiMs === 'number' && el.periodDays > 0) {
+    const utcMs = J2000_UTC_MS + daysSinceJ2000 * MS_PER_DAY;
+    const dtDays = (utcMs - el.TperiMs) / MS_PER_DAY;
+    M = ((dtDays / el.periodDays) * TWO_PI) % TWO_PI;
+    if (M > Math.PI) M -= TWO_PI;
+    else if (M < -Math.PI) M += TWO_PI;
+  } else {
+    const L = (el.L0 + el.n * daysSinceJ2000) * DEG_TO_RAD;
+    M = (L - wBar) % TWO_PI;
+    if (M > Math.PI) M -= TWO_PI;
+    else if (M < -Math.PI) M += TWO_PI;
+  }
   const e = el.e || 0;
-  let E = M + e * Math.sin(M);
-  for (let i = 0; i < 8; i++) {
-    const f = E - e * Math.sin(E) - M;
-    const fp = 1 - e * Math.cos(E);
-    E -= f / Math.max(fp, 0.05);
+  let E;
+  if (e > 0.8 && Math.abs(M) < 0.25) {
+    E = M < 0 ? -Math.cbrt(-6 * M) : Math.cbrt(6 * M);
+  } else {
+    E = M + e * Math.sin(M);
+  }
+  for (let i = 0; i < 16; i++) {
+    const sinE = Math.sin(E);
+    const cosE = Math.cos(E);
+    const f = E - e * sinE - M;
+    const fp = 1 - e * cosE;
+    const fpp = e * sinE;
+    const denom = fp - (0.5 * f * fpp) / Math.max(fp, 1e-9);
+    const dE = f / Math.max(denom, 1e-9);
+    E -= dE;
+    if (Math.abs(dE) < 1e-12) break;
   }
   const nu = 2 * Math.atan2(
     Math.sqrt(1 + e) * Math.sin(E * 0.5),
     Math.sqrt(1 - e) * Math.cos(E * 0.5)
   );
+  const rAU = el.a > 0 ? el.a * (1 - e * Math.cos(E)) : 0;
+  if (el.incDeg !== undefined) {
+    let ecl;
+    if (typeof _j2000PerifocalToEcliptic === 'function') {
+      ecl = _j2000PerifocalToEcliptic(el, nu);
+    } else {
+      const Om = (el.nodeDeg || 0) * DEG_TO_RAD;
+      const inc = el.incDeg * DEG_TO_RAD;
+      const u = (el.argPeriDeg || 0) * DEG_TO_RAD + nu;
+      const cosOm = Math.cos(Om), sinOm = Math.sin(Om);
+      const cosU = Math.cos(u), sinU = Math.sin(u);
+      const cosI = Math.cos(inc), sinI = Math.sin(inc);
+      const xEcl = cosOm * cosU - sinOm * sinU * cosI;
+      const yEcl = sinOm * cosU + cosOm * sinU * cosI;
+      const zEcl = sinU * sinI;
+      let lon = Math.atan2(yEcl, xEcl);
+      if (lon < 0) lon += TWO_PI;
+      const lat = Math.asin(Math.max(-1, Math.min(1, zEcl)));
+      ecl = { xEcl, yEcl, zEcl, lon, lat };
+    }
+    return { lon: ecl.lon, lat: ecl.lat, rAU, trueAnomaly: nu, xEcl: ecl.xEcl, yEcl: ecl.yEcl, zEcl: ecl.zEcl };
+  }
   let lon = (wBar + nu) % TWO_PI;
   if (lon < 0) lon += TWO_PI;
-  const rAU = el.a > 0 ? el.a * (1 - e * Math.cos(E)) : 0;
-  return { lon, rAU };
+  return { lon, lat: 0, rAU, trueAnomaly: nu };
 }
 
 function _lcSolveKeplerLon(el, daysSinceJ2000) {
@@ -102,14 +154,10 @@ function _lcLunarElongationRad(daysSinceJ2000) {
 
 function _lcParseDateInput(input) {
   if (input instanceof Date && !Number.isNaN(input.getTime())) {
-    const y = input.getFullYear();
-    const m = input.getMonth() + 1;
-    const d = input.getDate();
-    const pad4 = n => (n < 0 ? '-' : '') + String(Math.abs(n)).padStart(4, '0');
-    const pad2 = n => String(n).padStart(2, '0');
+    const utcMs = input.getTime();
     return {
-      dateStr: `${pad4(y)}-${pad2(m)}-${pad2(d)}`,
-      utcMs: input.getTime()
+      dateStr: _lcFormatUtcDate(utcMs),
+      utcMs
     };
   }
   const raw = String(input || '').trim();
@@ -194,6 +242,12 @@ class LivingCosmosController {
     this.scene = scene;
     this.initialized = true;
 
+    const initUtcMs = (typeof world.simUtcMs === 'number' && Number.isFinite(world.simUtcMs))
+      ? world.simUtcMs
+      : (world.epochDate instanceof Date ? world.epochDate.getTime() : Date.now());
+    this.currentDateStr = typeof world.getSimDateStr === 'function' ? world.getSimDateStr() : _lcFormatUtcDate(initUtcMs);
+    this.isRealDate = true;
+
     this._buildAuroras();
     this._buildCmeWave();
     this._updateEclipseShadows(world);
@@ -239,11 +293,14 @@ class LivingCosmosController {
     const trackOrb = !!(orbRec && typeof G !== 'undefined' && G.pos);
     if (trackOrb) this._v3.copy(orbRec.worldPos);
 
-    // Compute & apply heliocentric Keplerian longitudes & true elliptical radii (AU) for every cataloged body
+    // Compute & apply heliocentric Keplerian longitudes & true elliptical 3D positions (AU) for every cataloged body
     const angles = {};
     const radiiAU = {};
+    w.simUtcMs = parsed.utcMs;
     w.epochDate = new Date(parsed.utcMs);
+    w._lastSimDateStr = parsed.dateStr;
     for (const [id, el] of Object.entries(KEPLER_J2000)) {
+      if (id === 'comet') continue;
       const rec = w.bodies.get(id);
       if (!rec || !rec.orbitR) continue;
       const st = _lcSolveKeplerState(el, days);
@@ -253,9 +310,28 @@ class LivingCosmosController {
         rec.trueHelioAU = st.rAU;
         radiiAU[id] = st.rAU;
       }
-      rec.group.position.set(Math.cos(st.lon) * rec.orbitR, 0, Math.sin(st.lon) * rec.orbitR);
+      if (typeof _j2000OrbitPos3D === 'function') {
+        _j2000OrbitPos3D(id, st.lon, st.rAU, rec.orbitR, rec.group.position, st);
+      } else if (typeof st.xEcl === 'number') {
+        rec.group.position.set(st.xEcl * rec.orbitR, st.zEcl * rec.orbitR, st.yEcl * rec.orbitR);
+      } else {
+        rec.group.position.set(Math.cos(st.lon) * rec.orbitR, 0, Math.sin(st.lon) * rec.orbitR);
+      }
       rec.worldPos.copy(rec.group.position);
       if (rec._prevWorldPos) rec._prevWorldPos.copy(rec.worldPos);
+    }
+
+    // Update Halley's Comet from exact 1P/Halley ephemeris & solar-distance coma/tail scaling
+    if (typeof w.updateCometFromEpoch === 'function') {
+      const cSt = w.updateCometFromEpoch(w.epochDate);
+      if (cSt) {
+        angles.comet = cSt.angle;
+        radiiAU.comet = cSt.rAU;
+      }
+      if (w.cometRec?.worldPos) {
+        if (!w.cometRec._prevWorldPos) w.cometRec._prevWorldPos = w.cometRec.worldPos.clone();
+        else w.cometRec._prevWorldPos.copy(w.cometRec.worldPos);
+      }
     }
 
     // Set Moon lunar phase relative to Earth-Sun line & refresh all moons' worldPos
@@ -338,6 +414,12 @@ class LivingCosmosController {
       if (solarExtras.timeRate > 5) solarExtras.setTimeRate(1, true);
       solarExtras.dateLabel = this.currentDateStr;
       solarExtras._syncEraUi?.();
+    }
+    if (typeof document !== 'undefined') {
+      const inp = document.getElementById('sc-date-pick');
+      if (inp && document.activeElement !== inp && inp.value !== this.currentDateStr) {
+        inp.value = this.currentDateStr;
+      }
     }
     if (typeof eveHud !== 'undefined' && eveHud?.renderOverview) {
       eveHud.renderOverview(false);
@@ -1379,8 +1461,9 @@ class LivingCosmosController {
         const m = w.bodies.get(ew.moonId);
         const p = w.bodies.get(ew.bodyId);
         if (m && p) {
-          // Temper world.update()'s moon advance to ~15% speed so the umbra stays squarely on Earth over ~9s
-          m.angle -= m.orbitSpeed * safeDt * 0.45 * 0.85;
+          // Smoothly glide the eclipsing moon across the sunlit planet disc (~15% scenic speed)
+          // (SolarWorld.update skips advancing the watched moon so there is zero double-stepping)
+          m.angle += m.orbitSpeed * safeDt * 0.45 * 0.15;
           m.group.position.set(Math.cos(m.angle) * m.dist, 0, Math.sin(m.angle) * m.dist);
         }
       }
@@ -1544,4 +1627,30 @@ if (typeof OrbitPilot !== 'undefined' && OrbitPilot.prototype && !OrbitPilot.pro
     return arr;
   };
   OrbitPilot.prototype._v4SereneOrbitPatched = true;
+}
+
+// Unified Keplerian Simulation Clock Integration:
+// SolarWorld.update() now drives ALL orbital motion across 0x, 1x, 20x, 250x & 2000x using exact
+// Kepler's equation & continuous UTC time. Patch SolarExtras.prototype.update so its legacy
+// non-Keplerian orbitSpeed drift loop is skipped while Saturn's 3D ring ice chunks & Lagrange
+// L1-L5 overlays continue running smoothly.
+if (typeof SolarExtras !== 'undefined' && SolarExtras.prototype && !SolarExtras.prototype._v8KeplerClockPatched) {
+  const _origSEUpdate = SolarExtras.prototype.update;
+  SolarExtras.prototype.update = function (dt, t, camPos) {
+    const savedRate = this.timeRate;
+    this.timeRate = 1;
+    try {
+      return _origSEUpdate.call(this, dt, t, camPos);
+    } finally {
+      this.timeRate = savedRate;
+    }
+  };
+  const _origSESetEra = SolarExtras.prototype.setEra;
+  SolarExtras.prototype.setEra = function (eraId) {
+    const res = _origSESetEra.call(this, eraId);
+    if (eraId === '1977') LivingCosmos.setRealDate('1977-08-20', { silent: true });
+    else if (eraId === '2061') LivingCosmos.setRealDate('2061-07-28', { silent: true });
+    return res;
+  };
+  SolarExtras.prototype._v8KeplerClockPatched = true;
 }

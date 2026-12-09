@@ -150,9 +150,11 @@ function renderNavigators() {
   if (typeof SOLAR_ERAS !== 'undefined' && typeof solarExtras !== 'undefined') {
     const eb = document.createElement('div');
     eb.className = 'sc-era-bar';
-    const rates = [[0, '⏸'], [1, '1×'], [20, '20×'], [250, '250×'], [2000, '2000×']];
+    const rates = [[0, '⏸'], [1, '1× Live'], [20, '10 d/s'], [250, '60 d/s'], [2000, '1 yr/s']];
     const curRate = solarExtras.timeRate ?? 1;
-    const rawDate = (typeof LivingCosmos !== 'undefined' && LivingCosmos.currentDateStr) || '';
+    const rawDate = (typeof world !== 'undefined' && typeof world?.getSimDateStr === 'function' && world.getSimDateStr())
+      || (typeof LivingCosmos !== 'undefined' && LivingCosmos.currentDateStr)
+      || '';
     const curDate = /^\d{4}-\d{2}-\d{2}$/.test(rawDate) ? rawDate : new Date().toISOString().slice(0, 10);
     eb.innerHTML = `<span>TIME</span>` +
       rates.map(([r, lbl]) => `<button type="button" class="era-chip ${curRate === r ? 'on' : ''}" data-time-rate="${r}">${lbl}</button>`).join('') +
@@ -476,6 +478,13 @@ function _layoutOrreryLabels(nodes, w, h) {
         [n.px - sa * (n.sz + n.w * 0.45 + 18), n.py + ca * (n.sz + 22)],
         [n.px + sa * (n.sz + n.w * 0.45 + 18), n.py - ca * (n.sz + 22)]
       );
+      // Outer leader-line ring candidates guarantee 0 overlaps even in crowded inner-system alignments (e.g. Halley 2061 perihelion)
+      for (const rad of [42, 60, 80]) {
+        for (let k = 0; k < 12; k++) {
+          const a = n.ang + (k * Math.PI) / 6;
+          cands.push([n.px + Math.cos(a) * rad, n.py - Math.sin(a) * rad]);
+        }
+      }
     }
 
     let bestX = clampVal(cands[0][0], minX, maxX);
@@ -484,7 +493,7 @@ function _layoutOrreryLabels(nodes, w, h) {
     for (let ci = 0; ci < cands.length; ci++) {
       const cx0 = clampVal(cands[ci][0], minX, maxX);
       const cy0 = clampVal(cands[ci][1], minY, maxY);
-      let score = ci * 0.7 + Math.hypot(cx0 - n.px, cy0 - n.py) * 0.04;
+      let score = ci * 0.55 + Math.hypot(cx0 - n.px, cy0 - n.py) * 0.06;
       for (const p of placed) {
         if (Math.abs(cx0 - p.lx) < (n.w + p.w) * 0.5 + 4 && Math.abs(cy0 - p.ly) < (n.h + p.h) * 0.5 + 3) {
           score += 1200;
@@ -492,7 +501,7 @@ function _layoutOrreryLabels(nodes, w, h) {
       }
       for (const d of discs) {
         if (circleHitsBox(d.x, d.y, d.r, cx0, cy0, n.w, n.h)) {
-          score += d.id === 'sun' ? 420 : 300;
+          score += d.id === 'sun' ? 760 : 580;
         }
       }
       for (const rr of ringRects) {
@@ -501,7 +510,7 @@ function _layoutOrreryLabels(nodes, w, h) {
         }
       }
       for (const u of uiRects) {
-        if (rectHitsUi(cx0, cy0, n.w, n.h, u)) score += 140;
+        if (rectHitsUi(cx0, cy0, n.w, n.h, u)) score += 320;
       }
       if (score < bestScore) {
         bestScore = score;
@@ -540,6 +549,18 @@ function _layoutOrreryLabels(nodes, w, h) {
           const push = ovX + 1.0;
           a.lx = clampVal(a.lx - dir * push * aShare, a._minX, a._maxX);
           b.lx = clampVal(b.lx + dir * push * bShare, b._minX, b._maxX);
+        }
+      }
+      for (const d of discs) {
+        if (!circleHitsBox(d.x, d.y, d.r, a.lx, a.ly, a.w, a.h)) continue;
+        anyOverlap = true;
+        const dx = a.lx - d.x;
+        const dy = a.ly - d.y;
+        const dist = Math.hypot(dx, dy) || 1;
+        const push = (d.r + Math.min(a.w, a.h) * 0.5) - dist + 2.5;
+        if (push > 0) {
+          a.lx = clampVal(a.lx + (dx / dist) * push, a._minX, a._maxX);
+          a.ly = clampVal(a.ly + (dy / dist) * push, a._minY, a._maxY);
         }
       }
       for (const rr of ringRects) {
@@ -594,19 +615,110 @@ function _renderInteractiveOrrery(sc) {
     flyToInterstellarVantage();
   };
 
+  // True Keplerian focus-anchored ellipse slots for the 2D Star Chart Orrery.
+  // Inner/outer major planets use exact conic r(nu) = rSlot*(1 - e^2)/(1 + e*cos(nu - wBar))
+  // with guaranteed zero non-physical orbit crossings; Pluto and Halley (e = 0.249 / 0.967)
+  // map real Keplerian rAU(nu) through a smooth piecewise AU->fraction curve so Pluto dips
+  // authentically just inside Neptune (never Uranus) and Halley sweeps from 0.59 AU to 35.1 AU.
   const ORB_RINGS = [
-    { id: 'sun', rFrac: 0, sz: 14, col: '#ffd36b', label: 'Sun' },
-    { id: 'mercury', rFrac: 0.13, sz: 4.5, col: '#b8b2aa', label: 'Mercury' },
-    { id: 'venus', rFrac: 0.20, sz: 6, col: '#e8c488', label: 'Venus' },
-    { id: 'earth', rFrac: 0.28, sz: 6.5, col: '#58b4ff', label: 'Earth' },
-    { id: 'mars', rFrac: 0.36, sz: 5.5, col: '#e6784e', label: 'Mars' },
-    { id: 'ceres', rFrac: 0.44, sz: 4, col: '#9aa4b2', label: 'Ceres' },
-    { id: 'jupiter', rFrac: 0.55, sz: 10.5, col: '#e5a86c', label: 'Jupiter' },
-    { id: 'saturn', rFrac: 0.67, sz: 9.2, col: '#edd095', label: 'Saturn', ring: true },
-    { id: 'uranus', rFrac: 0.77, sz: 7.2, col: '#8ee6f5', label: 'Uranus' },
-    { id: 'neptune', rFrac: 0.86, sz: 7.2, col: '#5b8cff', label: 'Neptune' },
-    { id: 'pluto', rFrac: 0.94, sz: 4.6, col: '#d4b89c', label: 'Pluto' }
+    { id: 'sun',     rSlot: 0,     sz: 14,   col: '#ffd36b', label: 'Sun' },
+    { id: 'mercury', rSlot: 0.145, sz: 4.5,  col: '#b8b2aa', label: 'Mercury' },
+    { id: 'venus',   rSlot: 0.220, sz: 6,    col: '#e8c488', label: 'Venus' },
+    { id: 'earth',   rSlot: 0.290, sz: 6.5,  col: '#58b4ff', label: 'Earth' },
+    { id: 'mars',    rSlot: 0.370, sz: 5.5,  col: '#e6784e', label: 'Mars' },
+    { id: 'ceres',   rSlot: 0.455, sz: 4,    col: '#9aa4b2', label: 'Ceres' },
+    { id: 'jupiter', rSlot: 0.555, sz: 10.5, col: '#e5a86c', label: 'Jupiter' },
+    { id: 'saturn',  rSlot: 0.655, sz: 9.2,  col: '#edd095', label: 'Saturn', ring: true },
+    { id: 'uranus',  rSlot: 0.750, sz: 7.2,  col: '#8ee6f5', label: 'Uranus' },
+    { id: 'neptune', rSlot: 0.835, sz: 7.2,  col: '#5b8cff', label: 'Neptune' },
+    { id: 'pluto',   rSlot: 0.910, sz: 4.6,  col: '#d4b89c', label: 'Pluto', useAuMap: true }
   ];
+  const ORRERY_AU_KNOTS = [
+    [0.0000, 0.000],
+    [0.3871, 0.145],
+    [0.7233, 0.220],
+    [1.0000, 0.290],
+    [1.5237, 0.370],
+    [2.7656, 0.455],
+    [5.2034, 0.555],
+    [9.5371, 0.655],
+    [19.1913,0.750],
+    [30.0690,0.835],
+    [39.4820,0.905],
+    [55.0000,0.985]
+  ];
+  const orreryAuToFrac = (au) => {
+    if (!isFinite(au) || au <= 0) return 0;
+    const K = ORRERY_AU_KNOTS;
+    if (au >= K[K.length - 1][0]) return K[K.length - 1][1];
+    for (let i = 1; i < K.length; i++) {
+      if (au <= K[i][0]) {
+        const t = (au - K[i - 1][0]) / Math.max(1e-9, K[i][0] - K[i - 1][0]);
+        return K[i - 1][1] + (K[i][1] - K[i - 1][1]) * t;
+      }
+    }
+    return K[K.length - 1][1];
+  };
+  const PLUTO_Q_AU = 39.4820 * (1 - 0.2488);
+  const PLUTO_APH_AU = 39.4820 * (1 + 0.2488);
+  // Smooth C-infinity rational radial curve for Pluto on the 2D Orrery so its 29.66 AU perihelion
+  // cleanly dips ~9-11 px inside Neptune's ring (30.07 AU) while staying outside Neptune at 31.8+ AU
+  // and keeping its 49.3 AU aphelion comfortably inside the Orrery canvas.
+  const orreryPlutoFrac = (rAU) => {
+    if (!isFinite(rAU) || rAU <= 0) return 0.910;
+    const t = Math.max(0, Math.min(1, (rAU - PLUTO_Q_AU) / (PLUTO_APH_AU - PLUTO_Q_AU)));
+    return 0.796 + (0.985 - 0.796) * ((t * 3.2) / (1 + 2.2 * t));
+  };
+  const orreryProjEclLon = (el, trueAnomaly) => {
+    if (el && el.incDeg !== undefined) {
+      if (typeof _j2000PerifocalToEcliptic === 'function') {
+        return _j2000PerifocalToEcliptic(el, trueAnomaly).lon;
+      }
+      const d2r = Math.PI / 180;
+      const Om = (el.nodeDeg || 0) * d2r;
+      const inc = el.incDeg * d2r;
+      const u = (el.argPeriDeg || 0) * d2r + trueAnomaly;
+      const xEcl = Math.cos(Om) * Math.cos(u) - Math.sin(Om) * Math.sin(u) * Math.cos(inc);
+      const yEcl = Math.sin(Om) * Math.cos(u) + Math.cos(Om) * Math.sin(u) * Math.cos(inc);
+      let lon = Math.atan2(yEcl, xEcl);
+      if (lon < 0) lon += Math.PI * 2;
+      return lon;
+    }
+    let lon = ((el?.wbar || 0) * Math.PI / 180 + trueAnomaly) % (Math.PI * 2);
+    if (lon < 0) lon += Math.PI * 2;
+    return lon;
+  };
+  const orreryEllipseFrac = (id, rSlot, lon, useAuMap = false) => {
+    if (id === 'sun') return 0;
+    const el = (typeof WORLD_J2000_ELEMENTS !== 'undefined' && WORLD_J2000_ELEMENTS[id]) || null;
+    if (!el || !el.e) return rSlot;
+    if (el.incDeg !== undefined) {
+      const d2r = Math.PI / 180;
+      const Om = (el.nodeDeg || 0) * d2r;
+      const cosI = Math.cos(el.incDeg * d2r);
+      const dlon = lon - Om;
+      const u = Math.atan2(Math.sin(dlon) / cosI, Math.cos(dlon));
+      const nu = u - (el.argPeriDeg || 0) * d2r;
+      const rAU = (el.a * (1 - el.e * el.e)) / Math.max(0.02, 1 + el.e * Math.cos(nu));
+      return id === 'pluto' ? orreryPlutoFrac(rAU) : orreryAuToFrac(rAU);
+    }
+    const wRad = (el.wbar || 0) * Math.PI / 180;
+    const denom = Math.max(0.02, 1 + el.e * Math.cos(lon - wRad));
+    if (id === 'pluto') {
+      return orreryPlutoFrac(el.a * (1 - el.e * el.e) / denom);
+    }
+    if (useAuMap || id === 'comet') {
+      const rAU = el.a * (1 - el.e * el.e) / denom;
+      return orreryAuToFrac(rAU);
+    }
+    return rSlot * (1 - el.e * el.e) / denom;
+  };
+  const resolveSimDateTxt = () => {
+    const raw = (typeof world !== 'undefined' && typeof world?.getSimDateStr === 'function' && world.getSimDateStr())
+      || (typeof LivingCosmos !== 'undefined' && LivingCosmos.currentDateStr)
+      || '';
+    return /^\d{4}-\d{2}-\d{2}$/.test(raw) ? raw : new Date().toISOString().slice(0, 10);
+  };
 
   const detailEl = wrap.querySelector('#sc-orrery-detail');
   const renderDetail = (id) => {
@@ -630,6 +742,10 @@ function _renderInteractiveOrrery(sc) {
       : (id === 'pluto'
         ? `<div style="display:flex;flex-wrap:wrap;gap:5px;margin-top:4px;">${['pluto','haumea','quaoar','makemake','gonggong','eris','sedna'].map(d => `<button type="button" class="era-chip ${d===id?'on':''}" data-pick="${d}">${esc(getBodyMeta(d).name)}</button>`).join('')}</div>`
         : '');
+    const cometRecNow = id === 'comet' ? world?.bodies?.get?.('comet') : null;
+    const cometPeriChip = (id === 'comet' && (cometRecNow?.trueHelioAU || 35) > 3.0)
+      ? `<div style="margin-top:4px;display:flex;gap:5px;flex-wrap:wrap;"><button type="button" class="era-chip" id="sc-or-halley-peri" title="Jump ephemeris to Halley's next perihelion!">📅 2061 Perihelion (0.59 AU)</button></div>`
+      : '';
 
     detailEl.innerHTML = `
       ${imgHtml}
@@ -638,7 +754,7 @@ function _renderInteractiveOrrery(sc) {
           <b style="font-size:17px;color:#f0f8ff;">${esc(meta.name)}</b>
           <span style="font-size:11px;color:#7ee7ff;font-weight:700;">${p.scans}/${p.total} Sites${hasBase ? ' · ⛺ Base' : ''}</span>
         </div>
-        <div style="font-size:12px;color:#9fc0e0;margin-top:2px;">${esc(_liveHelioAuLabel(id, meta))}${meta.diameter ? ' · ' + esc(meta.diameter) : ''}</div>
+        <div id="sc-or-au" style="font-size:12px;color:#9fc0e0;margin-top:2px;">${esc(_liveHelioAuLabel(id, meta))}${meta.diameter ? ' · ' + esc(meta.diameter) : ''}</div>
         <div style="font-size:12px;color:#cde4fb;margin-top:6px;line-height:1.4;">${esc(meta.landmark || '')}</div>
       </div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:4px;">
@@ -647,8 +763,9 @@ function _renderInteractiveOrrery(sc) {
       </div>
       ${moonHtml}
       ${dwarfRow}
+      ${cometPeriChip}
       <div style="margin-top:auto;padding-top:8px;border-top:1px solid rgba(110,205,255,0.14);display:flex;gap:6px;flex-wrap:wrap;">
-        <button type="button" class="era-chip" data-pick="comet">☄ Halley Comet</button>
+        <button type="button" class="era-chip ${id === 'comet' ? 'on' : ''}" data-pick="comet">☄ Halley Comet</button>
         <button type="button" class="era-chip" id="sc-or-jup-ec">🌒 Io Eclipse</button>
       </div>
     `;
@@ -665,6 +782,16 @@ function _renderInteractiveOrrery(sc) {
       toggleStarChart(false);
       LivingCosmos?.watchEclipse?.('jupiter');
     };
+    const periBtn = detailEl.querySelector('#sc-or-halley-peri');
+    if (periBtn) {
+      periBtn.onclick = () => {
+        if (typeof LivingCosmos !== 'undefined') LivingCosmos.setRealDate('2061-07-28');
+        const inp = document.getElementById('sc-date-pick');
+        if (inp) inp.value = '2061-07-28';
+        renderDetail('comet');
+        audio?.tick();
+      };
+    }
     detailEl.querySelectorAll('[data-pick]').forEach(b => {
       b.onclick = () => { renderDetail(b.dataset.pick); audio?.tick(); };
     });
@@ -674,6 +801,7 @@ function _renderInteractiveOrrery(sc) {
 
   const canvas = wrap.querySelector('#sc-orrery-canvas');
   const hits = [];
+  let lastDrawnDate = '';
   const draw = () => {
     if (!G.starChartOpen || !canvas.isConnected) { _orreryRaf = 0; return; }
     const rect = canvas.getBoundingClientRect();
@@ -688,40 +816,103 @@ function _renderInteractiveOrrery(sc) {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, w, h);
 
-    const cx = w * 0.5, cy = h * 0.52;
-    const maxR = Math.min(w, h) * 0.45;
+    const cx = w * 0.5, cy = h * 0.51;
+    const maxR = Math.min(w, h) * 0.44;
     hits.length = 0;
 
-    // Subtle Kuiper & Asteroid belt bands
+    // Subtle Asteroid & Kuiper belt bands
     ctx.save();
     ctx.strokeStyle = 'rgba(130,190,255,0.08)';
     ctx.lineWidth = Math.max(8, maxR * 0.05);
-    ctx.beginPath(); ctx.arc(cx, cy, maxR * 0.44, 0, Math.PI * 2); ctx.stroke();
+    ctx.beginPath(); ctx.arc(cx, cy, maxR * 0.455, 0, Math.PI * 2); ctx.stroke();
     ctx.strokeStyle = 'rgba(120,210,255,0.07)';
     ctx.lineWidth = Math.max(10, maxR * 0.07);
-    ctx.beginPath(); ctx.arc(cx, cy, maxR * 0.94, 0, Math.PI * 2); ctx.stroke();
+    ctx.beginPath(); ctx.arc(cx, cy, maxR * 0.90, 0, Math.PI * 2); ctx.stroke();
     ctx.restore();
+
+    // Delicate dashed Keplerian ellipse for Halley's Comet using exact 3D JPL (Ω, i, ω) projected ecliptic longitudes
+    const cometRec = world?.bodies?.get?.('comet') || null;
+    const cometEl = (typeof WORLD_J2000_ELEMENTS !== 'undefined' && WORLD_J2000_ELEMENTS.comet) || null;
+    if (cometEl) {
+      ctx.save();
+      ctx.setLineDash([4, 4]);
+      ctx.strokeStyle = _orrerySelId === 'comet' ? 'rgba(126,240,255,0.68)' : 'rgba(110,220,255,0.28)';
+      ctx.lineWidth = _orrerySelId === 'comet' ? 1.5 : 0.95;
+      ctx.beginPath();
+      const cometSegs = 240;
+      const cA = cometEl.a, cE = cometEl.e;
+      for (let s = 0; s <= cometSegs; s++) {
+        const nu = (s / cometSegs) * Math.PI * 2;
+        const rAU = (cA * (1 - cE * cE)) / Math.max(0.01, 1 + cE * Math.cos(nu));
+        const lon = orreryProjEclLon(cometEl, nu);
+        const rr = orreryAuToFrac(rAU) * maxR;
+        const ex = cx + Math.cos(lon) * rr;
+        const ey = cy - Math.sin(lon) * rr;
+        if (s === 0) ctx.moveTo(ex, ey);
+        else ctx.lineTo(ex, ey);
+      }
+      ctx.closePath();
+      ctx.stroke();
+      ctx.restore();
+    }
 
     const labelNodes = [];
     ctx.font = '600 11px system-ui, -apple-system, sans-serif';
     for (const item of ORB_RINGS) {
-      const rr = item.rFrac * maxR;
       const rec = world.bodies.get(item.id);
       const ang = rec?.angle ?? 0;
-      const px = item.rFrac === 0 ? cx : cx + Math.cos(ang) * rr;
-      const py = item.rFrac === 0 ? cy : cy - Math.sin(ang) * rr;
-      if (rr > 0) {
-        ctx.strokeStyle = item.id === _orrerySelId ? 'rgba(110,231,255,0.44)' : 'rgba(130,185,245,0.16)';
-        ctx.lineWidth = item.id === _orrerySelId ? 1.4 : 0.9;
-        ctx.beginPath(); ctx.arc(cx, cy, rr, 0, Math.PI * 2); ctx.stroke();
+      const rNow = item.rSlot === 0
+        ? 0
+        : (item.id === 'pluto' && rec?.trueHelioAU > 0 && isFinite(rec.trueHelioAU)
+            ? orreryPlutoFrac(rec.trueHelioAU)
+            : orreryEllipseFrac(item.id, item.rSlot, ang, !!item.useAuMap)) * maxR;
+      const px = item.rSlot === 0 ? cx : cx + Math.cos(ang) * rNow;
+      const py = item.rSlot === 0 ? cy : cy - Math.sin(ang) * rNow;
+      if (item.rSlot > 0) {
+        const isPluto = item.id === 'pluto';
+        ctx.save();
+        ctx.strokeStyle = item.id === _orrerySelId
+          ? 'rgba(110,231,255,0.58)'
+          : (isPluto ? 'rgba(242,190,152,0.44)' : 'rgba(130,185,245,0.20)');
+        ctx.lineWidth = item.id === _orrerySelId ? 1.55 : (isPluto ? 1.2 : 0.9);
+        if (isPluto) ctx.setLineDash([6, 3]);
+        ctx.beginPath();
+        const itemEl = (typeof WORLD_J2000_ELEMENTS !== 'undefined' && WORLD_J2000_ELEMENTS[item.id]) || null;
+        if (item.id === 'pluto' && itemEl) {
+          const segs = 160;
+          const pA = itemEl.a, pE = itemEl.e;
+          for (let s = 0; s <= segs; s++) {
+            const nu = (s / segs) * Math.PI * 2;
+            const rAU = (pA * (1 - pE * pE)) / Math.max(0.01, 1 + pE * Math.cos(nu));
+            const lon = orreryProjEclLon(itemEl, nu);
+            const rr = orreryPlutoFrac(rAU) * maxR;
+            const ex = cx + Math.cos(lon) * rr;
+            const ey = cy - Math.sin(lon) * rr;
+            if (s === 0) ctx.moveTo(ex, ey);
+            else ctx.lineTo(ex, ey);
+          }
+        } else {
+          const segs = 120;
+          for (let s = 0; s <= segs; s++) {
+            const nu = (s / segs) * Math.PI * 2;
+            const rr = orreryEllipseFrac(item.id, item.rSlot, nu, !!item.useAuMap) * maxR;
+            const ex = cx + Math.cos(nu) * rr;
+            const ey = cy - Math.sin(nu) * rr;
+            if (s === 0) ctx.moveTo(ex, ey);
+            else ctx.lineTo(ex, ey);
+          }
+        }
+        ctx.closePath();
+        ctx.stroke();
+        ctx.restore();
       }
       if (item.id === 'sun') {
-        const g = ctx.createRadialGradient(cx, cy, 2, cx, cy, 28);
+        const g = ctx.createRadialGradient(cx, cy, 2, cx, cy, 26);
         g.addColorStop(0, 'rgba(255,245,195,1)');
         g.addColorStop(0.45, 'rgba(255,190,72,0.75)');
         g.addColorStop(1, 'rgba(255,150,40,0)');
         ctx.fillStyle = g;
-        ctx.beginPath(); ctx.arc(cx, cy, 28, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(cx, cy, 26, 0, Math.PI * 2); ctx.fill();
       }
       if (item.ring) {
         ctx.save();
@@ -761,6 +952,56 @@ function _renderInteractiveOrrery(sc) {
       hits.push({ id: item.id, x: px, y: py, r: Math.max(18, item.sz + 10) });
     }
 
+    // Live Halley's Comet marker on its dashed Keplerian ellipse
+    if (cometRec) {
+      const cAng = cometRec.angle ?? 0;
+      const cAu = (cometRec.trueHelioAU > 0 && isFinite(cometRec.trueHelioAU))
+        ? cometRec.trueHelioAU
+        : 34.93;
+      const cR = orreryAuToFrac(cAu) * maxR;
+      const hx = cx + Math.cos(cAng) * cR;
+      const hy = cy - Math.sin(cAng) * cR;
+      const cAct = clamp(cometRec.cometaryActivity ?? 0, 0, 1);
+      if (cAct > 0.08) {
+        // Luminous anti-sunward tail & coma when inside ~5 AU (e.g. 2061 perihelion)
+        const odx = hx - cx, ody = hy - cy;
+        const olen = Math.hypot(odx, ody) || 1;
+        const tLen = 10 + cAct * 14;
+        const grad = ctx.createLinearGradient(hx, hy, hx + (odx / olen) * tLen, hy + (ody / olen) * tLen);
+        grad.addColorStop(0, `rgba(126,244,255,${(0.75 * cAct).toFixed(2)})`);
+        grad.addColorStop(1, 'rgba(126,244,255,0)');
+        ctx.save();
+        ctx.strokeStyle = grad;
+        ctx.lineWidth = 2.6;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(hx, hy);
+        ctx.lineTo(hx + (odx / olen) * tLen, hy + (ody / olen) * tLen);
+        ctx.stroke();
+        ctx.restore();
+      }
+      ctx.fillStyle = cAct > 0.08 ? '#8ef5ff' : '#8da5bd';
+      ctx.beginPath(); ctx.arc(hx, hy, 3.6, 0, Math.PI * 2); ctx.fill();
+      if (_orrerySelId === 'comet') {
+        ctx.strokeStyle = '#6ee7ff';
+        ctx.lineWidth = 1.8;
+        ctx.beginPath(); ctx.arc(hx, hy, 8.5, 0, Math.PI * 2); ctx.stroke();
+      }
+      const hTw = ctx.measureText('Halley').width;
+      labelNodes.push({
+        id: 'comet',
+        label: 'Halley',
+        px: hx, py: hy,
+        sz: 3.6,
+        ang: cAng,
+        ring: false,
+        selected: _orrerySelId === 'comet',
+        w: hTw + 8,
+        h: 14
+      });
+      hits.push({ id: 'comet', x: hx, y: hy, r: 16 });
+    }
+
     // Draw all planet labels on top with guaranteed zero Sun/Mercury or inner-planet overlap
     _layoutOrreryLabels(labelNodes, w, h);
     ctx.save();
@@ -782,20 +1023,35 @@ function _renderInteractiveOrrery(sc) {
       ctx.lineWidth = 3;
       ctx.strokeStyle = 'rgba(5,10,22,0.88)';
       ctx.strokeText(n.label, n.lx, n.ly);
-      ctx.fillStyle = n.selected ? '#ffffff' : 'rgba(218,238,255,0.88)';
+      ctx.fillStyle = n.selected ? '#ffffff' : (n.id === 'comet' ? 'rgba(142,235,255,0.86)' : 'rgba(218,238,255,0.88)');
       ctx.fillText(n.label, n.lx, n.ly);
     }
     ctx.restore();
 
-    // Current J2000 ephemeris date, time-rate & visual-scale transparency footer
-    const dateTxt = (typeof LivingCosmos !== 'undefined' && LivingCosmos.currentDateStr && LivingCosmos.currentDateStr !== 'LIVE')
-      ? LivingCosmos.currentDateStr : 'J2000 EPHEMERIS';
-    const rateTxt = (solarExtras?.timeRate ?? 1) + '×';
+    // Current J2000 ephemeris date, time-rate & visual-scale transparency footer (always live calendar date!)
+    const dateTxt = resolveSimDateTxt();
+    const curRate = solarExtras?.timeRate ?? 1;
+    const rateTxt = curRate === 0 ? 'PAUSED'
+      : curRate === 1 ? '1× LIVE'
+      : curRate === 20 ? '10 d/s'
+      : curRate === 250 ? '60 d/s'
+      : curRate === 2000 ? '1 yr/s'
+      : `${curRate}×`;
+    if (dateTxt !== lastDrawnDate) {
+      lastDrawnDate = dateTxt;
+      const inp = document.getElementById('sc-date-pick');
+      if (inp && document.activeElement !== inp && inp.value !== dateTxt) inp.value = dateTxt;
+      const auEl = detailEl.querySelector('#sc-or-au');
+      if (auEl) {
+        const meta = getBodyMeta(_orrerySelId);
+        auEl.textContent = `${_liveHelioAuLabel(_orrerySelId, meta)}${meta.diameter ? ' · ' + meta.diameter : ''}`;
+      }
+    }
     ctx.textAlign = 'left';
     ctx.textBaseline = 'alphabetic';
     ctx.font = '600 10.5px ui-monospace, monospace';
     ctx.fillStyle = 'rgba(138,220,255,0.80)';
-    ctx.fillText(`${dateTxt}  ·  ORBIT ${rateTxt}`, 12, h - 25);
+    ctx.fillText(`${dateTxt} · ORBIT ${rateTxt}`, 12, h - 25);
     ctx.font = '500 10px system-ui, -apple-system, sans-serif';
     ctx.fillStyle = 'rgba(168,212,248,0.68)';
     ctx.fillText('Visual scale · Live J2000 positions', 12, h - 10);

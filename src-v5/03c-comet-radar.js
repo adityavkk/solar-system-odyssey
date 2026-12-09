@@ -2,13 +2,256 @@
 // 03c-comet-radar.js — Halley's Comet (dark nucleus, GPU ion + dust tails,
 // surfable ice shards) and the orrery radar. Mixed into SolarWorld.
 // ============================================================================
+// High-resolution sculpted bilobed Giotto/Halley carbonaceous potato geometry
+// (48x32 sphere with welded UV seam & pole normals, peanut waist, 3-octave FBM crags & 4 smooth impact craters).
+function _buildHalleyNucleusGeo() {
+  const segW = 48, segH = 32;
+  const geo = new THREE.SphereGeometry(1, segW, segH);
+  const pos = geo.attributes.position;
+  const count = pos.count;
+  const craterAttr = new Float32Array(count);
+
+  const hash3 = (ix, iy, iz) => {
+    const s = Math.sin(ix * 127.1 + iy * 311.7 + iz * 74.7) * 43758.5453123;
+    return s - Math.floor(s);
+  };
+  const noise3 = (x, y, z) => {
+    const ix = Math.floor(x), iy = Math.floor(y), iz = Math.floor(z);
+    let fx = x - ix, fy = y - iy, fz = z - iz;
+    fx = fx * fx * (3 - 2 * fx);
+    fy = fy * fy * (3 - 2 * fy);
+    fz = fz * fz * (3 - 2 * fz);
+    const n000 = hash3(ix, iy, iz),         n100 = hash3(ix + 1, iy, iz);
+    const n010 = hash3(ix, iy + 1, iz),     n110 = hash3(ix + 1, iy + 1, iz);
+    const n001 = hash3(ix, iy, iz + 1),     n101 = hash3(ix + 1, iy, iz + 1);
+    const n011 = hash3(ix, iy + 1, iz + 1), n111 = hash3(ix + 1, iy + 1, iz + 1);
+    const nx00 = n000 + (n100 - n000) * fx, nx10 = n010 + (n110 - n010) * fx;
+    const nx01 = n001 + (n101 - n001) * fx, nx11 = n011 + (n111 - n011) * fx;
+    const nxy0 = nx00 + (nx10 - nx00) * fy, nxy1 = nx01 + (nx11 - nx01) * fy;
+    return nxy0 + (nxy1 - nxy0) * fz;
+  };
+  const fbm3 = (x, y, z) =>
+    (noise3(x * 2.4, y * 2.4, z * 2.4) - 0.5) * 0.56 +
+    (noise3(x * 5.1 + 11.3, y * 5.1 + 4.7, z * 5.1 + 8.9) - 0.5) * 0.29 +
+    (noise3(x * 10.4 + 27.7, y * 10.4 + 19.1, z * 10.4 + 3.5) - 0.5) * 0.15;
+
+  // 4 smooth impact craters (Giotto-style depressions + raised ejecta rims)
+  const rawCraters = [
+    { dir: [ 0.58,  0.34,  0.74], r: 0.36, depth: 0.145, rim: 0.034 },
+    { dir: [-0.62,  0.22, -0.75], r: 0.32, depth: 0.125, rim: 0.028 },
+    { dir: [ 0.22, -0.72,  0.66], r: 0.28, depth: 0.115, rim: 0.026 },
+    { dir: [-0.46,  0.76,  0.46], r: 0.25, depth: 0.105, rim: 0.022 }
+  ];
+  const craters = rawCraters.map(c => {
+    const l = Math.hypot(c.dir[0], c.dir[1], c.dir[2]) || 1;
+    return { x: c.dir[0] / l, y: c.dir[1] / l, z: c.dir[2] / l, r: c.r, depth: c.depth, rim: c.rim };
+  });
+
+  const evalVertex = (nx, ny, nz) => {
+    // Asymmetric bilobed Giotto/Halley peanut silhouette (15 x 8 x 8 km aspect)
+    const waist = Math.exp(-Math.pow((nz + 0.06) / 0.34, 2));
+    const lobeLat = 1.0 - 0.34 * waist + 0.085 * nz;
+    const fbm = fbm3(nx, ny, nz);
+    const ridge = 1.0 - Math.abs(noise3(nx * 3.8 + 5.7, ny * 3.8 + 2.3, nz * 3.8 + 9.1) * 2.0 - 1.0);
+    let disp = 1.0 + fbm * 0.24 + (ridge - 0.5) * 0.075;
+
+    let craterExposure = waist * 0.55;
+    for (let k = 0; k < craters.length; k++) {
+      const c = craters[k];
+      const dot = Math.max(-1, Math.min(1, nx * c.x + ny * c.y + nz * c.z));
+      const q = Math.acos(dot) / c.r;
+      if (q < 1.0) {
+        const bowl = Math.pow(1.0 - q * q, 1.6);
+        disp -= c.depth * bowl;
+        // Steep crater inner wall exposes bright water-ice veins
+        craterExposure = Math.max(craterExposure, Math.sin(q * Math.PI) * 0.92);
+      }
+      if (q > 0.70 && q < 1.48) {
+        const rimBump = Math.exp(-Math.pow((q - 1.02) / 0.22, 2));
+        disp += c.rim * rimBump;
+        craterExposure = Math.max(craterExposure, rimBump * 0.72);
+      }
+    }
+
+    // Gentle organic spine S-bend so silhouette feels authentically irregular from every angle
+    const bendX = 0.072 * Math.sin(nz * 2.4) + 0.036 * (nz * nz - 0.3);
+    const bendY = 0.052 * Math.cos(nz * 2.1 - 0.5);
+    const vx = (nx * 0.68 * lobeLat + bendX) * disp;
+    const vy = (ny * 0.58 * lobeLat + bendY) * disp;
+    const vz = (nz * 1.12) * disp;
+    return [vx, vy, vz, Math.max(0, Math.min(1, craterExposure))];
+  };
+
+  for (let i = 0; i < count; i++) {
+    const ox = pos.getX(i), oy = pos.getY(i), oz = pos.getZ(i);
+    const len = Math.hypot(ox, oy, oz) || 1;
+    const [vx, vy, vz, cExp] = evalVertex(ox / len, oy / len, oz / len);
+    pos.setXYZ(i, vx, vy, vz);
+    craterAttr[i] = cExp;
+  }
+
+  // Explicitly weld UV seam (ix = segW -> ix = 0) & both poles to guarantee zero cracks
+  const rowStride = segW + 1;
+  for (let iy = 0; iy <= segH; iy++) {
+    const i0 = iy * rowStride;
+    const iLast = i0 + segW;
+    pos.setXYZ(iLast, pos.getX(i0), pos.getY(i0), pos.getZ(i0));
+    craterAttr[iLast] = craterAttr[i0];
+  }
+  const [npx, npy, npz, npc] = evalVertex(0, 1, 0);
+  const [spx, spy, spz, spc] = evalVertex(0, -1, 0);
+  const southStart = segH * rowStride;
+  for (let ix = 0; ix <= segW; ix++) {
+    pos.setXYZ(ix, npx, npy, npz);
+    craterAttr[ix] = npc;
+    pos.setXYZ(southStart + ix, spx, spy, spz);
+    craterAttr[southStart + ix] = spc;
+  }
+  pos.needsUpdate = true;
+
+  geo.computeVertexNormals();
+  // Weld computed normals across the UV seam & poles for 100% seamless shading
+  const norm = geo.attributes.normal;
+  for (let iy = 1; iy < segH; iy++) {
+    const i0 = iy * rowStride;
+    const iLast = i0 + segW;
+    const nx = norm.getX(i0) + norm.getX(iLast);
+    const ny = norm.getY(i0) + norm.getY(iLast);
+    const nz = norm.getZ(i0) + norm.getZ(iLast);
+    const nl = Math.hypot(nx, ny, nz) || 1;
+    norm.setXYZ(i0, nx / nl, ny / nl, nz / nl);
+    norm.setXYZ(iLast, nx / nl, ny / nl, nz / nl);
+  }
+  for (const rowOff of [0, southStart]) {
+    let nx = 0, ny = 0, nz = 0;
+    for (let ix = 0; ix < segW; ix++) {
+      nx += norm.getX(rowOff + ix);
+      ny += norm.getY(rowOff + ix);
+      nz += norm.getZ(rowOff + ix);
+    }
+    const nl = Math.hypot(nx, ny, nz) || 1;
+    for (let ix = 0; ix <= segW; ix++) {
+      norm.setXYZ(rowOff + ix, nx / nl, ny / nl, nz / nl);
+    }
+  }
+  norm.needsUpdate = true;
+  geo.setAttribute('aCrater', new THREE.Float32BufferAttribute(craterAttr, 1));
+  return geo;
+}
+
+// Matte dark charcoal-grey carbonaceous crust with exposed crystalline icy-blue cliff veins
+// (dramatic & crisp BOTH dormant at 34.9 AU in 2026 AND active cryogeyser core at 0.59 AU in 2061!).
+function _makeHalleyNucleusMat() {
+  const sunUniform = typeof PLANET_SUN !== 'undefined' ? PLANET_SUN : { value: new THREE.Vector3(0, 0, 0) };
+  return new THREE.ShaderMaterial({
+    uniforms: {
+      uColor: { value: new THREE.Color(0x262930) },
+      uIceColor: { value: new THREE.Color(0x8ae6ff) },
+      uEmissive: { value: new THREE.Color(0x7ce6ff).multiplyScalar(0.02) },
+      uRimColor: { value: new THREE.Color(0xdcf6ff) },
+      uRimStrength: { value: 0.28 },
+      uActivity: { value: 0.0 },
+      uSunPos: sunUniform
+    },
+    vertexShader: `
+      attribute float aCrater;
+      varying vec3 vNormalW;
+      varying vec3 vWorldPos;
+      varying vec3 vLocalPos;
+      varying vec3 vLocalNorm;
+      varying float vCrater;
+      void main() {
+        vLocalPos = position;
+        vLocalNorm = normalize(normal);
+        vCrater = aCrater;
+        vec4 wp = modelMatrix * vec4(position, 1.0);
+        vWorldPos = wp.xyz;
+        vNormalW = normalize(mat3(modelMatrix) * normal);
+        gl_Position = projectionMatrix * viewMatrix * wp;
+      }`,
+    fragmentShader: `
+      uniform vec3 uColor;
+      uniform vec3 uIceColor;
+      uniform vec3 uEmissive;
+      uniform vec3 uRimColor;
+      uniform float uRimStrength;
+      uniform float uActivity;
+      uniform vec3 uSunPos;
+      varying vec3 vNormalW;
+      varying vec3 vWorldPos;
+      varying vec3 vLocalPos;
+      varying vec3 vLocalNorm;
+      varying float vCrater;
+
+      float h3(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
+      float n3(vec3 p) {
+        vec3 i = floor(p), f = fract(p);
+        f = f * f * (3.0 - 2.0 * f);
+        float a = mix(mix(h3(i), h3(i + vec3(1,0,0)), f.x), mix(h3(i + vec3(0,1,0)), h3(i + vec3(1,1,0)), f.x), f.y);
+        float b = mix(mix(h3(i + vec3(0,0,1)), h3(i + vec3(1,0,1)), f.x), mix(h3(i + vec3(0,1,1)), h3(i + vec3(1,1,1)), f.x), f.y);
+        return mix(a, b, f.z);
+      }
+
+      void main() {
+        vec3 N = normalize(vNormalW);
+        vec3 V = normalize(cameraPosition - vWorldPos);
+        vec3 toSun = uSunPos - vWorldPos;
+        vec3 L = length(toSun) > 0.001 ? normalize(toSun) : normalize(vec3(0.6, 0.5, 0.6));
+
+        // High-frequency 3D carbonaceous regolith mottling & fractured cliff micro-detail
+        vec3 p = vLocalPos;
+        float reg1 = n3(p * 6.5);
+        float reg2 = n3(p * 15.0 + vec3(4.3, 9.1, 2.7));
+        float reg3 = n3(p * 32.0 + vec3(11.7, 3.4, 7.2));
+        float grit = reg1 * 0.52 + reg2 * 0.32 + reg3 * 0.16;
+
+        // Exposed icy-blue cliff veins: crisp narrow fracture seams along crater scarps & waist cliffs
+        float frac1 = 1.0 - abs(n3(p * 5.4 + vec3(2.1, 6.4, 1.3)) * 2.0 - 1.0);
+        float frac2 = 1.0 - abs(n3(p * 11.2 + vec3(8.5, 1.9, 5.7)) * 2.0 - 1.0);
+        float veinCore = pow(clamp(frac1, 0.0, 1.0), 7.5) * 0.85 + pow(clamp(frac2, 0.0, 1.0), 8.5) * 0.55;
+        float scarpMask = clamp(vCrater * 1.15 + smoothstep(0.45, 0.92, abs(vLocalNorm.y)) * 0.25, 0.0, 1.0);
+        float veinMask = clamp(smoothstep(0.28, 0.72, veinCore) * (0.28 + 0.72 * scarpMask), 0.0, 1.0);
+
+        // Dark matte charcoal-grey carbonaceous crust with subtle dormant frost seams -> bright icy vents in 2061
+        vec3 charcoal = uColor * (0.64 + grit * 0.68) * (1.0 - vCrater * 0.16);
+        vec3 iceTint = mix(uIceColor, vec3(0.88, 0.97, 1.0), 0.38);
+        vec3 albedo = mix(charcoal, iceTint, veinMask * mix(0.18, 0.92, uActivity));
+
+        // Real solar illumination + soft starlight fill so dormant silhouette & craters stay razor-clear
+        float ndl = dot(N, L);
+        float diffuse = max(ndl, 0.0);
+        float wrap = max((ndl + 0.24) / 1.24, 0.0);
+        vec3 hemi = mix(vec3(0.08, 0.10, 0.14), vec3(0.22, 0.27, 0.36), N.y * 0.5 + 0.5);
+        vec3 H = normalize(L + V);
+        float ndh = max(dot(N, H), 0.0);
+        float rockSpec = pow(ndh, 12.0) * 0.05 * (1.0 - veinMask);
+        float iceSpec = pow(ndh, 56.0) * (0.14 + 0.62 * uActivity) * veinMask;
+        float fresnel = pow(clamp(1.0 - max(dot(N, V), 0.0), 0.0, 1.0), 3.0);
+
+        // Subtle icy cliff vein sublimation glow (near-zero cold rock at 35 AU -> bright active vents in 2061)
+        vec3 veinGlow = uIceColor * veinMask * (0.012 + 0.66 * uActivity);
+        vec3 lit = albedo * (hemi + wrap * 1.18 + diffuse * 0.32)
+                 + vec3(0.85, 0.95, 1.0) * (rockSpec + iceSpec) * (0.25 + 0.75 * diffuse)
+                 + uRimColor * fresnel * (uRimStrength + 0.08)
+                 + veinGlow
+                 + uEmissive * (0.45 + 0.55 * veinMask);
+        gl_FragColor = vec4(lit, 1.0);
+      }`
+  });
+}
+
 Object.assign(SolarWorld.prototype, {
-  // Halley's Comet: dark potato nucleus, glowing coma and GPU particle ion +
-  // dust tails long and wide enough to fly through (tail surfing).
+  // Halley's Comet: sculpted high-res bilobed Giotto/Halley carbonaceous potato nucleus,
+  // glowing coma and GPU particle ion + dust tails long and wide enough to fly through (tail surfing).
   buildHalleyComet() {
     const group = new THREE.Group();
     this.scene.add(group);
-    const nucleus = addPart(group, GEO.dodeca, sciFiMat(0x403c3a, { roughness: 0.9, metalness: 0.05, rimColor: 0x9fe8ff, rimStrength: 0.35 }), [0, 0, 0], { scale: [0.62, 0.42, 0.8] });
+    const nucleusGeo = _buildHalleyNucleusGeo();
+    const nucleusMat = _makeHalleyNucleusMat();
+    const nucleus = new THREE.Mesh(nucleusGeo, nucleusMat);
+    nucleus.userData.isSculptedNucleus = true;
+    nucleus.userData.bodyId = 'comet';
+    group.add(nucleus);
     const coma = makeCoronaSprite(12, 0x6fe6ff, 0.85);
     group.add(coma);
     this.cometTailPivot = new THREE.Group();
@@ -40,26 +283,60 @@ Object.assign(SolarWorld.prototype, {
         gravity: '0.0001g', temp: '-70 to 77 °C',
         fact: 'Halley’s Comet is a cosmic snowball whose shimmering tails ALWAYS point directly away from the Sun, pushed by solar wind!'
       },
-      group, mesh: nucleus, angle: 0.65, radius: 1.35, worldPos: new THREE.Vector3()
+      group, mesh: nucleus, angle: 0.65, radius: 1.35,
+      trueHelioAU: 34.93, cometaryActivity: 0, _ephemerisInit: false,
+      worldPos: new THREE.Vector3(), _prevWorldPos: new THREE.Vector3()
     };
     this.cometRec = rec;
     this.bodies.set('comet', rec);
-    this.updateCometPos(0);
+
+    // Delicate icy-cyan 3D elliptical orbit hairline for Halley's Comet (0.59 AU perihelion -> 35.1 AU aphelion)
+    if (typeof makeEllipticalOrbitGeo === 'function' && typeof makeOrbitTrackMat === 'function') {
+      const cOpMul = 0.45;
+      const cTrack = new THREE.Mesh(
+        makeEllipticalOrbitGeo('comet', 0, 26, 360),
+        makeOrbitTrackMat(0x6ee7ff, ORBIT_TRACK_OPACITY.quiet * cOpMul, 1.15, rec.radius, 0, true)
+      );
+      cTrack.renderOrder = 0;
+      cTrack.frustumCulled = false;
+      cTrack.userData.opMul = cOpMul;
+      cTrack.userData.bodyId = 'comet';
+      cTrack.visible = this.orbitsEnabled;
+      this.scene.add(cTrack);
+      this.orbitRings.push(cTrack);
+      this.cometTrack = cTrack;
+    }
+
+    this.updateCometFromEpoch(this.epochDate);
+    rec._prevWorldPos.copy(rec.worldPos);
   },
 
   // Tail surfing: ship position in tail space, shard pickups and respawns.
   updateCometTail(dt, t, shipPos, magnetR, cb) {
+    const activity = this.cometRec?.cometaryActivity ?? 0;
+    if (activity < 0.05) {
+      for (const s of this.cometShards) {
+        if (s.mesh) s.mesh.visible = false;
+      }
+      return false;
+    }
     const piv = this.cometTailPivot;
     piv.updateMatrixWorld(true);
     const local = piv.worldToLocal(this._tmpV.copy(shipPos));
-    const inTail = local.z > 1 && local.z < COMET_TAIL_LEN && Math.hypot(local.x, local.y * 1.3) < cometTailRadius(local.z) * 1.05;
+    const tailLen = COMET_TAIL_LEN * lerp(0.12, 1.0, activity);
+    const inTail = local.z > 1 && local.z < tailLen && Math.hypot(local.x, local.y * 1.3) < cometTailRadius(local.z) * 1.05;
     for (const s of this.cometShards) {
       const m = s.mesh;
+      if (activity < 0.15) {
+        if (m) m.visible = false;
+        continue;
+      }
       if (s.taken) {
         s.respawn -= dt;
         if (s.respawn <= 0) { s.taken = false; m.visible = true; m.position.copy(m.userData.home); m.scale.setScalar(0.85); }
         continue;
       }
+      m.visible = true;
       m.rotation.set(t * 1.3 + s.k, t * 0.9, t * 0.7 + s.k);
       const d = m.position.distanceTo(local);
       if (d < magnetR) m.position.lerp(local, clamp(dt * 6, 0, 1));
@@ -72,24 +349,113 @@ Object.assign(SolarWorld.prototype, {
     return inTail;
   },
 
-  getCometPos(angle) {
-    // Eccentric orbit sweeping from near Venus (perihelion 54 * ORBIT_SCALE = 594 u >> Sun r=138)
-    // out to Uranus (aphelion 310 * ORBIT_SCALE = 3410 u) across the vast solar system!
-    const x = (Math.cos(angle) * 182 - 128) * ORBIT_SCALE;
-    const z = Math.sin(angle) * 132 * ORBIT_SCALE;
-    const y = Math.sin(angle) * 4.5; // stays near the ecliptic so you can fly through its tails
-    return new THREE.Vector3(x, y, z);
+  getCometPos(dateOrAngle) {
+    if (dateOrAngle instanceof Date || typeof dateOrAngle === 'string') {
+      const st = typeof _j2000State === 'function' ? _j2000State('comet', dateOrAngle) : null;
+      if (st) {
+        if (typeof _j2000OrbitPos3D === 'function') {
+          return _j2000OrbitPos3D('comet', st.angle, st.rAU, 0, new THREE.Vector3(), st);
+        }
+        const rScene = typeof realAUToSceneRadius === 'function'
+          ? realAUToSceneRadius(st.rAU)
+          : (74 * ORBIT_SCALE * Math.pow(Math.max(0.1, st.rAU), 0.45));
+        if (typeof st.xEcl === 'number') {
+          return new THREE.Vector3(st.xEcl * rScene, st.zEcl * rScene, st.yEcl * rScene);
+        }
+        return new THREE.Vector3(Math.cos(st.angle) * rScene, 0, Math.sin(st.angle) * rScene);
+      }
+    }
+    return this.cometRec?.worldPos ? this.cometRec.worldPos.clone() : new THREE.Vector3(4000, 0, 0);
   },
 
-  updateCometPos(dt) {
+  // Authoritative 1P/Halley Keplerian ephemeris + physically authentic solar-distance coma/tail activity:
+  //   - At 34.9 AU (Dec 2026 near aphelion): activity = 0.0 -> crisp dormant dark-ice potato nucleus (zero coma/tail)
+  //   - At 0.59 AU (Jul 2061 perihelion):    activity = 1.0 -> full luminous cyan coma & anti-sunward ion + dust tails
+  updateCometFromEpoch(date = this.epochDate) {
     const rec = this.cometRec;
-    rec.angle += dt * 0.018;
-    const p = this.getCometPos(rec.angle);
-    rec.group.position.copy(p);
-    rec.worldPos.copy(p);
+    if (!rec) return null;
+    const st = typeof _j2000State === 'function' ? _j2000State('comet', date || this.epochDate) : null;
+    if (!st) return null;
+    const rAU = st.rAU;
+    if (typeof _j2000OrbitPos3D === 'function') {
+      _j2000OrbitPos3D('comet', st.angle, rAU, 0, rec.group.position, st);
+    } else {
+      const rScene = typeof realAUToSceneRadius === 'function'
+        ? realAUToSceneRadius(rAU)
+        : (74 * ORBIT_SCALE * Math.pow(Math.max(0.1, rAU), 0.45));
+      if (typeof st.xEcl === 'number') {
+        rec.group.position.set(st.xEcl * rScene, st.zEcl * rScene, st.yEcl * rScene);
+      } else {
+        rec.group.position.set(Math.cos(st.angle) * rScene, 0, Math.sin(st.angle) * rScene);
+      }
+    }
+
+    rec.angle = st.angle;
+    rec.lat = st.lat || 0;
+    rec.trueHelioAU = rAU;
+    rec.worldPos.copy(rec.group.position);
+    rec._ephemerisInit = true;
+    if (this.cometTrack?.material?.uniforms?.uBodyPos) {
+      this.cometTrack.material.uniforms.uBodyPos.value.copy(rec.worldPos);
+    }
+
+    const activity = clamp((5.0 - rAU) / 3.8, 0.0, 1.0);
+    rec.cometaryActivity = activity;
+
+    // Scale coma billboard smoothly from dormant (0 at >= 5 AU) to full luminous cyan coma (1 at <= 1.2 AU)
+    if (this.cometComa) {
+      this.cometComa.visible = activity > 0.01;
+      if (this.cometComa.material?.uniforms?.uStrength) {
+        this.cometComa.material.uniforms.uStrength.value = 0.92 * activity;
+      }
+      this.cometComa.scale.setScalar(lerp(2.0, 10.8, Math.sqrt(activity)));
+    }
+    // Scale ion & dust tails smoothly with heliocentric solar heating
+    const tailLen = COMET_TAIL_LEN * lerp(0.12, 1.0, activity);
+    if (this.cometIon) {
+      this.cometIon.visible = activity > 0.02;
+      if (this.cometIon.material?.uniforms?.uBright) this.cometIon.material.uniforms.uBright.value = 1.0 * activity;
+      if (this.cometIon.material?.uniforms?.uLen) this.cometIon.material.uniforms.uLen.value = tailLen;
+    }
+    if (this.cometDust) {
+      this.cometDust.visible = activity > 0.02;
+      if (this.cometDust.material?.uniforms?.uBright) this.cometDust.material.uniforms.uBright.value = 0.7 * activity;
+      if (this.cometDust.material?.uniforms?.uLen) this.cometDust.material.uniforms.uLen.value = tailLen;
+    }
+    if (this.cometShards) {
+      const showShards = activity >= 0.15;
+      for (let i = 0; i < this.cometShards.length; i++) {
+        const s = this.cometShards[i];
+        if (s.mesh) s.mesh.visible = showShards && !s.taken;
+      }
+    }
+    // Modulate nucleus material from dormant charcoal-ice potato (35 AU) to sunlit icy-sheen coma core (0.59 AU)
+    const nu = rec.mesh?.material?.uniforms;
+    if (nu) {
+      if (nu.uColor?.value && this._cometDormantCol && this._cometActiveCol) {
+        nu.uColor.value.copy(this._cometDormantCol).lerp(this._cometActiveCol, activity);
+      }
+      if (nu.uEmissive?.value && this._cometEmissiveCol) {
+        nu.uEmissive.value.copy(this._cometEmissiveCol).multiplyScalar(0.02 + 0.40 * activity);
+      }
+      if (nu.uRimStrength) {
+        nu.uRimStrength.value = lerp(0.28, 0.72, activity);
+      }
+      if (nu.uActivity) {
+        nu.uActivity.value = activity;
+      }
+    }
+
     // Point comet tail strictly AWAY from the Sun (0,0,0) — cosmically accurate!
-    const away = this._tmpV.copy(p).normalize().multiplyScalar(10).add(p);
-    this.cometTailPivot.lookAt(away);
+    if (this.cometTailPivot && rec.worldPos.lengthSq() > 1e-4) {
+      const away = this._tmpV.copy(rec.worldPos).normalize().multiplyScalar(10).add(rec.worldPos);
+      this.cometTailPivot.lookAt(away);
+    }
+    return st;
+  },
+
+  updateCometPos() {
+    return this.updateCometFromEpoch(this.epochDate);
   },
 
   // Render crisp Solar Orrery Mini-Map Radar in HUD (DPR-aware, keeps completed worlds,

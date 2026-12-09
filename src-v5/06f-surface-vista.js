@@ -220,9 +220,13 @@ Object.assign(PlanetSurfaceWorld.prototype, {
     if (!sp) return;
     if (!this._surfaceTags) this._surfaceTags = [];
     sp.frustumCulled = false;
+    const aspect = sp.userData?.badgeAspect || (sp.scale.y > 1e-4 ? sp.scale.x / sp.scale.y : 4.0);
+    const kind = sp.userData?.badgeKind || 'landmark';
     this._surfaceTags.push({
       sprite: sp,
       basePos: sp.position.clone(),
+      aspect,
+      kind,
       shifted: false
     });
   },
@@ -234,6 +238,7 @@ Object.assign(PlanetSurfaceWorld.prototype, {
     const H = (typeof window !== 'undefined' && window.innerHeight) || 720;
     if (W < 64 || H < 64) return;
     const tanHalfFov = Math.tan(THREE.MathUtils.degToRad((cam.fov || 54) * 0.5));
+    const uiScale = clamp(H / 720, 0.80, 1.15);
     const wp = this._tagTmpW || (this._tagTmpW = new THREE.Vector3());
     const vp = this._tagTmpView || (this._tagTmpView = new THREE.Vector3());
     const ndc = this._tagTmpNdc || (this._tagTmpNdc = new THREE.Vector3());
@@ -276,6 +281,17 @@ Object.assign(PlanetSurfaceWorld.prototype, {
       const sx = (ndc.x * 0.5 + 0.5) * W;
       const sy = (-ndc.y * 0.5 + 0.5) * H;
       const pxPerWorld = (H * 0.5) / (viewZ * tanHalfFov);
+      // Distance-adaptive constant screen-space badge height (pill occupies 60/72 of canvas):
+      //   • Landmarks: 26–30 px pill height (~12–14 px bold readable text) across 15–130 m
+      //   • Ship & Companion: compact 24–26 px pill height (never billboards up close, stays crisp at 40 m)
+      const kind = sp.userData?.badgeKind || entry.kind || 'landmark';
+      const aspect = sp.userData?.badgeAspect || entry.aspect || 4.0;
+      const targetPillPx = (kind === 'ship' || kind === 'friend')
+        ? lerp(26.0, 24.0, clamp((viewZ - 6) / 36, 0, 1))
+        : lerp(30.0, 26.0, clamp((viewZ - 15) / 115, 0, 1));
+      const targetSpritePx = targetPillPx * (72 / 60) * uiScale;
+      const worldH = (targetSpritePx * 2 * viewZ * tanHalfFov) / H;
+      sp.scale.set(worldH * aspect, worldH, 1);
       const halfPxW = 0.5 * sp.scale.x * pxPerWorld;
       const halfPxH = 0.5 * sp.scale.y * pxPerWorld;
       // Only clamp badges that overlap the viewport (never drag far off-screen landmarks onto the edge)
@@ -357,13 +373,12 @@ Object.assign(PlanetSurfaceWorld.prototype, {
         wp.copy(ndc).unproject(cam);
         invP.copy(it.sp.parent.matrixWorld).invert();
         it.sp.position.copy(wp).applyMatrix4(invP);
-        it.sp.updateMatrixWorld(true);
         it.entry.shifted = true;
       } else if (it.entry.shifted) {
         it.sp.position.copy(it.entry.basePos);
-        it.sp.updateMatrixWorld(true);
         it.entry.shifted = false;
       }
+      it.sp.updateMatrixWorld(true);
     }
   },
 
@@ -526,13 +541,39 @@ Object.assign(PlanetSurfaceWorld.prototype, {
     this.worldGroup.add(new THREE.Mesh(geo, mat));
   },
 
+  // Compute authentic live Earth phase illumination vector as seen from the Moon using J2000 lunar elongation:
+  //   • New Moon (elong ≈ 0°): ~95-96% full sunlit Blue Marble
+  //   • First / Last Quarter (elong ≈ ±90°): dramatic half-lit gibbous/quarter Earth
+  //   • Full Moon (elong ≈ 180°): glowing crescent rim + subtle Black Marble city lights on night side
+  _computeMoonEarthSunDir(earthPos, out = new THREE.Vector4()) {
+    const toV = earthPos.clone().normalize().negate();
+    const up = new THREE.Vector3(0, 1, 0);
+    const right = new THREE.Vector3().crossVectors(up, toV);
+    if (right.lengthSq() < 1e-4) right.set(1, 0, 0);
+    else right.normalize();
+    const camUp = new THREE.Vector3().crossVectors(toV, right).normalize();
+    const epoch = (typeof world !== 'undefined' && world?.epochDate) ? world.epochDate : new Date();
+    const elong = (typeof _j2000LunarElongation === 'function') ? _j2000LunarElongation(epoch) : 0;
+    const cosE = Math.cos(elong);
+    const sinE = Math.sin(elong);
+    // Natural ecliptic/obliquity vertical offset keeps slight 3D phase relief at New Moon (~95%)
+    // and a vivid luminous crescent rim + night-side city lights at Full Moon (~6-7%)
+    const upW = cosE < 0 ? 0.48 : 0.38;
+    const planeW = Math.sqrt(Math.max(0.01, 1 - upW * upW));
+    const L = toV.multiplyScalar(cosE * planeW)
+      .addScaledVector(right, sinE * planeW)
+      .addScaledVector(camUp, upW)
+      .normalize();
+    return out.set(L.x, L.y, L.z, 0);
+  },
+
   // frontLit: light the body brightly on its viewer-facing hemisphere (true => ~87% gibbous,
   // 'full' => ~92% full-gibbous Blue Marble) so hero sky worlds never turn into dark silhouettes.
-  _skyPlanet(id, pos, scale, { clouds = false, atmo = null, rings = null, spin = 0.05, frontLit = false, rotY = 1.2 } = {}) {
+  _skyPlanet(id, pos, scale, { clouds = false, atmo = null, rings = null, spin = 0.05, frontLit = false, rotY = 1.2, customSun = null } = {}) {
     const g = new THREE.Group();
     g.position.copy(pos);
-    let sun = this.skySun;
-    if (frontLit) {
+    let sun = customSun || this.skySun;
+    if (!customSun && frontLit) {
       const toV = pos.clone().normalize().negate();
       // Project real sun direction orthogonal to view-to-planet line so phase stays brightly lit
       // even when the Sun sits nearly behind the sky planet (e.g. Earth in the Moon's sky).
@@ -557,8 +598,80 @@ Object.assign(PlanetSurfaceWorld.prototype, {
     const mesh = new THREE.Mesh(GEO.sphereHi, pMat);
     mesh.scale.setScalar(scale);
     g.add(mesh);
-    if (clouds) { const c = new THREE.Mesh(GEO.sphereHi, makeCloudMaterial(sun)); c.scale.setScalar(scale * 1.018); g.add(c); this.skyAnims.push({ obj: c, spinY: spin * 1.2 }); }
-    if (atmo) g.add(createAtmosphereShell(scale, atmo, 0.9, sun));
+    if (clouds) { const c = new THREE.Mesh(GEO.sphereHi, makeCloudMaterial(sun)); c.scale.setScalar(scale * 1.008); g.add(c); this.skyAnims.push({ obj: c, spinY: spin * 1.2 }); }
+    if (atmo) {
+      // Seamless, limb-hugging two-layer additive Rayleigh halo (ZERO dark ring gap around Earth or sky worlds!):
+      //   1. FrontSide thin inner limb scatter hugging the planet edge (scale * 1.004 / 1.010 over clouds)
+      //   2. BackSide outer bloom at scale * 1.042 peaking smoothly right at r = 1.000 and fading to 0.0 at r = 1.042
+      const atmoVert = `
+        varying vec3 vNormalW; varying vec3 vWorldPos;
+        void main() {
+          vec4 wp = modelMatrix * vec4(position, 1.0);
+          vWorldPos = wp.xyz;
+          vNormalW = normalize(mat3(modelMatrix) * normal);
+          gl_Position = projectionMatrix * viewMatrix * wp;
+        }`;
+      const innerAtmoMat = new THREE.ShaderMaterial({
+        transparent: true, side: THREE.FrontSide, blending: THREE.AdditiveBlending,
+        depthTest: true, depthWrite: false, fog: false,
+        polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1,
+        uniforms: { uColor: { value: new THREE.Color(atmo) }, uStrength: { value: 0.44 }, uSun: sun },
+        vertexShader: atmoVert,
+        fragmentShader: `
+          uniform vec3 uColor; uniform float uStrength; uniform vec4 uSun;
+          varying vec3 vNormalW; varying vec3 vWorldPos;
+          vec3 sunDirAt(vec4 s, vec3 wp){ return s.w > 0.5 ? normalize(s.xyz - wp) : normalize(s.xyz); }
+          void main() {
+            vec3 N = normalize(vNormalW);
+            vec3 V = normalize(cameraPosition - vWorldPos);
+            vec3 L = sunDirAt(uSun, vWorldPos);
+            float ndv = clamp(dot(N, V), 0.0, 1.0);
+            float limb = pow(max(1.0 - ndv, 0.0001), 4.4);
+            float sunLit = smoothstep(-0.32, 0.44, dot(N, L));
+            vec3 col = uColor * limb * uStrength * (0.06 + 0.94 * sunLit);
+            gl_FragColor = vec4(col, 1.0);
+          }`
+      });
+      const innerAtmo = new THREE.Mesh(GEO.sphereHi, innerAtmoMat);
+      innerAtmo.scale.setScalar(Math.max(scale * (clouds ? 1.010 : 1.004), scale + 0.06));
+      g.add(innerAtmo);
+
+      const outRatio = 1.042;
+      const muLimb = Math.sqrt(1 - 1 / (outRatio * outRatio));
+      const outerAtmoMat = new THREE.ShaderMaterial({
+        transparent: true, side: THREE.BackSide, blending: THREE.AdditiveBlending,
+        depthTest: true, depthWrite: false, fog: false,
+        uniforms: { uColor: { value: new THREE.Color(atmo) }, uStrength: { value: 0.78 }, uSun: sun, uMuLimb: { value: muLimb } },
+        vertexShader: atmoVert,
+        fragmentShader: `
+          uniform vec3 uColor; uniform float uStrength; uniform vec4 uSun; uniform float uMuLimb;
+          varying vec3 vNormalW; varying vec3 vWorldPos;
+          vec3 sunDirAt(vec4 s, vec3 wp){ return s.w > 0.5 ? normalize(s.xyz - wp) : normalize(s.xyz); }
+          void main() {
+            vec3 N = normalize(vNormalW);
+            vec3 V = normalize(cameraPosition - vWorldPos);
+            vec3 L = sunDirAt(uSun, vWorldPos);
+            // mu = dot(-N, V) equals uMuLimb RIGHT at the planet's physical limb (r = 1.000) and 0.0 at r = 1.042!
+            float mu = clamp(dot(-N, V), 0.0, 1.0);
+            float u = clamp(mu / max(uMuLimb, 0.001), 0.0, 1.0);
+            float halo = pow(max(u, 0.0001), 2.7) * smoothstep(0.0, 0.14, u);
+            vec3 nProj = N - V * dot(N, V);
+            vec3 Nl = length(nProj) > 0.001 ? normalize(nProj) : N;
+            float ndl = dot(Nl, L);
+            float sunLit = smoothstep(-0.32, 0.44, ndl);
+            float fwd = pow(max(dot(-V, L), 0.0001), 6.0);
+            float warmAtmo = smoothstep(0.68, 0.94, uColor.r);
+            float tm = (ndl + 0.05) * 4.0;
+            float term = exp(-tm * tm);
+            vec3 termCol = mix(uColor * 1.06, vec3(1.0, 0.74, 0.44), warmAtmo * 0.36);
+            vec3 col = mix(uColor, termCol, term * 0.45) * halo * uStrength * (0.07 + 0.93 * sunLit + fwd * 0.32);
+            gl_FragColor = vec4(col, 1.0);
+          }`
+      });
+      const outerAtmo = new THREE.Mesh(GEO.sphereHi, outerAtmoMat);
+      outerAtmo.scale.setScalar(scale * outRatio);
+      g.add(outerAtmo);
+    }
     if (rings) {
       const rGeo = new THREE.RingGeometry(scale * rings.inner, scale * rings.outer, 160, 2);
       const P = rGeo.attributes.position, U = rGeo.attributes.uv;
@@ -585,9 +698,16 @@ Object.assign(PlanetSurfaceWorld.prototype, {
       return new THREE.Vector3(Math.sin(a) * Math.cos(e) * dist, Math.sin(e) * dist, -Math.cos(a) * Math.cos(e) * dist);
     };
     this.phobos = null;
+    this._moonEarthSun = null;
+    this._moonEarthPos = null;
     if (p === 'earthRise') {
-      // Brightly sunlit full-gibbous NASA Blue Marble Earth in the Moon's sky (iconically lit ~92%, zero stars bleeding through!)
-      this._skyPlanet('earth', at(-26, 13, 230), 24, { clouds: true, atmo: 0x5aa8ff, spin: 0.03, frontLit: 'full', rotY: 1.2 });
+      // Apollo 8 Earthrise proportion & framing: sits cleanly below the top compass bar with zero cutoff,
+      // illuminated authentically by the live J2000 lunar elongation (opaque depthWrite:true + seamless Rayleigh halo!)
+      const earthPos = at(-22, 8.0, 230);
+      const earthSun = { value: this._computeMoonEarthSunDir(earthPos, new THREE.Vector4()) };
+      this._moonEarthSun = earthSun;
+      this._moonEarthPos = earthPos.clone();
+      this._skyPlanet('earth', earthPos, 14.5, { clouds: true, atmo: 0x5aa8ff, spin: 0.03, rotY: 1.2, customSun: earthSun });
     } else if (p === 'jupiterBig') {
       // Jupiter fills half of Europa's horizon
       this._skyPlanet('jupiter', at(14, 9, 300), 112, { atmo: 0xf0c08a, spin: 0.02 });
@@ -1046,7 +1166,7 @@ Object.assign(PlanetSurfaceWorld.prototype, {
           top: calc(56px + var(--safe-t, 0px));
           left: 50%;
           transform: translateX(-50%);
-          z-index: 15;
+          z-index: 6;
           padding: 5px 13px;
           border-radius: 999px;
           background: rgba(34, 18, 6, 0.78);
@@ -1974,6 +2094,9 @@ Object.assign(PlanetSurfaceWorld.prototype, {
       this.skyMat.uniforms.uFlash.value = f;
       if (this.seaMat) this.seaMat.uniforms.uFlash.value = f;
     }
+    if (this._moonEarthSun && this._moonEarthPos) {
+      this._computeMoonEarthSunDir(this._moonEarthPos, this._moonEarthSun.value);
+    }
     this._stepSkyTransition(dt);
     this._updateAlienWeather(dt, t);
   },
@@ -2019,6 +2142,8 @@ Object.assign(PlanetSurfaceWorld.prototype, {
 const _origSurfaceExitV7 = PlanetSurfaceWorld.prototype.exit;
 PlanetSurfaceWorld.prototype.exit = function () {
   this._titanHazeMat = null;
+  this._moonEarthSun = null;
+  this._moonEarthPos = null;
   this._phobosMat = null;
   this._deimosMat = null;
   this._dayLightingApplied = false;
