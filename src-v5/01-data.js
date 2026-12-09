@@ -92,6 +92,15 @@ const SOLAR_BODIES = [
     fact: 'Ceres is the largest object in the Main Asteroid Belt! Inside Occator Crater sit dazzling white salt spots left by ancient salty brine!'
   },
   {
+    id: 'pallas', name: '2 Pallas', icon: '🪨', kind: 'Tilted Protoplanet (Main Asteroid Belt)', category: 'dwarf',
+    orbitR: 122, radius: 1.38, ellipsoid: [1.1, 0.96, 0.92], tilt: 34.8, rotSpeed: 0.72, orbitSpeed: 0.0142, startAngle: -0.35,
+    color: 0x9b9ca4, accent: 0x6b6d76,
+    au: '2.77 AU', diameter: '512 km', moonsCount: '0',
+    dayLen: '7.8 hours', yearLen: '4.62 Earth years', gravity: '0.021g', temp: '-109 °C',
+    landmark: 'Golf-Ball Cratered Silicate Crust',
+    fact: '2 Pallas is the third-largest object in the Main Asteroid Belt and travels along a steeply tilted 34.8° orbit, scarred by so many overlapping craters that telescopes nicknamed it a cosmic golf ball!'
+  },
+  {
     id: 'jupiter', name: 'Jupiter', icon: '🟠', kind: 'Gas Giant', category: 'planet',
     orbitR: 146, radius: 8.6, tilt: 3.1, rotSpeed: 0.85, orbitSpeed: 0.011, startAngle: 2.75,
     color: 0xd9a878, accent: 0xc45a36,
@@ -179,6 +188,16 @@ const SOLAR_BODIES = [
     ]
   },
   {
+    id: 'chariklo', name: '10199 Chariklo', icon: '🪐', kind: 'Ringed Centaur Asteroid', category: 'dwarf',
+    orbitR: 205, radius: 1.15, tilt: 23, rotSpeed: 0.88, orbitSpeed: 0.0072, startAngle: 0.55,
+    color: 0x857f7a, accent: 0x5c5753,
+    rings: { inner: 2.3, outer: 3.1, color: 0xd0e8f5, faint: true },
+    au: '15.8 AU', diameter: '250 km', moonsCount: '0 known',
+    dayLen: '7.0 hours', yearLen: '63 Earth years', gravity: '0.004g', temp: '-203 °C',
+    landmark: 'Oiapoque & Chuí Twin Icy Rings',
+    fact: 'Orbiting between Saturn and Uranus, 10199 Chariklo is the smallest known body with rings — two narrow, delicate icy bands named Oiapoque and Chuí discovered when it blinked in front of a distant star in 2013!'
+  },
+  {
     id: 'uranus', name: 'Uranus', icon: '🩵', kind: 'Ice Giant', category: 'planet',
     orbitR: 224, radius: 5.1, tilt: 97.8, rotSpeed: -0.58, orbitSpeed: 0.0062, startAngle: 1.75,
     color: 0x7de0ea, accent: 0x52b8cc,
@@ -189,6 +208,14 @@ const SOLAR_BODIES = [
     fact: 'Uranus rolls on its side at a 97.8° tilt! Because of this extreme tilt, its faint icy rings stand straight up and down.',
     moons: [
       {
+        id: 'ariel', name: 'Ariel', icon: '🧊', kind: 'Bright Canyon Moon', category: 'moon',
+        dist: 7.4, radius: 0.64, orbitSpeed: 0.58, startAngle: 1.7, color: 0xd8e2ea, accent: 0x9aa8b4,
+        au: '19.2 AU (Orbits Uranus)', diameter: '1,158 km', moonsCount: '0',
+        dayLen: '2.52 days', yearLen: '2.52 days', gravity: '0.025g', temp: '-213 °C',
+        landmark: 'Kachina Chasmata Ice Valleys',
+        fact: 'Ariel is the brightest and youngest-looking of Uranus’s major moons, sliced by sprawling icy canyons hundreds of kilometers long where smooth frozen plains once flowed!'
+      },
+      {
         id: 'miranda', name: 'Miranda', icon: '🏔️', kind: 'Fractured Icy Moon', category: 'moon',
         dist: 9.2, radius: 0.56, orbitSpeed: 0.48, startAngle: 3.8, color: 0xbac3ca, accent: 0x768089,
         au: '19.2 AU (Orbits Uranus)', diameter: '472 km', moonsCount: '0',
@@ -196,7 +223,15 @@ const SOLAR_BODIES = [
         landmark: 'Verona Rupes (20-km Ice Cliff)',
         fact: 'Miranda looks like a cosmic jigsaw puzzle of icy canyons and is home to Verona Rupes — a sheer 20-km-tall cliff, the highest known cliff in the Solar System!'
       },
-      { id: 'titania', name: 'Titania', kind: 'Uranian Moon', dist: 11.2, radius: 0.85, orbitSpeed: 0.34, startAngle: 0.9, color: 0xbec7cc, accent: 0x899299 }
+      { id: 'titania', name: 'Titania', kind: 'Uranian Moon', dist: 11.2, radius: 0.85, orbitSpeed: 0.34, startAngle: 0.9, color: 0xbec7cc, accent: 0x899299 },
+      {
+        id: 'oberon', name: 'Oberon', icon: '🌑', kind: 'Outer Uranian Moon', category: 'moon',
+        dist: 13.4, radius: 0.78, orbitSpeed: 0.22, startAngle: 5.0, color: 0xa69c99, accent: 0x695f5c,
+        au: '19.2 AU (Orbits Uranus)', diameter: '1,523 km', moonsCount: '0',
+        dayLen: '13.5 days', yearLen: '13.5 days', gravity: '0.036g', temp: '-200 °C',
+        landmark: 'Hamlet Crater & Dark-Floored Basins',
+        fact: 'Oberon is the outermost and second-largest moon of Uranus, wearing an ancient reddish cratered crust whose deepest bowls like Hamlet Crater are flooded with mysterious dark material!'
+      }
     ]
   },
   {
@@ -208,6 +243,14 @@ const SOLAR_BODIES = [
     landmark: 'Great Dark Spot & Diamond Rain',
     fact: 'Neptune has supersonic methane winds up to 2,100 km/h — and scientists think deep inside its atmosphere, extreme pressure makes diamonds rain down!',
     moons: [
+      {
+        id: 'proteus', name: 'Proteus', icon: '🪨', kind: 'Irregular Dark Moon', category: 'moon',
+        dist: 7.6, radius: 0.54, orbitSpeed: 0.65, startAngle: 0.4, potato: true, color: 0x6f737a, accent: 0x45484e,
+        au: '30.1 AU (Orbits Neptune)', diameter: '420 km avg', moonsCount: '0',
+        dayLen: '26.9 hours', yearLen: '26.9 hours', gravity: '0.007g', temp: '-222 °C',
+        landmark: 'Pharos Crater (255 km Wide)',
+        fact: 'Dark as soot and boxy instead of round, Proteus is the largest irregularly shaped moon in our Solar System — right at the size limit where gravity starts pulling rock and ice into a sphere!'
+      },
       {
         id: 'triton', name: 'Triton', icon: '🧊', kind: 'Retrograde Icy Moon', category: 'moon',
         dist: 10.6, radius: 0.95, orbitSpeed: -0.35, startAngle: 2.7, color: 0xd9c7d4, accent: 0x998499,
@@ -228,7 +271,33 @@ const SOLAR_BODIES = [
     landmark: 'Tombaugh Regio (Heart Glacier)',
     fact: 'Pluto wears a giant bright heart-shaped glacier of frozen nitrogen called Tombaugh Regio, and dances with its huge moon Charon!',
     moons: [
-      { id: 'charon', name: 'Charon', kind: 'Binary Partner Moon', dist: 5.5, radius: 1.0, orbitSpeed: 0.35, startAngle: 3.1, color: 0x9e9794, accent: 0x735952 }
+      {
+        id: 'charon', name: 'Charon', icon: '🌑', kind: 'Binary Partner Moon', category: 'moon',
+        dist: 5.5, radius: 1.0, orbitSpeed: 0.35, startAngle: 3.1, color: 0x9e9794, accent: 0x735952,
+        au: '39.5 AU (Orbits Pluto)', diameter: '1,212 km', moonsCount: '0',
+        dayLen: '6.4 Earth days', yearLen: '6.4 Earth days', gravity: '0.029g', temp: '-220 °C',
+        landmark: 'Mordor Macula & Serenity Chasma',
+        fact: 'Charon is half as wide as Pluto — so big that both worlds are mutually tidally locked and orbit a point in empty space between them! Its north pole wears a dark crimson cap called Mordor Macula.'
+      }
+    ]
+  },
+  {
+    id: 'orcus', name: '90482 Orcus', icon: '🪨', kind: 'Dwarf Candidate (Kuiper Belt)', category: 'dwarf',
+    orbitR: 304, radius: 1.48, tilt: 20.6, rotSpeed: 0.46, orbitSpeed: 0.0034, startAngle: -2.65,
+    color: 0xc2ccd6, accent: 0x83909e,
+    au: '39.4 AU', diameter: '910 km', moonsCount: '1 (Vanth)',
+    dayLen: '10.5 hours', yearLen: '245 Earth years', gravity: '0.028g', temp: '-229 °C',
+    landmark: 'Crystalline Water-Ice & Ammonia Frost',
+    fact: 'Nicknamed the "anti-Pluto," 90482 Orcus shares Pluto’s exact 2:3 orbital resonance with Neptune but always sits on the opposite side of its loop! Like Pluto and Charon, Orcus dances with a huge moon named Vanth.',
+    moons: [
+      {
+        id: 'vanth', name: 'Vanth', icon: '🌑', kind: 'Binary Partner Moon', category: 'moon',
+        dist: 4.5, radius: 0.62, orbitSpeed: 0.42, startAngle: 1.1, color: 0x9b867a, accent: 0x625148,
+        au: '39.4 AU (Orbits Orcus)', diameter: '443 km', moonsCount: '0',
+        dayLen: '9.54 days', yearLen: '9.54 days', gravity: '0.011g', temp: '-229 °C',
+        landmark: 'Reddish-Gray Cratered Plains',
+        fact: 'Vanth is nearly half as wide as Orcus yet much darker and redder — suggesting the two icy worlds paired after an ancient Kuiper Belt collision!'
+      }
     ]
   },
   {
@@ -243,6 +312,26 @@ const SOLAR_BODIES = [
     moons: [
       { id: 'hiiaka', name: 'Hiʻiaka', kind: 'Icy Moon', dist: 6.2, radius: 0.45, orbitSpeed: 0.48, startAngle: 0.7, color: 0xe8f5ff, accent: 0xaaccdd },
       { id: 'namaka', name: 'Namaka', kind: 'Inner Icy Moon', dist: 4.8, radius: 0.32, orbitSpeed: 0.72, startAngle: 3.4, color: 0xd4e8f5, accent: 0x8eaabb }
+    ]
+  },
+  {
+    id: 'quaoar', name: '50000 Quaoar', icon: '🪐', kind: 'Ringed Dwarf Planet (Kuiper Belt)', category: 'dwarf',
+    orbitR: 334, radius: 1.62, tilt: 14, rotSpeed: 0.41, orbitSpeed: 0.0029, startAngle: -0.45,
+    color: 0xb88672, accent: 0x7a4e3e,
+    rings: { inner: 3.8, outer: 4.55, color: 0xdceeff, faint: true },
+    au: '43.7 AU', diameter: '1,090 km', moonsCount: '1 (Weywot)',
+    dayLen: '17.7 hours', yearLen: '288 Earth years', gravity: '0.036g', temp: '-230 °C',
+    landmark: 'Beyond-Roche Distant Icy Ring',
+    fact: 'In 2023 astronomers made a rule-breaking discovery around 50000 Quaoar: a lumpy icy ring orbiting MORE than seven radii out — far beyond the Roche limit where scientists expected ring debris to clump into a moon!',
+    moons: [
+      {
+        id: 'weywot', name: 'Weywot', icon: '⚪', kind: 'Outer Kuiper Moon', category: 'moon',
+        dist: 5.4, radius: 0.36, orbitSpeed: 0.32, startAngle: 2.8, color: 0xa89288, accent: 0x6c5a52,
+        au: '43.7 AU (Orbits Quaoar)', diameter: '170 km', moonsCount: '0',
+        dayLen: '12.4 days', yearLen: '12.4 days', gravity: '0.004g', temp: '-230 °C',
+        landmark: 'Frost-Dusted Impact Fragment',
+        fact: 'Named after the sky god son of Quaoar in Tongva mythology, tiny icy Weywot orbits 14,500 km outside Quaoar’s famous rule-breaking rings!'
+      }
     ]
   },
   {
@@ -270,6 +359,25 @@ const SOLAR_BODIES = [
     ]
   },
   {
+    id: 'gonggong', name: '225088 Gonggong', icon: '🔴', kind: 'Dwarf Planet (Scattered Disc)', category: 'dwarf',
+    orbitR: 398, radius: 1.72, tilt: 31, rotSpeed: 0.24, orbitSpeed: 0.0019, startAngle: -1.95,
+    color: 0xb05442, accent: 0x6b281e,
+    au: '67.4 AU', diameter: '1,230 km', moonsCount: '1 (Xiangliu)',
+    dayLen: '22.4 hours', yearLen: '554 Earth years', gravity: '0.047g', temp: '-243 °C',
+    landmark: 'Crimson Tholin & Methane Frost Plains',
+    fact: 'Named after the red-haired Chinese water god, 225088 Gonggong is one of the largest known Scattered Disc dwarf planets — coated in deep crimson tholin frost and bright patches of water ice!',
+    moons: [
+      {
+        id: 'xiangliu', name: 'Xiangliu', icon: '🌑', kind: 'Icy Moon of Gonggong', category: 'moon',
+        dist: 5.2, radius: 0.34, orbitSpeed: 0.29, startAngle: 0.6, color: 0x7d655e, accent: 0x4c3b36,
+        au: '67.4 AU (Orbits Gonggong)', diameter: '100 km', moonsCount: '0',
+        dayLen: '25.2 days', yearLen: '25.2 days', gravity: '0.002g', temp: '-243 °C',
+        landmark: 'Tidal-Brake Dark Cratered Crust',
+        fact: 'Named after Gonggong’s nine-headed serpent minister, small dark moon Xiangliu orbits far enough out that its gentle tides help slow Gonggong’s spin to 22.4 hours!'
+      }
+    ]
+  },
+  {
     id: 'sedna', name: 'Sedna', icon: '🔴', kind: 'Inner Oort Cloud Dwarf Candidate', category: 'dwarf',
     orbitR: 418, radius: 1.65, tilt: 12, rotSpeed: 0.42, orbitSpeed: 0.0014, startAngle: -0.95,
     color: 0xb84632, accent: 0x6e2018,
@@ -277,15 +385,24 @@ const SOLAR_BODIES = [
     dayLen: '10.3 hours', yearLen: '11,400 Earth years', gravity: '0.03g', temp: '-261 °C',
     landmark: 'Crimson Inner Oort Plains',
     fact: 'Sedna is one of the reddest, most distant worlds ever found — its vast elongated orbit swings out to 937 AU and takes about 11,400 Earth years to circle the Sun once!'
+  },
+  {
+    id: 'planet_nine', name: 'Planet Nine? (Hypothetical)', icon: '🌌', kind: 'Hypothetical Distant Super-Earth', category: 'candidate',
+    orbitR: 568, radius: 4.4, tilt: 18, rotSpeed: 0.52, orbitSpeed: 0.0005, startAngle: 1.85,
+    color: 0x4b74c8, accent: 0x8ab4ff,
+    au: '280 AU (Hypothetical)', diameter: '~38,000 km (est.)', moonsCount: 'Unknown',
+    dayLen: '~15 hours (est.)', yearLen: '~4,700 Earth years (est.)', gravity: '~1.4g (est.)', temp: '-226 °C (est.)',
+    landmark: 'Clustered Extreme Kuiper Belt Gravity Well',
+    fact: 'Planet Nine has NOT been directly spotted yet! Some astronomers hypothesize a hidden distant icy super-Earth far beyond Neptune because several extreme Kuiper Belt orbits appear clustered together — future sky surveys will test whether it really exists.'
   }
 ];
 
 
-// Vast v5.3 layout: orbits spread ~2x farther apart for true cosmic scale while
-// planet radii stay dramatic and every moon sits well outside planetary rings.
-const ORBIT_SCALE = 3.4;
-const MOON_SCALE = 2.15;
-const WORLD_EDGE = 540 * ORBIT_SCALE + 60; // outer heliosphere boundary (includes Sedna & Voyager 1 & 2)
+// Grand Frontier v5.4 layout: even vaster interplanetary spacing while planet
+// radii stay dramatic and every moon orbits cleanly outside planetary rings.
+const ORBIT_SCALE = 4.2;
+const MOON_SCALE = 2.55;
+const WORLD_EDGE = 590 * ORBIT_SCALE + 80; // 2558.0 — outer frontier including Voyagers, Oort Cloud & Planet Nine?
 for (const def of SOLAR_BODIES) {
   def.orbitR = (def.orbitR || 0) * ORBIT_SCALE;
   for (const m of def.moons || []) m.dist *= MOON_SCALE;
@@ -874,10 +991,203 @@ const WORLD_MISSIONS = [
         { type: 'math', q: 'Rounding Triton’s 5.88-day orbit to 6 Earth days, about how many full orbits does Triton complete around Neptune in 48 Earth days?', options: ['6 orbits', '8 orbits', '10 orbits', '12 orbits'], ans: 1, explain: '48 ÷ 6 = 8 retrograde orbits!' }
       ]
     }
+  },
+  // ---- 8 NEW v5.4 LANDABLE WORLDS (24 -> 32 total; appended strictly after triton!) ----
+  {
+    bodyId: 'callisto', word: 'callisto', friendName: 'Valhalla-Bot', species: 'craterbot',
+    baseName: 'Valhalla Basin Listening Post', color: 0x8f877e,
+    miniGame: {
+      engine: 'scanner', title: 'Valhalla Multi-Ring Basin Scan',
+      landmark: 'Valhalla Multi-Ring Impact Basin',
+      desc: 'Click / Tap the sparkling fresh-ice crater rims rippling across Callisto’s ancient Valhalla multi-ring bullseye before dusk falls!',
+      goal: 8, sky: ['#04050c', '#12131f', '#28262b'], surface: '#5c554f', spotColor: '#f2f6fa', spotGlow: '#a8d4ff', label: 'Ice-Rim Crater'
+    },
+    challenges: {
+      easy: [
+        { type: 'trivia', q: 'Which giant planet does the ancient cratered moon Callisto orbit?', options: ['Saturn', 'Jupiter', 'Uranus', 'Mars'], ans: 1, explain: 'Callisto is the outermost of Jupiter’s four big Galilean moons!' },
+        { type: 'math', q: 'Your probe scans 12 bright icy craters along Valhalla’s inner ring and 15 more along its outer rings. How many craters did it scan in all?', options: ['23 craters', '25 craters', '27 craters', '30 craters'], ans: 2, explain: '12 + 15 = 27 ancient craters mapped!' }
+      ],
+      medium: [
+        { type: 'reading', passage: 'Callisto wears the oldest, most heavily cratered surface in the Solar System — untouched by volcanoes or plate tectonics for about 4 billion years! Even better for future astronauts, it orbits outside Jupiter’s harshest radiation belts.', q: 'Why do mission planners consider Callisto one of the safest moons near Jupiter for a future crewed base?', options: ['It has warm sandy beaches', 'It orbits outside Jupiter’s most intense radiation belts', 'It is closer to Earth than our Moon', 'It has breathable air'], ans: 1, explain: 'Callisto’s distant orbit receives far less deadly radiation than Io or Europa!' },
+        { type: 'trivia', q: 'What is the name of the colossal 3,800-km-wide multi-ring impact basin on Callisto?', options: ['Valhalla', 'Caloris Basin', 'Olympus Mons', 'Kraken Mare'], ans: 0, explain: 'Valhalla’s concentric icy shock-rings ripple across a huge chunk of Callisto!' }
+      ],
+      hard: [
+        { type: 'reading', passage: 'Even though Callisto looks frozen and dead on the outside, NASA’s Galileo spacecraft measured tiny induced ripples in Jupiter’s magnetic field as it swept past Callisto — strong evidence of an electrically conducting salty ocean hidden over 100 km beneath its battered ice-rock crust!', q: 'What hidden feature did Galileo’s magnetic measurements reveal deep beneath Callisto’s ancient crust?', options: ['A molten gold core', 'A buried salty liquid water ocean', 'Hollow caves full of oxygen', 'Giant iron volcanoes'], ans: 1, explain: 'Salty liquid water conducts electricity, reacting slightly to Jupiter’s sweeping magnetic field!' },
+        { type: 'math', q: 'Planet Mercury is 4,879 km wide and Callisto is 4,821 km wide. How many kilometers wider is Mercury than Callisto?', options: ['38 km', '48 km', '58 km', '78 km'], ans: 2, explain: '4,879 − 4,821 = 58 km — Callisto is nearly the exact same size as Mercury!' }
+      ]
+    }
+  },
+  {
+    bodyId: 'mimas', word: 'mimas', friendName: 'Gap-Cat', species: 'astrocat',
+    baseName: 'Herschel Rim Observatory', color: 0xd0d6de,
+    miniGame: {
+      engine: 'climber', title: 'Herschel Rim Crater Leap',
+      landmark: 'Herschel Crater (130 km Wide)',
+      desc: 'In Mimas’s ultra-light gravity, tap / Space to bound along the giant 5-km-tall walls of Herschel Crater and scoop fresh ring frost!',
+      goal: 7, sky: ['#040714', '#131c33', '#2d3748'], ground: '#b6bec9', accent: '#ffe07d', itemEmoji: '❄️', obstacleEmoji: '🪨', gravity: 0.19
+    },
+    challenges: {
+      easy: [
+        { type: 'trivia', q: 'What dramatic landmark makes Saturn’s icy moon Mimas look like a giant sci-fi space station?', options: ['The massive 130-km Herschel Crater', 'Bright green jungles', 'Tall lava volcanoes', 'A golden heart glacier'], ans: 0, explain: 'Herschel Crater stretches one-third of the way across Mimas, complete with a tall central peak!' },
+        { type: 'math', q: 'Herschel Crater is 130 km wide — about one-third of Mimas’s whole width! What is 130 × 3?', options: ['260 km', '360 km', '390 km', '430 km'], ans: 2, explain: '130 × 3 = 390 km — right next to Mimas’s real 396 km diameter!' }
+      ],
+      medium: [
+        { type: 'reading', passage: 'Although tiny Mimas is only 396 km across, its gravity acts like a cosmic broom inside Saturn’s rings! Any icy particle orbiting in the 4,800-km-wide Cassini Division circles Saturn exactly twice for every one orbit of Mimas, getting repeatedly tugged out of that lane.', q: 'Which famous dark gap in Saturn’s rings is swept clear by Mimas’s 2:1 gravitational resonance?', options: ['The Cassini Division', 'Valles Marineris', 'Occator Crater', 'Serenity Chasma'], ans: 0, explain: 'Orbital resonance multiplies tiny gravitational nudges into a huge clean gap across the rings!' },
+        { type: 'trivia', q: 'What is Mimas mostly made of, giving it a low density close to liquid water?', options: ['Solid water ice with a small amount of rock', 'Pure iron metal', 'Liquid methane', 'Glowing plasma'], ans: 0, explain: 'At only 1.15 g/cm³, Mimas is mostly frozen water ice!' }
+      ],
+      hard: [
+        { type: 'reading', passage: 'For years, battered cratered Mimas looked completely frozen solid. Then in 2024, precise studies of Mimas’s slight orbital wobble recorded by Cassini surprised scientists: the moon’s rotation best fits a young global ocean hidden 20 to 30 km under its icy shell!', q: 'How did scientists spot clues of a possible young hidden ocean inside cratered Mimas?', options: ['By measuring subtle wobbles in Mimas’s rotation and orbit from Cassini data', 'By seeing tall palm trees', 'By drilling 30 km with a rover', 'By spotting red lava rivers'], ans: 0, explain: 'An icy shell floating over liquid water shifts slightly differently than a completely solid ball!' },
+        { type: 'math', q: 'In the Cassini Division’s 2:1 resonance, ring ice completes 2 orbits for every 1 orbit of Mimas. How many orbits does that ice finish during 6 Mimas orbits?', options: ['8 orbits', '10 orbits', '12 orbits', '18 orbits'], ans: 2, explain: '2 × 6 = 12 ring orbits!' }
+      ]
+    }
+  },
+  {
+    bodyId: 'iapetus', word: 'iapetus', friendName: 'Ridge-Owl', species: 'hazeowl',
+    baseName: 'Equatorial Ridge Outpost', color: 0xd8dce0,
+    miniGame: {
+      engine: 'climber', title: '20-km Equatorial Ridge Climb',
+      landmark: 'Equatorial Ridge & Two-Tone Hemispheres',
+      desc: 'Tap / Space to bound your rover along Iapetus’s razor-backed 20-km equatorial mountain belt from dark soot plains to gleaming snow!',
+      goal: 8, sky: ['#05050d', '#1c1518', '#383034'], ground: '#786c66', accent: '#99e6ff', itemEmoji: '💎', obstacleEmoji: '⛰️', gravity: 0.22
+    },
+    challenges: {
+      easy: [
+        { type: 'trivia', q: 'Why do astronomers call Saturn’s moon Iapetus the "yin-yang" two-tone moon?', options: ['One side is dark as soot while the other gleams bright as snow', 'It is striped neon green and pink', 'It changes into a star at night', 'It glows bright yellow like Io'], ans: 0, explain: 'Iapetus’s leading hemisphere (Cassini Regio) is coal-dark, while its trailing side is bright snowy ice!' },
+        { type: 'math', q: 'Iapetus’s giant equatorial mountain ridge rises up to 20 km high, while Mount Everest is about 9 km tall. How many km taller is Iapetus’s ridge?', options: ['7 km', '9 km', '11 km', '14 km'], ans: 2, explain: '20 − 9 = 11 km taller than Mount Everest!' }
+      ],
+      medium: [
+        { type: 'reading', passage: 'How did Iapetus get painted two different colors? As it travels around Saturn, its front face sweeps up dark reddish dust drifting inward from Saturn’s distant outer moon Phoebe. That darker face absorbs more sunlight, gently warming water ice so it evaporates and refreezes onto the colder bright back side!', q: 'Where does the dark dust coating Iapetus’s leading hemisphere originally come from?', options: ['Drifting dark dust shed by Saturn’s distant outer moon Phoebe', 'Volcanoes on Mercury', 'Earth’s atmosphere', 'Halley’s Comet tail'], ans: 0, explain: 'Thermal migration then amplifies the contrast between warm dark Cassini Regio and snowy poles!' },
+        { type: 'trivia', q: 'What bizarre walnut-like landform runs for over 1,300 km right around Iapetus’s middle?', options: ['A massive equatorial mountain ridge up to 20 km tall', 'A river of melted lava', 'A liquid ocean canal', 'A belt of methane clouds'], ans: 0, explain: 'The colossal ridge gives Iapetus the unmistakable silhouette of a giant cosmic walnut!' }
+      ],
+      hard: [
+        { type: 'reading', passage: 'Because Iapetus takes 79.3 Earth days to spin just once — matching its 79.3-day orbit around Saturn — its dark dusty hemisphere bakes continuously under sunlight for nearly 40 Earth days at a stretch! That extra warmth drives water ice off dark patches faster than on faster-spinning moons.', q: 'How does Iapetus’s super-slow 79-day rotation boost its dramatic dark-and-bright color contrast?', options: ['Long 40-day sunlit afternoons warm dark patches enough to drive water ice onto colder bright zones', 'Slow spin makes the moon fall into Saturn’s rings', 'Slow spin turns rocks into blue gas', 'It stops sunlight from ever reaching the equator'], ans: 0, explain: 'Slow rotation plus Phoebe dust creates a runaway ice-sublimation contrast!' },
+        { type: 'math', q: 'Rounding Iapetus’s full 79.3-day day-night cycle to 80 Earth days, about how many Earth days does continuous DAYLIGHT last at one spot?', options: ['20 days', '30 days', '40 days', '60 days'], ans: 2, explain: '80 ÷ 2 = 40 straight Earth days of daylight followed by 40 days of night!' }
+      ]
+    }
+  },
+  {
+    bodyId: 'miranda', word: 'miranda', friendName: 'Cliff-Peng', species: 'icepenguin',
+    baseName: 'Verona Rupes Sky-Anchor', color: 0xbac3ca,
+    miniGame: {
+      engine: 'buoyancy', title: 'Verona Rupes Slow-Fall Glide',
+      landmark: 'Verona Rupes (20-km Ice Cliff)',
+      desc: 'Hold Space or Press/Hold to fire micro-thrusters while gliding down Verona Rupes — a sheer 20-km icy cliff! Grab frost cores & dodge rock ledges!',
+      goal: 7, sky: ['#051324', '#14334a', '#4a7a96'], volcanoColor: '#1f2b38', accent: '#8ef0ff', itemEmoji: '🧊', hazardEmoji: '⛰️'
+    },
+    challenges: {
+      easy: [
+        { type: 'trivia', q: 'Which sideways-tilted ice giant does the jigsaw-puzzle moon Miranda orbit?', options: ['Mars', 'Uranus', 'Jupiter', 'Venus'], ans: 1, explain: 'Miranda is the smallest and innermost of Uranus’s five classic round moons!' },
+        { type: 'trivia', q: 'What astonishing Solar System record does Verona Rupes on Miranda hold?', options: ['Tallest known cliff (~20 km straight down!)', 'Hottest lava lake', 'Biggest sand dune', 'Deepest liquid ocean'], ans: 0, explain: 'Verona Rupes towers roughly 20 km high — over ten times deeper than Earth’s Grand Canyon!' }
+      ],
+      medium: [
+        { type: 'reading', passage: 'When Voyager 2 zipped just 29,000 km past Miranda in January 1986, scientists expected a dull, tiny, cratered ice ball. Instead, photos revealed dramatic racing-track ovals called coronae, giant crisscross canyons, and a bright white V-shaped ice chevron!', q: 'Which spacecraft photographed Miranda’s dramatic patchwork canyons up close in 1986?', options: ['Voyager 2', 'Apollo 11', 'Dawn', 'New Horizons'], ans: 0, explain: 'Voyager 2 remains the only spacecraft ever to fly past Uranus and Miranda!' },
+        { type: 'math', q: 'Because Miranda’s gravity is tiny (0.008g), gently dropping a sensor capsule down 20-km Verona Rupes takes about 12 minutes! How many total minutes for 3 separate drops?', options: ['24 minutes', '30 minutes', '36 minutes', '48 minutes'], ans: 2, explain: '12 × 3 = 36 minutes of thrilling slow-motion free fall!' }
+      ],
+      hard: [
+        { type: 'reading', passage: 'At first astronomers wondered if a giant impact shattered Miranda into pieces that later glued back together. Today many planetary geologists favor internal heating: temporary orbital resonances with sibling Uranian moons stretched Miranda, sending warm buoyant plumes of softer ice rising upward to crack its rigid crust!', q: 'What newer internal process explains Miranda’s giant coronae without shattering the whole moon?', options: ['Rising plumes of warm buoyant ice driven by ancient tidal heating', 'Ocean waves from Earth', 'Strong solar flares melting only the south pole', 'Saturn’s gravity pulling pieces over'], ans: 0, explain: 'Icy diapir upwelling naturally explains the oval coronae and giant rift scarps like Verona Rupes!' },
+        { type: 'math', q: 'Miranda orbits Uranus once every 1.4 Earth days. How many Earth days does it take to complete 5 full orbits?', options: ['5.4 days', '6.2 days', '7.0 days', '8.4 days'], ans: 2, explain: '1.4 × 5 = 7.0 Earth days — exactly one Earth week!' }
+      ]
+    }
+  },
+  {
+    bodyId: 'charon', word: 'charon', friendName: 'Twin-Pup', species: 'kuiperpup',
+    baseName: 'Mordor Macula Relay', color: 0xa89b96,
+    miniGame: {
+      engine: 'scanner', title: 'Mordor Macula Frost Scan',
+      landmark: 'Mordor Macula & Serenity Chasma',
+      desc: 'Click / Tap the crimson tholin frost pools across Charon’s Mordor Macula north polar cap and bright canyon walls along Serenity Chasma!',
+      goal: 8, sky: ['#03040c', '#141220', '#2e2226'], surface: '#8c837f', spotColor: '#ffd4c7', spotGlow: '#ff6e59', label: 'Tholin Frost'
+    },
+    challenges: {
+      easy: [
+        { type: 'trivia', q: 'Which famous Kuiper Belt dwarf planet does Charon dance with as a binary partner?', options: ['Ceres', 'Pluto', 'Eris', 'Makemake'], ans: 1, explain: 'Pluto and Charon are so close in size that astronomers often call them a double dwarf planet!' },
+        { type: 'math', q: 'Pluto is roughly 2,400 km wide and Charon is half as wide. About how wide is Charon?', options: ['600 km', '800 km', '1,200 km', '1,800 km'], ans: 2, explain: '2,400 ÷ 2 = 1,200 km (exact diameter is 1,212 km)!' }
+      ],
+      medium: [
+        { type: 'reading', passage: 'Charon’s north pole wears a dramatic dark reddish-brown cap nicknamed Mordor Macula! Scientists realized it comes from Pluto itself: wisps of methane gas escape Pluto’s thin sky, drift across space, freeze onto Charon’s freezing winter pole, and slowly cook under ultraviolet starlight into dark red tholins.', q: 'Where does the methane that paints Charon’s dark red north polar cap originally come from?', options: ['Escaping wisps of methane gas drifting over from Pluto’s atmosphere', 'Volcanoes on Jupiter', 'Neptune’s rings', 'Earth’s clouds'], ans: 0, explain: 'Pluto literally shares atmospheric gas with its giant partner moon across the gap between them!' },
+        { type: 'trivia', q: 'What happens because Pluto and Charon are MUTUALLY tidally locked?', options: ['The exact same face of each world always stares directly at the other', 'Both worlds stopped orbiting the Sun', 'They spin backwards every Tuesday', 'Charon crashes into Pluto'], ans: 0, explain: 'From one side of Pluto, Charon hangs completely motionless in the sky forever — and from the far side it is never visible!' }
+      ],
+      hard: [
+        { type: 'reading', passage: 'Stretching more than 1,000 km across Charon’s middle is a gigantic belt of deep canyons called Serenity Chasma — up to 7 to 9 km deep! Geologists think Charon once held an underground liquid water ocean; as that ocean froze solid long ago, the expanding ice literally cracked the whole moon’s outer shell open.', q: 'What physical property of freezing water helped split open Serenity Chasma on Charon?', options: ['Water expands in volume when it freezes into solid ice', 'Ice shrinks to zero size when cold', 'Frozen water turns into hot gas', 'Water stops feeling gravity below 0 °C'], ans: 0, explain: 'Just like a frozen water bottle bulging in a freezer, a freezing global ocean expands and cracks its crust!' },
+        { type: 'math', q: 'Pluto and Charon orbit each other once every 6.4 Earth days. How many Earth days pass during 5 full orbits?', options: ['24 days', '28 days', '32 days', '36 days'], ans: 2, explain: '6.4 × 5 = 32.0 Earth days!' }
+      ]
+    }
+  },
+  {
+    bodyId: 'quaoar', word: 'quaoar', friendName: 'Ring-Bot', species: 'gyrobot',
+    baseName: 'Weywot Outer-Ring Dock', color: 0xc9937e,
+    miniGame: {
+      engine: 'spintime', title: 'Beyond-Roche Ring Occultation Lock',
+      landmark: 'Beyond-Roche Distant Icy Ring',
+      desc: 'Tap / press Space right as Quaoar’s rule-breaking outer icy ring crosses a background star to lock the occultation reading!',
+      goal: 7, sky: ['#040614', '#16142e', '#38252b'], accent: '#9ae8ff', coreColor: '#c28c76', targetLabel: 'Outer Ring Arc'
+    },
+    challenges: {
+      easy: [
+        { type: 'trivia', q: 'What astonishing rule-breaking feature did astronomers discover orbiting far outside 50000 Quaoar in 2023?', options: ['A distant icy ring far past the Roche limit', 'A flaming solar flare', 'Three lush green forests', 'A giant blue ocean'], ans: 0, explain: 'Quaoar’s lumpy icy ring sits more than seven planetary radii away — where textbooks predicted a moon should form!' },
+        { type: 'math', q: 'Astronomers have found 2 faint icy rings around Quaoar plus 1 small icy moon named Weywot. How many orbiting features is 2 + 1?', options: ['2', '3', '4', '5'], ans: 1, explain: '2 + 1 = 3 awesome orbiting features in the distant Quaoar system!' }
+      ],
+      medium: [
+        { type: 'reading', passage: 'In 2023, an international team using ESA’s CHEOPS space telescope and ground observatories watched Quaoar pass in front of distant stars. Tiny dips of starlight on either side revealed a dense, lumpy icy ring orbiting at 4,100 km — more than twice as far out as Quaoar’s classical Roche limit!', q: 'How did astronomers detect Quaoar’s faint rings from 43.7 AU away?', options: ['By measuring brief dips in starlight during stellar occultations', 'By landing a six-wheel rover', 'By flying Voyager 1 directly through them', 'By viewing them with bare eyes'], ans: 0, explain: 'Stellar occultation turns distant background stars into cosmic flashlights revealing tiny outer-system rings!' },
+        { type: 'trivia', q: 'What is the name of Quaoar’s small outer moon, named from Tongva mythology of Southern California?', options: ['Weywot', 'Phobos', 'Titan', 'Io'], ans: 0, explain: 'Quaoar is the Tongva creator force, and Weywot is the sky god!' }
+      ],
+      hard: [
+        { type: 'reading', passage: 'Inside a world’s Roche limit, tidal forces pull icy chunks apart so they stay a ring; outside it, gravity normally pulls them into a moon. Around frigid -230 °C Quaoar, scientists think super-cold elastic icy particles bounce apart like billiard balls instead of sticking, helped by a spin-orbit resonance!', q: 'What helps keep Quaoar’s far-out ring from clumping together into a moon?', options: ['Elastic icy collisions at ultra-cold temperatures plus orbital resonance stirring', 'Intense heat boiling the ice away', 'Earth’s magnetic field', 'Thick orange nitrogen winds'], ans: 0, explain: 'Quaoar proved that real planetary rings can survive much farther from their host than classical rules assumed!' },
+        { type: 'math', q: 'Quaoar’s classical Roche limit is around 1,780 km from its center, while its main ring orbits at about 4,100 km. How many kilometers BEYOND the Roche limit is that ring?', options: ['1,920 km', '2,120 km', '2,320 km', '2,520 km'], ans: 2, explain: '4,100 − 1,780 = 2,320 km outside the classical Roche limit!' }
+      ]
+    }
+  },
+  {
+    bodyId: 'gonggong', word: 'gonggong', friendName: 'Ruby-Fox', species: 'spacefox',
+    baseName: 'Xiangliu Crimson Outpost', color: 0xc2624e,
+    miniGame: {
+      engine: 'slalom', title: 'Scattered Disc Ruby Frost Run',
+      landmark: 'Crimson Tholin & Methane Frost Plains',
+      desc: 'Steer Left/Right (A/D, Arrows, or Drag/Tap) across Gonggong’s crimson Scattered Disc plains to scoop bright methane frost & dodge ice crags!',
+      goal: 8, sky: ['#05030b', '#1c0b12', '#421917'], accent: '#ff9680', itemEmoji: '❄️', hazardEmoji: '🪨'
+    },
+    challenges: {
+      easy: [
+        { type: 'trivia', q: 'What striking color coats the icy plains of the distant dwarf planet 225088 Gonggong?', options: ['Deep crimson-red', 'Bright lime-green', 'Neon yellow', 'Pure sky-blue'], ans: 0, explain: 'Gonggong is one of the reddest large objects in the outer Solar System thanks to cosmic-ray-baked tholins!' },
+        { type: 'trivia', q: 'Which vast, stretched-orbit outer zone is home to BOTH Eris and Gonggong?', options: ['The Scattered Disc beyond the Kuiper Belt', 'The space between Mercury and Venus', 'Earth’s orbital ring', 'Inside Jupiter’s cloud tops'], ans: 0, explain: 'Both Eris and Gonggong travel along elongated, tilted orbits in the distant Scattered Disc!' }
+      ],
+      medium: [
+        { type: 'reading', passage: 'Discovered in 2007, 225088 Gonggong waited more than a decade for its official name! In 2019 astronomers held a worldwide public vote, and the winner honored Gonggong — the legendary red-haired Chinese water god. Its small dark moon was named Xiangliu after his companion.', q: 'How was 225088 Gonggong’s official name chosen in 2019–2020?', options: ['Through a global public vote naming it after a Chinese water god', 'By drawing random letters from a hat', 'After a brand of telescope', 'After the Apollo 17 rocket'], ans: 0, explain: 'The IAU officially adopted the name Gonggong in February 2020!' },
+        { type: 'math', q: 'One full spin (day) on Gonggong lasts about 22 Earth hours, compared to 24 hours on Earth. How many hours shorter is Gonggong’s day?', options: ['1 hour', '2 hours', '4 hours', '6 hours'], ans: 1, explain: '24 − 22 = 2 hours shorter — surprisingly close to an Earth day!' }
+      ],
+      hard: [
+        { type: 'reading', passage: 'Gonggong swings along a stretched 554-year orbit in a 3:10 orbital resonance with Neptune, coming as close as 34 AU and drifting out to 101 AU! Because Gonggong is large (~1,230 km wide) and frigid, its gravity holds onto lingering patches of bright water ice and frozen methane.', q: 'Why can large cold worlds like Gonggong hang onto methane ice longer than tiny nearby comets?', options: ['Stronger gravity and frigid temperatures slow down gas escape into space', 'Gonggong orbits right next to the Sun', 'Comets have too much water ocean', 'Neptune refills it every week'], ans: 0, explain: 'Higher escape velocity plus ultra-low temperatures trap volatile methane frost for billions of years!' },
+        { type: 'math', q: 'Gonggong sweeps from 34 AU at its closest (perihelion) out to 101 AU at its farthest (aphelion). How many AU wide is that swing?', options: ['57 AU', '67 AU', '77 AU', '135 AU'], ans: 1, explain: '101 − 34 = 67 AU between perihelion and aphelion!' }
+      ]
+    }
+  },
+  {
+    bodyId: 'sedna', word: 'sedna', friendName: 'Oort-Jelly', species: 'spacejelly',
+    baseName: 'Inner Oort Deep-Horizon Buoy', color: 0xc9543c,
+    miniGame: {
+      engine: 'slalom', title: 'Inner Oort Starlight Drift',
+      landmark: 'Crimson Inner Oort Plains',
+      desc: 'At 84 AU where the Sun shrinks to a piercing star, steer Left/Right to capture drifting Oort ice crystals and dodge shadowed boulders!',
+      goal: 8, sky: ['#010208', '#0f0814', '#2e1112'], accent: '#ffb099', itemEmoji: '✨', hazardEmoji: '☄️'
+    },
+    challenges: {
+      easy: [
+        { type: 'trivia', q: 'Where in the far outer reaches of our Solar System does deep-red Sedna travel?', options: ['The Inner Oort Cloud far beyond the main Kuiper Belt', 'Inside Venus’s orbit', 'Between Mars and Jupiter', 'Inside Saturn’s rings'], ans: 0, explain: 'Sedna belongs to the distant detached frontier bridging the Kuiper Belt and the Inner Oort Cloud!' },
+        { type: 'math', q: 'Sedna currently sits about 84 AU from the Sun, while Neptune is at 30 AU. How many AU farther out is Sedna right now?', options: ['44 AU', '54 AU', '64 AU', '114 AU'], ans: 1, explain: '84 − 30 = 54 AU farther out than Neptune!' }
+      ],
+      medium: [
+        { type: 'reading', passage: 'Discovered in 2003 from Palomar Observatory and named after the Inuit goddess of the sea, Sedna is one of the reddest worlds ever measured. Even at its very closest approach to the Sun (76 AU), Sedna stays more than twice as far away as Neptune — then swings out toward a staggering 937 AU!', q: 'How close to the Sun does Sedna EVER get along its giant oval orbit?', options: ['About 76 AU (over twice Neptune’s distance)', 'Right next to Earth at 1 AU', 'Inside the Asteroid Belt at 3 AU', 'Touching Saturn at 10 AU'], ans: 0, explain: 'Because it never comes near Neptune, astronomers call Sedna a "detached" extreme trans-Neptunian object!' },
+        { type: 'trivia', q: 'Roughly how long does it take Sedna to finish ONE single orbit around the Sun?', options: ['About 11,400 Earth years', '88 Earth days', '12 Earth years', '165 Earth years'], ans: 0, explain: 'The last time Sedna was this close to the Sun, Earth’s last Ice Age was ending!' }
+      ],
+      hard: [
+        { type: 'reading', passage: 'Since Sedna stays far beyond Neptune’s gravitational reach, how did it ever get lifted into such a huge detached orbit? Astronomers propose two thrilling possibilities: an ancient passing star inside the Sun’s birth cluster tugged it outward, OR an undiscovered distant giant (hypothetical Planet Nine) sculpted its path!', q: 'Why does Sedna’s detached orbit fascinate astronomers hunting for early Solar System history?', options: ['Neptune alone cannot explain it, hinting at an ancient passing star or unseen distant planet', 'It proves the Sun has no gravity past 50 AU', 'Sedna orbits backwards inside Mercury', 'It emits bright radio music'], ans: 0, explain: 'Sedna is a frozen fossil preserving a gravitational nudge from billions of years ago!' },
+        { type: 'math', q: 'Sedna’s elongated orbit reaches from 76 AU at closest approach all the way out to 937 AU at aphelion. What is 937 − 76?', options: ['841 AU', '851 AU', '861 AU', '871 AU'], ans: 2, explain: '937 − 76 = 861 AU — a breathtaking cosmic journey!' }
+      ]
+    }
   }
 ];
 
-// Keep COSMIC_FRIENDS alias for Codex / Portraits compatibility (maps all 24 iconic Solar System worlds!)
+// Keep COSMIC_FRIENDS alias for Codex / Portraits compatibility (maps all 32 iconic Solar System worlds!)
 const COSMIC_FRIENDS = WORLD_MISSIONS.map(m => {
   const b = SOLAR_BODIES.find(x => x.id === m.bodyId) ||
     SOLAR_BODIES.flatMap(x => x.moons || []).find(x => x.id === m.bodyId) ||

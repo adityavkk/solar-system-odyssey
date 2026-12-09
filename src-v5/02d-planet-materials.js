@@ -41,7 +41,19 @@ const PLANET_PARAMS = {
   mimas: { style: 'ROCKY', a: 0xd6dce4, b: 0x9da5b0, maria: 0.18, crater: 1.35, spot: [0.05, 0.3, 0.46], spotCol: 0x7c838e, ice: 0.25, atmo: 0xc2d0e0, atmoStr: 0.04 },
   iapetus: { style: 'ROCKY', a: 0xe2e7ee, b: 0x2c201b, maria: 0.42, crater: 1.0, spot: [0.0, 0.0, 1.52], spotCol: 0x2e211b, ice: 0.3, atmo: 0xbac4cf, atmoStr: 0.04 },
   miranda: { style: 'EUROPA', a: 0xc6cfd6, b: 0x737e88, spot: 1, atmo: 0xacc4d4, atmoStr: 0.05 },
-  sedna: { style: 'ROCKY', a: 0xc44c36, b: 0x6b1f16, maria: 0.55, crater: 0.65, ice: 0.18, atmo: 0xd96850, atmoStr: 0.08 }
+  sedna: { style: 'ROCKY', a: 0xc44c36, b: 0x6b1f16, maria: 0.55, crater: 0.65, ice: 0.18, atmo: 0xd96850, atmoStr: 0.08 },
+  pallas: { style: 'ROCKY', a: 0xa6a8b0, b: 0x676972, maria: 0.32, crater: 1.65, spot: [0.22, -0.7, 0.36], spotCol: 0x82858e, atmo: 0x999ca6, atmoStr: 0.02 },
+  chariklo: { style: 'ROCKY', a: 0x8a837e, b: 0x4d4845, maria: 0.48, crater: 1.15, ice: 0.14, atmo: 0xaec2d0, atmoStr: 0.03 },
+  orcus: { style: 'ROCKY', a: 0xc8d2dc, b: 0x7e8a98, maria: 0.35, crater: 1.05, ice: 0.36, atmo: 0xb8cce0, atmoStr: 0.06 },
+  vanth: { style: 'ROCKY', a: 0x9e897c, b: 0x5c4c43, maria: 0.45, crater: 1.1, atmo: 0x8a7c74, atmoStr: 0.02 },
+  quaoar: { style: 'ROCKY', a: 0xc28e78, b: 0x764c3d, maria: 0.52, crater: 0.85, ice: 0.24, spot: [0.4, 0.9, 0.28], spotCol: 0xdccac0, atmo: 0xd0a896, atmoStr: 0.08 },
+  weywot: { style: 'ROCKY', a: 0xad988e, b: 0x66564e, maria: 0.35, crater: 0.95 },
+  gonggong: { style: 'ROCKY', a: 0xb85844, b: 0x61241a, maria: 0.58, crater: 0.72, ice: 0.22, spot: [-0.35, 1.2, 0.32], spotCol: 0xe2b4a6, atmo: 0xd47460, atmoStr: 0.09 },
+  xiangliu: { style: 'ROCKY', a: 0x826a62, b: 0x473732, maria: 0.4, crater: 0.95 },
+  planet_nine: { style: 'ICEGIANT', a: 0x82b0ff, b: 0x26438c, band: 6.2, spot: 0.65, atmo: 0x78a8ff, atmoStr: 0.68 },
+  ariel: { style: 'EUROPA', a: 0xe0e9f0, b: 0x8e9da9, spot: 0, atmo: 0xc6dae8, atmoStr: 0.05 },
+  oberon: { style: 'ROCKY', a: 0xb0a5a2, b: 0x615653, maria: 0.48, crater: 1.35, spot: [-0.45, 0.8, 0.34], spotCol: 0x3b312f, ice: 0.15, atmo: 0x9c9492, atmoStr: 0.03 },
+  proteus: { style: 'ROCKY', a: 0x747880, b: 0x404349, maria: 0.42, crater: 1.55, spot: [-0.25, 0.6, 0.56], spotCol: 0x32353b, atmo: 0x6c727c, atmoStr: 0.02 }
 };
 
 function planetOctaves() {

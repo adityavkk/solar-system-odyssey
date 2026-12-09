@@ -1,6 +1,6 @@
 // ============================================================================
 // 10-eve-signatures.js — Directional Scanner (D-Scan) expanding holographic
-// pulse + 16 authentic deep-space Cosmic Signatures with bespoke 3D models,
+// pulse + 24 authentic deep-space Cosmic Signatures with bespoke 3D models,
 // live signal telemetry, Golden Record lore, and rewards:
 //   1. James Webb Space Telescope (Sun-Earth L2)
 //   2. Parker Solar Probe (Solar Corona perihelion)
@@ -18,6 +18,14 @@
 //  14. New Horizons Explorer (Kuiper Belt)
 //  15. 486958 Arrokoth (Cold Classical Kuiper Belt)
 //  16. 1I/ʻOumuamua (Outbound Interstellar)
+//  17. International Space Station (Low Earth Orbit)
+//  18. BepiColombo Mercury Stack (Mercury Orbit)
+//  19. Akatsuki Venus Orbiter (Venus Cloud Orbit)
+//  20. Rosetta & Comet 67P (Outer Main Belt)
+//  21. NASA Lucy & Eurybates (Jupiter L4 Trojans)
+//  22. Europa Clipper Flagship (Europa Flyby Orbit)
+//  23. Shepherd Moon Daphnis (Saturn A-Ring Keeler Gap)
+//  24. 2I/Borisov Interstellar Comet (Outbound Interstellar)
 // ============================================================================
 
 const COSMIC_SIGNATURES = [
@@ -421,6 +429,206 @@ const COSMIC_SIGNATURES = [
       'Its Hawaiian name means "a scout or messenger sent from the distant past to reach out to us," discovered by Pan-STARRS1 on Maui.',
       'Dramatic 10-to-1 brightness swings every few hours revealed an extreme ~6:1 elongated cigar or flattened-pancake profile unlike typical local asteroids.',
       'Picked up a tiny extra outbound push with no visible dusty coma—likely gentle outgassing of trapped molecular hydrogen warmed by our Sun.'
+    ]
+  },
+  {
+    id: 'iss',
+    code: 'LEO-002',
+    name: 'International Space Station',
+    shortName: 'ISS',
+    kind: 'Crewed Orbital Research Laboratory',
+    sigClass: 'SPACECRAFT',
+    agency: 'NASA / Roscosmos / ESA / JAXA / CSA',
+    launched: 'Nov 20, 1998',
+    au: '1.00 AU (Low Earth Orbit)',
+    telemetry: '408 km alt · 109 m span · 27,600 km/h',
+    signalFreq: '14.5 GHz Ku-Band · 600 Mbps',
+    rewardCrystals: 22,
+    rewardStars: 1,
+    color: 0xffd580,
+    orbitRadius: 6.4,
+    scanRange: 25,
+    anchor: 'earth_iss',
+    summary: 'Spanning the length of a football field across eight gleaming golden-copper solar wings and a central truss spine, the International Space Station links pressurized Destiny, Columbus, Kibo, and Zvezda labs as humanity’s continuously inhabited home in orbit.',
+    lore: [
+      'Circling Earth every 90 minutes at 7.66 km/s, astronauts aboard the ISS witness 16 breathtaking sunrises and sunsets every single day.',
+      'Its seven-window domed Cupola grants a sweeping 360-degree view of Earth’s glowing blue limb, swirling hurricanes, dancing auroras, and approaching spacecraft.',
+      'Assembled piece by piece over more than 40 orbital flights, the 420-metric-ton outpost has hosted over 3,000 microgravity science experiments from 100+ nations.'
+    ]
+  },
+  {
+    id: 'bepicolombo',
+    code: 'MER-003',
+    name: 'BepiColombo Mercury Stack',
+    shortName: 'BepiColombo',
+    kind: 'Dual-Orbiter Mercury Explorer',
+    sigClass: 'SPACECRAFT',
+    agency: 'ESA / JAXA',
+    launched: 'Oct 20, 2018',
+    au: '0.39 AU (Mercury Orbit)',
+    telemetry: 'MPO + Mio stack · 9 flybys · Xe ion drive',
+    signalFreq: '8.4 / 32 GHz X & Ka-Band',
+    rewardCrystals: 24,
+    rewardStars: 1,
+    color: 0xaad8ff,
+    orbitRadius: 6.2,
+    scanRange: 26,
+    anchor: 'mercury_bepi',
+    summary: 'A daring joint ESA–JAXA cruise stack riding twin blue xenon ion thrusters to the Sun’s innermost planet—pairing Europe’s ceramic-wrapped MPO mapper with Japan’s octagonal gold Mio magnetometer tucked inside a bright sunshield collar.',
+    lore: [
+      'Braking into Mercury’s orbit takes more energy than flying to Pluto—requiring nine precision gravity-assist flybys past Earth, Venus, and Mercury itself.',
+      'Wrapped in high-temperature white ceramic insulation to endure over 350 °C heat from sunlight ten times fiercer than at Earth.',
+      'Once separated in polar orbit, MPO and spinning Mio will simultaneously probe Mercury’s lopsided magnetic field and search shadowed polar craters for water ice.'
+    ]
+  },
+  {
+    id: 'akatsuki',
+    code: 'VEN-004',
+    name: 'Akatsuki Venus Orbiter',
+    shortName: 'Akatsuki',
+    kind: 'Venus Atmospheric Climate Orbiter',
+    sigClass: 'SPACECRAFT',
+    agency: 'JAXA',
+    launched: 'May 20, 2010',
+    au: '0.72 AU (Venus Cloud Orbit)',
+    telemetry: 'Super-rotation · 5 IR/UV cameras · SiN nozzle',
+    signalFreq: '8.4 GHz X-Band · Flat Slot Array',
+    rewardCrystals: 24,
+    rewardStars: 1,
+    color: 0xffe094,
+    orbitRadius: 6.0,
+    scanRange: 26,
+    anchor: 'venus_akatsuki',
+    summary: 'Clad in gleaming gold thermal foil with a flat white slotted high-gain paddle antenna, Japan’s first planetary orbiter—"Dawn"—skims high above Venus’s glowing sulfuric-acid cloud decks to decode its runaway greenhouse weather.',
+    lore: [
+      'Pulled off one of spaceflight’s greatest comebacks: after its ceramic main thruster failed in 2010, engineers used tiny attitude jets five years later to slip into Venus orbit.',
+      'Imaged a colossal 10,000-kilometer bow-shaped gravity wave standing stationary above Venus’s Aphrodite Terra highlands despite ferocious upper-level winds.',
+      'Revealed how solar thermal tides continuously pump momentum into Venus’s atmosphere, whipping clouds around the planet 60 times faster than the ground spins.'
+    ]
+  },
+  {
+    id: 'rosetta',
+    code: 'COM-67P',
+    name: 'Rosetta & Comet 67P',
+    shortName: 'Comet 67P',
+    kind: 'Bilobed Comet & Historic Orbiter',
+    sigClass: 'ANOMALY',
+    agency: 'ESA (Orbited 2014–2016)',
+    launched: 'Mar 2, 2004',
+    au: '3.15 AU (Outer Main Belt)',
+    telemetry: '4.3 × 4.1 km · 12.4 h spin · 32 m wings',
+    signalFreq: '8.4 GHz X-Band · Philae S-Band',
+    rewardCrystals: 28,
+    rewardStars: 1,
+    color: 0x8be8ff,
+    orbitRadius: 6.8,
+    scanRange: 28,
+    anchor: 'belt_rosetta',
+    summary: 'Escorting the coal-dark, rubber-duck-shaped nucleus of Comet 67P/Churyumov–Gerasimenko, ESA’s Rosetta spacecraft unfurls twin 32-meter deep-blue solar wings through wispy icy coma dust drifting off towering bilobed cliffs.',
+    lore: [
+      'Became the first spacecraft ever to orbit an active comet and deployed the Philae lander for humanity’s first soft touchdown on a comet nucleus in November 2014.',
+      'Its twin bilobed shape—a larger body linked by a narrow frosty neck to a tilted smaller head—formed when two separate ancient icy bodies gently docked billions of years ago.',
+      'Sniffed out free molecular oxygen, phosphorus, and the amino acid glycine inside 67P’s pristine vapors—key chemical building blocks of life.'
+    ]
+  },
+  {
+    id: 'lucy',
+    code: 'JUP-L4',
+    name: 'NASA Lucy & Eurybates',
+    shortName: 'Lucy Probe',
+    kind: 'Jupiter Trojan Fossil Explorer',
+    sigClass: 'SPACECRAFT',
+    agency: 'NASA / SwRI',
+    launched: 'Oct 16, 2021',
+    au: '5.20 AU (Jupiter L4 Trojans)',
+    telemetry: '2× 7.3 m circular fans · 64 km Eurybates',
+    signalFreq: '8.4 GHz X-Band · 2 m High-Gain Dish',
+    rewardCrystals: 30,
+    rewardStars: 1,
+    color: 0x70d6ff,
+    orbitRadius: 6.8,
+    scanRange: 28,
+    anchor: 'jupiter_trojan_lucy',
+    summary: 'Powered by twin colossal 7.3-meter circular pleated Ultraflex solar fans, NASA’s Lucy cruises inside Jupiter’s leading L4 Greek Trojan camp beside dark carbonaceous asteroid 3548 Eurybates—a frozen fossil of early planet building.',
+    lore: [
+      'Named after the 3.2-million-year-old hominin fossil "Lucy," because Jupiter’s trapped Trojan asteroids preserve untouched clues from the dawn of the Solar System.',
+      'First spacecraft ever sent to explore both the leading L4 and trailing L5 Trojan swarms—charting an epic 12-year tour past 11 asteroids on a single looping orbit.',
+      'Grayish C-type Eurybates is the largest remnant of a catastrophic ancient collision and carries a tiny 1-kilometer companion moonlet named Queta.'
+    ]
+  },
+  {
+    id: 'europa_clipper',
+    code: 'JUP-E07',
+    name: 'Europa Clipper Flagship',
+    shortName: 'Europa Clipper',
+    kind: 'Ocean-World Ice-Radar Flagship',
+    sigClass: 'SPACECRAFT',
+    agency: 'NASA / JPL',
+    launched: 'Oct 14, 2024',
+    au: '5.20 AU (Europa Flyby Orbit)',
+    telemetry: '30.5 m span · 49 flybys · REASON ice radar',
+    signalFreq: '8.4 / 32 GHz · 9/60 MHz Radar',
+    rewardCrystals: 28,
+    rewardStars: 1,
+    color: 0x9ef0ff,
+    orbitRadius: 6.8,
+    scanRange: 28,
+    anchor: 'europa_clipper_orb',
+    summary: 'NASA’s largest planetary exploration spacecraft—stretching over 30 meters across five-segment deep-blue solar wings armed with gleaming REASON ice-penetrating radar dipoles built to peer into Europa’s hidden global ocean.',
+    lore: [
+      'Instead of lingering inside Jupiter’s brutal radiation belt, Clipper sweeps past Europa on 49 daring close flybys diving as low as 25 kilometers above the cracked ice.',
+      'Its long REASON antenna booms fire dual-frequency radio pulses straight through kilometers of solid ice to hunt buried liquid lakes and measure shell thickness.',
+      'A commemorative tantalum vault plate carries engraved sound waveforms of the word "water" spoken in 103 human languages alongside a poem dedicated to Europa.'
+    ]
+  },
+  {
+    id: 'dragonfly_cruise',
+    code: 'SAT-D03',
+    name: 'Shepherd Moon Daphnis',
+    shortName: 'Daphnis',
+    kind: 'Ring-Gap Shepherd Moon Anomaly',
+    sigClass: 'ANOMALY',
+    agency: 'Saturn Keeler Gap',
+    launched: 'Discovered May 2005',
+    au: '9.58 AU (Saturn A-Ring Gap)',
+    telemetry: '8 km oval · 42 km Keeler Gap · 1.5 km wakes',
+    signalFreq: 'Optical Albedo 0.5 · Ring Wake Echo',
+    rewardCrystals: 26,
+    rewardStars: 1,
+    color: 0xf0e4c8,
+    orbitRadius: 6.4,
+    scanRange: 26,
+    anchor: 'saturn_daphnis',
+    summary: 'Gliding through the razor-narrow 42-kilometer Keeler Gap near Saturn’s outer A-ring edge, bright sculpted moonlet Daphnis stirs up graceful scalloped gravitational waves along both shimmering golden-cream ring rims.',
+    lore: [
+      'Measuring barely 8 kilometers across, Daphnis still exerts enough subtle gravity to tug icy ring edges into scalloped crests rising 1.5 kilometers above the ring plane.',
+      'Because inner ring particles orbit faster than Daphnis while outer ones lag behind, its wakes race ahead along the inner rim and trail gracefully along the outer rim.',
+      'Its smooth pale equatorial ridge built up over eons as the tiny moon swept fine frost grains straight out of Saturn’s neighboring A-ring.'
+    ]
+  },
+  {
+    id: 'borisov',
+    code: 'ISO-002',
+    name: '2I/Borisov Interstellar Comet',
+    shortName: '2I/Borisov',
+    kind: 'Hyperbolic Interstellar Comet',
+    sigClass: 'ANOMALY',
+    agency: 'Interstellar Visitor',
+    launched: 'Detected Aug 30, 2019',
+    au: '120+ AU (Outbound Interstellar)',
+    telemetry: '~0.5 km core · e = 3.36 · CO-rich coma',
+    signalFreq: 'CN 388 nm · CO 230 GHz Emission',
+    rewardCrystals: 38,
+    rewardStars: 2,
+    color: 0x62f5d4,
+    orbitRadius: 7.2,
+    scanRange: 30,
+    anchor: 'outer_borisov',
+    summary: 'Humanity’s first confirmed interstellar comet—a pristine frosty messenger ejected from a distant star system, wrapped in a glowing cyan-mint coma and sweeping a long carbon-monoxide and cyanide-tinted dust fan as it plunges southward past the heliosphere.',
+    lore: [
+      'Discovered in August 2019 by amateur astronomer Gennadiy Borisov using a custom 0.65-meter telescope he designed and built himself.',
+      'Its dramatic hyperbolic orbital eccentricity of 3.36 proved it arrived straight from interstellar space, hurtling through our Solar System at up to 177,000 km/h.',
+      'Telescopes measured far higher carbon-monoxide ice ratios than in most native comets—a chemical fingerprint of forming far out in a freezing alien protoplanetary disc.'
     ]
   }
 ];

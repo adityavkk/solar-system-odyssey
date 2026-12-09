@@ -57,7 +57,7 @@ function updateHomeStats() {
 
   $('tag').textContent = SAVE.name
     ? `Captain ${SAVE.name}: explore ${WORLD_MISSIONS.length} worlds & ${COSMIC_SIGNATURES.length} deep-space discoveries.`
-    : `Explore ${WORLD_MISSIONS.length} worlds, ${COSMIC_SIGNATURES.length} deep-space sites & distant stars.`;
+    : `Explore ${WORLD_MISSIONS.length} worlds, ${COSMIC_SIGNATURES.length} deep-space sites & ${typeof EXOPLANET_SYSTEMS !== 'undefined' ? EXOPLANET_SYSTEMS.length : 10} star systems.`;
 
   const row = $('powers-row');
   if (row && !row.childElementCount) {

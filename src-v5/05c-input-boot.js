@@ -190,10 +190,10 @@ function handleTap(x, y) {
     return;
   }
 
-  // Single tap on open empty space: project 3D destination 175 units along camera ray and fly there!
+  // Single tap on open empty space: project 3D destination 225 units along camera ray and fly there!
   _lastTapHit = { key: 'empty', t: now };
   if (!warpDrive.active) {
-    const pt = raycaster.ray.origin.clone().addScaledVector(raycaster.ray.direction, 175);
+    const pt = raycaster.ray.origin.clone().addScaledVector(raycaster.ray.direction, 225);
     setTapFlyTo(pt, x, y);
   }
 }

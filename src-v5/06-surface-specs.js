@@ -1,7 +1,7 @@
 // ============================================================================
 // 06-surface-specs.js — Full 3D Open-World Planetary Surface Exploration Specs
 // Walk, jump (with authentic relative gravity), jetpack, and discover real 3D
-// geological features & landmarks across ALL 24 Celestial Bodies!
+// geological features & landmarks across ALL 32 Celestial Bodies!
 // ============================================================================
 
 // Deterministic 2D value noise for sculpted planetary heightfields
@@ -99,7 +99,7 @@ function surfaceHeartEval(x, z, f) {
 }
 
 // ============================================================================
-// Bespoke Open-World Definitions for ALL 24 Celestial Bodies!
+// Bespoke Open-World Definitions for ALL 32 Celestial Bodies!
 // Each world defines: gravity (scaled playable physics), atmosphere sky colors,
 // terrain palette & style ('solid' or 'clouddeck'), skyProp (what looms overhead!),
 // weather particles, and 3 walkable real-world 3D geological features!
@@ -458,6 +458,126 @@ const SURFACE_SPECS = {
         fact: 'Divalia Fossae is an immense equatorial graben trough 465 km long and wider than the Grand Canyon — cracked open across Vesta’s waist by the shockwave of the Rheasilvia impact!' },
       { id: 'snowman_craters', name: 'Snowman Crater Trio', kind: 'saltcrater', x: -34, z: -14, r: 16, h: -3.2, ringR: 4.6, col: 0xe6e4da, glow: 0x8ee8ff,
         fact: 'NASA’s Dawn orbiter photographed three neatly stacked northern craters — Marcia, Calpurnia, and Minucia — forming a cheerful "Snowman" lined with bright hydrated mineral streaks!' }
+    ]
+  },
+  callisto: {
+    mode: 'solid', gravity: 7.8, jumpVel: 9.9,
+    skyTop: 0x091021, skyMid: 0x1a2640, skyHoriz: 0x4b5c78, // Crisp starry Jovian sky with lifted silver-slate horizon
+    fogColor: 0x344257, fogNear: 98, fogFar: 365,
+    groundA: 0x9b948c, groundB: 0x6b655e, rockCol: 0x7e7870,
+    skyProp: 'jupiterSky', weather: 'none',
+    features: [
+      { id: 'valhalla_basin', name: 'Valhalla Multi-Ring Basin', kind: 'craterpeak', x: -2, z: -46, r: 26, h: 11.5, multiRing: true, ejecta: true, ringR: 4.8, col: 0xb0a9a1, glow: 0x9ee2ff,
+        fact: 'Valhalla is the largest multi-ring impact basin in the Solar System — its bright concentric frost ripples spread nearly 3,800 km across Callisto’s ancient 4-billion-year-old crust!' },
+      { id: 'asgard_craters', name: 'Asgard Bright Crater Chain', kind: 'saltcrater', x: 34, z: -12, r: 16, h: -3.2, ringR: 4.6, col: 0xe6edf4, glow: 0x7ce6ff,
+        fact: 'Asgard Basin and Callisto’s straight crater chains (catenae) formed when Jupiter’s gravity tore apart passing comets — excavating dazzling clean water ice beneath dark dusty rock!' },
+      { id: 'gipul_cliff', name: 'Gipul Ice-Capped Spire', kind: 'cliff', x: -36, z: -14, r: 16, h: 9.5, len: 44, w: 12, dir: -0.34, curve: 3.0, icePeaks: true, ringR: 4.5, col: 0xcbd8e6, glow: 0x92e4ff,
+        fact: 'Over billions of years, subtle sublimation eroded Callisto’s crater rims into jagged 100-meter-tall ice-capped spires crowned in bright frost above dark powdery slopes!' }
+    ]
+  },
+  mimas: {
+    mode: 'solid', gravity: 3.4, jumpVel: 10.3, // Wild ultra-low-G icy moon bounces!
+    skyTop: 0x081124, skyMid: 0x182b4c, skyHoriz: 0x527499, // Crisp starry sky brightened by Saturn-shine
+    fogColor: 0x354f6e, fogNear: 100, fogFar: 375,
+    groundA: 0xd8dfe8, groundB: 0xaab4c2, rockCol: 0xb8c2cf,
+    skyProp: 'saturnSky', weather: 'none',
+    features: [
+      { id: 'herschel_crater', name: 'Herschel Giant Crater', kind: 'craterpeak', x: -4, z: -48, r: 28, h: 14.5, ejecta: true, ringR: 5.0, col: 0xe4ebf5, glow: 0x80e8ff,
+        fact: 'Spanning 130 km — one-third of Mimas’s entire diameter — colossal Herschel Crater holds a 6-km-tall central peak and gives Mimas its famous "Death Star" silhouette!' },
+      { id: 'oeta_chasma', name: 'Oeta Chasma Ice Trench', kind: 'canyon', x: 33, z: -10, cx: 45, cz: -12, r: 15, h: -10.0, len: 64, w: 10.8, dir: 0.16, curve: 4.2, ringR: 4.8, col: 0x9cb4c9, glow: 0x6ef0ff,
+        fact: 'Oeta Chasma slices over 100 km across Mimas’s frozen shell — scientists think seismic shockwaves from the Herschel impact fractured the opposite hemisphere into deep icy trenches!' },
+      { id: 'arthurian_plains', name: 'Arthurian Crater Plains', kind: 'saltcrater', x: -36, z: -12, r: 15, h: -2.8, ringR: 4.5, col: 0xeef5fc, glow: 0x8ae8ff,
+        fact: 'Mimas’s crisp frosty plains are packed with craters named after King Arthur’s legends — and tiny wobbles measured by Cassini revealed a young liquid ocean hiding deep beneath the ice!' }
+    ]
+  },
+  iapetus: {
+    mode: 'solid', gravity: 4.4, jumpVel: 9.9,
+    skyTop: 0x090f20, skyMid: 0x1a243d, skyHoriz: 0x525d73, // Crisp starry sky balancing two-tone ice & dark soot
+    fogColor: 0x3a4354, fogNear: 98, fogFar: 370,
+    groundA: 0xc8c2b8, groundB: 0x5c4f46, rockCol: 0x6d5f54,
+    skyProp: 'saturnSky', weather: 'none',
+    features: [
+      { id: 'equatorial_wall', name: 'Equatorial Mountain Ridge', kind: 'ridge', x: 0, z: -44, r: 22, h: 16.5, len: 72, w: 14, dir: 1.48, curve: 3.2, snowCap: true, ringR: 4.8, col: 0xb8b0a4, glow: 0xf2f7ff,
+        fact: 'Rising up to 20 km high and spanning 1,300 km right around Iapetus’s waist, this colossal mountain wall makes the moon look like a giant cosmic walnut — perhaps built by a collapsed ancient ring!' },
+      { id: 'cassini_regio', name: 'Cassini Regio Dark Scarp', kind: 'cliff', x: -36, z: -12, r: 16, h: 9.0, len: 46, w: 12, dir: -0.35, curve: 3.0, ringR: 4.5, col: 0x5c4c42, glow: 0xffc482,
+        fact: 'Iapetus’s leading face, Cassini Regio, sweeps up dark reddish dust drifting inward from Saturn’s distant moon Phoebe — warming the dark patches until water ice evaporates away!' },
+      { id: 'roncevaux_frost', name: 'Roncevaux Bright Frost', kind: 'saltcrater', x: 34, z: -12, r: 16, h: -2.8, icePool: true, ringR: 4.6, col: 0xf0f7ff, glow: 0x86e8ff,
+        fact: 'While Cassini Regio stays as dark as charcoal, water vapor migrating off the warm dark side refreezes across Roncevaux Terra as dazzling snow-bright frost — ten times more reflective!' }
+    ]
+  },
+  miranda: {
+    mode: 'solid', gravity: 3.6, jumpVel: 10.2, // Epic low-G leaps overlooking the tallest cliff in the Solar System!
+    skyTop: 0x071324, skyMid: 0x14304c, skyHoriz: 0x4b87a8, // Luminous starry sky lifted by pale-cyan Uranus-shine
+    fogColor: 0x2f5b78, fogNear: 100, fogFar: 375,
+    groundA: 0xc2d0dc, groundB: 0x8ea0b2, rockCol: 0x9aaec0,
+    skyProp: 'uranusSky', weather: 'sparkle',
+    features: [
+      { id: 'verona_rupes', name: 'Verona Rupes 20-km Cliff', kind: 'canyon', x: 33, z: -10, cx: 46, cz: -12, r: 16, h: -16.5, len: 78, w: 11.8, dir: 0.16, curve: 4.4, ringR: 4.8, col: 0x7aa4bf, glow: 0x7cf5ff,
+        fact: 'Plunging roughly 20 km straight down — more than ten times deeper than the Grand Canyon — Verona Rupes is the tallest known cliff in the Solar System! In Miranda’s tiny gravity, a fall takes 12 minutes!' },
+      { id: 'inverness_corona', name: 'Inverness Corona Chevron', kind: 'ridge', x: -2, z: -42, r: 18, h: 12.0, len: 52, w: 13, dir: 0.92, curve: 4.5, doubleRidge: true, icePeaks: true, ringR: 4.8, col: 0xd6ecfc, glow: 0x8cf4ff,
+        fact: 'Nicknamed the "Chevron," bright striped Inverness Corona is a giant V-shaped tectonic crown punched upward when warm buoyant water-ammonia ice rose beneath Miranda’s ancient crust!' },
+      { id: 'elsinore_plateau', name: 'Elsinore Ice Plateau', kind: 'cliff', x: -36, z: -14, r: 15, h: 10.0, len: 42, w: 12, dir: -0.34, curve: 2.8, icePeaks: true, ringR: 4.5, col: 0xbcd6e8, glow: 0x90f0ff,
+        fact: 'Elsinore Corona looks like a patchwork quilt of parallel icy ridges and faulted plateaus — evidence that intense tidal flexing once resurfaced tiny Miranda like a jigsaw puzzle!' }
+    ]
+  },
+  charon: {
+    mode: 'solid', gravity: 4.9, jumpVel: 9.8,
+    skyTop: 0x090f22, skyMid: 0x1c2642, skyHoriz: 0x5c5b70, // Crisp starry Kuiper sky lifted by warm-cool Pluto-shine
+    fogColor: 0x3b3d52, fogNear: 98, fogFar: 370,
+    groundA: 0xb6b2b0, groundB: 0x867c79, rockCol: 0x918886,
+    skyProp: 'plutoSky', weather: 'none',
+    features: [
+      { id: 'serenity_chasma', name: 'Serenity Chasma Super-Canyon', kind: 'canyon', x: 33, z: -10, cx: 46, cz: -12, r: 16, h: -14.0, len: 78, w: 11.8, dir: 0.16, curve: 4.6, ringR: 4.8, col: 0x877b78, glow: 0x7ae8ff,
+        fact: 'Part of a 1,800-km-long equatorial canyon belt up to 7.5 km deep, Serenity Chasma ripped open when Charon’s ancient subsurface water ocean froze solid and expanded!' },
+      { id: 'mordor_macula', name: 'Mordor Macula Red Pole', kind: 'saltcrater', x: -2, z: -40, r: 18, h: -2.8, ringR: 4.8, col: 0x8c4232, glow: 0xff8a65,
+        fact: 'Charon’s dark crimson north pole, Mordor Macula, is painted by methane gas escaping Pluto’s thin atmosphere — frozen onto Charon’s winter pole and baked red by ultraviolet sunlight!' },
+      { id: 'kubrick_mons', name: 'Kubrick Mons Moat Peak', kind: 'icedome', x: -35, z: -14, r: 15, h: 11.5, flatTop: true, ringR: 4.6, col: 0xc2bcb9, glow: 0xa6e0ff,
+        fact: 'NASA’s New Horizons spotted Kubrick Mons standing like a mysterious 4-km-tall icy mountain castle inside its own sunken moat — likely forged by dense cryovolcanic ice erupting onto Vulcan Planitia!' }
+    ]
+  },
+  quaoar: {
+    mode: 'solid', gravity: 4.6, jumpVel: 9.8,
+    skyTop: 0x0b1026, skyMid: 0x22264a, skyHoriz: 0x6b586e, // Luminous dusty rose-indigo Kuiper twilight
+    fogColor: 0x453a4f, fogNear: 98, fogFar: 365,
+    groundA: 0xb88e7c, groundB: 0x876254, rockCol: 0x967062,
+    skyProp: 'kuiperRingSky', weather: 'sparkle',
+    features: [
+      { id: 'roche_overlook', name: 'Beyond-Roche Ring Overlook', kind: 'cliff', x: -35, z: -14, r: 15, h: 10.0, len: 44, w: 12, dir: -0.32, curve: 3.0, ringR: 4.6, col: 0xc49c8c, glow: 0x9ceeff,
+        fact: 'In 2023, astronomers discovered an icy ring circling Quaoar at over 7 planetary radii — far outside the classical Roche limit where textbooks predicted ring particles should clump into a moon!' },
+      { id: 'quaoar_cryo', name: 'Crystalline Ice Volcano', kind: 'volcano', x: -2, z: -42, r: 19, h: 11.5, cryo: true, calderaR: 0.34, ringR: 4.8, col: 0xd0d8e4, glow: 0x78eeff,
+        fact: 'At -230 °C, Quaoar’s surface surprisingly contains crystalline water ice and ammonia hydrate — hints that past impacts or gentle cryovolcanism warmed fresh slush onto its dusty rose plains!' },
+      { id: 'weywot_beacon', name: 'Weywot Moon Relay', kind: 'beacon', x: 32, z: -12, r: 11, h: 2.0, ringR: 4.5, col: 0xdcb4a2, glow: 0x6ae8ff,
+        fact: 'Quaoar’s 170-km-wide moon Weywot orbits once every 12.4 days — named after the sky-god son of Quaoar in Tongva mythology, and its gravity helps track Quaoar’s unusually dense rocky core!' }
+    ]
+  },
+  gonggong: {
+    mode: 'solid', gravity: 5.0, jumpVel: 9.8,
+    skyTop: 0x0b0e24, skyMid: 0x241d3f, skyHoriz: 0x6e4756, // Deep starry twilight with soft plum-rose horizon bounce
+    fogColor: 0x47303e, fogNear: 98, fogFar: 365,
+    groundA: 0xb46958, groundB: 0x80463a, rockCol: 0x8f5346,
+    skyProp: 'oortSky', weather: 'sparkle',
+    features: [
+      { id: 'gonggong_ridge', name: 'Red Methane Frost Ridge', kind: 'ridge', x: -35, z: -15, r: 17, h: 12.5, len: 48, w: 12, dir: 0.36, curve: 3.4, ringR: 4.6, col: 0xc97b68, glow: 0xffb38a,
+        fact: 'Gonggong is one of the reddest large worlds in the Kuiper Belt — cosmic rays slowly cook its thin blankets of frozen methane frost into rich ruby-terracotta organic tholins!' },
+      { id: 'gonggong_basin', name: 'Scattered Disc Basin', kind: 'craterpeak', x: -2, z: -43, r: 22, h: 10.5, multiRing: true, ringR: 4.8, col: 0xc47e6c, glow: 0xffc09c,
+        fact: 'Swinging along a stretched 554-year orbit from 34 to 101 AU in a 3:10 resonance with Neptune, 1,230-km-wide Gonggong is the fifth-largest known dwarf planet candidate beyond Neptune!' },
+      { id: 'xiangliu_array', name: 'Xiangliu Tracker Array', kind: 'beacon', x: 32, z: -12, r: 11, h: 2.0, ringR: 4.5, col: 0xdda090, glow: 0x72e8ff,
+        fact: 'Spotted in Hubble images, Gonggong’s small moon Xiangliu circles once every 25 days — likely blasted free in a giant ancient collision that also slowed Gonggong’s spin to 22.4 hours!' }
+    ]
+  },
+  sedna: {
+    mode: 'solid', gravity: 5.2, jumpVel: 9.8,
+    skyTop: 0x0a0d26, skyMid: 0x261c47, skyHoriz: 0x7a4e6e, // Deep starry indigo sky w/ luminous soft violet-rose horizon glow
+    fogColor: 0x4d344f, fogNear: 98, fogFar: 365,
+    groundA: 0xb56252, groundB: 0x7c3e34, rockCol: 0x8e4b40,
+    skyProp: 'oortSky', weather: 'sparkle',
+    features: [
+      { id: 'sedna_tholin', name: 'Crimson Tholin Highlands', kind: 'ridge', x: -2, z: -43, r: 18, h: 13.0, len: 50, w: 13, dir: 1.25, curve: 3.8, ringR: 4.8, col: 0xc7705e, glow: 0xffa694,
+        fact: 'Nearly as red as Mars, Sedna’s ancient highlands have baked under galactic cosmic rays for billions of years out in the lonely inner Oort Cloud — forming deep crimson organic tholin ridges!' },
+      { id: 'sedna_nitrogen', name: 'Frozen Nitrogen Basin', kind: 'lake', x: 34, z: -12, r: 20, h: -2.4, ringR: 4.8, col: 0x92bcd8, glow: 0xa8e0ff,
+        fact: 'At around -240 to -261 °C, infrared telescopes detected hints of frozen nitrogen and methane ice pooling inside Sedna’s cold basins — staying solid except briefly near its 76 AU closest approach!' },
+      { id: 'oort_beacon', name: 'Inner Oort Frontier Beacon', kind: 'beacon', x: -33, z: -12, r: 11, h: 2.0, ringR: 4.5, col: 0xd9a8c8, glow: 0x8ce8ff,
+        fact: 'Sedna follows an astonishing 11,400-year orbit reaching 937 AU from the Sun! Last time it stood near its 2076 perihelion, Earth’s Ice Age was ending — from here the Sun looks like a blazing star!' }
     ]
   }
 };

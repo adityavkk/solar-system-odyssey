@@ -37,7 +37,18 @@ const WORLD_PHOTOS = {
   ganymede: { kind: 'simulated', by: 'Modeled on Galileo & Juno flyby imagery', year: 2021, credit: 'Synthesized orbital portrait (ref: NASA/JPL-Caltech)', note: 'Orbital portrait contrasting dark ancient Galileo Regio against bright grooved icy bands and fresh ray craters.' },
   enceladus: { kind: 'simulated', by: 'Modeled on Cassini ISS mosaics', year: 2008, credit: 'Synthesized orbital portrait (ref: NASA/JPL/SSI)', note: 'Orbital portrait showing snow-white ice plains, electric-cyan south-polar Tiger Stripes, and active water-ice geyser plumes.' },
   triton: { kind: 'simulated', by: 'Modeled on Voyager 2 ISS flyby mosaic', year: 1989, credit: 'Synthesized orbital portrait (ref: NASA/JPL/USGS)', note: 'Orbital portrait highlighting pink-tan dimpled cantaloupe terrain and dark wind-blown nitrogen geyser streaks.' },
-  sedna: { kind: 'simulated', by: 'Modeled on Palomar & Hubble spectroscopy', year: 2004, credit: 'Synthesized orbital portrait (ref: NASA/ESA/Caltech)', note: 'No spacecraft has visited Sedna yet; telescopes reveal one of the reddest, icy dwarf-planet candidates known.' }
+  sedna: { kind: 'simulated', by: 'Modeled on Palomar & Hubble spectroscopy', year: 2004, credit: 'Synthesized orbital portrait (ref: NASA/ESA/Caltech)', note: 'No spacecraft has visited Sedna yet; telescopes reveal one of the reddest, icy dwarf-planet candidates known.' },
+  callisto: { kind: 'simulated', by: 'Modeled on Galileo SSI global mosaic', year: 2001, credit: 'Synthesized orbital portrait (ref: NASA/JPL/DLR)', note: 'Orbital portrait showing Callisto\'s ancient dark cratered crust peppered with bright ice pips and the huge Valhalla multi-ring basin.' },
+  mimas: { kind: 'simulated', by: 'Modeled on Cassini ISS close flyby', year: 2010, credit: 'Synthesized orbital portrait (ref: NASA/JPL-Caltech/SSI)', note: 'Orbital portrait highlighting the iconic 130-km Herschel Crater and its tall central mountain peak across icy Mimas.' },
+  iapetus: { kind: 'simulated', by: 'Modeled on Cassini ISS two-tone mosaic', year: 2007, credit: 'Synthesized orbital portrait (ref: NASA/JPL/SSI)', note: 'Orbital portrait showing coal-dark Cassini Regio meeting snow-bright Roncevaux Terra across the 20-km equatorial mountain ridge.' },
+  miranda: { kind: 'simulated', by: 'Modeled on Voyager 2 ISS mosaic', year: 1986, credit: 'Synthesized orbital portrait (ref: NASA/JPL-Caltech/USGS)', note: 'Orbital portrait showing Miranda\'s bright icy Inverness Chevron, grooved corona tracks, and sheer Verona Rupes cliff.' },
+  charon: { kind: 'simulated', by: 'Modeled on New Horizons LORRI + MVIC flyby', year: 2015, credit: 'Synthesized orbital portrait (ref: NASA/JHU-APL/SwRI)', note: 'Orbital portrait depicting the crimson Mordor Macula north polar cap, Serenity Chasma canyon belt, and smooth Vulcan Planitia.' },
+  quaoar: { kind: 'simulated', by: 'Modeled on CHEOPS occultation & Webb spectra', year: 2023, credit: 'Synthesized orbital portrait (ref: ESA/NASA/L. Morgado)', note: 'No spacecraft has visited Quaoar; stellar occultations revealed a rule-breaking icy ring orbiting far beyond the Roche limit.' },
+  gonggong: { kind: 'simulated', by: 'Modeled on Hubble, Herschel & Webb photometry', year: 2019, credit: 'Synthesized orbital portrait (ref: NASA/ESA/Caltech)', note: 'No spacecraft has visited Gonggong; telescopes indicate a deep ruby-crimson tholin surface with bright water-ice frost.' },
+  pallas: { kind: 'simulated', by: 'Modeled on VLT/SPHERE adaptive-optics maps', year: 2020, credit: 'Synthesized orbital portrait (ref: ESO/M. Marsset et al.)', note: 'Orbital portrait showing Pallas\'s heavily overlapping "golf ball" impact craters across an oblate gray silicate crust.' },
+  chariklo: { kind: 'simulated', by: 'Modeled on ESO stellar occultation & Webb spectra', year: 2014, credit: 'Synthesized orbital portrait (ref: ESO/Braga-Ribas et al.)', note: 'Orbital portrait illustrating the dark Centaur asteroid encircled by its twin narrow icy rings, Oiapoque and Chuí.' },
+  orcus: { kind: 'simulated', by: 'Modeled on Hubble & VLT infrared spectroscopy', year: 2019, credit: 'Synthesized orbital portrait (ref: NASA/ESA/ESO)', note: 'No spacecraft has visited Orcus; infrared spectra show bright crystalline water ice and hints of ammonia frost.' },
+  planet_nine: { kind: 'simulated', by: 'Artist\'s scientific visualization (Hypothetical)', year: 2024, credit: 'Synthesized concept portrait (unconfirmed candidate)', note: 'Planet Nine has NOT been directly observed! Visualization shows a hypothetical cold blue banded super-Earth far beyond Neptune.' }
 };
 
 const PHOTO_KIND_LABEL = {
@@ -180,6 +191,61 @@ const WORLD_FACTS = {
     records: ['One of the reddest worlds ever observed in our Solar System.', 'Its stretched orbit swings from 76 AU all the way out to 937 AU!', 'One full Sedna year takes roughly 11,400 Earth years.'],
     stand: 'The Sun would shrink to a single piercing pinhead of light — you could easily block it out with the head of a pin held at arm\'s length.',
     visitors: ['No spacecraft yet. Discovered in 2003 from Palomar Observatory.']
+  },
+  callisto: {
+    records: ['Oldest, most heavily cratered landscape in the Solar System (~4 billion years old).', 'Valhalla multi-ring impact basin ripples roughly 3,800 km wide.', 'Almost as big as planet Mercury (4,821 km vs 4,879 km).'],
+    stand: 'You would see a starry dark sky filled with striped Jupiter while far safer from radiation than on Europa or Io.',
+    visitors: ['Pioneer 10 & 11 (1973-74)', 'Voyager 1 & 2 (1979)', 'Galileo (1995-2003)', 'JUICE (ESA, 21 planned flybys in the 2030s)']
+  },
+  mimas: {
+    records: ['Herschel Crater is 130 km across — one-third the diameter of the whole moon.', 'Sweeps out Saturn\'s 4,800-km-wide Cassini Division via 2:1 orbital resonance.', 'Cassini wobble studies in 2024 pointed to a possible young buried ocean.'],
+    stand: 'Gravity is only 0.6% of Earth\'s — a casual hop could carry you dozens of meters up above icy crater terraces while Saturn fills half the sky.',
+    visitors: ['Pioneer 11 (1979)', 'Voyager 1 & 2 (1980-81)', 'Cassini (2005-2017 close flybys)']
+  },
+  iapetus: {
+    records: ['Extreme two-tone brightness: snowy trailing side is over 10× brighter than soot-dark Cassini Regio.', 'A walnut-like equatorial mountain ridge rises up to 20 km tall.', 'Orbits on a tilted plane, giving grand tilted views of Saturn\'s whole ring system.'],
+    stand: 'Unlike Saturn\'s closer inner moons that only see the rings edge-on, from Iapetus you could gaze out at Saturn\'s full shining ring oval.',
+    visitors: ['Voyager 1 & 2 (1980-81)', 'Cassini (close 1,640-km flyby in September 2007)']
+  },
+  miranda: {
+    records: ['Home to Verona Rupes — a sheer ~20-km ice cliff, tallest known cliff in the Solar System.', 'Features giant grooved oval "coronae" and a striking bright icy chevron.', 'Smallest of Uranus\'s five major spherical moons (472 km across).'],
+    stand: 'Dropping gently off Verona Rupes in Miranda\'s tiny 0.008g gravity would feel like a 12-minute slow-motion parachute glide.',
+    visitors: ['Voyager 2 (January 1986, passed just 29,000 km away)']
+  },
+  charon: {
+    records: ['Over half as wide as Pluto (1,212 km), forming a true binary system.', 'North pole cap Mordor Macula is painted crimson by methane escaping Pluto.', 'Serenity Chasma canyon belt runs over 1,000 km long and up to 7-9 km deep.'],
+    stand: 'On the near side, giant heart-marked Pluto would hang permanently frozen in one spot of the sky — never rising and never setting.',
+    visitors: ['New Horizons (14 July 2015 flyby)']
+  },
+  quaoar: {
+    records: ['Encircled by icy rings orbiting over 7 radii out — far beyond the classical Roche limit!', 'About 1,090 km across with a small outer moon named Weywot.', 'Named after the creator force in Tongva mythology of Southern California.'],
+    stand: 'Sunlight is nearly 2,000 times dimmer than on Earth, softly glinting off thin far-out icy ring arcs sweeping overhead.',
+    visitors: ['No spacecraft yet. Rings discovered in 2023 via stellar occultations (CHEOPS & ground telescopes).']
+  },
+  gonggong: {
+    records: ['One of the largest and reddest known dwarf planets in the Scattered Disc (~1,230 km wide).', 'Orbits in a 3:10 resonance with Neptune, ranging from 34 AU to 101 AU.', 'Accompanied by a small dark moon named Xiangliu.'],
+    stand: 'Deep ruby-colored tholin frost crunches underfoot under a pitch-black sky at -243 °C, with a day almost the same length as Earth\'s (22.4 h).',
+    visitors: ['No spacecraft yet. Discovered in 2007 from Palomar Observatory; named in 2020.']
+  },
+  pallas: {
+    records: ['Third-largest asteroid in the Main Belt (~512 km wide), discovered in 1802.', 'Travels on an unusually steep 34.8° orbital tilt relative to the ecliptic.', 'So densely packed with overlapping craters that VLT images earned it a "golf ball" nickname.'],
+    stand: 'High-angle impacts have sculpted sharp terraced rims across every horizon, with tiny 2% Earth gravity.',
+    visitors: ['No spacecraft yet. Steep orbital tilt makes rendezvous fuel-hungry!']
+  },
+  chariklo: {
+    records: ['Smallest known body in the Solar System with rings (~250 km across).', 'Twin delicate icy rings named Oiapoque and Chuí are just 7 km and 3 km wide.', 'Largest known Centaur — an icy minor planet wandering between Saturn and Uranus.'],
+    stand: 'Standing at mid-latitudes you would see two crisp razor-thin silver ribbons arching cleanly from horizon to horizon.',
+    visitors: ['No spacecraft yet. Rings discovered by stellar occultation in 2013 (confirmed by JWST in 2022).']
+  },
+  orcus: {
+    records: ['Nicknamed the "anti-Pluto" — shares Pluto\'s 2:3 Neptune resonance on the opposite side of its orbit!', 'Bright spectrum reveals crystalline water ice on its ~910-km surface.', 'Forms a tight binary pair with large darker moon Vanth (443 km wide).'],
+    stand: 'Large reddish-gray Vanth would hover steadily overhead above gleaming frosty plains at -229 °C.',
+    visitors: ['No spacecraft yet. Discovered in 2004 from Palomar Observatory.']
+  },
+  planet_nine: {
+    records: ['UNCONFIRMED hypothetical world — not yet spotted directly by any telescope.', 'Proposed ~5–6 Earth-mass icy super-Earth to explain clustered extreme Kuiper Belt orbits.', 'If real, its huge orbit could take thousands of Earth years around the Sun.'],
+    stand: 'At ~280 AU the Sun would shine nearly 80,000 times fainter than on Earth — only a dazzling pinpoint star above cold sapphire methane clouds.',
+    visitors: ['None — Vera C. Rubin Observatory and future deep-sky surveys will test whether it exists!']
   }
 };
 
@@ -189,7 +255,8 @@ function synthWorldPortrait(bodyId) {
   if (typeof document === 'undefined') {
     return 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
   }
-  const S = 256, cx = 128, cy = 128, R = 82;
+  const S = 256, cx = 128, cy = 128;
+  const R = (bodyId === 'chariklo' || bodyId === 'quaoar') ? 56 : 82;
   const c = document.createElement('canvas');
   c.width = S; c.height = S;
   const ctx = c.getContext('2d');
@@ -230,7 +297,18 @@ function synthWorldPortrait(bodyId) {
     ganymede: 'rgba(166,194,220,0.14)',
     vesta: 'rgba(196,190,180,0.11)',
     phobos: 'rgba(168,142,126,0.10)',
-    sedna: 'rgba(218,86,62,0.20)'
+    sedna: 'rgba(218,86,62,0.20)',
+    callisto: 'rgba(162,154,144,0.13)',
+    mimas: 'rgba(205,220,238,0.18)',
+    iapetus: 'rgba(215,210,204,0.15)',
+    miranda: 'rgba(170,214,238,0.18)',
+    charon: 'rgba(196,142,130,0.16)',
+    quaoar: 'rgba(210,165,148,0.19)',
+    gonggong: 'rgba(224,78,64,0.24)',
+    pallas: 'rgba(176,180,192,0.12)',
+    chariklo: 'rgba(168,210,235,0.16)',
+    orcus: 'rgba(186,212,238,0.18)',
+    planet_nine: 'rgba(84,146,255,0.34)'
   };
   const halo = ctx.createRadialGradient(cx - 10, cy - 10, R * 0.72, cx, cy, R * 1.42);
   halo.addColorStop(0, haloMap[bodyId] || 'rgba(150,185,225,0.14)');
@@ -279,7 +357,61 @@ function synthWorldPortrait(bodyId) {
     ctx.restore();
   }
 
-  // Helper: trace silhouette path (potato for Phobos, oblate cratered protoplanet for Vesta, sphere otherwise)
+  // Helper: tilted planetary rings for ringed minor worlds (back half behind disc, front half in front)
+  const drawMinorRing = (front) => {
+    const startA = front ? 0 : Math.PI;
+    const endA = front ? Math.PI : Math.PI * 2;
+    ctx.save();
+    ctx.translate(cx, cy);
+    if (bodyId === 'quaoar') {
+      ctx.rotate(-0.34);
+      // Faint inner Q2R dust arc
+      ctx.strokeStyle = front ? 'rgba(210,232,250,0.22)' : 'rgba(165,192,218,0.15)';
+      ctx.lineWidth = 2.0;
+      ctx.beginPath(); ctx.ellipse(0, 0, R * 1.56, R * 0.44, 0, startA, endA); ctx.stroke();
+      // Main beyond-Roche Q1R lumpy icy ring
+      ctx.strokeStyle = front ? 'rgba(220,242,255,0.30)' : 'rgba(162,190,218,0.20)';
+      ctx.lineWidth = 8.5;
+      ctx.beginPath(); ctx.ellipse(0, 0, R * 1.98, R * 0.56, 0, startA, endA); ctx.stroke();
+      ctx.strokeStyle = front ? 'rgba(238,248,255,0.72)' : 'rgba(176,204,228,0.44)';
+      ctx.lineWidth = 3.2;
+      ctx.beginPath(); ctx.ellipse(0, 0, R * 1.98, R * 0.56, 0, startA, endA); ctx.stroke();
+      // Subtle dense bright arc clump along Q1R (discovered in 2023 occultations!)
+      if (front) {
+        ctx.strokeStyle = 'rgba(255,255,255,0.85)';
+        ctx.lineWidth = 3.8;
+        ctx.beginPath(); ctx.ellipse(0, 0, R * 1.98, R * 0.56, 0, 0.35, 1.45); ctx.stroke();
+      } else {
+        // Planet shadow crossing lower-right rear ring arc
+        ctx.strokeStyle = 'rgba(4,8,18,0.72)';
+        ctx.lineWidth = 10;
+        ctx.beginPath(); ctx.ellipse(0, 0, R * 1.98, R * 0.56, 0, Math.PI * 1.62, Math.PI * 1.98); ctx.stroke();
+      }
+    } else if (bodyId === 'chariklo') {
+      ctx.rotate(-0.42);
+      // Soft icy scatter halo
+      ctx.strokeStyle = front ? 'rgba(198,232,252,0.18)' : 'rgba(148,182,208,0.12)';
+      ctx.lineWidth = 13;
+      ctx.beginPath(); ctx.ellipse(0, 0, R * 1.88, R * 0.52, 0, startA, endA); ctx.stroke();
+      // Inner Oiapoque ring (brighter, slightly wider)
+      ctx.strokeStyle = front ? 'rgba(232,246,255,0.86)' : 'rgba(172,202,226,0.52)';
+      ctx.lineWidth = 3.6;
+      ctx.beginPath(); ctx.ellipse(0, 0, R * 1.78, R * 0.49, 0, startA, endA); ctx.stroke();
+      // Outer Chuí ring (narrower, delicate parallel ribbon)
+      ctx.strokeStyle = front ? 'rgba(208,236,255,0.68)' : 'rgba(154,186,212,0.40)';
+      ctx.lineWidth = 2.0;
+      ctx.beginPath(); ctx.ellipse(0, 0, R * 1.98, R * 0.55, 0, startA, endA); ctx.stroke();
+      if (!front) {
+        ctx.strokeStyle = 'rgba(4,8,18,0.76)';
+        ctx.lineWidth = 14;
+        ctx.beginPath(); ctx.ellipse(0, 0, R * 1.88, R * 0.52, 0, Math.PI * 1.58, Math.PI * 1.96); ctx.stroke();
+      }
+    }
+    ctx.restore();
+  };
+  if (bodyId === 'quaoar' || bodyId === 'chariklo') drawMinorRing(false);
+
+  // Helper: trace silhouette path (potato for Phobos, oblate cratered protoplanet for Vesta/Pallas/Chariklo, sphere otherwise)
   const traceBody = () => {
     ctx.beginPath();
     if (bodyId === 'phobos') {
@@ -302,6 +434,17 @@ function synthWorldPortrait(bodyId) {
         // South-polar Rheasilvia flat/dented basin rim
         const dent = 0.065 * Math.exp(-Math.pow((a - Math.PI * 0.52) / 0.42, 2));
         const rug = 1 - dent + 0.018 * Math.sin(a * 4 + 0.7) + 0.012 * Math.cos(a * 7);
+        const x = cx + Math.cos(a) * rx * rug;
+        const y = cy + Math.sin(a) * ry * rug;
+        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      }
+      ctx.closePath();
+    } else if (bodyId === 'pallas' || bodyId === 'chariklo') {
+      const steps = 52;
+      const rx = R * (bodyId === 'pallas' ? 1.06 : 1.08), ry = R * (bodyId === 'pallas' ? 0.91 : 0.88);
+      for (let i = 0; i <= steps; i++) {
+        const a = (i / steps) * Math.PI * 2;
+        const rug = 1 + 0.018 * Math.cos(a * 3 + 0.4) + 0.014 * Math.sin(a * 5 - 0.8);
         const x = cx + Math.cos(a) * rx * rug;
         const y = cy + Math.sin(a) * ry * rug;
         if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
@@ -576,20 +719,363 @@ function synthWorldPortrait(bodyId) {
     for (let i = 0; i < 16; i++) {
       drawCrater(cx + (rng() - 0.5) * R * 1.5, cy + (rng() - 0.5) * R * 1.5, 2.5 + rng() * 6, '#6e1d14', '#e3876f', 0.42);
     }
+  } else if (bodyId === 'callisto') {
+    // Ancient dark charcoal-umber surface peppered with gleaming fresh-ice craters & Valhalla bullseye
+    fillBase('#7c7368', '#524b44', '#2a2623');
+    for (let i = 0; i < 40; i++) {
+      const px = cx + (rng() - 0.5) * R * 1.9, py = cy + (rng() - 0.5) * R * 1.9;
+      const pr = 8 + rng() * 20;
+      const g = ctx.createRadialGradient(px, py, 1, px, py, pr);
+      g.addColorStop(0, i % 2 ? 'rgba(136,126,112,0.22)' : 'rgba(28,24,20,0.34)');
+      g.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = g;
+      ctx.beginPath(); ctx.arc(px, py, pr, 0, Math.PI * 2); ctx.fill();
+    }
+    // Iconic Valhalla bright multi-ring impact basin (sunlit upper-left)
+    const vx = cx - 22, vy = cy - 14;
+    const vg = ctx.createRadialGradient(vx, vy, 2, vx, vy, 26);
+    vg.addColorStop(0, 'rgba(235,232,224,0.88)');
+    vg.addColorStop(0.45, 'rgba(192,184,172,0.52)');
+    vg.addColorStop(1, 'rgba(140,132,122,0)');
+    ctx.fillStyle = vg;
+    ctx.beginPath(); ctx.arc(vx, vy, 26, 0, Math.PI * 2); ctx.fill();
+    for (let k = 1; k <= 9; k++) {
+      const rr = 12 + k * 6.8;
+      ctx.strokeStyle = k % 2 ? `rgba(222,216,204,${(0.56 - k * 0.048).toFixed(2)})` : `rgba(38,34,30,${(0.42 - k * 0.032).toFixed(2)})`;
+      ctx.lineWidth = k < 4 ? 1.8 : 1.15;
+      ctx.setLineDash(k > 4 ? [8 + rng() * 8, 4 + rng() * 5] : []);
+      ctx.beginPath(); ctx.ellipse(vx, vy, rr, rr * 0.92, -0.25, 0, Math.PI * 2); ctx.stroke();
+    }
+    ctx.setLineDash([]);
+    // Secondary smaller Asgard multi-ring feature on lower-right
+    for (let k = 1; k <= 4; k++) {
+      ctx.strokeStyle = `rgba(205,200,192,${(0.32 - k * 0.06).toFixed(2)})`;
+      ctx.lineWidth = 1.0;
+      ctx.beginPath(); ctx.arc(cx + 30, cy + 28, 6 + k * 5.2, 0, Math.PI * 2); ctx.stroke();
+    }
+    // Dense starry field of bright fresh water-ice impact pips (Callisto's signature look!)
+    for (let i = 0; i < 62; i++) {
+      const px = cx + (rng() - 0.5) * R * 1.75, py = cy + (rng() - 0.5) * R * 1.75;
+      const cr = 1.2 + Math.pow(rng(), 2.2) * 5.2;
+      drawCrater(px, py, cr, '#48423c', '#ded9cf', 0.65);
+    }
+    for (let i = 0; i < 95; i++) {
+      const px = cx + (rng() - 0.5) * R * 1.82, py = cy + (rng() - 0.5) * R * 1.82;
+      const sr = 0.6 + Math.pow(rng(), 2.8) * 2.2;
+      ctx.fillStyle = i % 3 === 0 ? 'rgba(248,250,255,0.88)' : 'rgba(220,218,210,0.62)';
+      ctx.beginPath(); ctx.arc(px, py, sr, 0, Math.PI * 2); ctx.fill();
+    }
+  } else if (bodyId === 'mimas') {
+    // Pale frosty gray-white icy globe dominated by giant 130-km Herschel Crater!
+    fillBase('#eef2f7', '#c5cdd8', '#7a8391');
+    for (let i = 0; i < 28; i++) {
+      const px = cx + (rng() - 0.5) * R * 1.85, py = cy + (rng() - 0.5) * R * 1.85;
+      ctx.fillStyle = i % 2 ? 'rgba(255,255,255,0.18)' : 'rgba(90,98,112,0.16)';
+      ctx.beginPath(); ctx.arc(px, py, 8 + rng() * 18, 0, Math.PI * 2); ctx.fill();
+    }
+    // Background overlapping smaller craters across icy plains
+    const hx = cx - 18, hy = cy - 6, hr = 31;
+    for (let i = 0; i < 54; i++) {
+      const px = cx + (rng() - 0.5) * R * 1.75, py = cy + (rng() - 0.5) * R * 1.75;
+      if (Math.hypot(px - hx, py - hy) < hr * 1.05) continue;
+      drawCrater(px, py, 1.8 + Math.pow(rng(), 1.9) * 7.2, '#9aa2ae', '#f2f6fb', 0.68);
+    }
+    // Subtle sunlit outer ejecta blanket & raised 5-km rim around Herschel Crater
+    const ej = ctx.createRadialGradient(hx, hy, hr * 0.92, hx, hy, hr * 1.42);
+    ej.addColorStop(0, 'rgba(244,248,255,0.48)'); ej.addColorStop(1, 'rgba(244,248,255,0)');
+    ctx.fillStyle = ej; ctx.beginPath(); ctx.arc(hx, hy, hr * 1.42, 0, Math.PI * 2); ctx.fill();
+    // Deep terraced bowl with bold upper-left shadow and sunlit lower-right inner wall
+    ctx.save();
+    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3.4;
+    ctx.beginPath(); ctx.ellipse(hx, hy, hr, hr * 0.94, -0.1, -0.55, Math.PI * 0.95); ctx.stroke();
+    ctx.strokeStyle = 'rgba(72,78,90,0.68)'; ctx.lineWidth = 2.6;
+    ctx.beginPath(); ctx.ellipse(hx, hy, hr + 1.2, (hr + 1.2) * 0.94, -0.1, Math.PI * 0.95, Math.PI * 1.85); ctx.stroke();
+    const hb = ctx.createRadialGradient(hx + hr * 0.34, hy + hr * 0.3, hr * 0.1, hx - hr * 0.18, hy - hr * 0.14, hr * 1.02);
+    hb.addColorStop(0, '#eef3f9');
+    hb.addColorStop(0.42, '#a7b0bd');
+    hb.addColorStop(0.74, '#606875');
+    hb.addColorStop(1, '#2a2f38');
+    ctx.fillStyle = hb;
+    ctx.beginPath(); ctx.ellipse(hx, hy, hr * 0.93, hr * 0.87, -0.1, 0, Math.PI * 2); ctx.fill();
+    // Concentric subtle slump terrace ring inside Herschel
+    ctx.strokeStyle = 'rgba(224,232,244,0.28)'; ctx.lineWidth = 1.2;
+    ctx.beginPath(); ctx.ellipse(hx, hy, hr * 0.72, hr * 0.67, -0.1, 0, Math.PI * 2); ctx.stroke();
+    // Iconic 6-km-tall central peak mountain casting a crisp lower-right shadow!
+    ctx.fillStyle = 'rgba(26,30,38,0.65)';
+    ctx.beginPath(); ctx.ellipse(hx + 5.5, hy + 4.2, 8.2, 4.4, 0.55, 0, Math.PI * 2); ctx.fill();
+    const pk = ctx.createRadialGradient(hx - 2.2, hy - 2.2, 0.8, hx, hy, 7.2);
+    pk.addColorStop(0, '#ffffff'); pk.addColorStop(0.55, '#c4ccd8'); pk.addColorStop(1, '#58606d');
+    ctx.fillStyle = pk; ctx.beginPath(); ctx.arc(hx, hy, 6.8, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  } else if (bodyId === 'iapetus') {
+    // Gleaming snow-white trailing hemisphere (Roncevaux Terra)
+    fillBase('#f6f8fc', '#dce2ea', '#9aa3b0');
+    // Dramatic coal-dark reddish-brown Cassini Regio leading hemisphere with organic feathered border
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(cx - R - 10, cy - R - 10);
+    ctx.lineTo(cx + 8, cy - R - 10);
+    for (let y = -R; y <= R; y += 6) {
+      const t = y / R;
+      const edgeX = cx + 12 * Math.cos(t * 2.2) - 22 * Math.sin(t * t * 2.4) + Math.sin(y * 0.19) * 7 + (rng() - 0.5) * 6;
+      ctx.lineTo(edgeX, cy + y);
+    }
+    ctx.lineTo(cx - R - 10, cy + R + 10);
+    ctx.closePath();
+    const dg = ctx.createRadialGradient(cx - 34, cy - 12, 8, cx - 22, cy, R * 1.12);
+    dg.addColorStop(0, '#4c382e');
+    dg.addColorStop(0.55, '#2b1e18');
+    dg.addColorStop(1, '#140e0b');
+    ctx.fillStyle = dg;
+    ctx.fill();
+    // Mottled thermal-segregation dark/frost boundary flecks
+    for (let i = 0; i < 42; i++) {
+      const y = (rng() - 0.5) * R * 1.75;
+      const t = y / R;
+      const bx = cx + 12 * Math.cos(t * 2.2) - 22 * Math.sin(t * t * 2.4) + (rng() - 0.5) * 28;
+      ctx.fillStyle = i % 2 ? 'rgba(42,29,23,0.48)' : 'rgba(240,244,250,0.42)';
+      ctx.beginPath(); ctx.arc(bx, cy + y, 1.8 + rng() * 5.2, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.restore();
+    // Gleaming snowy north & south polar caps wrapping over Cassini Regio
+    const ncap = ctx.createRadialGradient(cx - 6, cy - R * 0.9, 4, cx, cy - R * 0.85, 48);
+    ncap.addColorStop(0, 'rgba(246,249,255,0.92)'); ncap.addColorStop(1, 'rgba(246,249,255,0)');
+    ctx.fillStyle = ncap; ctx.fillRect(cx - R, cy - R, R * 2, R * 0.7);
+    const scap = ctx.createRadialGradient(cx + 4, cy + R * 0.9, 4, cx, cy + R * 0.85, 44);
+    scap.addColorStop(0, 'rgba(232,238,248,0.82)'); scap.addColorStop(1, 'rgba(232,238,248,0)');
+    ctx.fillStyle = scap; ctx.fillRect(cx - R, cy + R * 0.3, R * 2, R * 0.7);
+    // Giant 20-km-tall walnut equatorial mountain ridge stretching right across Iapetus's waist!
+    ctx.save();
+    ctx.strokeStyle = 'rgba(12,8,6,0.78)'; ctx.lineWidth = 6.2;
+    ctx.beginPath();
+    ctx.moveTo(cx - R - 4, cy + 8);
+    ctx.quadraticCurveTo(cx, cy - 3, cx + R + 4, cy + 10);
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(225,214,204,0.68)'; ctx.lineWidth = 2.0;
+    ctx.beginPath();
+    ctx.moveTo(cx - R - 4, cy + 5.5);
+    ctx.quadraticCurveTo(cx, cy - 5.5, cx + R + 4, cy + 7.5);
+    ctx.stroke();
+    // Sawtooth sunlit peak notches along the ridge
+    for (let x = -R + 8; x < R - 8; x += 9) {
+      const f = x / R;
+      const ry = cy + (-3) * (1 - f * f) + 9 * f * f + (rng() - 0.5) * 2.4;
+      ctx.fillStyle = x < -4 ? 'rgba(155,126,108,0.85)' : 'rgba(252,254,255,0.9)';
+      ctx.beginPath(); ctx.moveTo(cx + x - 4, ry + 2); ctx.lineTo(cx + x, ry - 4.5); ctx.lineTo(cx + x + 4, ry + 2); ctx.closePath(); ctx.fill();
+    }
+    ctx.restore();
+    // Large Turgis / Engelier craters across both hemispheres
+    drawCrater(cx - 28, cy + 28, 15, '#2b1f1a', '#7c6457', 0.78);
+    drawCrater(cx + 34, cy - 18, 14, '#a6b0bd', '#ffffff', 0.72);
+    for (let i = 0; i < 24; i++) {
+      const px = cx + (rng() - 0.5) * R * 1.65, py = cy + (rng() - 0.5) * R * 1.65;
+      const dark = px < cx - 6;
+      drawCrater(px, py, 1.8 + rng() * 5.2, dark ? '#2a1d17' : '#aeb6c2', dark ? '#7e6659' : '#f4f8ff', 0.6);
+    }
+  } else if (bodyId === 'miranda') {
+    // Fractured patchwork icy surface with racing-track coronae & bright white Chevron!
+    fillBase('#dce4ec', '#aeb9c4', '#636e7a');
+    // Subtle cratered older plains
+    for (let i = 0; i < 28; i++) {
+      drawCrater(cx + (rng() - 0.5) * R * 1.7, cy + (rng() - 0.5) * R * 1.7, 2 + rng() * 5.5, '#7c8691', '#e8eff6', 0.52);
+    }
+    // Grooved oval corona tracks (Arden left, Elsinore right)
+    const coronae = [[-38, 12, 34, 48, 0.25], [40, 24, 32, 42, -0.32]];
+    for (const [ox, oy, rx, ry, rot] of coronae) {
+      ctx.save();
+      ctx.translate(cx + ox, cy + oy); ctx.rotate(rot);
+      ctx.fillStyle = 'rgba(130,142,154,0.65)';
+      ctx.beginPath(); ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2); ctx.fill();
+      for (let g = 0; g < 8; g++) {
+        const sc = 0.25 + g * 0.1;
+        ctx.strokeStyle = g % 2 ? 'rgba(240,247,255,0.62)' : 'rgba(62,72,84,0.58)';
+        ctx.lineWidth = 2.0;
+        ctx.beginPath(); ctx.ellipse(0, 0, rx * sc, ry * sc, 0, 0, Math.PI * 2); ctx.stroke();
+      }
+      ctx.restore();
+    }
+    // Signature bright icy Inverness Corona "Chevron" in upper-center!
+    ctx.save();
+    ctx.translate(cx - 2, cy - 18); ctx.rotate(-0.18);
+    ctx.fillStyle = 'rgba(72,82,94,0.62)';
+    ctx.beginPath();
+    ctx.moveTo(-36, -18); ctx.lineTo(36, -24); ctx.lineTo(28, 28); ctx.lineTo(-26, 22); ctx.closePath();
+    ctx.fill();
+    for (let v = 0; v < 5; v++) {
+      const dy = v * 6.2;
+      ctx.strokeStyle = v === 0 || v === 2 ? 'rgba(248,252,255,0.94)' : 'rgba(196,216,232,0.58)';
+      ctx.lineWidth = v === 0 ? 4.4 : 2.1;
+      ctx.beginPath();
+      ctx.moveTo(-26 + v * 2.5, -10 + dy);
+      ctx.lineTo(0, 12 + dy * 0.45);
+      ctx.lineTo(26 - v * 2.5, -14 + dy);
+      ctx.stroke();
+    }
+    ctx.restore();
+    // Sheer 20-km Verona Rupes ice cliff & deep tectonic rift scarps
+    ctx.strokeStyle = 'rgba(22,30,42,0.78)'; ctx.lineWidth = 4.2;
+    ctx.beginPath(); ctx.moveTo(cx + 16, cy - R); ctx.lineTo(cx + 28, cy - 12); ctx.lineTo(cx + 14, cy + 56); ctx.stroke();
+    ctx.strokeStyle = 'rgba(235,248,255,0.88)'; ctx.lineWidth = 1.9;
+    ctx.beginPath(); ctx.moveTo(cx + 13.5, cy - R); ctx.lineTo(cx + 25.5, cy - 12); ctx.lineTo(cx + 11.5, cy + 56); ctx.stroke();
+  } else if (bodyId === 'charon') {
+    // Silver-gray water-ice binary moon crowned by crimson Mordor Macula north cap!
+    fillBase('#d2cbc6', '#a39c98', '#615a57');
+    // Smoother lower Vulcan Planitia frozen cryo-plains
+    const vp = ctx.createRadialGradient(cx - 10, cy + 36, 6, cx, cy + 38, 68);
+    vp.addColorStop(0, 'rgba(198,192,188,0.42)'); vp.addColorStop(1, 'rgba(130,124,120,0)');
+    ctx.fillStyle = vp; ctx.fillRect(cx - R, cy + 4, R * 2, R);
+    // Iconic dark rusty-crimson Mordor Macula north polar cap (methane migrated from Pluto!)
+    const mm = ctx.createRadialGradient(cx - 8, cy - R * 0.78, 8, cx, cy - R * 0.62, 68);
+    mm.addColorStop(0, 'rgba(104,36,28,0.96)');
+    mm.addColorStop(0.48, 'rgba(138,58,42,0.86)');
+    mm.addColorStop(0.76, 'rgba(156,88,68,0.46)');
+    mm.addColorStop(1, 'rgba(156,88,68,0)');
+    ctx.fillStyle = mm;
+    ctx.fillRect(cx - R, cy - R, R * 2, R * 1.15);
+    // Massive Serenity Chasma equatorial canyon belt slicing across Charon!
+    ctx.save();
+    ctx.strokeStyle = 'rgba(34,26,24,0.82)'; ctx.lineWidth = 5.4; ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(cx - R - 6, cy + 12);
+    ctx.lineTo(cx - 32, cy + 2);
+    ctx.lineTo(cx - 4, cy + 9);
+    ctx.lineTo(cx + 28, cy - 6);
+    ctx.lineTo(cx + R + 6, cy + 4);
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(232,226,222,0.72)'; ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.moveTo(cx - R - 6, cy + 15);
+    ctx.lineTo(cx - 32, cy + 5);
+    ctx.lineTo(cx - 4, cy + 12);
+    ctx.lineTo(cx + 28, cy - 3);
+    ctx.lineTo(cx + R + 6, cy + 7);
+    ctx.stroke();
+    // Secondary Mandjet Chasma fracture line
+    ctx.strokeStyle = 'rgba(46,36,34,0.48)'; ctx.lineWidth = 2.0;
+    ctx.beginPath(); ctx.moveTo(cx - 56, cy - 10); ctx.lineTo(cx + 12, cy - 2); ctx.lineTo(cx + 58, cy - 18); ctx.stroke();
+    ctx.restore();
+    // Bright fresh ray crater (Organa style) + ancient northern craters
+    for (let i = 0; i < 24; i++) {
+      drawCrater(cx + (rng() - 0.5) * R * 1.6, cy + (rng() - 0.5) * R * 1.6, 2 + rng() * 5.8, '#6e6662', '#ded8d4', 0.58);
+    }
+    ctx.fillStyle = 'rgba(246,248,255,0.85)';
+    ctx.beginPath(); ctx.arc(cx + 16, cy + 32, 3.2, 0, Math.PI * 2); ctx.fill();
+  } else if (bodyId === 'quaoar') {
+    // Warm reddish-terracotta Kuiper Belt dwarf globe (framed by tilted beyond-Roche icy ring!)
+    fillBase('#d8a088', '#a36b55', '#522f24');
+    for (let i = 0; i < 34; i++) {
+      const px = cx + (rng() - 0.5) * R * 1.9, py = cy + (rng() - 0.5) * R * 1.9;
+      const g = ctx.createRadialGradient(px, py, 1, px, py, 8 + rng() * 18);
+      g.addColorStop(0, i % 3 === 0 ? 'rgba(235,216,208,0.34)' : 'rgba(72,34,24,0.34)');
+      g.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = g;
+      ctx.beginPath(); ctx.arc(px, py, 26, 0, Math.PI * 2); ctx.fill();
+    }
+    // Subtle crystalline water-ice frost cap near upper limb
+    const fc = ctx.createRadialGradient(cx - 10, cy - R * 0.72, 2, cx, cy - R * 0.65, 32);
+    fc.addColorStop(0, 'rgba(238,242,248,0.52)'); fc.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = fc; ctx.fillRect(cx - R, cy - R, R * 2, R);
+    for (let i = 0; i < 18; i++) {
+      drawCrater(cx + (rng() - 0.5) * R * 1.6, cy + (rng() - 0.5) * R * 1.6, 1.8 + rng() * 4.5, '#683b2c', '#e6bfb0', 0.52);
+    }
+  } else if (bodyId === 'gonggong') {
+    // Deep ruby-crimson frost Scattered Disc dwarf planet!
+    fillBase('#d85642', '#94281e', '#3c0b09');
+    for (let i = 0; i < 38; i++) {
+      const px = cx + (rng() - 0.5) * R * 1.9, py = cy + (rng() - 0.5) * R * 1.9;
+      const pr = 10 + rng() * 24;
+      const g = ctx.createRadialGradient(px, py, 2, px, py, pr);
+      const col = i % 4 === 0 ? 'rgba(255,214,204,0.34)' : i % 2 ? 'rgba(186,52,38,0.32)' : 'rgba(54,8,8,0.42)';
+      g.addColorStop(0, col); g.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = g;
+      ctx.beginPath(); ctx.arc(px, py, pr, 0, Math.PI * 2); ctx.fill();
+    }
+    // Gleaming blush-white water/methane frost ridge across mid-north
+    const fr = ctx.createRadialGradient(cx - 24, cy - 22, 2, cx - 18, cy - 18, 34);
+    fr.addColorStop(0, 'rgba(255,232,226,0.58)'); fr.addColorStop(0.55, 'rgba(235,146,128,0.22)'); fr.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = fr; ctx.beginPath(); ctx.arc(cx - 18, cy - 18, 34, 0, Math.PI * 2); ctx.fill();
+    for (let i = 0; i < 20; i++) {
+      drawCrater(cx + (rng() - 0.5) * R * 1.6, cy + (rng() - 0.5) * R * 1.6, 2.2 + rng() * 5.8, '#5c1410', '#f2a494', 0.48);
+    }
+  } else if (bodyId === 'chariklo') {
+    // Dark charcoal-brown Centaur asteroid framed by twin delicate icy rings (Oiapoque & Chuí)
+    fillBase('#948c86', '#615b56', '#2e2b29');
+    for (let i = 0; i < 28; i++) {
+      const px = cx + (rng() - 0.5) * R * 1.9, py = cy + (rng() - 0.5) * R * 1.7;
+      ctx.fillStyle = i % 2 ? 'rgba(182,176,170,0.16)' : 'rgba(24,20,18,0.28)';
+      ctx.beginPath(); ctx.arc(px, py, 6 + rng() * 14, 0, Math.PI * 2); ctx.fill();
+    }
+    for (let i = 0; i < 24; i++) {
+      drawCrater(cx + (rng() - 0.5) * R * 1.6, cy + (rng() - 0.5) * R * 1.45, 1.8 + rng() * 5.2, '#403b38', '#b8b0a8', 0.68);
+    }
+  } else if (bodyId === 'pallas') {
+    // Heavily overlapping "golf-ball" cratered steel-gray tilted protoplanet
+    fillBase('#b8bac2', '#82858f', '#44464e');
+    for (let i = 0; i < 64; i++) {
+      const px = cx + (rng() - 0.5) * R * 1.9, py = cy + (rng() - 0.5) * R * 1.65;
+      drawCrater(px, py, 2.4 + Math.pow(rng(), 1.6) * 9.5, '#595b64', '#d4d7e0', 0.72);
+    }
+  } else if (bodyId === 'orcus') {
+    // Pale crystalline water-ice slate-blue-gray "anti-Pluto" dwarf candidate
+    fillBase('#e2ebf4', '#aebcc9', '#62707e');
+    for (let i = 0; i < 30; i++) {
+      const px = cx + (rng() - 0.5) * R * 1.85, py = cy + (rng() - 0.5) * R * 1.85;
+      const g = ctx.createRadialGradient(px, py, 2, px, py, 10 + rng() * 22);
+      g.addColorStop(0, i % 2 ? 'rgba(242,248,255,0.34)' : 'rgba(84,98,114,0.24)');
+      g.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(px, py, 32, 0, Math.PI * 2); ctx.fill();
+    }
+    for (let i = 0; i < 26; i++) {
+      drawCrater(cx + (rng() - 0.5) * R * 1.6, cy + (rng() - 0.5) * R * 1.6, 2 + rng() * 6, '#768494', '#edf4fc', 0.56);
+    }
+  } else if (bodyId === 'planet_nine') {
+    // Faint mystical deep-blue banded super-Earth far beyond Neptune!
+    fillBase('#5c8ef0', '#2b4fa8', '#0d1a47');
+    ctx.save();
+    ctx.translate(cx, cy); ctx.rotate(-0.22);
+    // Soft sapphire, indigo, and pale ice-blue atmospheric cloud bands
+    const bands = [
+      [-64, 18, 'rgba(138,186,255,0.28)'], [-42, 14, 'rgba(20,40,104,0.48)'],
+      [-22, 16, 'rgba(110,164,252,0.32)'], [-4, 12, 'rgba(180,218,255,0.26)'],
+      [14, 16, 'rgba(22,44,112,0.52)'], [34, 14, 'rgba(98,150,240,0.30)'],
+      [54, 20, 'rgba(18,34,92,0.56)']
+    ];
+    for (const [by, bh, col] of bands) {
+      const bg2 = ctx.createLinearGradient(0, by - bh, 0, by + bh);
+      bg2.addColorStop(0, 'rgba(0,0,0,0)'); bg2.addColorStop(0.5, col); bg2.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = bg2;
+      ctx.fillRect(-R - 18, by - bh, (R + 18) * 2, bh * 2);
+    }
+    // Delicate pale methane cirrus streaks
+    for (let s = 0; s < 14; s++) {
+      const sy = (rng() - 0.5) * R * 1.45;
+      const sx = (rng() - 0.5) * R * 0.9;
+      const sl = 18 + rng() * 34;
+      const sg = ctx.createLinearGradient(sx - sl, sy, sx + sl, sy);
+      sg.addColorStop(0, 'rgba(200,232,255,0)');
+      sg.addColorStop(0.5, 'rgba(208,236,255,0.38)');
+      sg.addColorStop(1, 'rgba(200,232,255,0)');
+      ctx.strokeStyle = sg; ctx.lineWidth = 1.6 + rng() * 1.8;
+      ctx.beginPath(); ctx.moveTo(sx - sl, sy); ctx.quadraticCurveTo(sx, sy + (rng() - 0.5) * 6, sx + sl, sy); ctx.stroke();
+    }
+    // Faint dark sapphire oval storm vortex + pale companion cloud
+    ctx.fillStyle = 'rgba(12,24,68,0.62)';
+    ctx.beginPath(); ctx.ellipse(-18, 18, 16, 8.5, 0.08, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = 'rgba(176,216,255,0.35)'; ctx.lineWidth = 1.4;
+    ctx.beginPath(); ctx.ellipse(-18, 18, 18, 10, 0.08, Math.PI * 0.1, Math.PI * 0.9); ctx.stroke();
+    // Cool luminous polar haze hood
+    const ph = ctx.createRadialGradient(0, -R * 0.86, 4, 0, -R * 0.8, 46);
+    ph.addColorStop(0, 'rgba(172,216,255,0.52)'); ph.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = ph; ctx.fillRect(-R, -R, R * 2, R);
+    ctx.restore();
   } else {
-    // Graceful generic fallback for scenic moons (callisto, mimas, iapetus, miranda, etc.)
+    // Graceful generic fallback for any other scenic moon (ariel, oberon, proteus, vanth, etc.)
     const body = (typeof SOLAR_BODIES !== 'undefined') &&
       (SOLAR_BODIES.find(x => x.id === bodyId) || SOLAR_BODIES.flatMap(x => x.moons || []).find(x => x.id === bodyId));
     const hex = (n, fb) => '#' + ((typeof n === 'number' ? n : fb) >>> 0).toString(16).padStart(6, '0');
     fillBase(hex(body && body.color, 0xb8c0cc), hex(body && body.color, 0x8e96a3), hex(body && body.accent, 0x525864));
-    if (bodyId === 'iapetus') {
-      ctx.fillStyle = 'rgba(38,26,20,0.86)';
-      ctx.beginPath(); ctx.ellipse(cx - 26, cy + 4, R * 0.72, R * 1.05, 0.12, 0, Math.PI * 2); ctx.fill();
-    } else if (bodyId === 'mimas') {
-      drawCrater(cx - 16, cy - 6, 26, '#878e99', '#e6ecf2', 0.9);
-    }
     for (let i = 0; i < 24; i++) {
-      drawCrater(cx + (rng() - 0.5) * R * 1.6, cy + (rng() - 0.5) * R * 1.6, 2 + rng() * 6, '#5e626b', '#dce2ea', bodyId === 'callisto' ? 0.75 : 0.48);
+      drawCrater(cx + (rng() - 0.5) * R * 1.6, cy + (rng() - 0.5) * R * 1.6, 2 + rng() * 6, '#5e626b', '#dce2ea', 0.48);
     }
   }
 
@@ -604,12 +1090,16 @@ function synthWorldPortrait(bodyId) {
   ctx.fillRect(cx - R - 20, cy - R - 20, (R + 20) * 2, (R + 20) * 2);
 
   // Crisp sunlit upper-left limb highlight
-  ctx.strokeStyle = bodyId === 'enceladus' ? 'rgba(220,250,255,0.55)' : 'rgba(255,248,236,0.28)';
+  ctx.strokeStyle = bodyId === 'enceladus' ? 'rgba(220,250,255,0.55)'
+    : bodyId === 'planet_nine' ? 'rgba(136,192,255,0.58)'
+    : 'rgba(255,248,236,0.28)';
   ctx.lineWidth = 2.2;
   traceBody();
   ctx.stroke();
 
   ctx.restore();
+  // Front half of tilted minor-world rings drawn cleanly across the shaded globe
+  if (bodyId === 'quaoar' || bodyId === 'chariklo') drawMinorRing(true);
   return c.toDataURL('image/png');
 }
 

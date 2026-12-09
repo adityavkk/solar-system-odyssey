@@ -19,7 +19,7 @@ class SolarWorld {
     this._tmpV = new THREE.Vector3();
 
     this.buildStarfield();
-    this.nebulaDome = createNebulaSkyDome(3100);
+    this.nebulaDome = createNebulaSkyDome(4200);
     scene.add(this.nebulaDome);
     this.buildSolarSystem();
     this.buildAsteroidBelts();
@@ -55,7 +55,7 @@ class SolarWorld {
     for (let i = 0; i < total; i++) {
       let x, y, z;
       const inMilkyWay = i < 1650;
-      const dist = 2800 + rng() * 250;
+      const dist = 3750 + rng() * 350;
       if (inMilkyWay) {
         const theta = rng() * Math.PI * 2;
         const spread = (rng() - 0.5) * 0.24 + (rng() - 0.5) * 0.14;
@@ -157,9 +157,9 @@ class SolarWorld {
 
       const atmoMap = {
         venus: 0xffd890, earth: 0x5aa8ff, mars: 0xf09a6a, jupiter: 0xf0c08a, saturn: 0xf2d9a0,
-        uranus: 0x9af4ff, neptune: 0x5f8cff, pluto: 0x9cc4ff
+        uranus: 0x9af4ff, neptune: 0x5f8cff, pluto: 0x9cc4ff, planet_nine: 0x6ea0ff
       };
-      const atmoStrMap = { venus: 0.95, earth: 0.85, mars: 0.5, jupiter: 0.5, saturn: 0.45, uranus: 0.7, neptune: 0.75, pluto: 0.35 };
+      const atmoStrMap = { venus: 0.95, earth: 0.85, mars: 0.5, jupiter: 0.5, saturn: 0.45, uranus: 0.7, neptune: 0.75, pluto: 0.35, planet_nine: 0.62 };
       const ringTex = def.rings ? makeRingTexture(!!def.rings.faint) : null;
       if (ringTex) markShared(ringTex);
       const mat = makePlanetMaterial(def.id, {
@@ -260,7 +260,7 @@ class SolarWorld {
   }
 
   // Main Asteroid Belt (between Mars & Jupiter), Kuiper Belt (beyond Neptune),
-  // and Jupiter's L4 & L5 Trojan Asteroid Swarms (±60° ahead/behind Jupiter)
+  // Jupiter & Neptune L4/L5 Trojan Swarms (±60° ahead/behind), and Inner Oort Cloud halo
   buildAsteroidBelts() {
     const rng = makeRng(9091);
     const beltMat = markShared(rockInstancedMat(0xffffff, { sunPos: PLANET_SUN }));
@@ -268,17 +268,20 @@ class SolarWorld {
     const c = new THREE.Color();
 
     // Realistic power-law size distribution so belt rocks are genuinely tiny compared to Ceres & planets!
-    const makeBelt = (count, rMin, rMax, ySpread, colArr, minS, maxS) => {
+    const makeBelt = (count, rMin, rMax, ySpread, colArr, minS, maxS, sphericalBand = false) => {
       const inst = new THREE.InstancedMesh(GEO.dodeca, beltMat, count);
       inst.frustumCulled = false;
       for (let i = 0; i < count; i++) {
         const angle = rng() * Math.PI * 2;
         const r = rMin + rng() * (rMax - rMin);
-        const y = (rng() - 0.5) * ySpread;
+        const y = sphericalBand
+          ? Math.sin((rng() - 0.5) * Math.PI) * (ySpread * 0.5)
+          : (rng() - 0.5) * ySpread;
+        const rHoriz = sphericalBand ? Math.sqrt(Math.max(0, r * r - y * y)) : r;
         // Steep power-law: most asteroids are small pebbles/boulders, only rare ones are medium!
         const s = minS + Math.pow(rng(), 3.2) * (maxS - minS);
         const sx = s * (0.7 + rng() * 0.65), sy = s * (0.55 + rng() * 0.6), sz = s * (0.7 + rng() * 0.65);
-        dummy.position.set(Math.cos(angle) * r, y, Math.sin(angle) * r);
+        dummy.position.set(Math.cos(angle) * rHoriz, y, Math.sin(angle) * rHoriz);
         dummy.rotation.set(rng() * 6, rng() * 6, rng() * 6);
         dummy.scale.set(sx, sy, sz);
         dummy.updateMatrix();
@@ -292,29 +295,28 @@ class SolarWorld {
       return { inst };
     };
 
-    // Main Asteroid Belt between Mars & Jupiter (rocks 0.09..0.44 — much smaller than Vesta/Ceres!)
-    this.mainBelt = makeBelt(1050, 100 * ORBIT_SCALE, 132 * ORBIT_SCALE, 18, [0xa09990, 0xb8afa4, 0x868079, 0xc8beb2], 0.09, 0.44);
-    // Icy Kuiper Belt & Scattered Disc (objects 0.11..0.48 — smaller than Pluto/Eris/Haumea/Makemake/Sedna!)
-    this.kuiperBelt = makeBelt(1000, 274 * ORBIT_SCALE, 436 * ORBIT_SCALE, 36, [0xaecbe0, 0xd8e8f4, 0x90aec6, 0xe2d6cf], 0.11, 0.48);
+    // Main Asteroid Belt between Mars & Jupiter (rocks 0.09..0.44 — much smaller than Vesta/Ceres/Pallas!)
+    this.mainBelt = makeBelt(1300, 98 * ORBIT_SCALE, 134 * ORBIT_SCALE, 22, [0xa09990, 0xb8afa4, 0x868079, 0xc8beb2], 0.09, 0.44);
+    // Icy Kuiper Belt & Scattered Disc (objects 0.11..0.48 — smaller than dwarf planets!)
+    this.kuiperBelt = makeBelt(1300, 272 * ORBIT_SCALE, 470 * ORBIT_SCALE, 44, [0xaecbe0, 0xd8e8f4, 0x90aec6, 0xe2d6cf], 0.11, 0.48);
 
-    // Jupiter Trojan Asteroid Swarms: 120 dusty dark-carbonaceous rocks each, locked at L4 (+60°) & L5 (-60°)
-    const trojanCols = [0x786e65, 0x8a7f74, 0x665e57, 0x94877b, 0x706760];
-    const makeTrojan = (count, orbitR) => {
+    // L4 (+60°) & L5 (-60°) Trojan Asteroid Swarms sharing beltMat (zero leak)
+    const makeTrojan = (count, orbitR, colArr, rSpread = 26, ySpread = 18, minS = 0.11, maxS = 0.40) => {
       const inst = new THREE.InstancedMesh(GEO.dodeca, beltMat, count);
       inst.frustumCulled = false;
       for (let i = 0; i < count; i++) {
         // Triangular distribution clusters rocks densely around the Lagrange point with tapered tadpole wings
-        const dAng = (rng() + rng() - 1) * 0.28; // ±16° arc along Jupiter's orbit
-        const r = orbitR + (rng() + rng() - 1) * 22;
-        const y = (rng() + rng() - 1) * 16;
-        const s = 0.11 + Math.pow(rng(), 2.8) * 0.40;
+        const dAng = (rng() + rng() - 1) * 0.28; // ±16° arc along host planet's orbit
+        const r = orbitR + (rng() + rng() - 1) * rSpread;
+        const y = (rng() + rng() - 1) * ySpread;
+        const s = minS + Math.pow(rng(), 2.8) * (maxS - minS);
         const sx = s * (0.7 + rng() * 0.65), sy = s * (0.55 + rng() * 0.6), sz = s * (0.7 + rng() * 0.65);
         dummy.position.set(Math.cos(dAng) * r, y, Math.sin(dAng) * r);
         dummy.rotation.set(rng() * 6, rng() * 6, rng() * 6);
         dummy.scale.set(sx, sy, sz);
         dummy.updateMatrix();
         inst.setMatrixAt(i, dummy.matrix);
-        c.setHex(trojanCols[Math.floor(rng() * trojanCols.length)]);
+        c.setHex(colArr[Math.floor(rng() * colArr.length)]);
         inst.setColorAt(i, c);
       }
       inst.instanceMatrix.needsUpdate = true;
@@ -322,9 +324,12 @@ class SolarWorld {
       this.scene.add(inst);
       return inst;
     };
+
+    // Jupiter Trojans: 160 dusty dark-carbonaceous rocks each at L4 (+60°) & L5 (-60°)
+    const trojanCols = [0x786e65, 0x8a7f74, 0x665e57, 0x94877b, 0x706760];
     const jupOrbitR = 146 * ORBIT_SCALE;
-    this.trojanL4 = makeTrojan(120, jupOrbitR);
-    this.trojanL5 = makeTrojan(120, jupOrbitR);
+    this.trojanL4 = makeTrojan(160, jupOrbitR, trojanCols, 26, 18);
+    this.trojanL5 = makeTrojan(160, jupOrbitR, trojanCols, 26, 18);
     const jup = this.bodies.get('jupiter');
     if (jup) {
       // Three.js +Y rotation sends (cos a, 0, sin a) -> (cos(a - rotY), 0, sin(a - rotY))
@@ -332,14 +337,20 @@ class SolarWorld {
       this.trojanL5.rotation.y = -(jup.angle - Math.PI / 3);
     }
 
-    // Scenic Pallas (3rd largest Main Belt asteroid; 4 Vesta is now a full orbiting landable world!)
-    {
-      const ang = 2.65, rad = 119, sz = 0.58;
-      const vg = new THREE.Group();
-      vg.position.set(Math.cos(ang) * rad * ORBIT_SCALE, (ang - 1.5) * 1.4, Math.sin(ang) * rad * ORBIT_SCALE);
-      addPart(vg, GEO.sphere, makePlanetMaterial('pallas', { radius: sz }), [0, 0, 0], { scale: [sz * 1.12, sz * 0.9, sz] });
-      this.scene.add(vg);
+    // Neptune Trojans: 80 pale icy rocks each locked at L4 (+60°) & L5 (-60°) along Neptune's orbit
+    const nepTrojanCols = [0xb6d4e8, 0xd8ebf7, 0x96b8d2, 0xc9dce8, 0xa8c6dc];
+    const nepOrbitR = 258 * ORBIT_SCALE;
+    this.nepTrojanL4 = makeTrojan(80, nepOrbitR, nepTrojanCols, 34, 24, 0.12, 0.42);
+    this.nepTrojanL5 = makeTrojan(80, nepOrbitR, nepTrojanCols, 34, 24, 0.12, 0.42);
+    const nep = this.bodies.get('neptune');
+    if (nep) {
+      this.nepTrojanL4.rotation.y = -(nep.angle + Math.PI / 3);
+      this.nepTrojanL5.rotation.y = -(nep.angle - Math.PI / 3);
     }
+
+    // Inner Oort Cloud Distant Halo: 180 tiny luminous frosted icy bodies across a wide spherical band
+    const oortCols = [0xdcf2ff, 0xf2faff, 0xc0e2f8, 0xeae4fc, 0xcdeaff];
+    this.oortCloud = makeBelt(180, 460 * ORBIT_SCALE, 570 * ORBIT_SCALE, 130, oortCols, 0.14, 0.52, true);
   }
 
   getBodyWorldPos(id, out = new THREE.Vector3()) {
@@ -439,13 +450,19 @@ class SolarWorld {
     // Update Halley's Comet
     if (orbitFreeze) this.updateCometPos(dt * 0.35);
 
-    // Subtle rotation of Asteroid & Kuiper Belts + Jupiter L4/L5 Trojan swarms locked at ±60°
+    // Subtle rotation of Asteroid, Kuiper & Inner Oort Belts + Jupiter & Neptune L4/L5 Trojan swarms locked at ±60°
     this.mainBelt.inst.rotation.y += dt * 0.004 * orbitFreeze;
     this.kuiperBelt.inst.rotation.y += dt * 0.0018 * orbitFreeze;
+    if (this.oortCloud) this.oortCloud.inst.rotation.y += dt * 0.00045 * orbitFreeze;
     const jupRec = this.bodies.get('jupiter');
     if (jupRec && this.trojanL4 && this.trojanL5) {
       this.trojanL4.rotation.y = -(jupRec.angle + Math.PI / 3);
       this.trojanL5.rotation.y = -(jupRec.angle - Math.PI / 3);
+    }
+    const nepRec = this.bodies.get('neptune');
+    if (nepRec && this.nepTrojanL4 && this.nepTrojanL5) {
+      this.nepTrojanL4.rotation.y = -(nepRec.angle + Math.PI / 3);
+      this.nepTrojanL5.rotation.y = -(nepRec.angle - Math.PI / 3);
     }
 
     // 2. Interactive Mission Objects during Spaceflight

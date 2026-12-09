@@ -102,9 +102,9 @@ Object.assign(SolarWorld.prototype, {
     const ctx = this._radarCtx || (this._radarCtx = canvas.getContext('2d'));
     const w = canvas.width, h = canvas.height;
     const cx = w / 2, cy = h / 2;
-    // Square-root radial projection: Sedna & outer Voyagers fit while the inner
-    // planets (spread ~2x wider in v5.3) stay crisp and readable.
-    const R = 475 * ORBIT_SCALE, Rpx = w * 0.46;
+    // Square-root radial projection: Sedna, Voyagers & Planet Nine? fit while the
+    // inner planets (grand frontier v5.4 scale) stay crisp and readable.
+    const R = 540 * ORBIT_SCALE, Rpx = w * 0.46;
     const rr = r => Math.min(Math.sqrt(Math.max(0, r) / R), 1.02) * Rpx;
     const P = (x, z) => { const r = Math.hypot(x, z); const k = r > 0.001 ? rr(r) / r : 0; return [cx + x * k, cy + z * k]; };
     const u = w / 160; // design units (v1 was authored at 160px)

@@ -153,7 +153,42 @@ const EXOPLANET_SYSTEMS = [
       { name: 'Kepler-186 c', r: 0.68, dist:  8.6, speed: 0.98, color: 0xb67252, accent: 0x7c4a38, habitable: false, hot: true,  desc: 'Warm super-Earth circling every 7.3 days.', fact: 'Kepler-186 c is a warm rocky world just slightly larger than Earth with a 7-day year.' },
       { name: 'Kepler-186 d', r: 0.76, dist: 11.2, speed: 0.72, color: 0xbe8d6b, accent: 0x87624c, habitable: false, hot: true,  desc: 'Largest inner rocky planet (13.3-day year).', fact: 'Kepler-186 d is the biggest of the four hot inner worlds orbiting Kepler-186.' },
       { name: 'Kepler-186 e', r: 0.69, dist: 14.0, speed: 0.54, color: 0xa68978, accent: 0x6f5e56, habitable: false, hot: false, desc: 'Dusty transitional world inside the temperate belt.', fact: 'Kepler-186 e orbits in 22 days, bridging the hot inner worlds and the cool outer zone.' },
-      { name: 'Kepler-186 f', r: 0.66, dist: 19.8, speed: 0.32, color: 0x9b5a4e, accent: 0x4d8999, habitable: true,  hot: false, desc: 'First validated Earth-sized world in a distant habitable zone.', fact: 'Kepler-186 f was the first Earth-sized planet discovered in another star\'s habitable zone!' } ] }
+      { name: 'Kepler-186 f', r: 0.66, dist: 19.8, speed: 0.32, color: 0x9b5a4e, accent: 0x4d8999, habitable: true,  hot: false, desc: 'First validated Earth-sized world in a distant habitable zone.', fact: 'Kepler-186 f was the first Earth-sized planet discovered in another star\'s habitable zone!' } ] },
+  { id: 'tau_ceti', name: 'Tau Ceti', distLy: 11.9, spectral: 'G8V', tempK: 5344, radiusSun: 0.79, starR: 3.6,
+    color: 0xffd27a, glowCol: 0xffb347, galacticPos: [16, -9.5, 14],
+    debrisBelt: { rIn: 21.8, rOut: 29.5, count: 1400, colorA: 0xe2bd82, colorB: 0xa2bcd6, thick: 1.15, opacity: 0.56, label: 'Debris Belt' },
+    summary: 'A nearby warm golden Sun-like star ringed by a vast glowing debris disk — 10x dustier than our Kuiper Belt!',
+    facts: ['Just 11.9 light-years away in Cetus, Tau Ceti is the closest single Sun-like G-type star to Earth.', 'Its shimmering outer debris belt holds roughly 10 times more rocky dust and comets than our Solar System.', 'Four candidate super-Earths orbit inside the belt, with planets e and f bracketing the habitable zone.'],
+    planets: [
+      { name: 'Tau Ceti g', r: 0.78, dist:  7.4, speed: 1.24, color: 0xb86d46, accent: 0xff9f54, habitable: false, hot: true,  desc: 'Hot inner super-Earth whipping around Tau Ceti every 20 days.', fact: 'Tau Ceti g is a scorching inner super-Earth that finishes a full year in only 20 Earth days.' },
+      { name: 'Tau Ceti h', r: 0.82, dist: 10.6, speed: 0.86, color: 0xc49468, accent: 0xf0be82, habitable: false, hot: true,  desc: 'Warm rocky super-Earth completing an orbit every 49 days.', fact: 'Tau Ceti h is a sunlit rocky super-Earth orbiting inside the warm edge of Tau Ceti\'s system.' },
+      { name: 'Tau Ceti e', r: 1.02, dist: 14.4, speed: 0.54, color: 0x428aa6, accent: 0x67e0bc, habitable: true,  hot: false, desc: 'Warm habitable-zone super-Earth with a 163-day year.', fact: 'Tau Ceti e is a warm super-Earth on the sunny inner edge of the habitable zone, orbiting every 163 days.' },
+      { name: 'Tau Ceti f', r: 1.04, dist: 18.4, speed: 0.34, color: 0x5c8fb8, accent: 0x9cd8f4, habitable: true,  hot: false, desc: 'Cool outer habitable-zone super-Earth (636-day orbit).', fact: 'Tau Ceti f cruises along the cool outer habitable zone just inside Tau Ceti\'s giant glowing debris belt!' } ] },
+  { id: 'k2_18', name: 'K2-18 (Hycean)', distLy: 124, spectral: 'M2.8V', tempK: 3457, radiusSun: 0.44, starR: 3.1,
+    color: 0xff5442, glowCol: 0xff8262, galacticPos: [-28, 12.0, -24],
+    summary: 'A ruby red dwarf hosting K2-18 b — a famous JWST "Hycean" ocean-world candidate under a hydrogen sky!',
+    facts: ['Located 124 light-years away in Leo, K2-18 is a cool ruby-red M-dwarf star.', 'The James Webb Space Telescope detected methane and carbon dioxide in K2-18 b\'s hydrogen-rich air!', 'Astronomers call K2-18 b a possible "Hycean" world — short for Hydrogen atmosphere + global Ocean.'],
+    planets: [
+      { name: 'K2-18 c', r: 1.10, dist:  8.4, speed: 1.16, color: 0x8e5c78, accent: 0xf08ea4, habitable: false, hot: true,  desc: 'Hot inner sub-Neptune racing around K2-18 every 9 days.', fact: 'K2-18 c is a hot inner sub-Neptune orbiting nearly three times closer to the star than K2-18 b.' },
+      { name: 'K2-18 b', r: 1.40, dist: 14.8, speed: 0.56, color: 0x124fa8, accent: 0x38bdf8, habitable: true,  hot: false, isHycean: true, desc: 'JWST Hycean ocean-world candidate — deep-sapphire global haze (33-day year).', fact: 'K2-18 b is a famous 2.6-Earth-wide Hycean candidate where JWST spotted methane and CO2 above a possible deep ocean!' } ] },
+  { id: 'hr_8799', name: 'HR 8799', distLy: 133, spectral: 'A5V', tempK: 7400, radiusSun: 1.44, starR: 4.1,
+    color: 0xdceeff, glowCol: 0x8ac8ff, galacticPos: [32, -14.0, -32],
+    debrisBelt: { rIn: 26.8, rOut: 36.2, count: 1600, colorA: 0x94d4ff, colorB: 0xe2f2ff, thick: 1.45, opacity: 0.54, label: 'Icy Halo' },
+    summary: 'A blazing young blue-white star with four directly-imaged glowing super-Jupiters and an outer icy debris halo!',
+    facts: ['First multi-planet system ever directly photographed in real time-lapse telescope movies!', 'Only ~30 million years old — its newborn super-Jupiters still glow warmly from leftover formation heat.', 'Encircled by a wide icy Kuiper-like debris halo carved by the outermost giant planet.'],
+    planets: [
+      { name: 'HR 8799 e', r: 1.42, dist:  9.8, speed: 0.88, color: 0xc96236, accent: 0xffaa58, habitable: false, hot: true,  isYoungGiant: true, desc: 'Innermost glowing young super-Jupiter swept by stormy iron-silicate clouds.', fact: 'HR 8799 e is a stormy young super-Jupiter about 7 times Jupiter\'s mass, glowing red-hot from birth heat!' },
+      { name: 'HR 8799 d', r: 1.50, dist: 14.0, speed: 0.60, color: 0xb85c3c, accent: 0xff9854, habitable: false, hot: true,  isYoungGiant: true, desc: 'Massive directly-imaged super-Jupiter orbiting in ~100 Earth years.', fact: 'HR 8799 d was caught on camera drifting across space in a 12-year telescope time-lapse movie.' },
+      { name: 'HR 8799 c', r: 1.46, dist: 18.6, speed: 0.41, color: 0xa0684c, accent: 0xf4aa70, habitable: false, hot: true,  isYoungGiant: true, desc: 'Warm giant planet with water vapor and carbon monoxide in its clouds.', fact: 'Spectrographs revealed clear fingerprints of water vapor swirling inside HR 8799 c\'s glowing atmosphere!' },
+      { name: 'HR 8799 b', r: 1.32, dist: 23.4, speed: 0.28, color: 0x7a6a84, accent: 0x9ec8fa, habitable: false, hot: false, isYoungGiant: true, desc: 'Outermost super-Jupiter sculpting the inner edge of the icy debris halo.', fact: 'HR 8799 b orbits ~68 AU out, taking over 450 years per lap right beside an enormous icy debris halo.' } ] },
+  { id: 'psr_b1257', name: 'Lich Pulsar', distLy: 2300, spectral: 'PSR', tempK: 28000, radiusSun: 0.00002, starR: 1.85,
+    color: 0xc4a8ff, glowCol: 0x62e6ff, isPulsar: true, galacticPos: [-44, 18.0, 26],
+    summary: 'A spinning violet-cyan neutron star orbited by the very first exoplanets ever discovered (1992)!',
+    facts: ['Confirmed in 1992, Lich\'s worlds were the very first exoplanets ever discovered outside our Solar System!', 'This city-sized dead star spins 161 times every single second, sweeping twin radiation beams across space.', 'Its three planets carry eerie folklore names: Draugr, Poltergeist, and Phobetor.'],
+    planets: [
+      { name: 'Draugr',      r: 0.44, dist:  7.8, speed: 1.28, color: 0x7c6a98, accent: 0xb794ff, habitable: false, hot: true,  desc: 'Tiniest known exoplanet — only about twice the mass of Earth\'s Moon!', fact: 'Draugr is one of the lowest-mass exoplanets ever measured, weighing just twice as much as our Moon!' },
+      { name: 'Poltergeist', r: 1.06, dist: 12.8, speed: 0.68, color: 0x567ba8, accent: 0x67e8f9, habitable: false, hot: false, desc: 'First-ever confirmed exoplanet (4.3 Earth masses), bathed in ghostly auroras.', fact: 'Poltergeist was co-discovered in 1992 by timing tiny wobbles in the Lich Pulsar\'s radio flashes!' },
+      { name: 'Phobetor',    r: 1.02, dist: 17.6, speed: 0.46, color: 0x4c6896, accent: 0xc084fc, habitable: false, hot: false, desc: 'Outer pulsar super-Earth (3.9 Earth masses) dancing in resonance with Poltergeist.', fact: 'Phobetor orbits every 98 days, gently tugging its sibling Poltergeist under endless pulsar radiation.' } ] }
 ];
 
 const EXOPLANET_TRIVIA = {
@@ -204,6 +239,38 @@ const EXOPLANET_TRIVIA = {
     { type: 'trivia', q: 'Because Kepler-186 is a cool red dwarf, what color might plant leaves evolve on Kepler-186 f?',
       options: ['Invisible glass', 'Red, orange, or dark crimson to absorb redder light', 'Bright neon silver', 'Pure white ice'],
       ans: 1, explain: 'Under dimmer reddish starlight, photosynthetic life could evolve crimson or amber pigments to capture more energy!' }
+  ],
+  tau_ceti: [
+    { type: 'trivia', q: 'What dramatic feature surrounds Tau Ceti\'s planets compared to our Solar System?',
+      options: ['A vast debris belt roughly 10x dustier than our Kuiper Belt', 'Rings made of liquid honey', 'No dust or asteroids anywhere', 'A solid crystal dome'],
+      ans: 0, explain: 'Tau Ceti is ringed by a dense shimmering debris disk holding roughly 10 times more dust and icy rocks than our Solar System!' },
+    { type: 'trivia', q: 'What type of star is Tau Ceti, shining just 11.9 light-years away?',
+      options: ['A black hole', 'A warm golden Sun-like star (G8V)', 'A red supergiant wider than Mars\'s orbit', 'A freezing brown comet'],
+      ans: 1, explain: 'Tau Ceti is a calm, warm golden G8V star — our closest single Sun-like stellar neighbor!' }
+  ],
+  k2_18: [
+    { type: 'trivia', q: 'What does astronomers\' nickname "Hycean world" mean for K2-18 b?',
+      options: ['A frozen desert with no air', 'A hydrogen-rich atmosphere over a possible global ocean', 'A rocky moon orbiting Mars', 'A star made of iron'],
+      ans: 1, explain: '"Hycean" blends Hydrogen and Ocean — describing a temperate sub-Neptune with a deep liquid-water sea beneath hydrogen skies!' },
+    { type: 'trivia', q: 'Which space telescope detected methane and carbon dioxide in K2-18 b\'s air?',
+      options: ['Voyager 1', 'The James Webb Space Telescope (JWST)', 'Apollo 11', 'A backyard magnifying glass'],
+      ans: 1, explain: 'JWST analyzed starlight filtering through K2-18 b\'s sapphire haze and spotted methane and carbon dioxide!' }
+  ],
+  hr_8799: [
+    { type: 'trivia', q: 'Why is the four-planet HR 8799 system famous in astronomy?',
+      options: ['It was the first multi-planet system directly photographed orbiting its star', 'It is closer to Earth than the Moon', 'All four worlds are smaller than Pluto', 'Its planets never move'],
+      ans: 0, explain: 'Telescopes captured actual time-lapse images of all four HR 8799 super-Jupiters gliding around their blazing young star!' },
+    { type: 'trivia', q: 'Why do HR 8799\'s four young super-Jupiters still glow brightly in infrared light?',
+      options: ['Giant space spotlights shine on them', 'At ~30 million years old, they still radiate leftover heat from forming', 'They orbit inside a black hole', 'They are covered in neon grass'],
+      ans: 1, explain: 'Because HR 8799 is still a cosmic baby (~30 Myr old), its giant worlds radiate intense leftover birth heat!' }
+  ],
+  psr_b1257: [
+    { type: 'trivia', q: 'What historic first happened around the Lich Pulsar (PSR B1257+12) in 1992?',
+      options: ['The very first confirmed exoplanets were discovered there', 'Astronauts landed on Poltergeist', 'It turned into a yellow Sun-like star', 'It collided with Jupiter'],
+      ans: 0, explain: 'Astronomers discovered Poltergeist and Phobetor in 1992 — the very first confirmed planets found beyond our Solar System!' },
+    { type: 'trivia', q: 'About how fast does the city-sized Lich Pulsar neutron star spin?',
+      options: ['Once every 10 years', 'Once a day like Earth', 'Roughly 161 times every single second!', 'It never spins at all'],
+      ans: 2, explain: 'Lich is a millisecond pulsar whipping around 161 times per second, sweeping twin radiation beams like a cosmic lighthouse!' }
   ]
 };
 
@@ -223,7 +290,15 @@ const DEEP_SKY_WONDERS = [
   { id: 'sgr_a', name: 'Sagittarius A*', code: 'Sgr A*', distLy: 26670, kind: 'black-hole', color: 0xffa63a, accent: 0xff4c1f,
     galacticPos: [0, 0, -96],
     summary: 'The Milky Way\'s 4.3-million-solar-mass black hole framed by a lensed accretion ring.',
-    facts: ['Directly imaged by the global Event Horizon Telescope in 2022.', 'Nearby star S2 whips past at nearly 3% the speed of light!'] }
+    facts: ['Directly imaged by the global Event Horizon Telescope in 2022.', 'Nearby star S2 whips past at nearly 3% the speed of light!'] },
+  { id: 'ring_nebula', name: 'Ring Nebula', code: 'M57', distLy: 2570, kind: 'planetary-nebula', color: 0x26e2d4, accent: 0xff6b3d,
+    galacticPos: [42, 14, 28],
+    summary: 'A luminous nested smoke-ring of glowing gas shed by a dying star in Lyra around a blazing white dwarf.',
+    facts: ['Actually a barrel-shaped nebula viewed almost straight down its glowing turquoise-emerald axis!', 'Its pinpoint central white dwarf burns above 120,000 K yet is only about the size of Earth.'] },
+  { id: 'andromeda', name: 'Andromeda Galaxy', code: 'M31', distLy: 2540000, kind: 'spiral-galaxy', color: 0x8cc8ff, accent: 0xffdca0,
+    galacticPos: [-78, 32, -88],
+    summary: 'Our nearest grand-design spiral neighbor — 1 trillion stars framed by dwarf companions M32 and M110!',
+    facts: ['Light leaving Andromeda travels 2.54 million years to reach Earth — the farthest object easily seen by naked eye.', 'Slowly approaching the Milky Way for a majestic galactic merger in about 4.5 billion years!'] }
 ];
 
 // Equatorial J2000 (RA hours, Dec deg) -> right-handed unit vector (z = -cos(dec)*sin(ra) gives true un-mirrored sky view from inside).

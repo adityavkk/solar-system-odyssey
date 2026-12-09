@@ -324,7 +324,7 @@ class CockpitRig {
           cnt++;
           const dx = rec.worldPos.x - info.pos.x, dz = rec.worldPos.z - info.pos.z, d = Math.hypot(dx, dz);
           const lx = dx * this._right.x + dz * this._right.z, lf = dx * this._fwd.x + dz * this._fwd.z;
-          const rn = d > 0.01 ? clamp(Math.log1p(d / 18) / Math.log1p(1750 / 18), 0.08, 0.94) : 0;
+          const rn = d > 0.01 ? clamp(Math.log1p(d / 24) / Math.log1p(2450 / 24), 0.08, 0.94) : 0;
           const px = cx + (d > 0.01 ? (lx / d) * rn * R : 0), py = cy - (d > 0.01 ? (lf / d) * rn * R : 0);
           const sel = id === info.selId, sun = id === 'sun';
           c.fillStyle = sel ? '#ffd166' : sun ? '#ffb830' : _cpHex(rec.def?.color, '#7fd8ff');
@@ -405,12 +405,13 @@ class CockpitRig {
 // ============================================================================
 const CockpitRide = {
   STOPS: [
-    'earth', 'moon', { kind: 'sig', id: 'hubble' }, 'mars', 'phobos', 'vesta', 'ceres',
-    'jupiter', 'io', 'europa', 'ganymede',
-    'saturn', 'enceladus', 'titan',
-    'uranus', 'neptune', 'triton', 'pluto',
-    { kind: 'sig', id: 'arrokoth' }, 'comet',
-    { kind: 'sig', id: 'jwst' }, { kind: 'sig', id: 'oumuamua' }, { kind: 'sig', id: 'voyager1' }, 'sun'
+    'earth', { kind: 'sig', id: 'iss' }, 'moon', { kind: 'sig', id: 'hubble' },
+    'mars', 'phobos', 'vesta', 'ceres', { kind: 'sig', id: 'rosetta' },
+    { kind: 'sig', id: 'lucy' }, 'jupiter', 'io', 'europa', 'ganymede', 'callisto',
+    'saturn', 'mimas', 'enceladus', 'titan', 'iapetus',
+    'uranus', 'miranda', 'neptune', 'triton',
+    'pluto', 'charon', 'quaoar', { kind: 'sig', id: 'arrokoth' }, 'sedna',
+    { kind: 'sig', id: 'oumuamua' }, { kind: 'sig', id: 'borisov' }, { kind: 'sig', id: 'voyager1' }, 'sun'
   ],
   active: false, paused: false, stopIdx: 0, dwellT: 0, dwellDur: 11.5,
   rig: new CockpitRig(),

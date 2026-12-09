@@ -363,14 +363,28 @@ class EveHud {
           h.textContent = 'WORLDS';
           list.appendChild(h);
         }
+        // Order worlds naturally Sun-outward with each planet's landable moons indented right beneath it
+        const mById = new Map(WORLD_MISSIONS.map(m => [m.bodyId, m]));
+        const ordered = [];
+        const seen = new Set();
+        for (const sb of SOLAR_BODIES) {
+          if (mById.has(sb.id)) { ordered.push({ m: mById.get(sb.id), isMoon: false }); seen.add(sb.id); }
+          for (const mn of sb.moons || []) {
+            if (mById.has(mn.id)) { ordered.push({ m: mById.get(mn.id), isMoon: true }); seen.add(mn.id); }
+          }
+        }
         for (const m of WORLD_MISSIONS) {
+          if (!seen.has(m.bodyId)) ordered.push({ m, isMoon: false });
+        }
+        for (const { m, isMoon } of ordered) {
           const meta = getBodyMeta(m.bodyId);
           const p = worldProgress(m.bodyId);
           const hasPhoto = !!(SAVE.photos && SAVE.photos[m.bodyId]);
           const row = document.createElement('button');
           row.type = 'button';
-          row.className = 'ov-row world' + (p.complete ? ' done' : (p.scans || p.quiz ? ' part' : '')) +
+          row.className = 'ov-row world' + (isMoon ? ' moon-sub' : '') + (p.complete ? ' done' : (p.scans || p.quiz ? ' part' : '')) +
             (this.selected?.kind === 'world' && this.selected.id === m.bodyId ? ' sel' : '');
+          if (isMoon) row.style.paddingLeft = '18px';
           row.dataset.kind = 'world';
           row.dataset.id = m.bodyId;
           const col = '#' + (meta.color || 0x6ee7ff).toString(16).padStart(6, '0');

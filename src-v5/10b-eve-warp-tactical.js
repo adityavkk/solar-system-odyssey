@@ -363,8 +363,8 @@ class WarpDrive {
         this.t = 0;
         this.startPos.copy(out.pos);
         this.totalDist = Math.max(20, this.startPos.distanceTo(this.endPos));
-        // Punchy, dramatic, never tedious: 1.5s for nearby worlds up to 3.25s across expanded system
-        this.dur = clamp(1.35 + Math.sqrt(this.totalDist) * 0.044, 1.5, 3.25);
+        // Punchy, dramatic, never tedious: 1.5s for nearby worlds up to 3.6s across grand frontier
+        this.dur = clamp(1.35 + Math.sqrt(this.totalDist) * 0.044, 1.5, 3.6);
         // Real heliocentric AU covered (scene is compressed) drives the AU/s readout
         this.realAU = Math.max(0.02, toRealAU(this.startPos, _realA).distanceTo(toRealAU(this.endPos, _realB)));
         evt = 'enter';

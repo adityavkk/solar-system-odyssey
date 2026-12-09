@@ -39,7 +39,15 @@ const SURFACE_VISTA = {
   triton: { az: 38, el: 26, sunCol: 0xfff8f4, glowCol: 0xdcc8f0, glow: 0.32, size: 0.007, flare: 0.55, fogNear: 110, fogFar: 375, haze: 6.5 },
   ganymede: { az: -46, el: 28, sunCol: 0xfffcf2, glowCol: 0xd8e8ff, glow: 0.28, size: 0.010, flare: 0.72, fogNear: 120, fogFar: 395, haze: 8.5 },
   phobos: { az: -42, el: 30, sunCol: 0xfff8ec, glowCol: 0xffdfc0, glow: 0.30, size: 0.015, flare: 0.82, fogNear: 125, fogFar: 405, haze: 9 },
-  vesta: { az: 36, el: 29, sunCol: 0xfffbf0, glowCol: 0xfff0d4, glow: 0.28, size: 0.013, flare: 0.85, fogNear: 125, fogFar: 405, haze: 9 }
+  vesta: { az: 36, el: 29, sunCol: 0xfffbf0, glowCol: 0xfff0d4, glow: 0.28, size: 0.013, flare: 0.85, fogNear: 125, fogFar: 405, haze: 9 },
+  callisto: { az: -46, el: 28, sunCol: 0xfffaf0, glowCol: 0xd8e4f5, glow: 0.28, size: 0.009, flare: 0.72, fogNear: 120, fogFar: 400, haze: 8.5 },
+  mimas: { az: -44, el: 29, sunCol: 0xf8fbff, glowCol: 0xd4ecff, glow: 0.28, size: 0.008, flare: 0.70, fogNear: 125, fogFar: 405, haze: 8.5 },
+  iapetus: { az: -44, el: 28, sunCol: 0xfff9ee, glowCol: 0xe6dec8, glow: 0.28, size: 0.008, flare: 0.68, fogNear: 120, fogFar: 400, haze: 8 },
+  miranda: { az: -42, el: 28, sunCol: 0xf2fcff, glowCol: 0xb4f0ff, glow: 0.30, size: 0.006, flare: 0.60, fogNear: 125, fogFar: 405, haze: 8 },
+  charon: { az: -40, el: 26, sunCol: 0xfff8f2, glowCol: 0xdcc8c4, glow: 0.28, size: 0.006, flare: 0.55, fogNear: 120, fogFar: 395, haze: 7.5 },
+  quaoar: { az: 34, el: 25, sunCol: 0xfff7f0, glowCol: 0xe8c8d4, glow: 0.26, size: 0.0055, flare: 0.55, fogNear: 120, fogFar: 395, haze: 7.5 },
+  gonggong: { az: 30, el: 24, sunCol: 0xfff6f0, glowCol: 0xc8d8ff, glow: 0.24, size: 0.005, flare: 0.50, fogNear: 120, fogFar: 395, haze: 7 },
+  sedna: { az: 28, el: 23, sunCol: 0xfff8f5, glowCol: 0xc2d4ff, glow: 0.24, size: 0.0045, flare: 0.45, fogNear: 120, fogFar: 395, haze: 6.5 }
 };
 
 const SKY_RING_TEX = {};
@@ -143,7 +151,7 @@ Object.assign(PlanetSurfaceWorld.prototype, {
     const cNear = new THREE.Color(this.spec.rockCol).multiplyScalar(0.8);
     const cFar = new THREE.Color(this.spec.fogColor);
     const rng = makeRng(this.bodyId.charCodeAt(1) * 37);
-    const peakAmp = { mars: 34, moon: 22, mercury: 20, earth: 40, pluto: 30, europa: 14, titan: 18, venus: 26, io: 32, enceladus: 18, triton: 16, ganymede: 22, phobos: 24, vesta: 28 }[this.bodyId] ?? 20;
+    const peakAmp = { mars: 34, moon: 22, mercury: 20, earth: 40, pluto: 30, europa: 14, titan: 18, venus: 26, io: 32, enceladus: 18, triton: 16, ganymede: 22, phobos: 24, vesta: 28, callisto: 22, mimas: 20, iapetus: 32, miranda: 28, charon: 26, quaoar: 20, gonggong: 22, sedna: 24 }[this.bodyId] ?? 20;
     for (let i = 0; i <= segs; i++) {
       const a = (i / segs) * Math.PI * 2;
       const n = fbm2(Math.cos(a) * 3 + 11, Math.sin(a) * 3 + 7, 5) * 0.5 + 0.5;
@@ -232,10 +240,15 @@ Object.assign(PlanetSurfaceWorld.prototype, {
       this._skyPlanet('jupiter', at(14, 9, 300), 112, { atmo: 0xf0c08a, spin: 0.02 });
       this._skyPlanet('io', at(-40, 34, 240), 7, { spin: 0.05 });
     } else if (p === 'jupiterSky') {
-      // Sunlit banded Jupiter looming over Io (closest Galilean moon) or Ganymede (further out)
+      // Sunlit banded Jupiter looming over Io (closest), Ganymede (mid), or Callisto (outermost Galilean moon)
       if (this.bodyId === 'io') {
         this._skyPlanet('jupiter', at(16, 11, 365), 128, { atmo: 0xf2c896, spin: 0.02, frontLit: true });
         this._skyPlanet('europa', at(-38, 17, 260), 9, { atmo: 0xcfe6ff, spin: 0.03, frontLit: true });
+      } else if (this.bodyId === 'callisto') {
+        this._skyPlanet('jupiter', at(18, 14, 360), 62, { atmo: 0xf0c08a, spin: 0.02, frontLit: true });
+        this._skyPlanet('io', at(-26, 17, 270), 4.2, { atmo: 0xffe890, spin: 0.05, frontLit: true });
+        this._skyPlanet('europa', at(-12, 22, 275), 4.8, { atmo: 0xcfe6ff, spin: 0.03, frontLit: true });
+        this._skyPlanet('ganymede', at(44, 19, 275), 5.6, { spin: 0.02, frontLit: true });
       } else {
         this._skyPlanet('jupiter', at(18, 13, 350), 88, { atmo: 0xf0c08a, spin: 0.02, frontLit: true });
         this._skyPlanet('io', at(-34, 16, 260), 6.5, { spin: 0.05, frontLit: true });
@@ -243,15 +256,117 @@ Object.assign(PlanetSurfaceWorld.prototype, {
         if (this.bodyId === 'ganymede') this._buildAurora(0.32); // delicate intrinsic-magnetosphere aurora
       }
     } else if (p === 'saturnSky') {
-      // Crystal-clear ringed Saturn arching across Enceladus's airless starry sky (no haze veil)
+      // Crystal-clear ringed Saturn arching across airless starry skies (Enceladus, huge on Mimas, dramatic tilted ring oval on Iapetus)
       const tex = skyRingTex(false);
-      this._skyPlanet('saturn', at(6, 11.5, 410), 68, {
-        atmo: 0xf5e2b4,
-        rings: { tex, inner: 1.48, outer: 2.55, tiltX: 0.34, tiltZ: -0.22 },
+      if (this.bodyId === 'mimas') {
+        this._skyPlanet('saturn', at(8, 15, 395), 86, {
+          atmo: 0xf5e2b4,
+          rings: { tex, inner: 1.46, outer: 2.45, tiltX: 0.28, tiltZ: -0.18 },
+          spin: 0.02,
+          frontLit: true
+        });
+        this._skyPlanet('enceladus', at(-44, 19, 265), 6.2, { atmo: 0xdff2ff, spin: 0.03, frontLit: true });
+      } else if (this.bodyId === 'iapetus') {
+        this._skyPlanet('saturn', at(10, 16, 410), 52, {
+          atmo: 0xf5e2b4,
+          rings: { tex, inner: 1.48, outer: 2.55, tiltX: 0.68, tiltZ: -0.34 },
+          spin: 0.02,
+          frontLit: true
+        });
+        this._skyPlanet('titan', at(-40, 21, 265), 5.8, { atmo: 0xffb858, spin: 0.02, frontLit: true });
+      } else {
+        this._skyPlanet('saturn', at(6, 11.5, 410), 68, {
+          atmo: 0xf5e2b4,
+          rings: { tex, inner: 1.48, outer: 2.55, tiltX: 0.34, tiltZ: -0.22 },
+          spin: 0.02,
+          frontLit: true
+        });
+        this._skyPlanet('titan', at(-42, 18, 260), 6.5, { atmo: 0xffb858, spin: 0.02, frontLit: true });
+      }
+    } else if (p === 'uranusSky') {
+      // Large luminous pale-cyan sideways Uranus with vertical tilted rings arching straight up over Miranda + sibling Ariel
+      const tex = skyRingTex(true);
+      const uGrp = this._skyPlanet('uranus', at(14, 15, 360), 76, {
+        atmo: 0x8ef4ff,
+        rings: { tex, inner: 1.36, outer: 2.02, tiltX: 0.32, tiltZ: 1.38, opacity: 1.0 },
         spin: 0.02,
         frontLit: true
       });
-      this._skyPlanet('titan', at(-42, 18, 260), 6.5, { atmo: 0xffb858, spin: 0.02, frontLit: true });
+      // Crisp bright outer epsilon-ring accent sharing the same vertical ring tilt
+      const tiltGrp = uGrp.children.find(c => c.isGroup);
+      if (tiltGrp) {
+        const eps = new THREE.Mesh(
+          new THREE.RingGeometry(76 * 1.94, 76 * 2.01, 160, 1),
+          new THREE.MeshBasicMaterial({ color: 0xc2f8ff, transparent: true, opacity: 0.42, side: THREE.DoubleSide, depthWrite: false, fog: false })
+        );
+        eps.rotation.x = -Math.PI / 2;
+        tiltGrp.add(eps);
+      }
+      this._skyPlanet('ariel', at(-36, 18, 265), 8.5, { atmo: 0xd0ecf8, spin: 0.03, frontLit: true });
+    } else if (p === 'plutoSky') {
+      // Huge tidally locked Pluto looming low on Charon's horizon showing pale Tombaugh nitrogen plains & reddish Cthulhu tholin patches
+      const plutoGrp = this._skyPlanet('pluto', at(10, 10.5, 355), 82, {
+        atmo: 0x9cc4ff,
+        spin: 0.005,
+        frontLit: true,
+        rotY: -2.02
+      });
+      plutoGrp.rotation.set(0.14, 0, -0.18);
+    } else if (p === 'kuiperRingSky') {
+      // Sweeping luminous curved icy beyond-Roche ring arc across Quaoar's twilight sky + Weywot + crisp distant Sun
+      const inner = 300, outer = 352;
+      const rGeo = new THREE.RingGeometry(inner, outer, 192, 2, -0.25, Math.PI + 0.5);
+      const P = rGeo.attributes.position, U = rGeo.attributes.uv;
+      for (let i = 0; i < P.count; i++) {
+        const px = P.getX(i), py = P.getY(i);
+        const radU = clamp((Math.hypot(px, py) - inner) / (outer - inner), 0, 1);
+        const angU = clamp((Math.atan2(py, px) + 0.25) / (Math.PI + 0.5), 0, 1);
+        U.setXY(i, radU, angU);
+      }
+      const rMat = new THREE.ShaderMaterial({
+        transparent: true, side: THREE.DoubleSide, depthWrite: false, fog: false,
+        uniforms: { uTime: GLOBAL_TIME },
+        vertexShader: `varying vec2 vUv; varying vec3 vW;
+          void main(){ vUv = uv; vec4 wp = modelMatrix * vec4(position, 1.0); vW = wp.xyz; gl_Position = projectionMatrix * viewMatrix * wp; }`,
+        fragmentShader: `uniform float uTime; varying vec2 vUv; varying vec3 vW;
+          float h1(float x){ return fract(sin(x * 127.1) * 43758.5453); }
+          void main(){
+            float r = vUv.x;
+            // Beyond-Roche clumpy dense icy arc flanked by crisp delicate concentric ringlets
+            float dc = (r - 0.52) / 0.085;
+            float di = (r - 0.26) / 0.055;
+            float do_ = (r - 0.78) / 0.048;
+            float dy = (vUv.y - 0.52) / 0.24;
+            float core = exp(-dc * dc) * 0.88;
+            float bandIn = exp(-di * di) * 0.42;
+            float bandOut = exp(-do_ * do_) * 0.36;
+            float ringlets = 0.78 + 0.22 * sin(r * 135.0) * (0.7 + 0.3 * h1(floor(r * 240.0)));
+            float clump = 0.62 + 0.38 * exp(-dy * dy) + 0.14 * sin(vUv.y * 22.0 + r * 6.0);
+            float glint = 0.92 + 0.08 * sin(vUv.y * 85.0 - uTime * 0.6 + r * 18.0);
+            float horizFade = smoothstep(-26.0, 18.0, vW.y);
+            float endFade = smoothstep(0.0, 0.08, vUv.y) * smoothstep(1.0, 0.92, vUv.y);
+            float a = clamp((core + bandIn + bandOut) * ringlets * clump * 0.72, 0.0, 0.78) * horizFade * endFade;
+            vec3 icy = vec3(0.80, 0.93, 1.0);
+            vec3 dusty = vec3(0.96, 0.83, 0.76);
+            vec3 col = mix(dusty, icy, smoothstep(0.18, 0.72, r) * 0.72 + core * 0.28) * glint;
+            gl_FragColor = vec4(col, a);
+          }`
+      });
+      const ringArc = new THREE.Mesh(rGeo, rMat);
+      ringArc.position.set(0, -40, 0);
+      ringArc.rotation.set(-1.10, 0.16, -0.22);
+      ringArc.renderOrder = -6;
+      this.worldGroup.add(ringArc);
+      this._skyPlanet('weywot', at(-34, 22, 265), 8.5, { spin: 0.03, frontLit: true });
+      this._buildPinpointSun(265, 34, 0xfff5e6, { strength: 1.05 });
+    } else if (p === 'oortSky') {
+      // Rich Milky Way starlight band + faint blue zodiacal shimmer + ultra-crisp distant tiny blazing pinpoint Sun
+      this._buildMilkyWayBand();
+      const isSedna = this.bodyId === 'sedna';
+      this._buildPinpointSun(265, isSedna ? 30 : 34, 0xfff7ee, { strength: isSedna ? 1.15 : 1.08, zodiacal: true });
+      if (this.bodyId === 'gonggong') {
+        this._skyPlanet('xiangliu', at(-38, 24, 275), 4.0, { spin: 0.04, frontLit: true });
+      }
     } else if (p === 'marsSky') {
       // Huge sunlit warm-terracotta Mars disc with tilted white north polar ice cap looming over Phobos
       const marsGrp = this._skyPlanet('mars', at(14, 9.5, 365), 86, { atmo: 0xf5ad7c, spin: 0.018, frontLit: true, rotY: -1.02 });
@@ -405,6 +520,142 @@ Object.assign(PlanetSurfaceWorld.prototype, {
     const c = makeCoronaSprite(320, 0xffa040, 0.6);
     c.position.set(0, 230, -60);
     this.worldGroup.add(c);
+  },
+
+  _buildPinpointSun(dist = 265, size = 32, tintHex = 0xfff6ea, { strength = 1.1, zodiacal = false } = {}) {
+    const mat = new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false,
+      uniforms: { uTint: { value: new THREE.Color(tintHex) }, uStr: { value: strength } },
+      vertexShader: `
+        varying vec2 vUv;
+        void main() {
+          vUv = uv - 0.5;
+          vec4 mv = modelViewMatrix * vec4(0.0, 0.0, 0.0, 1.0);
+          vec2 sc = vec2(length(modelMatrix[0].xyz), length(modelMatrix[1].xyz));
+          mv.xy += position.xy * sc;
+          gl_Position = projectionMatrix * mv;
+        }`,
+      fragmentShader: `
+        uniform vec3 uTint; uniform float uStr;
+        varying vec2 vUv;
+        void main() {
+          vec2 p = vUv * 2.0;
+          float r = length(p);
+          if (r > 1.0) discard;
+          float core = exp(-r * r * 620.0) * 2.6 + exp(-r * 16.0) * 0.95;
+          float halo = exp(-r * 4.8) * 0.34;
+          float spikeH = exp(-abs(p.y) * 58.0) * exp(-abs(p.x) * 4.2) * 0.85;
+          float spikeV = exp(-abs(p.x) * 58.0) * exp(-abs(p.y) * 4.2) * 0.85;
+          vec2 dp = vec2(p.x + p.y, p.x - p.y) * 0.7071;
+          float spikeD = (exp(-abs(dp.y) * 72.0) * exp(-abs(dp.x) * 7.5) + exp(-abs(dp.x) * 72.0) * exp(-abs(dp.y) * 7.5)) * 0.32;
+          float edge = smoothstep(1.0, 0.72, r);
+          vec3 coolHalo = vec3(0.72, 0.86, 1.0);
+          vec3 col = (vec3(1.0) * core + uTint * (spikeH + spikeV + spikeD) + mix(uTint, coolHalo, 0.55) * halo) * edge * uStr;
+          gl_FragColor = vec4(col, 1.0);
+        }`
+    });
+    const sunPt = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), mat);
+    sunPt.scale.setScalar(size);
+    sunPt.position.copy(this.sunDir).multiplyScalar(dist);
+    sunPt.renderOrder = -5;
+    sunPt.frustumCulled = false;
+    this.worldGroup.add(sunPt);
+
+    if (zodiacal) {
+      const zMat = new THREE.ShaderMaterial({
+        transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false,
+        vertexShader: `varying vec2 vUv; void main(){ vUv = uv - 0.5; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+        fragmentShader: `varying vec2 vUv;
+          void main(){
+            vec2 p = vUv * 2.0;
+            float along = exp(-p.x * p.x * 3.8);
+            float width = mix(0.28, 0.09, clamp(abs(p.x), 0.0, 1.0));
+            float py = p.y / width;
+            float across = exp(-py * py);
+            float fade = smoothstep(1.0, 0.55, abs(p.x)) * smoothstep(1.0, 0.4, abs(p.y));
+            float g = along * across * fade * 0.26;
+            vec3 col = mix(vec3(0.46, 0.68, 0.98), vec3(0.84, 0.92, 1.0), exp(-length(p) * 3.0)) * g;
+            gl_FragColor = vec4(col, 1.0);
+          }`
+      });
+      const zPlane = new THREE.Mesh(new THREE.PlaneGeometry(190, 48), zMat);
+      zPlane.position.copy(this.sunDir).multiplyScalar(dist + 4);
+      zPlane.lookAt(0, 0, 0);
+      zPlane.rotateZ(-0.26);
+      zPlane.renderOrder = -7;
+      this.worldGroup.add(zPlane);
+    }
+  },
+
+  _buildMilkyWayBand() {
+    // Rich luminous Milky Way starlight glow dome + dense galactic-plane star belt (strictly past r=220, inside r=280 sky dome)
+    const mat = new THREE.ShaderMaterial({
+      side: THREE.BackSide, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false,
+      vertexShader: `varying vec3 vD; void main(){ vD = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+      fragmentShader: `
+        varying vec3 vD;
+        float h2(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+        float n2(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+          return mix(mix(h2(i), h2(i + vec2(1.0, 0.0)), f.x), mix(h2(i + vec2(0.0, 1.0)), h2(i + vec2(1.0, 1.0)), f.x), f.y); }
+        float fbm(vec2 p){
+          float v = 0.0, a = 0.5;
+          for (int i = 0; i < 4; i++) { v += n2(p) * a; p *= 2.07; a *= 0.5; }
+          return v;
+        }
+        void main() {
+          vec3 d = normalize(vD);
+          float horiz = smoothstep(-0.02, 0.14, d.y);
+          if (horiz <= 0.001) discard;
+          // Tilted galactic plane arching gracefully over the forward sky
+          vec3 gN = normalize(vec3(0.46, 0.72, 0.52));
+          vec3 gU = normalize(cross(vec3(0.0, 1.0, 0.0), gN));
+          vec3 gV = cross(gN, gU);
+          float b = dot(d, gN);
+          float l = atan(dot(d, gV), dot(d, gU));
+          vec2 uv = vec2(l * 2.6, b * 7.5);
+          float cloud = fbm(uv + vec2(1.7, 3.1));
+          float detail = fbm(uv * 2.4 - vec2(4.2, 1.3));
+          float br = b / 0.055, bb = b / 0.19, bc = b / 0.085, bl = (l + 1.1) / 1.2;
+          float rift = smoothstep(0.36, 0.68, fbm(vec2(l * 4.2, b * 14.0) + 7.4)) * exp(-br * br);
+          float band = exp(-bb * bb) * (0.45 + 0.55 * cloud);
+          float core = exp(-bc * bc) * (0.35 + 0.65 * detail) * (1.0 - rift * 0.62);
+          float bulge = 0.72 + 0.42 * exp(-bl * bl);
+          vec3 outerC = vec3(0.38, 0.48, 0.78);
+          vec3 warmC = vec3(0.84, 0.74, 0.88);
+          vec3 coreC = vec3(0.95, 0.88, 0.96);
+          vec3 col = mix(outerC, warmC, smoothstep(0.25, 0.75, cloud)) * band * 0.24
+                   + coreC * core * 0.22;
+          gl_FragColor = vec4(col * bulge * horiz, 1.0);
+        }`
+    });
+    const mwDome = new THREE.Mesh(new THREE.SphereGeometry(262, 36, 20), mat);
+    mwDome.renderOrder = -8;
+    this.worldGroup.add(mwDome);
+
+    const rng = makeRng(this.bodyId.charCodeAt(0) * 173 + 29);
+    const gN = new THREE.Vector3(0.46, 0.72, 0.52).normalize();
+    const gU = new THREE.Vector3(0, 1, 0).cross(gN).normalize();
+    const gV = new THREE.Vector3().crossVectors(gN, gU);
+    const n = 720;
+    const pos = new Float32Array(n * 3);
+    const p = new THREE.Vector3();
+    let w = 0;
+    for (let i = 0; i < n * 2 && w < n; i++) {
+      const l = rng() * Math.PI * 2;
+      const spread = (rng() + rng() + rng() - 1.5) * 0.24;
+      const cl = Math.cos(l), sl = Math.sin(l), cb = Math.cos(spread), sb = Math.sin(spread);
+      p.set(0, 0, 0).addScaledVector(gU, cl * cb).addScaledVector(gV, sl * cb).addScaledVector(gN, sb);
+      if (p.y < 0.03) continue;
+      pos[w * 3] = p.x * 252;
+      pos[w * 3 + 1] = p.y * 252;
+      pos[w * 3 + 2] = p.z * 252;
+      w++;
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos.subarray(0, w * 3), 3));
+    const pts = new THREE.Points(g, new THREE.PointsMaterial({ color: 0xf4efff, size: 1.35, map: TEX_DOT, transparent: true, opacity: 0.78, depthWrite: false, fog: false }));
+    pts.renderOrder = -8;
+    this.worldGroup.add(pts);
   },
 
   // Lens-flare occlusion: march toward the sun over the heightfield, so the
