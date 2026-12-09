@@ -3,20 +3,458 @@
 // (split from its predecessor in JS_FILES; shares the same global scope)
 // ============================================================================
 
+// Real gravitational parameters GM (km^3 / s^2) for truthful orbital velocities
+const BODY_GM_KM3_S2 = {
+  sun: 132712440018,
+  mercury: 22032,
+  venus: 324859,
+  earth: 398600.44,
+  moon: 4904.87,
+  mars: 42828.37,
+  ceres: 62.63,
+  jupiter: 126686534,
+  io: 5959.9,
+  europa: 3202.7,
+  ganymede: 9887.8,
+  callisto: 7179.3,
+  saturn: 37931187,
+  titan: 8978.1,
+  rhea: 153.9,
+  iapetus: 120.5,
+  dione: 73.1,
+  tethys: 41.2,
+  enceladus: 7.2,
+  mimas: 2.5,
+  uranus: 5793939,
+  titania: 226.9,
+  oberon: 205.3,
+  ariel: 83.5,
+  umbriel: 85.1,
+  neptune: 6836529,
+  triton: 1428.5,
+  pluto: 869.6,
+  charon: 105.9,
+  eris: 1108.0
+};
+
 Object.assign(EveHud.prototype, {
+  _isCinematicBusy() {
+    return !!(typeof window !== 'undefined' && (window.CameraDirector?.busy || window.FirstLight?.active));
+  },
+
+  _ensureScaleLens() {
+    if (this._scaleLensInit || typeof document === 'undefined') return;
+    const wrap = document.querySelector('#ship-hud .ship-arc-wrap');
+    if (!wrap) return;
+    this._scaleLensInit = true;
+
+    if (!document.getElementById('v65-scale-lens-css')) {
+      const st = document.createElement('style');
+      st.id = 'v65-scale-lens-css';
+      st.textContent = `
+        #hud-scale-lens-box {
+          position: absolute;
+          left: 50%;
+          bottom: calc(100% + 4px);
+          transform: translateX(-50%);
+          z-index: 12;
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          pointer-events: none;
+        }
+        #hud-scale-lens-box.hidden { display: none !important; }
+        #hud-scale-lens {
+          pointer-events: auto;
+          display: inline-flex;
+          align-items: center;
+          gap: 5px;
+          padding: 3px 9px;
+          border-radius: 99px;
+          border: 1px solid rgba(110, 231, 255, 0.36);
+          background: rgba(5, 13, 28, 0.76);
+          backdrop-filter: blur(8px);
+          color: #bfeaff;
+          font-family: var(--font-mono, ui-monospace, monospace);
+          font-size: 9.5px;
+          font-weight: 700;
+          letter-spacing: 0.06em;
+          text-transform: uppercase;
+          cursor: pointer;
+          white-space: nowrap;
+          opacity: 0.78;
+          transition: opacity 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease, transform 0.15s ease;
+        }
+        #hud-scale-lens.fast {
+          opacity: 1;
+          border-color: rgba(255, 209, 102, 0.62);
+          color: #fff4d4;
+          box-shadow: 0 0 12px rgba(255, 209, 102, 0.22);
+        }
+        #hud-scale-lens:hover, #hud-scale-lens.open {
+          opacity: 1;
+          border-color: #6ee7ff;
+          color: #ffffff;
+          box-shadow: 0 0 14px rgba(110, 231, 255, 0.34);
+        }
+        #hud-scale-lens-tip {
+          pointer-events: auto;
+          margin-bottom: 6px;
+          width: min(272px, calc(100vw - 28px));
+          padding: 9px 11px;
+          border-radius: 10px;
+          background: rgba(5, 13, 28, 0.94);
+          backdrop-filter: blur(12px);
+          border: 1px solid rgba(110, 231, 255, 0.45);
+          box-shadow: 0 12px 28px rgba(0, 0, 0, 0.62), 0 0 16px rgba(91, 228, 255, 0.18);
+          color: #d8eeff;
+          font-size: 11px;
+          line-height: 1.4;
+          text-align: left;
+        }
+        #hud-scale-lens-tip.hidden { display: none !important; }
+        #hud-scale-lens-tip b { color: #ffd166; display: block; margin-bottom: 3px; font-size: 11.5px; }
+        #hud-scale-lens-tip em { color: #7ef0ff; display: block; margin-bottom: 3px; font-style: normal; font-family: var(--font-mono, ui-monospace, monospace); font-size: 10.5px; font-weight: 700; letter-spacing: 0.04em; }
+        #hud-scale-lens-tip span { color: #9ec8e6; font-size: 10.5px; display: block; }
+      `;
+      document.head.appendChild(st);
+    }
+
+    const box = document.createElement('div');
+    box.id = 'hud-scale-lens-box';
+    box.className = 'hidden';
+    box.innerHTML =
+      `<div id="hud-scale-lens-tip" class="hidden" role="tooltip">` +
+        `<b>Scenic scale — real planets sit ~40,000× farther apart!</b>` +
+        `<em id="hud-scale-lens-rate">Scenic scale</em>` +
+        `<span>Real distances &amp; light-time are shown live while scenic compression lets you cruise between worlds in seconds.</span>` +
+      `</div>` +
+      `<button type="button" id="hud-scale-lens" aria-expanded="false" title="Scenic scale — real planets sit ~40,000× farther apart!">🔭 Scale Lens</button>`;
+    wrap.appendChild(box);
+
+    const btn = box.querySelector('#hud-scale-lens');
+    const tip = box.querySelector('#hud-scale-lens-tip');
+    this._scaleLensBox = box;
+    this._scaleLensBtn = btn;
+    this._scaleLensTip = tip;
+    this._scaleLensRate = box.querySelector('#hud-scale-lens-rate');
+    this._scaleLensPinned = false;
+
+    const syncTip = (hover = false) => {
+      const open = this._scaleLensPinned || hover;
+      tip.classList.toggle('hidden', !open);
+      btn.classList.toggle('open', open);
+      btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+    };
+
+    box.addEventListener('pointerdown', e => e.stopPropagation());
+    btn.addEventListener('click', e => {
+      e.stopPropagation();
+      this._scaleLensPinned = !this._scaleLensPinned;
+      syncTip(false);
+      audio?.tick?.();
+    });
+    btn.addEventListener('mouseenter', () => syncTip(true));
+    btn.addEventListener('mouseleave', () => syncTip(false));
+    tip.addEventListener('click', e => {
+      e.stopPropagation();
+      this._scaleLensPinned = false;
+      syncTip(false);
+    });
+    window.addEventListener('pointerdown', e => {
+      if (this._scaleLensPinned && !box.contains(e.target)) {
+        this._scaleLensPinned = false;
+        syncTip(false);
+      }
+    });
+  },
+
+  _ensureOverviewScaleNote() {
+    if (this._ovScaleNoteInit || typeof document === 'undefined') return;
+    const ov = document.getElementById('eve-overview');
+    if (!ov) return;
+    this._ovScaleNoteInit = true;
+    if (!document.getElementById('ov-scale-note')) {
+      const note = document.createElement('div');
+      note.id = 'ov-scale-note';
+      note.textContent = 'Visual sizes enlarged · Distances & speeds true-scale';
+      note.style.cssText = 'padding:5px 9px 6px;font-size:9.5px;line-height:1.25;letter-spacing:0.015em;color:rgba(165,205,235,0.68);border-top:1px solid rgba(110,190,255,0.14);background:rgba(5,12,24,0.45);text-align:center;flex:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;';
+      ov.appendChild(note);
+    }
+  },
+
   updateShipHud() {
-    // 1. Velocity readout
-    const inWarp = warpDrive.stage === 'warp' || (warpDrive.stage === 'decel' && warpDrive.auPerSec > 0.08);
+    this._ensureScaleLens();
+    this._ensureOverviewScaleNote();
+    const cinBusy = this._isCinematicBusy();
+    const camDirBusy = !!(
+      (typeof CameraDirector !== 'undefined' && CameraDirector?.busy) ||
+      (typeof window !== 'undefined' && window.CameraDirector?.busy)
+    );
+
+    // Pre-allocated velocity tracker (zero per-frame heap allocations)
+    if (!this._prevShipPos) {
+      this._prevShipPos = new THREE.Vector3();
+      this._adjPrevPos = new THREE.Vector3();
+      this._hasPrevShipPos = false;
+      this._emaSpeedKms = 0;
+      this._lastSpeedFrameT = -1;
+      this._lastWarpStage = 'idle';
+      this._lastTrueSpeedKms = 0;
+      this._lastTrueSpeedFmt = { val: '0.0', unit: 'km/s' };
+    }
+
+    // 1. Truthful Velocity readout:
+    //    - During CameraDirector cinematics (Flare / Eclipse / Comet): cleanly zeroed to 0.0 km/s
+    //    - During WarpDrive (align / spool / warp / decel): stage-reset tight responsive EMA of |d(km)/dt|
+    //    - In orbit: exact Newtonian circular orbital speed sqrt(GM / rKm)
+    //    - In manual flight / cruise / autopilot: exact physical speed from computeTrueSpeed
+    const inWarpTransit = warpDrive.active && (warpDrive.stage === 'warp' || warpDrive.stage === 'decel');
     const inInterstellar = G.pos.length() > (typeof SOLAR_RADIUS !== 'undefined' ? SOLAR_RADIUS : 7420);
-    const fastDeep = !inWarp && Math.abs(G.speed) > 360;
-    const velNum = inWarp
-      ? warpDrive.auPerSec.toFixed(1)
-      : fastDeep
-        ? (Math.abs(G.speed) / (typeof AU_UNITS !== 'undefined' ? AU_UNITS : 814)).toFixed(2)
-        : String(Math.round(Math.abs(G.speed) * 1.4));
-    const velUnit = (inWarp || fastDeep) ? 'AU/s' : 'km/s';
+    const cKmS = typeof C_KM_S !== 'undefined' ? C_KM_S : 299792.458;
+    const dt = clamp(G.frameDt || 0.016, 0.001, 0.1);
+    const curFrameT = typeof GLOBAL_TIME !== 'undefined' ? GLOBAL_TIME.value : -1;
+
+    // Reset warp EMA cleanly on every warpDrive.stage transition (align -> spool -> warp -> decel -> idle)
+    const curWarpStage = warpDrive.active ? warpDrive.stage : 'idle';
+    if (curWarpStage !== this._lastWarpStage) {
+      this._emaSpeedKms = 0;
+      this._lastWarpStage = curWarpStage;
+    }
+
+    let velNum = '0.0';
+    let velUnit = 'km/s';
+    let trueSpeedKms = 0;
+
+    if (camDirBusy) {
+      this._prevShipPos.copy(G.pos);
+      this._hasPrevShipPos = true;
+      this._emaSpeedKms = 0;
+      this._lastSpeedFrameT = curFrameT;
+      trueSpeedKms = 0;
+      velNum = '0.0';
+      velUnit = 'km/s';
+    } else if (warpDrive.active) {
+      if (!this._hasPrevShipPos) {
+        this._prevShipPos.copy(G.pos);
+        this._hasPrevShipPos = true;
+        this._lastSpeedFrameT = curFrameT;
+      } else {
+        const dUnitsSq = this._prevShipPos.distanceToSquared(G.pos);
+        const isDupFrame = curFrameT >= 0 && curFrameT === this._lastSpeedFrameT && dUnitsSq <= 1e-10;
+        if (!isDupFrame) {
+          let targetPos = warpDrive.endPos;
+          let targetR = 0;
+          let targetRef = null;
+          if (warpDrive.target?.kind === 'world' && world?.bodies) {
+            const wRec = world.bodies.get(warpDrive.target.id);
+            if (wRec && wRec.worldPos) {
+              targetPos = wRec.worldPos;
+              targetR = wRec.radius || 0;
+              targetRef = wRec;
+            }
+          } else if (warpDrive.target?.kind === 'sig' && typeof signatures !== 'undefined') {
+            const sIt = signatures.get(warpDrive.target.id);
+            if (sIt && sIt.worldPos) targetPos = sIt.worldPos;
+          }
+
+          let instWarpKms = 0;
+          if (targetPos && typeof computeSpaceGapKm === 'function') {
+            const prevGapKm = computeSpaceGapKm(this._prevShipPos, targetPos, targetR, targetRef);
+            const curGapKm = computeSpaceGapKm(G.pos, targetPos, targetR, targetRef);
+            instWarpKms = Math.abs(curGapKm - prevGapKm) / dt;
+            // On wide Sun-avoidance interplanetary arcs, preserve true 3D arc velocity
+            if (warpDrive._sunArcAmp > 0 && prevGapKm > 2.5e6 && curGapKm > 2.5e6 && typeof computeTrueSpeed === 'function') {
+              const arcKms = computeTrueSpeed(this._prevShipPos, G.pos, dt, world, targetRef ? targetRef.id : null);
+              if (arcKms > instWarpKms) instWarpKms = arcKms;
+            }
+          } else if (typeof computeTrueSpeed === 'function') {
+            instWarpKms = computeTrueSpeed(this._prevShipPos, G.pos, dt, world, null);
+          }
+
+          if (instWarpKms > 0.05) {
+            if (this._emaSpeedKms <= 0.1) {
+              this._emaSpeedKms = instWarpKms;
+            } else {
+              // Scale-invariant tight responsive log-space EMA tracking analytic warp S-curve,
+              // SOI scale crossings, and decel cleanly within <10% of |d(km)/dt|
+              const logDiff = Math.abs(Math.log(instWarpKms) - Math.log(this._emaSpeedKms));
+              const baseA = clamp(dt * 30, 0.48, 0.82);
+              const alphaW = logDiff > 0.06
+                ? clamp(Math.max(baseA, 0.72 + logDiff * 1.4), 0.48, 0.995)
+                : baseA;
+              this._emaSpeedKms = Math.exp(
+                Math.log(this._emaSpeedKms) * (1 - alphaW) + Math.log(instWarpKms) * alphaW
+              );
+            }
+          } else {
+            this._emaSpeedKms *= Math.exp(-dt * 14);
+            if (this._emaSpeedKms < 0.05) this._emaSpeedKms = 0;
+          }
+          this._prevShipPos.copy(G.pos);
+          this._lastSpeedFrameT = curFrameT;
+        }
+      }
+      trueSpeedKms = this._emaSpeedKms;
+      const fmt = typeof fmtTrueSpeed === 'function'
+        ? fmtTrueSpeed(trueSpeedKms)
+        : { val: trueSpeedKms < 0.1 ? '0.0' : String(Math.round(trueSpeedKms)), unit: 'km/s' };
+      velNum = fmt.val;
+      velUnit = fmt.unit;
+    } else if (orbitPilot.active && orbitPilot.target?.kind === 'world' && BODY_GM_KM3_S2[orbitPilot.target.id] && typeof computeSpaceGapKm === 'function' && typeof REAL_BODY_RADIUS_KM !== 'undefined') {
+      const orbRec = world.bodies.get(orbitPilot.target.id);
+      const gm = BODY_GM_KM3_S2[orbitPilot.target.id];
+      if (orbRec) {
+        const altKm = computeSpaceGapKm(G.pos, orbRec.worldPos, orbRec.radius, orbRec);
+        const rKm = (REAL_BODY_RADIUS_KM[orbitPilot.target.id] || 6371) + altKm;
+        const boostMul = G.boostT > 0 ? 1.32 : 1.0;
+        const vOrb = Math.sqrt(gm / Math.max(rKm, 50)) * boostMul;
+        trueSpeedKms = vOrb;
+        velNum = vOrb < 10 ? vOrb.toFixed(1) : Math.round(vOrb).toLocaleString();
+        velUnit = 'km/s';
+      }
+      this._prevShipPos.copy(G.pos);
+      this._hasPrevShipPos = true;
+      this._emaSpeedKms = trueSpeedKms;
+      this._lastSpeedFrameT = curFrameT;
+    } else {
+      if (!this._hasPrevShipPos || G.phase !== 'roam') {
+        this._prevShipPos.copy(G.pos);
+        this._hasPrevShipPos = true;
+        this._emaSpeedKms = 0;
+        this._lastSpeedFrameT = curFrameT;
+      } else {
+        const dUnitsSq = this._prevShipPos.distanceToSquared(G.pos);
+        const isDupFrame = curFrameT >= 0 && curFrameT === this._lastSpeedFrameT && dUnitsSq <= 1e-10;
+        if (!isDupFrame) {
+          const dUnits = Math.sqrt(dUnitsSq);
+          // Ignore one-frame teleports (e.g. warp snap / respawn / followComet)
+          const maxStepU = Math.max(280, Math.abs(G.speed || 0) * dt * 8 + 100);
+          if (dUnits <= maxStepU) {
+            // If ship is co-moving inside a planet's SOI (parked or gently hovering), remove host planet orbital drift
+            this._adjPrevPos.copy(this._prevShipPos);
+            if (dUnits > 1e-6 && world?.bodies && typeof getBodySoiUnits === 'function') {
+              let hostP = null;
+              let hostD = Infinity;
+              for (const rec of world.bodies.values()) {
+                if (!rec || !rec.worldPos || !rec._prevWorldPos || rec.parentId || rec.id === 'sun' || rec.id === 'comet') continue;
+                const d = G.pos.distanceTo(rec.worldPos);
+                if (d <= getBodySoiUnits(rec) && d < hostD) { hostD = d; hostP = rec; }
+              }
+              if (hostP) {
+                const dxP = hostP.worldPos.x - hostP._prevWorldPos.x;
+                const dyP = hostP.worldPos.y - hostP._prevWorldPos.y;
+                const dzP = hostP.worldPos.z - hostP._prevWorldPos.z;
+                const pStepSq = dxP * dxP + dyP * dyP + dzP * dzP;
+                if (pStepSq > 1e-12 && pStepSq < 100) {
+                  const rx = (G.pos.x - this._prevShipPos.x) - dxP;
+                  const ry = (G.pos.y - this._prevShipPos.y) - dyP;
+                  const rz = (G.pos.z - this._prevShipPos.z) - dzP;
+                  if (rx * rx + ry * ry + rz * rz < dUnitsSq) {
+                    this._adjPrevPos.x += dxP;
+                    this._adjPrevPos.y += dyP;
+                    this._adjPrevPos.z += dzP;
+                  }
+                }
+              }
+            }
+            const focusId = this.selected?.kind === 'world' ? this.selected.id : null;
+            const instKms = typeof computeTrueSpeed === 'function'
+              ? computeTrueSpeed(this._adjPrevPos, G.pos, dt, world, focusId)
+              : 0;
+            if (instKms < 0.05 && Math.abs(G.speed || 0) < 0.15) {
+              this._emaSpeedKms *= Math.exp(-dt * 8);
+              if (this._emaSpeedKms < 0.05) this._emaSpeedKms = 0;
+            } else if (this._emaSpeedKms <= 0.05) {
+              this._emaSpeedKms = instKms;
+            } else if (instKms > 0.05) {
+              // Adaptive geometric / log-space EMA: light anti-jitter at steady speed, tight (<8%) tracking across scale blends
+              const logDiff = Math.abs(Math.log(instKms) - Math.log(this._emaSpeedKms));
+              const baseAlpha = 1 - Math.exp(-dt * 28);
+              const alpha = clamp(Math.max(baseAlpha, Math.min(0.88, logDiff * 4.5)), 0.12, 0.92);
+              this._emaSpeedKms = Math.exp(
+                Math.log(this._emaSpeedKms) * (1 - alpha) + Math.log(instKms) * alpha
+              );
+            } else {
+              this._emaSpeedKms *= Math.exp(-dt * 6);
+              if (this._emaSpeedKms < 0.05) this._emaSpeedKms = 0;
+            }
+          }
+          this._prevShipPos.copy(G.pos);
+          this._lastSpeedFrameT = curFrameT;
+        }
+      }
+      trueSpeedKms = this._emaSpeedKms;
+      const fmt = typeof fmtTrueSpeed === 'function'
+        ? fmtTrueSpeed(trueSpeedKms)
+        : { val: trueSpeedKms < 0.1 ? '0.0' : String(Math.round(trueSpeedKms)), unit: 'km/s' };
+      velNum = fmt.val;
+      velUnit = fmt.unit;
+    }
+    this._lastTrueSpeedKms = trueSpeedKms;
+    this._lastTrueSpeedFmt = { val: velNum, unit: velUnit };
     setText($('ship-vel-val'), velNum);
     setText($('ship-vel-unit'), velUnit);
+
+    // Keep selected Overview row & header distance synced frame-for-frame with Target Chip (zero 0.25s lag)
+    if (this.selected && G.state === 'run' && G.phase === 'roam' && typeof fmtSpaceGap === 'function') {
+      const sel = this.selected;
+      if (sel.kind === 'world') {
+        const sRec = world?.bodies?.get?.(sel.id);
+        if (sRec && sRec.worldPos) {
+          const distTxt = fmtSpaceGap(G.pos, sRec.worldPos, sRec.radius, sRec);
+          const rowEl = this._distEls?.get('world:' + sel.id);
+          if (rowEl) setText(rowEl, distTxt);
+          const meta = typeof getBodyMeta === 'function' ? getBodyMeta(sel.id) : null;
+          if (meta) setText($('ov-sel-sub'), `${meta.kind} · ${distTxt}`);
+        }
+      } else if (sel.kind === 'sig' && typeof signatures !== 'undefined') {
+        const it = signatures.get(sel.id);
+        if (it && it.worldPos) {
+          const distTxt = fmtSpaceGap(G.pos, it.worldPos);
+          const rowEl = this._distEls?.get('sig:' + sel.id);
+          if (rowEl) setText(rowEl, distTxt);
+          setText($('ov-sel-sub'), distTxt);
+        }
+      }
+    }
+
+    // Sync subtle Scale Lens chip/tooltip with live c-equivalent speed when cruising fast in scenic space
+    if (this._scaleLensBox && this._scaleLensBtn) {
+      const cruisingFast = inWarpTransit || inInterstellar || trueSpeedKms >= 10000 || (!orbitPilot.active && Math.abs(G.speed) > 36);
+      const showLens = G.state === 'run' && G.phase === 'roam'
+        && !G.starChartOpen && !G.challengeOpen && !LB.open
+        && !cinBusy && (cruisingFast || this._scaleLensPinned);
+      this._scaleLensBox.classList.toggle('hidden', !showLens);
+      this._scaleLensBtn.classList.toggle('fast', cruisingFast);
+      if (showLens) {
+        let rateTxt = 'Sub-light · Scenic scale';
+        let chipTxt = '🔭 Scale Lens';
+        if (trueSpeedKms >= cKmS) {
+          const cMult = trueSpeedKms / cKmS;
+          const cStr = cMult < 10
+            ? cMult.toFixed(1)
+            : cMult < 10000
+              ? Math.round(cMult).toLocaleString()
+              : `${(cMult / 1000).toFixed(1)}k`;
+          rateTxt = `${cStr} c · Scenic scale`;
+          chipTxt = `🔭 ${cStr} c · Scale Lens`;
+        } else if (trueSpeedKms >= 10000) {
+          const cFrac = (trueSpeedKms / cKmS).toFixed(2);
+          rateTxt = `${cFrac} c · Scenic scale`;
+          chipTxt = `🔭 ${cFrac} c · Scale Lens`;
+        }
+        setText(this._scaleLensRate, rateTxt);
+        setText(this._scaleLensBtn, chipTxt);
+        const wantTitle = `${rateTxt} — real planets sit ~40,000× farther apart!`;
+        if (this._scaleLensBtn.title !== wantTitle) this._scaleLensBtn.title = wantTitle;
+      }
+      if (!showLens && this._scaleLensPinned) {
+        this._scaleLensPinned = false;
+        this._scaleLensTip?.classList.add('hidden');
+        this._scaleLensBtn.classList.remove('open');
+      }
+    }
 
     let modeLbl = 'STANDBY';
     if (warpDrive.stage === 'align') modeLbl = 'ALIGNING';
@@ -107,7 +545,8 @@ Object.assign(EveHud.prototype, {
 
   // Minimal diegetic hairline brackets — active target + up to 5 nearby / freshly pinged POIs
   updateBrackets(camera) {
-    const showSpace = G.state === 'run' && G.phase === 'roam' && !G.starChartOpen && !G.challengeOpen && !LB.open && scope.state === 'idle' && warpDrive.stage !== 'warp' && warpDrive.stage !== 'spool';
+    const cinBusy = this._isCinematicBusy();
+    const showSpace = G.state === 'run' && G.phase === 'roam' && !cinBusy && !G.starChartOpen && !G.challengeOpen && !LB.open && scope.state === 'idle' && warpDrive.stage !== 'warp' && warpDrive.stage !== 'spool';
     if (!showSpace) {
       for (const b of this._brackets) if (b.vis) { b.el.classList.add('hidden'); b.vis = false; }
       for (const tl of this._tacLabels) if (tl.vis) { tl.el.classList.add('hidden'); tl.vis = false; }
@@ -129,6 +568,7 @@ Object.assign(EveHud.prototype, {
         candidates.push({
           kind: this.selected.kind,
           id: this.selected.id,
+          rec,
           pos: wp,
           radius: rec ? rec.radius : 0,
           name: isSig ? (sig?.def.shortName || '') : getBodyMeta(this.selected.id).name,
@@ -149,7 +589,7 @@ Object.assign(EveHud.prototype, {
       const d = G.pos.distanceTo(it.worldPos);
       if (it.justPinged > 0 || d < 340 || tacticalOverlay.enabled) {
         extras.push({
-          kind: 'sig', id: it.id, pos: it.worldPos, name: it.def.shortName, dist: d,
+          kind: 'sig', id: it.id, rec: null, pos: it.worldPos, name: it.def.shortName, dist: d,
           selected: false, pinged: it.justPinged > 0,
           col: '#' + it.def.color.toString(16).padStart(6, '0'),
           done: signatures.isScanned(it.id),
@@ -165,7 +605,7 @@ Object.assign(EveHud.prototype, {
       const d = Math.max(0, G.pos.distanceTo(rec.worldPos) - rec.radius);
       if (d < worldRange) {
         extras.push({
-          kind: 'world', id: m.bodyId, pos: rec.worldPos, radius: rec.radius, name: getBodyMeta(m.bodyId).name, dist: d,
+          kind: 'world', id: m.bodyId, rec, pos: rec.worldPos, radius: rec.radius, name: getBodyMeta(m.bodyId).name, dist: d,
           selected: false, pinged: false, col: '#9cc8e8',
           done: worldProgress(m.bodyId).complete, prio: d + 40
         });
@@ -198,7 +638,13 @@ Object.assign(EveHud.prototype, {
         (c.selected && orbitPilot.active ? ' orbit' : '');
       const showLbl = c.selected || c.pinged || (tacticalOverlay.enabled && c.dist < 420);
       setText(b.nameEl, showLbl ? c.name : '');
-      setText(b.distEl, showLbl ? fmtSpaceGap(G.pos, c.pos, c.radius || 0) : '');
+      let distLbl = '';
+      if (showLbl) {
+        distLbl = (c.selected && typeof fmtSpaceGapWithLight === 'function')
+          ? fmtSpaceGapWithLight(G.pos, c.pos, c.radius || 0, c.rec)
+          : fmtSpaceGap(G.pos, c.pos, c.radius || 0, c.rec);
+      }
+      setText(b.distEl, distLbl);
       b.vis = true;
     }
     for (let i = slot; i < this._brackets.length; i++) {
@@ -300,6 +746,7 @@ const SIG_QUICK_TRIVIA = {
 };
 
 function showSignatureCard(item, isNew) {
+  if (typeof window !== 'undefined' && (window.CameraDirector?.busy || window.FirstLight?.active)) return;
   const d = item.def;
   const el = $('sig-card');
   if (!el) return;
@@ -349,4 +796,13 @@ function showSignatureCard(item, isNew) {
 function hideSignatureCard() {
   G.sigCardT = 0;
   show('sig-card', false);
+}
+
+// Guard unsolicited space tips & gravity-assist toasts while CameraDirector or FirstLight is active
+if (typeof EveHud !== 'undefined' && EveHud.prototype) {
+  EveHud.prototype.canShowSpaceTip = function () {
+    return !this._isCinematicBusy()
+      && typeof G !== 'undefined' && G.state === 'run' && G.phase === 'roam'
+      && !G.starChartOpen && !G.challengeOpen;
+  };
 }

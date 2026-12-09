@@ -112,7 +112,7 @@ const SURFACE_SPECS = {
     groundA: 0xb67e60, groundB: 0x8b5d44, rockCol: 0x704a38,
     skyProp: 'martianMoons', weather: 'dust',
     features: [
-      { id: 'olympus', name: 'Olympus Mons', kind: 'volcano', x: -6, z: -48, r: 30, h: 17.5, scarp: 0.78, calderaR: 0.28, ringR: 4.5, col: 0x9e3b20, glow: 0xff7c40,
+      { id: 'olympus', name: 'Olympus Mons', kind: 'volcano', x: -6, z: -60, r: 46, h: 11.8, scarp: 0.85, calderaR: 0.26, shieldWide: true, ringR: 5.2, col: 0x8f432b, glow: 0xff7c40,
         fact: 'Olympus Mons rises 22 km above the Martian plains — nearly three times the height of Mount Everest and as wide as Arizona!' },
       { id: 'valles', name: 'Valles Marineris', kind: 'canyon', x: 33, z: -10, cx: 47, cz: -12, r: 16, h: -14.5, len: 86, w: 13.0, dir: 0.18, curve: 5.5, ringR: 4.8, col: 0x7a2b16, glow: 0x55d8ff,
         fact: 'Valles Marineris is a colossal tectonic canyon system 4,000 km long — wide enough to stretch across the entire United States!' },
@@ -137,8 +137,8 @@ const SURFACE_SPECS = {
   },
   ceres: {
     mode: 'solid', gravity: 5.5, jumpVel: 9.2, // Authentic tiny dwarf-planet gravity (0.03g) -> epic low-G leaps!
-    skyTop: 0x080d1c, skyMid: 0x161f38, skyHoriz: 0x2e3a59,
-    fogColor: 0x1d253b, fogNear: 75, fogFar: 280,
+    skyTop: 0x010308, skyMid: 0x02040b, skyHoriz: 0x040712,
+    fogColor: 0x040712, fogNear: 120, fogFar: 390,
     groundA: 0x8d929c, groundB: 0x676b75, rockCol: 0x767a85,
     skyProp: 'asteroidBeltSky', weather: 'sparkle',
     features: [
@@ -152,14 +152,14 @@ const SURFACE_SPECS = {
   },
   moon: {
     mode: 'solid', gravity: 7.2, jumpVel: 9.6, // True 1/6th Lunar low-G bounce!
-    skyTop: 0x050814, skyMid: 0x0d1326, skyHoriz: 0x1f2842,
-    fogColor: 0x151b2e, fogNear: 90, fogFar: 320,
-    groundA: 0xd0d5df, groundB: 0xa2a8b5, rockCol: 0xb0b6c2,
+    skyTop: 0x010308, skyMid: 0x02040b, skyHoriz: 0x040712,
+    fogColor: 0x040712, fogNear: 130, fogFar: 410,
+    groundA: 0xa4a9b2, groundB: 0x595e68, rockCol: 0x6c717a,
     skyProp: 'earthRise', weather: 'none',
     features: [
       { id: 'tranquility', name: 'Sea of Tranquility Lander', kind: 'lander', x: -24, z: -20, r: 10, h: 0, ringR: 4.5, col: 0xffc83d, glow: 0xffd24a,
         fact: 'In July 1969, Apollo 11’s gold-foil Lunar Module Eagle landed right here in the Sea of Tranquility — with no wind or rain, the astronauts’ bootprints remain intact!' },
-      { id: 'tycho', name: 'Tycho Crater Central Peak', kind: 'craterpeak', x: 4, z: -40, r: 21, h: 9.5, ejecta: true, ringR: 4.8, col: 0xdfe4f0, glow: 0x62f0ff,
+      { id: 'tycho', name: 'Tycho Crater Central Peak', kind: 'craterpeak', x: 4, z: -40, r: 21, h: 9.5, ejecta: true, ringR: 4.8, col: 0xc2c6ce, glow: 0x62f0ff,
         fact: 'Tycho is a dramatic young 85-km crater whose bright powdery ejecta rays stretch over 1,500 km across the Moon’s face!' },
       { id: 'southpole', name: 'South Pole Ice Crater', kind: 'saltcrater', x: 34, z: -12, r: 15, h: -3.6, icePool: true, ringR: 4.5, col: 0xbae8ff, glow: 0x55d8ff,
         fact: 'Deep craters near the Lunar South Pole never see direct sunlight, trapping frozen water ice that future Artemis astronauts will turn into drinking water and rocket fuel!' }
@@ -167,8 +167,8 @@ const SURFACE_SPECS = {
   },
   mercury: {
     mode: 'solid', gravity: 13.5, jumpVel: 10.5,
-    skyTop: 0x060712, skyMid: 0x141626, skyHoriz: 0x362d2b,
-    fogColor: 0x242029, fogNear: 85, fogFar: 310,
+    skyTop: 0x010308, skyMid: 0x02040b, skyHoriz: 0x050712,
+    fogColor: 0x050712, fogNear: 130, fogFar: 410,
     groundA: 0xb5afa6, groundB: 0x87827a, rockCol: 0x99938b,
     skyProp: 'giantSun', weather: 'none',
     features: [
@@ -257,9 +257,9 @@ const SURFACE_SPECS = {
   },
   europa: {
     mode: 'solid', gravity: 8.0, jumpVel: 9.8,
-    skyTop: 0x081326, skyMid: 0x162e52, skyHoriz: 0x365c8c,
-    fogColor: 0x223e66, fogNear: 85, fogFar: 320,
-    groundA: 0xebf6ff, groundB: 0xbcdaf2, rockCol: 0xb87a60,
+    skyTop: 0x010308, skyMid: 0x02050d, skyHoriz: 0x040712,
+    fogColor: 0x040712, fogNear: 130, fogFar: 410,
+    groundA: 0xebf6ff, groundB: 0xbcdaf2, rockCol: 0xc2e6ff,
     skyProp: 'jupiterBig', weather: 'sparkle',
     features: [
       { id: 'borehole', name: 'Subsurface Ocean Cryobot Drill', kind: 'lake', x: 0, z: -34, r: 16, h: -2.2, cryobot: true, ringR: 4.8, col: 0x38c8ff, glow: 0x62f5ff,
@@ -272,12 +272,12 @@ const SURFACE_SPECS = {
   },
   titan: {
     mode: 'solid', gravity: 8.2, jumpVel: 9.8,
-    skyTop: 0x784414, skyMid: 0xc97b28, skyHoriz: 0xf5be62,
-    fogColor: 0xd9923b, fogNear: 48, fogFar: 225,
-    groundA: 0xa67a50, groundB: 0x755336, rockCol: 0x8c7058,
-    skyProp: 'saturnHaze', weather: 'rain',
+    skyTop: 0x3b1e08, skyMid: 0x7c4314, skyHoriz: 0xb86e28,
+    fogColor: 0x8f521e, fogNear: 26, fogFar: 135,
+    groundA: 0x9c744c, groundB: 0x6b4c30, rockCol: 0xaabac4,
+    skyProp: 'saturnHaze', skyBodyVisibility: 0, opaqueHaze: true, weather: 'rain',
     features: [
-      { id: 'kraken', name: 'Kraken Mare Methane Shoreline', kind: 'lake', x: 0, z: -34, r: 21, h: -2.3, methane: true, ringR: 4.8, col: 0x755728, glow: 0xffc862,
+      { id: 'kraken', name: 'Kraken Mare Methane Shoreline', kind: 'lake', x: 0, z: -34, r: 21, h: -2.3, methane: true, ringR: 4.8, col: 0x24190c, glow: 0xffc862,
         fact: 'Kraken Mare is a vast liquid methane and ethane sea larger than Earth’s Caspian Sea — complete with calm waves, islands, and misty shorelines at -179 °C!' },
       { id: 'huygens', name: 'Huygens Probe Landing Site', kind: 'lander', x: -30, z: -14, r: 11, h: 0, ringR: 4.5, col: 0xf0ad54, glow: 0xffd24a,
         fact: 'In 2005, the ESA Huygens lander parachuted onto Titan’s riverbed — photographing smooth, rounded pebbles made of water ice frozen as hard as stone!' },
@@ -372,8 +372,8 @@ const SURFACE_SPECS = {
   },
   io: {
     mode: 'solid', gravity: 9.2, jumpVel: 10.0,
-    skyTop: 0x0b1024, skyMid: 0x1e223d, skyHoriz: 0x6b4f34, // Luminous dark-indigo starry sky w/ warm amber volcanic horizon glow
-    fogColor: 0x453528, fogNear: 95, fogFar: 360,
+    skyTop: 0x010308, skyMid: 0x02050d, skyHoriz: 0x040712, // Authentic airless jet-black Jovian space sky
+    fogColor: 0x040712, fogNear: 125, fogFar: 400,
     groundA: 0xd9b84a, groundB: 0xa67328, rockCol: 0x6e4722,
     skyProp: 'jupiterSky', weather: 'embers',
     features: [
@@ -387,8 +387,8 @@ const SURFACE_SPECS = {
   },
   enceladus: {
     mode: 'solid', gravity: 4.5, jumpVel: 9.8,
-    skyTop: 0x081326, skyMid: 0x163156, skyHoriz: 0x4a7aa8, // Crisp starry sky & bright icy-blue horizon bounce
-    fogColor: 0x2c4e75, fogNear: 95, fogFar: 360,
+    skyTop: 0x010308, skyMid: 0x02050d, skyHoriz: 0x040712, // Authentic airless jet-black Saturnian space sky
+    fogColor: 0x040712, fogNear: 125, fogFar: 400,
     groundA: 0xeaf4fc, groundB: 0xb8d4e8, rockCol: 0x9fc2db,
     skyProp: 'saturnSky', weather: 'sparkle',
     features: [
@@ -417,8 +417,8 @@ const SURFACE_SPECS = {
   },
   ganymede: {
     mode: 'solid', gravity: 8.6, jumpVel: 10.0,
-    skyTop: 0x080f22, skyMid: 0x162442, skyHoriz: 0x3f5878, // Crisp starry sky with bright silver-blue horizon fill
-    fogColor: 0x293a54, fogNear: 95, fogFar: 360,
+    skyTop: 0x010308, skyMid: 0x02050d, skyHoriz: 0x040712, // Authentic airless jet-black Jovian space sky
+    fogColor: 0x040712, fogNear: 125, fogFar: 400,
     groundA: 0xb5aba0, groundB: 0x7d746b, rockCol: 0x8f857b,
     skyProp: 'jupiterSky', weather: 'none',
     features: [
@@ -432,8 +432,8 @@ const SURFACE_SPECS = {
   },
   phobos: {
     mode: 'solid', gravity: 3.6, jumpVel: 10.2, // Ultra-low gravity for epic soaring leaps!
-    skyTop: 0x070a18, skyMid: 0x141a30, skyHoriz: 0x423d46, // Crisp starry sky lifted by warm Mars-shine
-    fogColor: 0x2a2730, fogNear: 100, fogFar: 370,
+    skyTop: 0x010308, skyMid: 0x02040b, skyHoriz: 0x040712, // Authentic airless jet-black space sky
+    fogColor: 0x040712, fogNear: 130, fogFar: 410,
     groundA: 0xa89b90, groundB: 0x7a6e64, rockCol: 0x8a7d72,
     skyProp: 'marsSky', weather: 'none',
     features: [
@@ -447,8 +447,8 @@ const SURFACE_SPECS = {
   },
   vesta: {
     mode: 'solid', gravity: 4.8, jumpVel: 9.8,
-    skyTop: 0x080d1e, skyMid: 0x17213a, skyHoriz: 0x40495e, // Crisp Asteroid Belt sky with lifted slate horizon fill
-    fogColor: 0x2a3142, fogNear: 100, fogFar: 370,
+    skyTop: 0x010308, skyMid: 0x02040b, skyHoriz: 0x040712, // Authentic airless jet-black Asteroid Belt sky
+    fogColor: 0x040712, fogNear: 130, fogFar: 410,
     groundA: 0xc2bcae, groundB: 0x918a7c, rockCol: 0x9e978a,
     skyProp: 'asteroidBeltSky', weather: 'none',
     features: [
@@ -462,8 +462,8 @@ const SURFACE_SPECS = {
   },
   callisto: {
     mode: 'solid', gravity: 7.8, jumpVel: 9.9,
-    skyTop: 0x091021, skyMid: 0x1a2640, skyHoriz: 0x4b5c78, // Crisp starry Jovian sky with lifted silver-slate horizon
-    fogColor: 0x344257, fogNear: 98, fogFar: 365,
+    skyTop: 0x010308, skyMid: 0x02050d, skyHoriz: 0x040712, // Authentic airless jet-black Jovian space sky
+    fogColor: 0x040712, fogNear: 125, fogFar: 400,
     groundA: 0x9b948c, groundB: 0x6b655e, rockCol: 0x7e7870,
     skyProp: 'jupiterSky', weather: 'none',
     features: [
@@ -477,8 +477,8 @@ const SURFACE_SPECS = {
   },
   mimas: {
     mode: 'solid', gravity: 3.4, jumpVel: 10.3, // Wild ultra-low-G icy moon bounces!
-    skyTop: 0x081124, skyMid: 0x182b4c, skyHoriz: 0x527499, // Crisp starry sky brightened by Saturn-shine
-    fogColor: 0x354f6e, fogNear: 100, fogFar: 375,
+    skyTop: 0x010308, skyMid: 0x02050d, skyHoriz: 0x040712, // Authentic airless jet-black Saturnian space sky
+    fogColor: 0x040712, fogNear: 130, fogFar: 410,
     groundA: 0xd8dfe8, groundB: 0xaab4c2, rockCol: 0xb8c2cf,
     skyProp: 'saturnSky', weather: 'none',
     features: [
@@ -492,8 +492,8 @@ const SURFACE_SPECS = {
   },
   iapetus: {
     mode: 'solid', gravity: 4.4, jumpVel: 9.9,
-    skyTop: 0x090f20, skyMid: 0x1a243d, skyHoriz: 0x525d73, // Crisp starry sky balancing two-tone ice & dark soot
-    fogColor: 0x3a4354, fogNear: 98, fogFar: 370,
+    skyTop: 0x010308, skyMid: 0x02040b, skyHoriz: 0x040712, // Authentic airless jet-black Saturnian space sky
+    fogColor: 0x040712, fogNear: 130, fogFar: 410,
     groundA: 0xc8c2b8, groundB: 0x5c4f46, rockCol: 0x6d5f54,
     skyProp: 'saturnSky', weather: 'none',
     features: [
@@ -507,8 +507,8 @@ const SURFACE_SPECS = {
   },
   miranda: {
     mode: 'solid', gravity: 3.6, jumpVel: 10.2, // Epic low-G leaps overlooking the tallest cliff in the Solar System!
-    skyTop: 0x071324, skyMid: 0x14304c, skyHoriz: 0x4b87a8, // Luminous starry sky lifted by pale-cyan Uranus-shine
-    fogColor: 0x2f5b78, fogNear: 100, fogFar: 375,
+    skyTop: 0x010308, skyMid: 0x02050d, skyHoriz: 0x040712, // Authentic airless jet-black Uranian space sky
+    fogColor: 0x040712, fogNear: 130, fogFar: 410,
     groundA: 0xc2d0dc, groundB: 0x8ea0b2, rockCol: 0x9aaec0,
     skyProp: 'uranusSky', weather: 'sparkle',
     features: [
@@ -582,8 +582,8 @@ const SURFACE_SPECS = {
   },
   deimos: {
     mode: 'solid', gravity: 3.1, jumpVel: 10.4, // Ultra-low outer-Martian moon microgravity for soaring leaps!
-    skyTop: 0x070b1a, skyMid: 0x161d34, skyHoriz: 0x4e4652, // Crisp starry sky lifted by soft terracotta Mars-shine
-    fogColor: 0x342f3a, fogNear: 100, fogFar: 375,
+    skyTop: 0x010308, skyMid: 0x02040b, skyHoriz: 0x040712, // Authentic airless jet-black space sky
+    fogColor: 0x040712, fogNear: 130, fogFar: 410,
     groundA: 0xc8baab, groundB: 0x988b7d, rockCol: 0xa89b8d,
     skyProp: 'marsSky', weather: 'none',
     features: [
@@ -597,8 +597,8 @@ const SURFACE_SPECS = {
   },
   pallas: {
     mode: 'solid', gravity: 4.6, jumpVel: 9.8,
-    skyTop: 0x080e20, skyMid: 0x17233e, skyHoriz: 0x45526b, // Crisp Main Belt sky with luminous silver-slate horizon
-    fogColor: 0x2d374c, fogNear: 100, fogFar: 375,
+    skyTop: 0x010308, skyMid: 0x02040b, skyHoriz: 0x040712, // Authentic airless jet-black Main Belt space sky
+    fogColor: 0x040712, fogNear: 130, fogFar: 410,
     groundA: 0xb6b9c2, groundB: 0x828691, rockCol: 0x9599a4,
     skyProp: 'beltSky', weather: 'none',
     features: [
@@ -612,8 +612,8 @@ const SURFACE_SPECS = {
   },
   tethys: {
     mode: 'solid', gravity: 4.2, jumpVel: 10.0, // Pure water-ice low-G moon
-    skyTop: 0x081328, skyMid: 0x183258, skyHoriz: 0x5682b0, // Crisp starry Saturnian sky brightened by frosty ice-bounce
-    fogColor: 0x365980, fogNear: 100, fogFar: 380,
+    skyTop: 0x010308, skyMid: 0x02050d, skyHoriz: 0x040712, // Authentic airless jet-black Saturnian space sky
+    fogColor: 0x040712, fogNear: 130, fogFar: 410,
     groundA: 0xeef5fc, groundB: 0xc2d5e8, rockCol: 0xd2e2f0,
     skyProp: 'saturnSky', weather: 'sparkle',
     features: [
@@ -627,8 +627,8 @@ const SURFACE_SPECS = {
   },
   dione: {
     mode: 'solid', gravity: 4.7, jumpVel: 9.9,
-    skyTop: 0x081226, skyMid: 0x172c4e, skyHoriz: 0x4f76a0, // Bright Saturn-shine sky over gleaming ice cliffs
-    fogColor: 0x335070, fogNear: 100, fogFar: 375,
+    skyTop: 0x010308, skyMid: 0x02050d, skyHoriz: 0x040712, // Authentic airless jet-black Saturnian space sky
+    fogColor: 0x040712, fogNear: 130, fogFar: 410,
     groundA: 0xe2eaf2, groundB: 0xaab8c8, rockCol: 0xbecad6,
     skyProp: 'saturnSky', weather: 'sparkle',
     features: [
@@ -642,8 +642,8 @@ const SURFACE_SPECS = {
   },
   rhea: {
     mode: 'solid', gravity: 5.0, jumpVel: 9.8,
-    skyTop: 0x091124, skyMid: 0x192846, skyHoriz: 0x526b8c, // Crisp starry Saturnian sky w/ silver-blue ice glow
-    fogColor: 0x374a64, fogNear: 100, fogFar: 375,
+    skyTop: 0x010308, skyMid: 0x02050d, skyHoriz: 0x040712, // Authentic airless jet-black Saturnian space sky
+    fogColor: 0x040712, fogNear: 130, fogFar: 410,
     groundA: 0xdce0e6, groundB: 0xa4aab4, rockCol: 0xb6bcc6,
     skyProp: 'saturnSky', weather: 'none',
     features: [
@@ -672,8 +672,8 @@ const SURFACE_SPECS = {
   },
   ariel: {
     mode: 'solid', gravity: 4.8, jumpVel: 9.9,
-    skyTop: 0x071528, skyMid: 0x163452, skyHoriz: 0x528eb0, // Luminous turquoise-tinted sky from sideways Uranus-shine
-    fogColor: 0x34627e, fogNear: 100, fogFar: 380,
+    skyTop: 0x010308, skyMid: 0x02050d, skyHoriz: 0x040712, // Authentic airless jet-black Uranian space sky
+    fogColor: 0x040712, fogNear: 130, fogFar: 410,
     groundA: 0xdcebf2, groundB: 0xa4bccb, rockCol: 0xb4cad8,
     skyProp: 'uranusSky', weather: 'sparkle',
     features: [
@@ -687,8 +687,8 @@ const SURFACE_SPECS = {
   },
   oberon: {
     mode: 'solid', gravity: 5.4, jumpVel: 9.8,
-    skyTop: 0x0a1124, skyMid: 0x1c2844, skyHoriz: 0x5c6882, // Deep starry outer Uranian sky w/ warm slate-rose bounce
-    fogColor: 0x3b4459, fogNear: 100, fogFar: 375,
+    skyTop: 0x010308, skyMid: 0x02050d, skyHoriz: 0x040712, // Authentic airless jet-black Uranian space sky
+    fogColor: 0x040712, fogNear: 130, fogFar: 410,
     groundA: 0xc2b2b0, groundB: 0x8a7b79, rockCol: 0x9b8c8a,
     skyProp: 'uranusSky', weather: 'none',
     features: [

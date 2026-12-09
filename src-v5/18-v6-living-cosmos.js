@@ -150,6 +150,10 @@ class LivingCosmosController {
     this.cmeHits = new Set();
     this.cmeShell = null;
     this.cmeMat = null;
+    this.cmeArcGroup = null;
+    this.cmeArcMat = null;
+    this._cmeArcGeoA = null;
+    this._cmeArcGeoB = null;
     this.flareFlash = null;
     this.flareFlashMat = null;
     this._cmeGeo = null;
@@ -162,6 +166,8 @@ class LivingCosmosController {
     this._v1 = new THREE.Vector3();
     this._v2 = new THREE.Vector3();
     this._v3 = new THREE.Vector3();
+    this._v4 = new THREE.Vector3();
+    this._v5 = new THREE.Vector3();
   }
 
   init(world, scene) {
@@ -416,15 +422,19 @@ class LivingCosmosController {
     const side = this._v2.set(-toSun.z, 0, toSun.x);
 
     const isJup = bodyId === 'jupiter';
-    const sunOff = isJup ? (moon.dist + 80) : (moon.dist + 39);   // Earth: 102 u, Jupiter: 170 u
-    const sideOff = isJup ? 62 : 22;
-    const upOff = isJup ? 20 : 10;
+    // Sit clearly off to the side flank (sideOff = 38) behind the Moon's orbit so the Moon
+    // stays neatly framed on the right third while Earth's sunlit disc & umbra stay 100% UNBLOCKED!
+    const sunOff = isJup ? (moon.dist + 34) : (moon.dist + 34);
+    const sideOff = isJup ? 46 : 38;
+    const upOff = isJup ? 12 : 10;
+    const lookBias = isJup ? 0.16 : 0.14;
 
     if (typeof G !== 'undefined' && G.pos) {
+      // Park player ship cleanly on the sunlit flank so releasing to manual flight has zero jump
       G.pos.set(
-        px + toSun.x * sunOff + side.x * sideOff,
-        py + upOff,
-        pz + toSun.z * sunOff + side.z * sideOff
+        px + toSun.x * (sunOff + 8) + side.x * (sideOff + 6),
+        py + upOff + 2,
+        pz + toSun.z * (sunOff + 8) + side.z * (sideOff + 6)
       );
       G.alt = G.pos.y;
       G.speed = 0;
@@ -434,19 +444,19 @@ class LivingCosmosController {
         V5Flight.climbRate = 0;
       }
 
-      // Aim camera between planet (74%) and moon (26%) so both hero silhouettes fill the frame cleanly
+      // Aim fallback camera cleanly between planet and eclipsing moon
       const aim = this._v3.set(
-        px * 0.74 + moon.worldPos.x * 0.26,
-        py * 0.74 + moon.worldPos.y * 0.26,
-        pz * 0.74 + moon.worldPos.z * 0.26
+        px * (1 - lookBias) + moon.worldPos.x * lookBias,
+        py * (1 - lookBias) + moon.worldPos.y * lookBias,
+        pz * (1 - lookBias) + moon.worldPos.z * lookBias
       );
       G.heading = Math.atan2(px - G.pos.x, pz - G.pos.z);
       const dx = G.pos.x - aim.x;
       const dy = G.pos.y - aim.y;
       const dz = G.pos.z - aim.z;
       const horiz = Math.max(1, Math.hypot(dx, dz));
-      G.camAz = Math.atan2(dx, dz) - 0.14;
-      G.camEl = clamp(Math.atan2(dy, horiz) + 0.04, -0.5, 0.5);
+      G.camAz = Math.atan2(dx, dz);
+      G.camEl = clamp(Math.atan2(dy, horiz), -0.5, 0.5);
       G.camDist = isJup ? 6.4 : 5.4;
       G.camAzVel = 0;
       G.camElVel = 0;
@@ -463,6 +473,124 @@ class LivingCosmosController {
       if (typeof selectTarget === 'function') selectTarget('world', bodyId, true);
       if (typeof updateControlVisibility === 'function') updateControlVisibility();
     }
+
+    // Hero Framing via CameraDirector: ship hidden (shipAlpha: 0), dynamic side-flank vantage
+    // showing BOTH the eclipsing moon on the right third AND the crisp dark umbra 100% unblocked
+    if (typeof window !== 'undefined' && window.CameraDirector && typeof window.CameraDirector.frame === 'function') {
+      const ctrl = this;
+      const rP = planet.radius || (isJup ? 31.2 : 12.07);
+      const syncEclipseShipPose = (tangential = false) => {
+        if (typeof G === 'undefined' || !G.pos) return;
+        const p = planet.worldPos;
+        const ts = ctrl._v1.set(-p.x, 0, -p.z);
+        if (ts.lengthSq() < 1e-4) ts.set(1, 0, 0);
+        else ts.normalize();
+        const sd = ctrl._v2.set(-ts.z, 0, ts.x);
+        // Keep ship co-moving at a comfortable scenic sunlit orbital distance squarely framing the planet
+        const orbDist = rP * (isJup ? 2.75 : 2.96);
+        const elRad = 15 * DEG_TO_RAD;
+        const hD = Math.cos(elRad) * orbDist;
+        const yD = Math.sin(elRad) * orbDist;
+        G.pos.set(
+          p.x + (ts.x * 0.68 + sd.x * 0.73) * hD,
+          p.y + yD,
+          p.z + (ts.z * 0.68 + sd.z * 0.73) * hD
+        );
+        G.alt = G.pos.y;
+        G.speed = 0;
+        G.yawVel = 0;
+        if (typeof V5Flight !== 'undefined' && V5Flight.vel3) {
+          V5Flight.vel3.set(0, 0, 0);
+          V5Flight.climbRate = 0;
+        }
+        if (tangential) {
+          const orbAng = Math.atan2(G.pos.z - p.z, G.pos.x - p.x);
+          G.heading = Math.atan2(-Math.sin(orbAng), Math.cos(orbAng));
+        } else {
+          G.heading = Math.atan2(p.x - G.pos.x, p.z - G.pos.z);
+        }
+        if (typeof ship !== 'undefined' && ship?.root) {
+          ship.root.position.copy(G.pos);
+          ship.root.rotation.set(0, G.heading, 0);
+        }
+      };
+      window.CameraDirector.frame({
+        shipAlpha: 0,
+        duration: 9.0,
+        fov: isJup ? 46 : 45,
+        caption: isJup ? 'Jovian Solar Eclipse · Io Shadow Transit' : 'Total Solar Eclipse on Earth',
+        sub: isJup ? 'Io’s crisp dark umbra gliding across Jupiter’s swirling cloud bands' : 'The Moon’s umbra sweeping across Earth’s sunlit hemisphere',
+        camPos: (elapsed) => {
+          const p = planet.worldPos;
+          const ts = ctrl._v1.set(-p.x, 0, -p.z);
+          if (ts.lengthSq() < 1e-4) ts.set(1, 0, 0);
+          else ts.normalize();
+          const sd = ctrl._v2.set(-ts.z, 0, ts.x);
+          const sway = Math.sin(elapsed * 0.34) * (isJup ? 5.0 : 1.8);
+          return ctrl._v4.set(
+            p.x + ts.x * sunOff + sd.x * (sideOff + sway),
+            p.y + upOff + Math.sin(elapsed * 0.28) * (isJup ? 2.2 : 0.9),
+            p.z + ts.z * sunOff + sd.z * (sideOff + sway)
+          );
+        },
+        lookAt: () => {
+          const p = planet.worldPos;
+          const m = moon.worldPos;
+          return ctrl._v5.set(
+            p.x * (1 - lookBias) + m.x * lookBias,
+            p.y * (1 - lookBias) + m.y * lookBias,
+            p.z * (1 - lookBias) + m.z * lookBias
+          );
+        },
+        onUpdate: () => {
+          syncEclipseShipPose(false);
+        },
+        onRelease: (relOpts) => {
+          ctrl._eclipseWatch = null;
+          if (relOpts?.reason === 'phase' || relOpts?.reason === 'powers10' || relOpts?.reason === 'replaced') return;
+          if (typeof G === 'undefined' || G.state !== 'run' || G.phase !== 'roam') return;
+          const p = planet.worldPos;
+          syncEclipseShipPose(true);
+          if (typeof selectTarget === 'function') selectTarget('world', bodyId, true);
+          if (typeof orbitPilot !== 'undefined' && orbitPilot && typeof orbitPilot.engage === 'function') {
+            const sigs = typeof signatures !== 'undefined' ? signatures : null;
+            orbitPilot.engage({ kind: 'world', id: bodyId }, G.pos, w, sigs);
+          }
+          const camD = isJup ? 6.8 : 5.8;
+          if (typeof frameSpaceCameraOn === 'function') {
+            frameSpaceCameraOn(p, camD, 0.22);
+          } else {
+            G.camAz = Math.atan2(G.pos.x - p.x, G.pos.z - p.z);
+            G.camEl = 0.22;
+            G.camDist = camD;
+            G.camAzVel = 0;
+            G.camElVel = 0;
+          }
+          if (typeof camera !== 'undefined' && camera) {
+            const cosEl = Math.cos(G.camEl), sinEl = Math.sin(G.camEl), d = G.camDist;
+            camera.position.set(
+              G.pos.x + Math.sin(G.camAz) * cosEl * d,
+              G.pos.y + 0.24 + sinEl * d,
+              G.pos.z + Math.cos(G.camAz) * cosEl * d
+            );
+            camera.lookAt(G.pos.x, G.pos.y + 0.30 + d * 0.055, G.pos.z);
+          }
+          G.camReady = false;
+        }
+      });
+    }
+
+    try {
+      if (typeof window !== 'undefined' && window.CosmicJournal && typeof window.CosmicJournal.record === 'function') {
+        window.CosmicJournal.record({
+          kind: 'eclipse',
+          id: bodyId,
+          title: isJup ? 'Jovian Solar Eclipse (Io)' : 'Total Solar Eclipse on Earth',
+          subtitle: 'Witnessed real-time umbra transit',
+          worldId: bodyId
+        });
+      }
+    } catch {}
 
     if (typeof audio !== 'undefined') (audio?.orbitEngage || audio?.tick)?.call(audio);
     if (typeof composer !== 'undefined' && composer) composer.flash = Math.max(composer.flash || 0, 0.14);
@@ -481,7 +609,8 @@ class LivingCosmosController {
   _buildAuroras() {
     if (!this.world || !this.world.bodies) return;
     if (!this._auroraGeo) {
-      this._auroraGeo = _lcMarkShared(new THREE.CylinderGeometry(1, 1.08, 0.28, 48, 1, true));
+      // 64 radial x 8 vertical segments with gentle upward dipolar radial flare (zero sharp cylinder fold!)
+      this._auroraGeo = _lcMarkShared(new THREE.CylinderGeometry(1.12, 0.96, 0.34, 64, 8, true));
     }
 
     const timeUniform = typeof GLOBAL_TIME !== 'undefined'
@@ -492,6 +621,7 @@ class LivingCosmosController {
       const rec = this.world.bodies.get(cfg.id);
       if (!rec || !rec.tiltPivot) continue;
 
+      const isGasGiant = cfg.id === 'jupiter' || cfg.id === 'saturn';
       const mat = _lcMarkShared(new THREE.ShaderMaterial({
         transparent: true,
         side: THREE.DoubleSide,
@@ -502,27 +632,27 @@ class LivingCosmosController {
           uTime: timeUniform,
           uColorBot: { value: new THREE.Color(cfg.bot) },
           uColorTop: { value: new THREE.Color(cfg.top) },
-          uIntensity: { value: 0.38 },
+          uIntensity: { value: isGasGiant ? 0.22 : 0.38 },
           uSeed: { value: cfg.seed }
         },
         vertexShader: `
           uniform float uTime;
           uniform float uSeed;
           varying vec2 vUv;
-          varying float vAng;
           varying vec3 vWorldPos;
-          varying vec3 vNormalW;
+          varying vec3 vWorldN;
           void main() {
             vUv = uv;
-            float ang = atan(position.z, position.x);
-            vAng = ang;
-            float wave = sin(ang * 5.0 + uTime * 1.15 + uSeed) * 0.075
-                       + cos(ang * 9.0 - uTime * 0.85 + uSeed * 1.7) * 0.042;
+            // Strictly periodic 2*PI azimuth from monotonic uv.x (ZERO atan seam discontinuity!)
+            float ang = uv.x * 6.2831853;
+            float wave = sin(ang * 5.0 + uTime * 1.15 + uSeed) * 0.068
+                       + cos(ang * 9.0 - uTime * 0.85 + uSeed * 1.7) * 0.036;
+            float flare = 1.0 + 0.075 * uv.y * uv.y;
             vec3 pos = position;
-            pos.xz *= 1.0 + wave * (0.25 + uv.y * 0.75);
+            pos.xz *= flare * (1.0 + wave * (0.20 + uv.y * 0.80));
             vec4 wp = modelMatrix * vec4(pos, 1.0);
             vWorldPos = wp.xyz;
-            vNormalW = normalize(mat3(modelMatrix) * normal);
+            vWorldN = normalize(mat3(modelMatrix) * normal);
             gl_Position = projectionMatrix * viewMatrix * wp;
           }`,
         fragmentShader: `
@@ -532,40 +662,55 @@ class LivingCosmosController {
           uniform float uIntensity;
           uniform float uSeed;
           varying vec2 vUv;
-          varying float vAng;
           varying vec3 vWorldPos;
-          varying vec3 vNormalW;
+          varying vec3 vWorldN;
           void main() {
-            float ang = vAng;
-            float r1 = 0.5 + 0.5 * sin(ang * 14.0 + uTime * 2.2 + uSeed);
-            float r2 = 0.5 + 0.5 * sin(ang * 26.0 - uTime * 1.65 + sin(ang * 4.0 + uTime * 0.65) * 2.2);
-            float r3 = 0.5 + 0.5 * sin(ang * 7.0 + uTime * 0.9 - vUv.y * 2.8 + uSeed);
-            float rays = (0.38 + 0.62 * r1 * r1) * (0.55 + 0.45 * r2) * (0.68 + 0.32 * r3);
-            float vFade = smoothstep(0.02, 0.34, vUv.y) * smoothstep(1.0, 0.44, vUv.y);
-            vec3 N = normalize(vNormalW);
+            // Strictly periodic integer harmonics in ang = vUv.x * 2*PI: zero vertical seam at any angle!
+            float ang = vUv.x * 6.2831853;
+            float w1 = sin(ang * 5.0 + uTime * 0.85 + uSeed);
+            float w2 = cos(ang * 11.0 - uTime * 1.35 + uSeed * 1.4);
+            float r1 = 0.5 + 0.5 * sin(ang * 11.0 + uTime * 1.9 + uSeed);
+            float r2 = 0.5 + 0.5 * sin(ang * 19.0 - uTime * 1.45 + w1 * 1.8);
+            float r3 = 0.5 + 0.5 * cos(ang * 31.0 + uTime * 1.1 + w2 * 1.2 - vUv.y * 2.4 + uSeed);
+            float rays = (0.36 + 0.64 * r1 * r1) * (0.52 + 0.48 * r2) * (0.64 + 0.36 * r3);
+            // Organic undulating lower emission altitude + silky double-sided vertical curtain envelope (zero hard lower slab!)
+            float baseWave = 0.06 * sin(ang * 5.0 + uTime * 0.7 + uSeed);
+            float yBot = clamp(vUv.y - baseWave, 0.0, 1.0);
+            float bt = smoothstep(0.02, 0.42, yBot) * smoothstep(0.0, 0.06, vUv.y);
+            float botFade = pow(max(bt, 0.0001), 2.1) * smoothstep(0.0, 0.015, bt);
+            float tt = smoothstep(0.98, 0.24, vUv.y);
+            float topFade = pow(max(tt, 0.0001), 1.8) * smoothstep(0.0, 0.015, tt);
+            float vEnv = botFade * topFade;
+            // Feather left & right cylinder edges to 0.0 before silhouette fold (eliminates vertical end-cap!)
+            vec3 N = normalize(vWorldN);
             vec3 V = normalize(cameraPosition - vWorldPos);
-            float viewSoft = 0.42 + 0.58 * (1.0 - abs(dot(N, V)) * 0.52);
-            vec3 col = mix(uColorBot, uColorTop, smoothstep(0.26, 0.86, vUv.y));
-            float a = rays * vFade * viewSoft * uIntensity;
+            float ndv = abs(dot(N, V));
+            float edgeSoft = smoothstep(0.08, 0.48, ndv);
+            vec3 col = mix(uColorBot, uColorTop, smoothstep(0.28, 0.84, vUv.y));
+            float a = rays * vEnv * edgeSoft * uIntensity;
             if (a < 0.004) discard;
-            gl_FragColor = vec4(col * a, clamp(a, 0.0, 1.0));
+            gl_FragColor = vec4(col * a * 1.90, clamp(a, 0.0, 1.0));
           }`
       }));
 
       const r = rec.radius || 12;
-      const sc = r * 0.44;
-      const yOff = r * 0.90;
+      const sc = r * 0.46;
+      // Seated gently inside upper exosphere so planet depth buffer never slices a bright lower slab!
+      const yOff = isGasGiant ? r * 0.985 : r * 1.045;
+      const sx = isGasGiant ? sc * 0.92 : sc;
+      const sy = isGasGiant ? sc * 0.78 : sc * 1.72;
+      const sz = isGasGiant ? sc * 0.92 : sc;
 
       const north = new THREE.Mesh(this._auroraGeo, mat);
       north.position.set(0, yOff, 0);
-      north.scale.setScalar(sc);
+      north.scale.set(sx, sy, sz);
       north.renderOrder = 4;
       rec.tiltPivot.add(north);
 
       const south = new THREE.Mesh(this._auroraGeo, mat);
       south.position.set(0, -yOff, 0);
       south.rotation.x = Math.PI;
-      south.scale.setScalar(sc);
+      south.scale.set(sx, sy, sz);
       south.renderOrder = 4;
       rec.tiltPivot.add(south);
 
@@ -593,7 +738,7 @@ class LivingCosmosController {
       ? GLOBAL_TIME
       : (this._localTime || (this._localTime = { value: 0 }));
 
-    // Expanding translucent CME plasma shockwave shell (r = 140 -> 4,200 u)
+    // Sculpted translucent fiery coronal plasma shockwave shell (r = 140 -> 4,200 u)
     this.cmeMat = _lcMarkShared(new THREE.ShaderMaterial({
       transparent: true,
       side: THREE.DoubleSide,
@@ -606,12 +751,21 @@ class LivingCosmosController {
         uOpacity: { value: 0 }
       },
       vertexShader: `
+        uniform float uTime;
         varying vec3 vObj;
         varying vec3 vNormalW;
         varying vec3 vWorldPos;
+        varying float vRidge;
         void main() {
-          vObj = normalize(position);
-          vec4 wp = modelMatrix * vec4(position, 1.0);
+          vec3 dir = normalize(position);
+          vObj = dir;
+          float ang = atan(dir.z, dir.x);
+          float flute = sin(ang * 7.0 + dir.y * 5.0 - uTime * 2.2) * 0.048
+                      + cos(ang * 13.0 - dir.y * 8.0 + uTime * 3.1) * 0.026;
+          float eqBow = 1.0 + 0.09 * (1.0 - abs(dir.y)) + flute;
+          vRidge = 0.5 + 0.5 * sin(ang * 7.0 + dir.y * 5.0 - uTime * 2.2);
+          vec3 displaced = position * eqBow;
+          vec4 wp = modelMatrix * vec4(displaced, 1.0);
           vWorldPos = wp.xyz;
           vNormalW = normalize(mat3(modelMatrix) * normal);
           gl_Position = projectionMatrix * viewMatrix * wp;
@@ -623,26 +777,32 @@ class LivingCosmosController {
         varying vec3 vObj;
         varying vec3 vNormalW;
         varying vec3 vWorldPos;
+        varying float vRidge;
         void main() {
           vec3 N = normalize(vNormalW);
           vec3 V = normalize(cameraPosition - vWorldPos);
           float ndv = abs(dot(N, V));
           float edge = clamp(1.0 - ndv, 0.0, 1.0);
-          float rim = pow(max(edge, 0.0001), 1.85);
-          // Swirling solar plasma filaments along the expanding spherical shock front
-          float w1 = 0.5 + 0.5 * sin(vObj.x * 11.0 + vObj.z * 9.0 + uTime * 2.4);
-          float w2 = 0.5 + 0.5 * cos(vObj.y * 14.0 - vObj.x * 7.0 + uTime * 1.9);
-          float w3 = 0.5 + 0.5 * sin((vObj.x + vObj.y + vObj.z) * 18.0 - uTime * 3.1);
-          float fil = 0.55 + 0.45 * (w1 * w2 + 0.35 * w3);
-          float eqBias = 0.65 + 0.35 * (1.0 - abs(vObj.y));
-          vec3 hotCol = vec3(1.0, 0.84, 0.36);
-          vec3 midCol = vec3(1.0, 0.44, 0.12);
-          vec3 farCol = vec3(0.42, 0.88, 1.0);
-          vec3 col = mix(hotCol, midCol, smoothstep(0.0, 0.38, uProgress));
-          col = mix(col, farCol, smoothstep(0.45, 0.95, uProgress) * 0.45);
-          float a = (0.14 + 0.86 * rim) * fil * eqBias * uOpacity;
+          // Crisp translucent center + sculpted incandescent orange-gold rim
+          float rim = pow(max(edge, 0.0001), 2.25);
+          float hotEdge = pow(max(edge, 0.0001), 4.2);
+          float ang = atan(vObj.z, vObj.x);
+          float f1 = 0.5 + 0.5 * sin(ang * 14.0 + vObj.y * 12.0 - uTime * 3.2);
+          float f2 = 0.5 + 0.5 * cos(vObj.y * 18.0 - ang * 9.0 + uTime * 2.4);
+          float braids = 0.35 + 0.65 * pow(max(f1 * f2, 0.0001), 0.72);
+          float eqBand = 0.42 + 0.58 * exp(-vObj.y * vObj.y * 3.6);
+          vec3 crimson = vec3(0.95, 0.24, 0.05);
+          vec3 ember   = vec3(1.00, 0.54, 0.12);
+          vec3 goldRim = vec3(1.00, 0.90, 0.48);
+          vec3 ionTint = vec3(0.40, 0.92, 1.00);
+          vec3 col = mix(crimson, ember, clamp(braids * 0.7 + vRidge * 0.4, 0.0, 1.0));
+          col = mix(col, goldRim, clamp(hotEdge * 1.15 + rim * 0.42, 0.0, 1.0));
+          col = mix(col, ionTint, smoothstep(0.48, 0.96, uProgress) * 0.32 * rim);
+          float camFade = smoothstep(140.0, 420.0, length(cameraPosition - vWorldPos))
+                        * smoothstep(120.0, 320.0, abs(length(cameraPosition) - length(vWorldPos)));
+          float a = (0.04 + 0.96 * rim) * braids * eqBand * uOpacity * camFade;
           if (a < 0.004) discard;
-          gl_FragColor = vec4(col * a * 1.25, clamp(a, 0.0, 0.95));
+          gl_FragColor = vec4(col * a * 1.25, clamp(a, 0.0, 0.92));
         }`
     }));
 
@@ -653,6 +813,81 @@ class LivingCosmosController {
     this.cmeShell.visible = false;
     this.cmeShell.renderOrder = 6;
     this.scene.add(this.cmeShell);
+
+    // Expanding sculpted magnetic filament torus arcs (braided coronal flux rope)
+    if (!this._cmeArcGeoA) {
+      this._cmeArcGeoA = _lcMarkShared(new THREE.TorusGeometry(1.0, 0.011, 14, 72, Math.PI * 1.05));
+    }
+    if (!this._cmeArcGeoB) {
+      this._cmeArcGeoB = _lcMarkShared(new THREE.TorusGeometry(1.028, 0.007, 12, 64, Math.PI * 0.84));
+    }
+    this.cmeArcMat = _lcMarkShared(new THREE.ShaderMaterial({
+      transparent: true,
+      side: THREE.DoubleSide,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      fog: false,
+      uniforms: {
+        uTime: timeUniform,
+        uProgress: { value: 0 },
+        uOpacity: { value: 0 }
+      },
+      vertexShader: `
+        varying vec2 vUv;
+        varying vec3 vNormalW;
+        varying vec3 vWorldPos;
+        void main() {
+          vUv = uv;
+          vec4 wp = modelMatrix * vec4(position, 1.0);
+          vWorldPos = wp.xyz;
+          vNormalW = normalize(mat3(modelMatrix) * normal);
+          gl_Position = projectionMatrix * viewMatrix * wp;
+        }`,
+      fragmentShader: `
+        uniform float uTime;
+        uniform float uProgress;
+        uniform float uOpacity;
+        varying vec2 vUv;
+        varying vec3 vNormalW;
+        varying vec3 vWorldPos;
+        void main() {
+          vec3 N = normalize(vNormalW);
+          vec3 V = normalize(cameraPosition - vWorldPos);
+          float rim = pow(max(1.0 - abs(dot(N, V)), 0.0001), 1.55);
+          // Smoothly taper both arc endpoints so filament blends organically into space
+          float arcFade = smoothstep(0.0, 0.18, vUv.x) * smoothstep(1.0, 0.82, vUv.x);
+          // Spiralling magnetic flux striations along the coronal loop
+          float strand1 = 0.5 + 0.5 * sin(vUv.x * 36.0 + vUv.y * 18.0 - uTime * 5.2);
+          float strand2 = 0.5 + 0.5 * sin(vUv.x * 22.0 - vUv.y * 28.0 + uTime * 3.8);
+          float plasma = 0.42 + 0.58 * (strand1 * 0.65 + strand2 * 0.35);
+          vec3 baseCol = mix(vec3(1.0, 0.40, 0.08), vec3(1.0, 0.88, 0.46), clamp(rim * 0.72 + strand1 * 0.35, 0.0, 1.0));
+          baseCol = mix(baseCol, vec3(0.45, 0.94, 1.0), smoothstep(0.55, 1.0, uProgress) * 0.28);
+          float camFade = smoothstep(140.0, 420.0, length(cameraPosition - vWorldPos))
+                        * smoothstep(120.0, 320.0, abs(length(cameraPosition) - length(vWorldPos)));
+          float a = arcFade * (0.28 + 0.72 * rim) * plasma * uOpacity * 1.05 * camFade;
+          if (a < 0.005) discard;
+          gl_FragColor = vec4(baseCol * a * 1.35, clamp(a, 0.0, 0.92));
+        }`
+    }));
+
+    this.cmeArcGroup = new THREE.Group();
+    this.cmeArcGroup.visible = false;
+    const arcA = new THREE.Mesh(this._cmeArcGeoA, this.cmeArcMat);
+    arcA.rotation.x = Math.PI * 0.5;
+    arcA.rotation.z = -Math.PI * 0.55;
+    arcA.rotation.y = 0.16;
+    arcA.frustumCulled = false;
+    arcA.renderOrder = 7;
+
+    const arcB = new THREE.Mesh(this._cmeArcGeoB, this.cmeArcMat);
+    arcB.rotation.x = Math.PI * 0.5;
+    arcB.rotation.z = -Math.PI * 0.44;
+    arcB.rotation.y = -0.22;
+    arcB.frustumCulled = false;
+    arcB.renderOrder = 7;
+
+    this.cmeArcGroup.add(arcA, arcB);
+    this.scene.add(this.cmeArcGroup);
 
     // Golden-orange solar prominence eruption flash hugging the Sun
     this.flareFlashMat = _lcMarkShared(new THREE.ShaderMaterial({
@@ -741,11 +976,157 @@ class LivingCosmosController {
       this.cmeMat.uniforms.uOpacity.value = 0.05;
       this.cmeShell.visible = true;
     }
+    const earth = w?.bodies?.get?.('earth');
+    if (this.cmeArcGroup && this.cmeArcMat) {
+      const earthAng = earth ? Math.atan2(-earth.worldPos.z, earth.worldPos.x) : 0;
+      this.cmeArcGroup.rotation.set(0, earthAng, 0);
+      this.cmeArcGroup.scale.setScalar(this.cmeStartR);
+      this.cmeArcMat.uniforms.uProgress.value = 0;
+      this.cmeArcMat.uniforms.uOpacity.value = 0.10;
+      this.cmeArcGroup.visible = true;
+    }
     if (this.flareFlash && this.flareFlashMat) {
       this.flareFlash.scale.setScalar(this.cmeStartR * 1.25);
       this.flareFlashMat.uniforms.uStrength.value = 1.0;
       this.flareFlash.visible = true;
     }
+
+    // Hero Framing via CameraDirector: smoothly frame Earth's upper polar hemisphere
+    // (~35 deg above ecliptic across the dark/terminator polar cap) as the CME wave hits
+    // so the glowing emerald-and-violet 3D polar aurora curtains are unmistakable!
+    const canFrame = !opts.silent && !opts.noCamera && earth &&
+      typeof G !== 'undefined' && G.state === 'run' && G.phase === 'roam' &&
+      !(typeof PowersOfTen !== 'undefined' && PowersOfTen.active) &&
+      typeof window !== 'undefined' && window.CameraDirector && typeof window.CameraDirector.frame === 'function';
+    if (canFrame) {
+      if (typeof clearAutopilot === 'function') clearAutopilot();
+      if (typeof clearTapFly === 'function') clearTapFly();
+      if (typeof warpDrive !== 'undefined') warpDrive.cancel?.();
+      if (typeof orbitPilot !== 'undefined') orbitPilot.stop?.();
+      if (typeof orbitalStation !== 'undefined' && orbitalStation?.inspectMode) orbitalStation.exitFlyby?.(true);
+
+      const rE = earth.radius || 12.07;
+      // Immediately ignite Earth's emerald & violet polar aurora curtains so the surge is unmistakable
+      const earthAur = this.auroras.get('earth');
+      if (earthAur) {
+        earthAur.boost = 1.0;
+        earthAur.mat.uniforms.uIntensity.value = 1.60;
+      }
+      const polarDist = rE * 2.55;
+      const cosEl = Math.cos(40 * DEG_TO_RAD);
+      const sinEl = Math.sin(40 * DEG_TO_RAD);
+      const ctrl = this;
+
+      const evalPolarPose = (elapsed, outCam, outLook) => {
+        const p = earth.worldPos;
+        const ts = ctrl._v1.set(-p.x, 0, -p.z);
+        if (ts.lengthSq() < 1e-4) ts.set(1, 0, 0);
+        else ts.normalize();
+        const sd = ctrl._v2.set(-ts.z, 0, ts.x);
+        // Look across Earth's dark/terminator polar cap with a subtle cinematic orbit drift
+        const baseAz = Math.atan2(-ts.z * 0.48 + sd.z * 0.88, -ts.x * 0.48 + sd.x * 0.88) + elapsed * 0.055;
+        const hx = Math.cos(baseAz) * cosEl * polarDist;
+        const hz = Math.sin(baseAz) * cosEl * polarDist;
+        const hy = sinEl * polarDist;
+        outCam.set(p.x + hx, p.y + hy, p.z + hz);
+        outLook.set(p.x, p.y + rE * 0.46, p.z);
+      };
+
+      const syncEarthShipPose = (tangential = false) => {
+        if (typeof G === 'undefined' || !G.pos) return;
+        const p = earth.worldPos;
+        const ts = ctrl._v1.set(-p.x, 0, -p.z);
+        if (ts.lengthSq() < 1e-4) ts.set(1, 0, 0);
+        else ts.normalize();
+        const sd = ctrl._v2.set(-ts.z, 0, ts.x);
+        // Sunlit Earth orbital pose at ~12,500 km altitude (rE * 2.96) co-moving with Earth
+        const orbDist = rE * 2.96;
+        const elRad = 14 * DEG_TO_RAD;
+        const hD = Math.cos(elRad) * orbDist;
+        const yD = Math.sin(elRad) * orbDist;
+        G.pos.set(
+          p.x + (ts.x * 0.58 + sd.x * 0.81) * hD,
+          p.y + yD,
+          p.z + (ts.z * 0.58 + sd.z * 0.81) * hD
+        );
+        G.alt = G.pos.y;
+        G.speed = 0;
+        G.yawVel = 0;
+        if (typeof V5Flight !== 'undefined' && V5Flight.vel3) {
+          V5Flight.vel3.set(0, 0, 0);
+          V5Flight.climbRate = 0;
+        }
+        if (tangential) {
+          const orbAng = Math.atan2(G.pos.z - p.z, G.pos.x - p.x);
+          G.heading = Math.atan2(-Math.sin(orbAng), Math.cos(orbAng));
+        } else {
+          G.heading = Math.atan2(p.x - G.pos.x, p.z - G.pos.z);
+        }
+        if (typeof ship !== 'undefined' && ship?.root) {
+          ship.root.position.copy(G.pos);
+          ship.root.rotation.set(0, G.heading, 0);
+        }
+      };
+
+      // Park ship peacefully at sunlit Earth orbital overlook and keep co-moving every frame
+      syncEarthShipPose(false);
+      if (typeof selectTarget === 'function') selectTarget('world', 'earth', true);
+
+      window.CameraDirector.frame({
+        shipAlpha: 0,
+        duration: 7.0,
+        fov: 45,
+        caption: 'Solar Flare · Polar Aurora Surge',
+        sub: 'Coronal plasma shockwave igniting Earth’s emerald & violet polar curtains',
+        camPos: (elapsed) => { evalPolarPose(elapsed, ctrl._v4, ctrl._v5); return ctrl._v4; },
+        lookAt: (elapsed) => { evalPolarPose(elapsed, ctrl._v4, ctrl._v5); return ctrl._v5; },
+        onUpdate: () => {
+          syncEarthShipPose(false);
+        },
+        onRelease: (relOpts) => {
+          if (relOpts?.reason === 'phase' || relOpts?.reason === 'powers10' || relOpts?.reason === 'replaced') return;
+          if (typeof G === 'undefined' || G.state !== 'run' || G.phase !== 'roam') return;
+          const p = earth.worldPos;
+          syncEarthShipPose(true);
+          if (typeof selectTarget === 'function') selectTarget('world', 'earth', true);
+          if (typeof orbitPilot !== 'undefined' && orbitPilot && typeof orbitPilot.engage === 'function') {
+            const sigs = typeof signatures !== 'undefined' ? signatures : null;
+            orbitPilot.engage({ kind: 'world', id: 'earth' }, G.pos, w, sigs);
+          }
+          if (typeof frameSpaceCameraOn === 'function') {
+            frameSpaceCameraOn(p, 5.8, 0.22);
+          } else {
+            G.camAz = Math.atan2(G.pos.x - p.x, G.pos.z - p.z);
+            G.camEl = 0.22;
+            G.camDist = 5.8;
+            G.camAzVel = 0;
+            G.camElVel = 0;
+          }
+          if (typeof camera !== 'undefined' && camera) {
+            const cosEl = Math.cos(G.camEl), sinEl = Math.sin(G.camEl), d = G.camDist;
+            camera.position.set(
+              G.pos.x + Math.sin(G.camAz) * cosEl * d,
+              G.pos.y + 0.24 + sinEl * d,
+              G.pos.z + Math.cos(G.camAz) * cosEl * d
+            );
+            camera.lookAt(G.pos.x, G.pos.y + 0.30 + d * 0.055, G.pos.z);
+          }
+          G.camReady = false;
+        }
+      });
+    }
+
+    try {
+      if (typeof window !== 'undefined' && window.CosmicJournal && typeof window.CosmicJournal.record === 'function') {
+        window.CosmicJournal.record({
+          kind: 'flare',
+          id: 'cme',
+          title: 'Solar Flare & Polar Auroras',
+          subtitle: 'Coronal mass ejection lit up planetary auroras',
+          worldId: 'earth'
+        });
+      }
+    } catch {}
 
     this._playFlareSound();
     if (typeof composer !== 'undefined' && composer) composer.flash = Math.max(composer.flash || 0, 0.18);
@@ -784,8 +1165,8 @@ class LivingCosmosController {
         const m = w.bodies.get(ew.moonId);
         const p = w.bodies.get(ew.bodyId);
         if (m && p) {
-          // Temper world.update()'s moon advance to ~24% speed so the umbra sweeps smoothly over ~8s
-          m.angle -= m.orbitSpeed * safeDt * 0.45 * 0.76;
+          // Temper world.update()'s moon advance to ~15% speed so the umbra stays squarely on Earth over ~9s
+          m.angle -= m.orbitSpeed * safeDt * 0.45 * 0.85;
           m.group.position.set(Math.cos(m.angle) * m.dist, 0, Math.sin(m.angle) * m.dist);
         }
       }
@@ -803,11 +1184,21 @@ class LivingCosmosController {
       if (this.cmeShell && this.cmeMat) {
         this.cmeShell.scale.setScalar(this.cmeRadius);
         const fadeIn = clamp(u / 0.06, 0, 1);
-        const fadeOut = 1 - clamp((u - 0.14) / 0.86, 0, 1);
-        const op = fadeIn * fadeOut * fadeOut * 0.85;
+        const fadeOut = 1 - clamp((u - 0.08) / 0.34, 0, 1);
+        const op = fadeIn * fadeOut * fadeOut * 0.52;
         this.cmeMat.uniforms.uProgress.value = u;
         this.cmeMat.uniforms.uOpacity.value = op;
-        this.cmeShell.visible = op > 0.004;
+        this.cmeShell.visible = op > 0.004 && this.cmeRadius < 560;
+      }
+
+      if (this.cmeArcGroup && this.cmeArcMat) {
+        this.cmeArcGroup.scale.setScalar(this.cmeRadius);
+        const arcIn = clamp(u / 0.05, 0, 1);
+        const arcOut = 1 - clamp((u - 0.06) / 0.28, 0, 1);
+        const arcOp = arcIn * arcOut * arcOut * 0.62;
+        this.cmeArcMat.uniforms.uProgress.value = u;
+        this.cmeArcMat.uniforms.uOpacity.value = arcOp;
+        this.cmeArcGroup.visible = arcOp > 0.004 && this.cmeRadius < 520;
       }
 
       if (this.flareFlash && this.flareFlashMat) {
@@ -839,11 +1230,12 @@ class LivingCosmosController {
         this.cmeActive = false;
         this.cmeRadius = 0;
         if (this.cmeShell) this.cmeShell.visible = false;
+        if (this.cmeArcGroup) this.cmeArcGroup.visible = false;
         if (this.flareFlash) this.flareFlash.visible = false;
       }
     }
 
-    // 4. Update 3D Polar Aurora Curtains (0.38 ambient -> 1.35 CME peak, 18s graceful decay)
+    // 4. Update 3D Polar Aurora Curtains (0.42 ambient -> 1.60 CME peak, 18s graceful decay)
     const camPos = (typeof camera !== 'undefined' && camera?.position) ? camera.position : null;
     for (const a of this.auroras.values()) {
       if (a.boost > 0) {
@@ -855,8 +1247,11 @@ class LivingCosmosController {
         const d = camPos.distanceTo(a.rec.worldPos);
         prox = clamp(1 - (d - r * 7.0) / (r * 26.0), 0.30, 1.0);
       }
-      // Ambient gentle aurora (0.38 when close), flaring dramatically to 1.35 when CME wave hits
-      const intensity = 0.38 * prox + a.boost * 0.97;
+      // Earth: 0.42 ambient -> 1.60 CME peak; Jupiter & Saturn: subtle 0.22 idle -> 1.15 CME peak
+      const isGasGiant = a.bodyId === 'jupiter' || a.bodyId === 'saturn';
+      const baseAmb = isGasGiant ? 0.22 : 0.42;
+      const surgeGain = isGasGiant ? 0.93 : 1.18;
+      const intensity = baseAmb * prox + a.boost * surgeGain;
       a.mat.uniforms.uIntensity.value = intensity;
       // Slow magnetic drift of the polar ovals
       const drift = t * 0.08;
@@ -867,3 +1262,18 @@ class LivingCosmosController {
 }
 
 const LivingCosmos = new LivingCosmosController();
+
+// Serene ISS/EVE orbital angular speed (~3.5x slower visual revolution: 160-260s full orbit)
+// Keeps Earth, Moon, Pluto, Ceres & Saturn brilliantly sunlit for 55-85+ seconds upon arrival!
+if (typeof OrbitPilot !== 'undefined' && OrbitPilot.prototype && !OrbitPilot.prototype._v4SereneOrbitPatched) {
+  const _origOrbitEngage = OrbitPilot.prototype.engage;
+  OrbitPilot.prototype.engage = function (ref, shipPos, world, sigs) {
+    const arr = _origOrbitEngage.call(this, ref, shipPos, world, sigs);
+    if (arr && this.active) {
+      const maxSpd = (ref && ref.kind === 'sig') ? 0.042 : 0.036;
+      this.angularSpeed = clamp(0.95 / Math.max(5.0, this.radius), 0.024, maxSpd);
+    }
+    return arr;
+  };
+  OrbitPilot.prototype._v4SereneOrbitPatched = true;
+}

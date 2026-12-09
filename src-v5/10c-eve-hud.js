@@ -30,7 +30,8 @@ class EveHud {
   constructor() {
     this.filter = 'all'; // all | worlds | signatures | landmarks
     this._userToggled = false;
-    this.collapsed = this._isNarrow() ? true : !!SAVE.overviewCollapsed;
+    // Quiet Cockpit default: Overview starts collapsed on BOTH desktop and iPad (Tab or click opens).
+    this.collapsed = true;
     this.selected = { kind: 'world', id: 'earth' };
     this._listKey = '';
     this._selKey = '';
@@ -55,7 +56,7 @@ class EveHud {
   }
 
   _autoCollapse() {
-    if (this._userToggled || this.collapsed || !this._isNarrow()) return;
+    if (this._userToggled || this.collapsed || !this._isNarrow() || window.HUDFocus?.overviewPinned) return;
     this.setCollapsed(true, false);
   }
 
@@ -153,16 +154,20 @@ class EveHud {
     bindBtn('btn-ov-open', () => { this._userToggled = true; this.setCollapsed(false); });
 
     bindBtn('sel-act-warp', () => {
+      window.HUDFocus?.noteOverviewInteract?.();
       if (this.selected) beginWarpTo(this.selected);
     });
     bindBtn('sel-act-orbit', () => {
+      window.HUDFocus?.noteOverviewInteract?.();
       if (this.selected) toggleOrbitTarget(this.selected);
     });
     bindBtn('sel-act-photo', () => {
+      window.HUDFocus?.noteOverviewInteract?.();
       if (this.selected?.kind === 'sig') triggerSignatureOrScope(this.selected.id);
       else triggerTelescope(this.selected?.id);
     });
     bindBtn('sel-act-land', () => {
+      window.HUDFocus?.noteOverviewInteract?.();
       if (!this.selected) return;
       if (this.selected.kind === 'world') triggerLandTarget(this.selected.id);
       else {
@@ -191,6 +196,7 @@ class EveHud {
     document.querySelectorAll('#ov-tabs .ov-tab').forEach(b => b.classList.toggle('on', b.dataset.filter === f));
     this._listKey = '';
     this.renderOverview(true);
+    window.HUDFocus?.noteOverviewInteract?.();
     audio.tick();
   }
 
@@ -202,6 +208,8 @@ class EveHud {
     const openBtn = $('btn-ov-open');
     if (openBtn && openBtn.textContent !== 'Overview ◂') openBtn.textContent = 'Overview ◂';
     document.body.classList.toggle('ov-collapsed', this.collapsed);
+    if (this.collapsed) window.HUDFocus?.cancelOverviewIdle?.();
+    else window.HUDFocus?.noteOverviewInteract?.();
     if (persist && !this._isNarrow()) {
       SAVE.overviewCollapsed = this.collapsed;
       persistSave();
@@ -237,7 +245,7 @@ class EveHud {
   renderSelected(force = false) {
     const sel = this.selected;
     if (!sel) return;
-    let name = '', sub = '', thumbHtml = '', canLand = false, landLbl = 'Land', photoLbl = 'Photo', statusTag = '', isOrbit = false, isWarp = false, inScope = false;
+    let name = '', sub = '', thumbHtml = '', canLand = false, landLbl = 'Land', photoLbl = 'Scope', statusTag = '', isOrbit = false, isWarp = false, inScope = false;
 
     isOrbit = orbitPilot.active && orbitPilot.target?.kind === sel.kind && orbitPilot.target?.id === sel.id;
     isWarp = warpDrive.active && warpDrive.target?.kind === sel.kind && warpDrive.target?.id === sel.id;
@@ -250,7 +258,7 @@ class EveHud {
       name = it.def.shortName || it.def.name;
       sub = fmtSpaceGap(G.pos, it.worldPos);
       thumbHtml = `<span class="ov-sel-glyph sig" style="color:#${it.def.color.toString(16).padStart(6, '0')}">${sigTypeGlyph(it.def)}</span>`;
-      photoLbl = scanned ? 'Dossier' : 'Scan';
+      photoLbl = scanned ? 'Scope ✓' : 'Scope';
       inScope = dist <= it.def.scanRange;
       canLand = !!it.def.linkedBody;
       landLbl = canLand ? 'Land' : 'Probe';
@@ -271,7 +279,7 @@ class EveHud {
       canLand = true;
       landLbl = 'Land';
       inScope = rec ? (dist < scope.range(rec)) : false;
-      photoLbl = SAVE.photos?.[sel.id] ? 'Photo ✓' : 'Photo';
+      photoLbl = SAVE.photos?.[sel.id] ? 'Scope ✓' : 'Scope';
       statusTag = prog.complete ? 'DONE' : `${prog.scans}/${prog.total}`;
     }
 
@@ -348,7 +356,7 @@ class EveHud {
               <span class="ov-nm">${esc(it.def.shortName)}</span>
               <span class="ov-st">${scanned ? '✓' : '●'}</span>
               <span class="ov-dist"></span>`;
-            row.addEventListener('click', e => { e.stopPropagation(); selectTarget('sig', it.id); });
+            row.addEventListener('click', e => { e.stopPropagation(); window.HUDFocus?.noteOverviewInteract?.(); selectTarget('sig', it.id); });
             row.addEventListener('dblclick', e => { e.stopPropagation(); beginWarpTo({ kind: 'sig', id: it.id }); });
             list.appendChild(row);
             this._distEls.set('sig:' + it.id, row.querySelector('.ov-dist'));
@@ -421,7 +429,7 @@ class EveHud {
             <span class="ov-nm">${esc(meta.name)}</span>
             <span class="ov-st">${p.complete ? '✓' : hasPhoto ? '⌖' : ''}</span>
             <span class="ov-dist"></span>`;
-          row.addEventListener('click', e => { e.stopPropagation(); selectTarget('world', m.bodyId); });
+          row.addEventListener('click', e => { e.stopPropagation(); window.HUDFocus?.noteOverviewInteract?.(); selectTarget('world', m.bodyId); });
           row.addEventListener('dblclick', e => { e.stopPropagation(); beginWarpTo({ kind: 'world', id: m.bodyId }); });
           list.appendChild(row);
           this._distEls.set('world:' + m.bodyId, row.querySelector('.ov-dist'));
@@ -465,7 +473,7 @@ class EveHud {
             <span class="ov-ico" style="color:#${(meta.color || 0x6ee7ff).toString(16).padStart(6, '0')}">◇</span>
             <span class="ov-nm">${esc(meta.name)}<small>${p.scans}/${p.total}</small></span>
             <span class="ov-dist"></span>`;
-          row.addEventListener('click', e => { e.stopPropagation(); selectTarget('world', m.bodyId); });
+          row.addEventListener('click', e => { e.stopPropagation(); window.HUDFocus?.noteOverviewInteract?.(); selectTarget('world', m.bodyId); });
           row.addEventListener('dblclick', e => { e.stopPropagation(); beginWarpTo({ kind: 'world', id: m.bodyId }); });
           list.appendChild(row);
           this._distEls.set('world:' + m.bodyId, row.querySelector('.ov-dist'));

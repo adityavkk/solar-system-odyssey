@@ -27,17 +27,54 @@ const OUTPOST_GEO_DISH = markShared(new THREE.LatheGeometry([
 ], 24));
 
 const OUTPOST_MODULES = [
-  { kind: 'hab',        name: 'Hab Dome',        short: 'Hab Dome',   icon: '⌂',  cost: 25, radius: 2.35, accent: 0xffb84d },
-  { kind: 'solar',      name: 'Solar Array',     short: 'Solar',      icon: '☀',  cost: 15, radius: 1.55, accent: 0x60a5fa },
-  { kind: 'greenhouse', name: 'Bio Dome',        short: 'Bio Dome',   icon: '🌿', cost: 30, radius: 2.25, accent: 0x4ade80 },
-  { kind: 'dish',       name: 'Deep-Space Dish', short: 'Deep Dish',  icon: '📡', cost: 20, radius: 1.65, accent: 0x38f2ff }
+  {
+    kind: 'hab', name: 'Hab Dome', short: 'Hab Dome', icon: '⌂', cost: 25, radius: 2.35, accent: 0xffb84d,
+    perk: 'Base Pin',
+    benefit: 'Persistent planetary base · Pins base on Star Chart (1st dome FREE)'
+  },
+  {
+    kind: 'solar', name: 'Solar Array', short: 'Solar', icon: '☀', cost: 15, radius: 1.55, accent: 0x60a5fa,
+    perk: '+5◆ / 45s',
+    benefit: 'Generates +5 ◆ research crystals every 45s (up to +40 ◆ per claim)'
+  },
+  {
+    kind: 'greenhouse', name: 'Bio Greenhouse', short: 'Bio Dome', icon: '🌿', cost: 30, radius: 2.25, accent: 0x4ade80,
+    perk: '+10◆ Botany',
+    benefit: 'Unlocks world space-agriculture note & +10 ◆ botany discovery bonus'
+  },
+  {
+    kind: 'dish', name: 'Comms Dish', short: 'Comms Dish', icon: '📡', cost: 20, radius: 1.65, accent: 0x38f2ff,
+    perk: '+25% Radar',
+    benefit: 'Boosts landmark & space D-Scan sensor reach (+25% each, up to 2.0×)'
+  }
 ];
+
+const OUTPOST_BOTANY_NOTES = {
+  mars: 'Martian botany: washed perchlorate-free regolith + LED hydroponics grow dwarf wheat, lettuce & potatoes in 0.38g!',
+  moon: 'Lunar botany: Artemis-style aeroponic towers recycle 98% of water inside shielded regolith domes during 14-day lunar nights.',
+  europa: 'Europan botany: full-spectrum grow-LEDs replace faint 3.7% sunlight, turning melted glacial water into closed-loop algae & greens.',
+  titan: 'Titan botany: heated pressurized vaults use water-ice cobbles melted into nutrient mist beneath nitrogen-rich domes.',
+  venus: 'Venusian botany: UV-filtered sulfuric-proof canopies harvest abundant solar flux for rapid spirulina & cherry tomato yields.',
+  mercury: 'Mercurian botany: reflective sunshades tame 7× Earth sunlight while thermal radiators keep leafy crops at a steady 22 °C.',
+  ceres: 'Ceres botany: briny subsurface water ice purified through reverse osmosis feeds ultra-compact micro-greens in 0.03g.',
+  pluto: 'Pluto botany: nuclear-warmed red/blue LED chambers turn thawed water-ice bedrock into fresh spinach 40 AU from the Sun!',
+  earth: 'Earth field botany: closed-loop orbital agriculture testbed perfecting zero-waste hydroponics for deep-space crews.',
+  enceladus: 'Enceladus botany: plume-harvested mineral water rich in silica and salts fuels thriving hydroponic herb beds.',
+  triton: 'Triton botany: insulated geothermal-style cryo-domes nurture frost-hardy kelp and dwarf greens at the edge of Neptune.',
+  io: 'Ionian botany: radiation-hardened basalt shielding protects fast-cycling hydroponic radish & soy crops near Jupiter.',
+  ganymede: 'Ganymede botany: intrinsic magnetic shielding helps protect seed genetics inside deep-space orbital greenhouses.',
+  callisto: 'Callisto botany: low-radiation outer Jovian haven — ideal for long-term seed vaults and fresh crew salad bars!'
+};
 
 const OUTPOST_MOD_MAP = Object.fromEntries(OUTPOST_MODULES.map(m => [m.kind, m]));
 
 const SurfaceOutpost = {
   MAX_PER_WORLD: 8,
   PLACE_DIST: 4.5,
+  SOLAR_INTERVAL_SEC: 45,
+  SOLAR_STEP_CRYSTALS: 5,
+  SOLAR_CLAIM_CAP: 40,
+  BOTANY_BONUS: 10,
   MODULES: OUTPOST_MODULES,
 
   selected: 'hab',
@@ -51,6 +88,74 @@ const SurfaceOutpost = {
   _statusMsg: '',
   _statusT: 0,
   _lastUpdateT: -1,
+  _yieldCheckT: 0,
+
+  totalPlacedOutposts() {
+    if (typeof SAVE === 'undefined' || !SAVE || !SAVE.outposts) return 0;
+    let total = 0;
+    for (const arr of Object.values(SAVE.outposts)) {
+      if (Array.isArray(arr)) total += arr.length;
+    }
+    return total;
+  },
+
+  countByKind(kind) {
+    if (typeof SAVE === 'undefined' || !SAVE || !SAVE.outposts) return 0;
+    let total = 0;
+    for (const arr of Object.values(SAVE.outposts)) {
+      if (!Array.isArray(arr)) continue;
+      for (const rec of arr) if (rec && rec.kind === kind) total++;
+    }
+    return total;
+  },
+
+  hasOutpostOn(bodyId) {
+    return !!(typeof SAVE !== 'undefined' && SAVE?.outposts?.[bodyId]?.length > 0);
+  },
+
+  getModuleCost(kind) {
+    const mod = OUTPOST_MOD_MAP[kind];
+    if (!mod) return 0;
+    // F14: First Hab Dome is completely FREE (0 ◆) so new players never go broke placing their 1st base!
+    if (kind === 'hab' && this.totalPlacedOutposts() === 0) return 0;
+    return mod.cost;
+  },
+
+  sensorBoost() {
+    const dishes = this.countByKind('dish');
+    return Math.min(2.0, 1 + 0.25 * dishes);
+  },
+
+  pendingSolarYield() {
+    if (typeof SAVE === 'undefined' || !SAVE) return 0;
+    const solarCount = this.countByKind('solar');
+    if (solarCount <= 0) return 0;
+    if (!SAVE.outpostYieldAt) {
+      SAVE.outpostYieldAt = Date.now();
+      return 0;
+    }
+    const elapsedSec = Math.max(0, (Date.now() - SAVE.outpostYieldAt) / 1000);
+    const ticks = Math.floor(elapsedSec / this.SOLAR_INTERVAL_SEC);
+    if (ticks <= 0) return 0;
+    return Math.min(this.SOLAR_CLAIM_CAP, ticks * this.SOLAR_STEP_CRYSTALS * Math.min(solarCount, 4));
+  },
+
+  claimSolarYield(quiet = false) {
+    const amt = this.pendingSolarYield();
+    if (amt <= 0 || typeof SAVE === 'undefined' || !SAVE) return 0;
+    SAVE.crystals = (SAVE.crystals || 0) + amt;
+    SAVE.outpostYieldAt = Date.now();
+    if (typeof persistSave === 'function') persistSave();
+    if (typeof updateHudReadouts === 'function') updateHudReadouts();
+    audio?.crystal?.(true);
+    if (!quiet && typeof showBanner === 'function') {
+      showBanner(`☀ <b>Solar Outpost Yield</b> · Collected <b>+${amt} ◆</b> research crystals!`, 3.0);
+    } else if (this.barOpen) {
+      this._flashStatus(`☀ Solar Array generated +${amt} ◆!`);
+    }
+    if (this.barOpen) this._renderBar();
+    return amt;
+  },
 
   _heightOf(surface, x, z) {
     if (!surface) return 0;
@@ -380,6 +485,11 @@ const SurfaceOutpost = {
       if (OUTPOST_MOD_MAP[rec.kind]) this._spawnEntry(surface, rec, false);
     }
     this._ensurePreview(surface);
+    // Cleanly credit any passive Solar Array yield accumulated since last visit (capped at +40 ◆)
+    if (this.countByKind('solar') > 0) {
+      if (!SAVE.outpostYieldAt) SAVE.outpostYieldAt = Date.now();
+      else this.claimSolarYield(false);
+    }
     if (this.barOpen) this._renderBar();
   },
 
@@ -429,25 +539,65 @@ const SurfaceOutpost = {
       return false;
     }
 
+    const cost = this.getModuleCost(mod.kind);
     const bal = (typeof SAVE !== 'undefined' && SAVE) ? (SAVE.crystals || 0) : 0;
-    if (bal < mod.cost) {
-      this._flashStatus(`Need ${mod.cost} ◆ (have ${bal} ◆) — drill cores or collect shards!`);
+    if (bal < cost) {
+      this._flashStatus(`Need ${cost} ◆ (have ${bal} ◆) — drill cores or collect samples!`);
       audio?.boop?.();
       return false;
     }
 
-    SAVE.crystals = bal - mod.cost;
+    const wasFreeFirstBase = cost === 0 && mod.kind === 'hab';
+    SAVE.crystals = bal - cost;
     const rec = {
       kind: mod.kind,
       x: Math.round(spot.x * 100) / 100,
       z: Math.round(spot.z * 100) / 100,
-      yaw: Math.round(spot.yaw * 1000) / 1000
+      yaw: Math.round(spot.yaw * 1000) / 1000,
+      costPaid: cost
     };
     list.push(rec);
+
+    // Module-specific purposeful gameplay rewards & state!
+    let statusExtra = '';
+    if (mod.kind === 'solar') {
+      if (!SAVE.outpostYieldAt) SAVE.outpostYieldAt = Date.now();
+      statusExtra = ' · +5 ◆ every 45s!';
+    } else if (mod.kind === 'dish') {
+      statusExtra = ` · Sensor reach ${this.sensorBoost().toFixed(2)}×!`;
+    } else if (mod.kind === 'hab') {
+      statusExtra = wasFreeFirstBase ? ' · FREE 1st Base pinned on Star Chart!' : ' · Base pinned on Star Chart!';
+    } else if (mod.kind === 'greenhouse') {
+      SAVE.outpostBotany = SAVE.outpostBotany || {};
+      const isNewBotany = !SAVE.outpostBotany[surface.bodyId];
+      if (isNewBotany) {
+        SAVE.outpostBotany[surface.bodyId] = true;
+        SAVE.crystals = (SAVE.crystals || 0) + this.BOTANY_BONUS;
+      }
+      const note = OUTPOST_BOTANY_NOTES[surface.bodyId]
+        || `Deep-space botany: pressurized hydroponic trays recycle water & air to grow fresh greens on ${surface.bodyId}!`;
+      statusExtra = isNewBotany ? ` · +${this.BOTANY_BONUS} ◆ Botany Discovery!` : ' · Hydroponics online!';
+      if (typeof showBanner === 'function') {
+        showBanner(`🌿 <b>${isNewBotany ? `+${this.BOTANY_BONUS} ◆ Botany Discovery` : 'Bio Greenhouse Online'}</b> · ${note}`, 4.6);
+      }
+    }
+
     if (typeof persistSave === 'function') persistSave();
     if (typeof updateHudReadouts === 'function') updateHudReadouts();
 
     this._spawnEntry(surface, rec, true);
+
+    // Emit CosmicJournal discovery record on placement
+    const worldMeta = typeof getBodyMeta === 'function' ? getBodyMeta(surface.bodyId) : null;
+    const wName = worldMeta?.name || (surface.bodyId.charAt(0).toUpperCase() + surface.bodyId.slice(1));
+    window.CosmicJournal?.record?.({
+      kind: 'outpost',
+      id: `${surface.bodyId}:${mod.kind}:${list.length}`,
+      title: `${mod.name} · ${wName}`,
+      subtitle: cost === 0 ? 'First persistent surface base (Free)' : `Outpost module ${list.length}/${this.MAX_PER_WORLD} on ${wName}`,
+      worldId: surface.bodyId,
+      ts: Date.now()
+    });
 
     // Celebratory particle burst + ascending chime!
     const fxPos = new THREE.Vector3(rec.x, spot.y + 1.1, rec.z);
@@ -458,7 +608,7 @@ const SurfaceOutpost = {
     audio?.tone?.(523.25, { type: 'sine', dur: 0.14, vol: 0.12, slide: 659.25, echo: true });
     audio?.tone?.(783.99, { type: 'sine', dur: 0.22, vol: 0.11, at: 0.09, slide: 1046.5, echo: true });
 
-    this._flashStatus(`Built ${mod.name}! (${list.length}/${this.MAX_PER_WORLD})`);
+    this._flashStatus(`Built ${mod.name}! (${list.length}/${this.MAX_PER_WORLD})${statusExtra}`);
     this._renderBar();
     return true;
   },
@@ -473,9 +623,10 @@ const SurfaceOutpost = {
     }
     const popped = list.pop();
     const mod = OUTPOST_MOD_MAP[popped.kind];
-    const refund = mod ? mod.cost : 0;
+    const refund = typeof popped.costPaid === 'number' ? popped.costPaid : (mod ? mod.cost : 0);
     if (typeof SAVE !== 'undefined' && SAVE) {
       SAVE.crystals = (SAVE.crystals || 0) + refund;
+      if (this.countByKind('solar') === 0) SAVE.outpostYieldAt = 0;
     }
     if (typeof persistSave === 'function') persistSave();
     if (typeof updateHudReadouts === 'function') updateHudReadouts();
@@ -488,7 +639,7 @@ const SurfaceOutpost = {
       surface.fx?.burst(p, { count: 16, speed: 4.2, size: 0.30, life: 0.55, colors: [0x6ee7ff, 0xffd166, 0xffffff] });
     }
     audio?.tone?.(620, { type: 'sine', dur: 0.16, vol: 0.10, slide: 420 });
-    this._flashStatus(`Removed ${mod?.name || 'module'} · Refunded +${refund} ◆`);
+    this._flashStatus(refund > 0 ? `Removed ${mod?.name || 'module'} · Refunded +${refund} ◆` : `Removed ${mod?.name || 'module'} (Free 1st Base restored)`);
     this._renderBar();
     return true;
   },
@@ -511,6 +662,15 @@ const SurfaceOutpost = {
         this._statusMsg = '';
         const el = this._barEl?.querySelector('.v6ob-note');
         if (el) el.textContent = this._defaultHint();
+      }
+    }
+
+    // Periodic passive Solar Array research-crystal trickle while exploring!
+    this._yieldCheckT = (this._yieldCheckT || 0) + dt;
+    if (this._yieldCheckT >= 2.0) {
+      this._yieldCheckT = 0;
+      if (this.pendingSolarYield() >= this.SOLAR_STEP_CRYSTALS) {
+        this.claimSolarYield(true);
       }
     }
 
@@ -556,7 +716,8 @@ const SurfaceOutpost = {
       }
       // 4) Bio Dome grow-light gentle warmth pulse
       if (a.growGlow) {
-        const nightBoost = surface.skyTimeMode === 'night' ? 1.55 : surface.skyTimeMode === 'sunset' ? 1.25 : 1.0;
+        const isDusk = surface.skyTimeMode === 'dusk' || surface.skyTimeMode === 'sunset';
+        const nightBoost = surface.skyTimeMode === 'night' ? 1.55 : isDusk ? 1.25 : 1.0;
         a.growGlow.mat.opacity = (0.20 + 0.06 * Math.sin(t * 2.1 + a.growGlow.phase)) * nightBoost;
       }
     }
@@ -583,7 +744,8 @@ const SurfaceOutpost = {
 
   _defaultHint() {
     const mod = OUTPOST_MOD_MAP[this.selected] || OUTPOST_MODULES[0];
-    return `Places ${mod.name} 4.5 m ahead · Persists on this world`;
+    const freeTag = mod.kind === 'hab' && this.totalPlacedOutposts() === 0 ? 'FREE 1st Base · ' : '';
+    return `${freeTag}${mod.benefit}`;
   },
 
   _ensureBarDom() {
@@ -594,13 +756,17 @@ const SurfaceOutpost = {
       st.textContent = `
         #v6-outpost-bar {
           position: fixed; left: 14px; bottom: calc(64px + var(--safe-b, 0px)); z-index: 19;
-          width: min(472px, calc(100vw - 28px));
+          width: min(504px, calc(100vw - 28px));
           background: rgba(5, 12, 28, 0.90); backdrop-filter: blur(12px);
           border: 1px solid rgba(110, 231, 255, 0.42); border-radius: 12px;
           padding: 9px 11px; color: #eef6ff;
           box-shadow: 0 14px 36px rgba(0, 0, 0, 0.62);
           display: flex; flex-direction: column; gap: 7px;
           font-family: Fredoka, system-ui, sans-serif;
+        }
+        body.touch-ui #v6-outpost-bar {
+          left: 50%; transform: translateX(-50%);
+          bottom: calc(78px + var(--safe-b, 0px));
         }
         #v6-outpost-bar.hidden { display: none !important; }
         .v6ob-top { display: flex; align-items: center; gap: 7px; font-size: 12px; }
@@ -628,7 +794,23 @@ const SurfaceOutpost = {
         }
         .v6ob-mod.on { border-color: #6ee7ff; background: rgba(24, 68, 118, 0.92); color: #fff; box-shadow: 0 0 12px rgba(110, 231, 255, 0.28); }
         .v6ob-mod i { font-style: normal; font-size: 14px; line-height: 1; }
+        .v6ob-perk {
+          display: block; font-size: 9px; font-weight: 600; line-height: 1.15;
+          color: #8beeff; letter-spacing: 0.01em; white-space: nowrap;
+        }
+        .v6ob-mod[data-kind="hab"] .v6ob-perk { color: #ffd98a; }
+        .v6ob-mod[data-kind="solar"] .v6ob-perk { color: #93c5fd; }
+        .v6ob-mod[data-kind="greenhouse"] .v6ob-perk { color: #86efac; }
+        .v6ob-mod[data-kind="dish"] .v6ob-perk { color: #7ef6ff; }
         .v6ob-mod em { font-style: normal; font-family: var(--font-mono, ui-monospace, monospace); font-size: 9.5px; color: #ffd166; }
+        .v6ob-mod em.free { color: #4ade80; font-weight: 700; }
+        body.touch-ui .v6ob-mod, body.touch-ui .v6ob-place, body.touch-ui .v6ob-undo { min-height: 44px; }
+        body.touch-ui .v6ob-x { min-width: 44px; min-height: 44px; width: 44px; height: 44px; font-size: 14px; }
+        .v6ob-boost {
+          font-family: var(--font-mono, ui-monospace, monospace); font-size: 9.5px; font-weight: 700;
+          padding: 2px 6px; border-radius: 99px;
+          background: rgba(56, 242, 255, 0.14); border: 1px solid rgba(56, 242, 255, 0.36); color: #7ef6ff;
+        }
         .v6ob-act { display: flex; align-items: center; gap: 6px; }
         .v6ob-place {
           flex: 1; padding: 7px 11px; border-radius: 8px; cursor: pointer;
@@ -672,26 +854,35 @@ const SurfaceOutpost = {
     const count = list.length;
     const bal = (typeof SAVE !== 'undefined' && SAVE) ? (SAVE.crystals || 0) : 0;
     const mod = OUTPOST_MOD_MAP[this.selected] || OUTPOST_MODULES[0];
+    const modCost = this.getModuleCost(mod.kind);
+    const isFreeFirstHab = mod.kind === 'hab' && modCost === 0;
     const lastRec = list[list.length - 1];
-    const lastCost = lastRec ? (OUTPOST_MOD_MAP[lastRec.kind]?.cost || 0) : 0;
-    const canPlace = count < this.MAX_PER_WORLD && bal >= mod.cost;
+    const lastCost = lastRec ? (typeof lastRec.costPaid === 'number' ? lastRec.costPaid : (OUTPOST_MOD_MAP[lastRec.kind]?.cost || 0)) : 0;
+    const canPlace = count < this.MAX_PER_WORLD && bal >= modCost;
+    const boost = this.sensorBoost();
 
     el.innerHTML = `
       <div class="v6ob-top">
         <b>⌂ Outpost Builder</b>
         <span class="v6ob-pill">${count}/${this.MAX_PER_WORLD}</span>
+        ${boost > 1 ? `<span class="v6ob-boost" title="Comms Dish sensor reach boost">📡 ${boost.toFixed(2)}×</span>` : ''}
         <span class="v6ob-crys">◆ ${bal}</span>
         <button type="button" class="v6ob-x" id="v6ob-close" aria-label="Close Outpost Builder">✕</button>
       </div>
       <div class="v6ob-mods">
-        ${OUTPOST_MODULES.map(m => `
-          <button type="button" class="v6ob-mod ${this.selected === m.kind ? 'on' : ''}" data-kind="${m.kind}">
-            <i>${m.icon}</i><span>${m.short}</span><em>${m.cost} ◆</em>
-          </button>`).join('')}
+        ${OUTPOST_MODULES.map(m => {
+          const c = this.getModuleCost(m.kind);
+          const isFree = c === 0 && m.kind === 'hab';
+          const perkTxt = isFree ? 'Free 1st Base' : m.perk;
+          return `
+          <button type="button" class="v6ob-mod ${this.selected === m.kind ? 'on' : ''}" data-kind="${m.kind}" title="${m.benefit}">
+            <i>${m.icon}</i><span>${m.short}</span><small class="v6ob-perk">${perkTxt}</small><em class="${isFree ? 'free' : ''}">${isFree ? 'FREE' : `${c} ◆`}</em>
+          </button>`;
+        }).join('')}
       </div>
       <div class="v6ob-act">
-        <button type="button" class="v6ob-place ${canPlace ? '' : 'dim'}" id="v6ob-place">
-          ${count >= this.MAX_PER_WORLD ? 'Outpost Full (8/8)' : `Place ${mod.name} Here (${mod.cost} ◆)`}
+        <button type="button" class="v6ob-place ${canPlace ? '' : 'dim'}" id="v6ob-place" title="${mod.benefit}">
+          ${count >= this.MAX_PER_WORLD ? 'Outpost Full (8/8)' : isFreeFirstHab ? `Place ${mod.name} (FREE · 1st Base)` : `Place ${mod.name} Here (${modCost} ◆)`}
         </button>
         <button type="button" class="v6ob-undo" id="v6ob-undo" ${count > 0 ? '' : 'disabled'}>
           ↩ Undo Last${lastCost ? ` (+${lastCost} ◆)` : ''}
@@ -732,3 +923,9 @@ const SurfaceOutpost = {
     if (this._preview?.grp) this._preview.grp.visible = false;
   }
 };
+
+// Expose outpost sensor reach multiplier (1 + 0.25 * dishCount, capped at 2.0×) for surface & space D-Scan
+if (typeof window !== 'undefined') {
+  window.__outpostSensorBoost = () => SurfaceOutpost.sensorBoost();
+  window.__hasOutpostOn = bodyId => SurfaceOutpost.hasOutpostOn(bodyId);
+}

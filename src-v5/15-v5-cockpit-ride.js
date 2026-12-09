@@ -304,15 +304,75 @@ class CockpitRig {
     if (badge) { c.fillStyle = badgeCol; c.textAlign = 'right'; c.fillText(badge, 246, 17); c.textAlign = 'left'; }
   }
 
+  _fmtExoDist(surfU, bodyR = 1.2) {
+    if (!isFinite(surfU) || surfU < 0) return '--';
+    const kmPerU = 6371 / Math.max(0.65, bodyR || 1.2);
+    const localKm = Math.max(240, surfU * kmPerU);
+    const farKm = (surfU / 28) * 0.45 * 149.6e6;
+    const s = clamp((surfU - 8) / 24, 0, 1);
+    const k = s * s * (3 - 2 * s);
+    const km = Math.exp(Math.log(localKm) * (1 - k) + Math.log(Math.max(localKm, farKm)) * k);
+    if (km < 1e6) return `${Math.round(km).toLocaleString()} km`;
+    if (km < 14.96e6) return `${(km / 1e6).toFixed(1)}M km`;
+    const au = km / 149.6e6;
+    return `${au < 10 ? au.toFixed(2) : au.toFixed(1)} AU`;
+  }
+
   _drawMfds(t, info) {
     this._fwd.set(0, 0, -1).applyQuaternion(this._shipQuat);
     this._right.set(1, 0, 0).applyQuaternion(this._shipQuat);
     const hdg = ((Math.round((Math.atan2(this._fwd.x, this._fwd.z) * 180 / Math.PI) % 360) + 360) % 360);
 
-    // Left MFD: NAV RADAR (concentric rings, live Sol-system dots, gold lock ping)
+    // Detect active Exoplanet Star-System Cockpit Flight (galaxyExplorer.active && galaxyExplorer.flyMode)
+    const gx = (typeof galaxyExplorer !== 'undefined' && galaxyExplorer)
+      ? galaxyExplorer
+      : (typeof window !== 'undefined' ? window.galaxyExplorer : null);
+    const exoMode = !!(gx && gx.active && gx.flyMode && !info.isLaunch);
+    const exoSys = exoMode
+      ? (gx._exoSys || gx._activeSys || (typeof EXOPLANET_SYSTEMS !== 'undefined' && EXOPLANET_SYSTEMS.find(e => e.id === gx.subId)) || null)
+      : null;
+    const exoSysShort = exoSys
+      ? (exoSys.id === 'proxima' ? 'ALPHA CENTAURI' : String(exoSys.name || 'EXO SYSTEM').toUpperCase())
+      : 'EXO SYSTEM';
+    const exoDistLyStr = exoSys && exoSys.distLy != null ? `${exoSys.distLy} LY` : '';
+    let exoTarget = null;
+    let exoTargetDistStr = '';
+    const exoShipPos = info.pos || gx?._shipPos || null;
+
+    if (exoMode && exoShipPos) {
+      const bodies = Array.isArray(gx._exoBodies) ? gx._exoBodies : [];
+      if (gx._autopilot?.body) {
+        const b = gx._autopilot.body;
+        const bp = b.pm ? b.pm.position : null;
+        const d = bp ? Math.max(0, exoShipPos.distanceTo(bp) - (b.r || 1)) : 0;
+        exoTarget = { body: b, name: b.name, r: b.r || 1.2, surfU: d, habitable: !!b.p?.habitable, hot: !!b.p?.hot };
+      } else {
+        let best = null, bestD = Infinity;
+        for (let i = 0; i < bodies.length; i++) {
+          const b = bodies[i];
+          if (!b?.pm?.position) continue;
+          const d = Math.max(0, exoShipPos.distanceTo(b.pm.position) - (b.r || 1));
+          if (d < bestD) { bestD = d; best = b; }
+        }
+        if (best) {
+          exoTarget = { body: best, name: best.name, r: best.r || 1.2, surfU: bestD, habitable: !!best.p?.habitable, hot: !!best.p?.hot };
+        } else if (gx._exoStar) {
+          const sd = Math.max(0, exoShipPos.length() - (gx._exoStar.r || 5));
+          exoTarget = { body: gx._exoStar, name: gx._exoStar.name || exoSys?.name || 'Host Star', r: gx._exoStar.r || 5, surfU: sd, isStar: true };
+        }
+      }
+      if (exoTarget) {
+        exoTargetDistStr = this._fmtExoDist(exoTarget.surfU, exoTarget.r);
+      } else if (typeof info.targetDist === 'string') {
+        const m = info.targetDist.match(/^([\d.]+)\s*u$/i);
+        exoTargetDistStr = m ? this._fmtExoDist(parseFloat(m[1]), 1.2) : info.targetDist;
+      }
+    }
+
+    // Left MFD: NAV RADAR (concentric rings, live Sol-system OR exoplanet-system dots, gold lock ping)
     const lm = this._mfds.left;
     if (lm) {
-      const c = lm.ctx, cx = 84, cy = 83, R = 49;
+      const c = lm.ctx, cx = 80, cy = 83, R = 48;
       this._mfdFrame(c, 'NAV RADAR', info.isLaunch ? 'ASCENT' : `HDG ${String(hdg).padStart(3, '0')}°`);
       for (const f of [0.35, 0.68, 1]) {
         c.beginPath(); c.arc(cx, cy, R * f, 0, Math.PI * 2);
@@ -325,7 +385,28 @@ class CockpitRig {
       const sw = (t * 1.45) % (Math.PI * 2);
       c.strokeStyle = 'rgba(91,228,255,0.54)'; c.beginPath(); c.moveTo(cx, cy); c.lineTo(cx + Math.cos(sw) * R, cy + Math.sin(sw) * R); c.stroke();
       let cnt = 0;
-      if (!info.isLaunch && info.world?.bodies && info.pos) {
+      if (exoMode && exoShipPos) {
+        const logEdge = Math.log1p(78 / 6);
+        const plotExo = (wx, wz, col, rad, isSel) => {
+          const dx = wx - exoShipPos.x, dz = wz - exoShipPos.z, d = Math.hypot(dx, dz);
+          const lx = dx * this._right.x + dz * this._right.z, lf = dx * this._fwd.x + dz * this._fwd.z;
+          const rn = d > 0.01 ? clamp(Math.log1p(d / 6) / logEdge, 0.08, 0.94) : 0;
+          const px = cx + (d > 0.01 ? (lx / d) * rn * R : 0), py = cy - (d > 0.01 ? (lf / d) * rn * R : 0);
+          c.fillStyle = isSel ? '#ffd166' : col;
+          c.beginPath(); c.arc(px, py, isSel ? 3.5 : rad, 0, Math.PI * 2); c.fill();
+          if (isSel) { c.strokeStyle = '#ffd166'; c.lineWidth = 1.4; c.beginPath(); c.arc(px, py, 5.5 + Math.sin(t * 6) * 2, 0, Math.PI * 2); c.stroke(); }
+        };
+        // Host star at origin (0,0,0)
+        plotExo(0, 0, _cpHex(exoSys?.color, '#ffb830'), 3.8, !!exoTarget?.isStar);
+        const bodies = Array.isArray(gx._exoBodies) ? gx._exoBodies : [];
+        for (let i = 0; i < bodies.length; i++) {
+          const b = bodies[i];
+          if (!b?.pm?.position) continue;
+          cnt++;
+          const isSel = !!(exoTarget && exoTarget.body === b);
+          plotExo(b.pm.position.x, b.pm.position.z, _cpHex(b.p?.color, '#7fd8ff'), 2.3, isSel);
+        }
+      } else if (!info.isLaunch && info.world?.bodies && info.pos) {
         const edge = typeof SOLAR_RADIUS !== 'undefined' ? SOLAR_RADIUS : 7420;
         const logEdge = Math.log1p(edge / 55);
         info.world.bodies.forEach((rec, id) => {
@@ -344,11 +425,20 @@ class CockpitRig {
         c.strokeStyle = '#ffd166'; c.lineWidth = 2; c.beginPath(); c.moveTo(cx, cy + R * 0.7); c.quadraticCurveTo(cx + 8, cy, cx + R * 0.68, cy - R * 0.62); c.stroke();
       }
       c.fillStyle = '#fff'; c.beginPath(); c.moveTo(cx, cy - 4); c.lineTo(cx - 3, cy + 3); c.lineTo(cx + 3, cy + 3); c.closePath(); c.fill();
-      c.font = '9px monospace';
-      c.fillStyle = '#7ea8cc'; c.fillText('SYSTEM', 148, 44); c.fillText('CONTACTS', 148, 76); c.fillText('LOCK PING', 148, 108);
-      c.fillStyle = '#e8f6ff'; c.fillText(info.isLaunch ? 'EARTH PAD' : 'SOL LOG', 148, 56);
-      c.fillStyle = '#5be4ff'; c.fillText(info.isLaunch ? 'ORBIT ARC' : `${cnt} BODIES`, 148, 88);
-      c.fillStyle = '#ffd166'; c.fillText(String(info.selId || 'NONE').toUpperCase().slice(0, 11), 148, 120);
+      c.font = '8.5px monospace';
+      if (exoMode) {
+        c.fillStyle = '#7ea8cc'; c.fillText('SYSTEM', 140, 38); c.fillText('CONTACTS', 140, 77); c.fillText('LOCK PING', 140, 108);
+        c.fillStyle = '#e8f6ff'; c.fillText(exoSysShort.slice(0, 15), 140, 49);
+        c.fillStyle = '#ffd166'; c.fillText(exoDistLyStr || 'DEEP SPACE', 140, 60);
+        c.fillStyle = '#5be4ff'; c.fillText(cnt > 0 ? `CONT: ${cnt} ${cnt === 1 ? 'WORLD' : 'WORLDS'}` : 'CONT: 1 STAR', 140, 89);
+        c.fillStyle = '#ffd166'; c.fillText(String(exoTarget?.name || exoSysShort).toUpperCase().slice(0, 15), 140, 120);
+      } else {
+        c.font = '9px monospace';
+        c.fillStyle = '#7ea8cc'; c.fillText('SYSTEM', 148, 44); c.fillText('CONTACTS', 148, 76); c.fillText('LOCK PING', 148, 108);
+        c.fillStyle = '#e8f6ff'; c.fillText(info.isLaunch ? 'EARTH PAD' : 'SOL LOG', 148, 56);
+        c.fillStyle = '#5be4ff'; c.fillText(info.isLaunch ? 'ORBIT ARC' : `${cnt} BODIES`, 148, 88);
+        c.fillStyle = '#ffd166'; c.fillText(String(info.selId || 'NONE').toUpperCase().slice(0, 11), 148, 120);
+      }
       lm.tex.needsUpdate = true;
     }
 
@@ -358,7 +448,41 @@ class CockpitRig {
       const c = cm.ctx;
       this._mfdFrame(c, 'FLIGHT TELEMETRY', info.isLaunch ? 'LAUNCH' : (info.faOn === false ? 'FA: DRIFT' : 'FA: ON'), info.isLaunch ? '#ffd166' : (info.faOn === false ? '#ff9f43' : '#3ef0a0'));
       c.font = 'bold 20px monospace'; c.fillStyle = info.warpStage ? '#ffd166' : info.boost ? '#7ff7ff' : '#eef8ff';
-      c.fillText(info.warpStage ? String(info.warpStage).toUpperCase() : (info.isLaunch ? `${Math.abs(info.speed || 0).toFixed(2)} km/s` : `${Math.round(Math.abs(info.speed || 0) * 4.2).toLocaleString()} km/s`), 12, 50);
+      let speedLabel = '';
+      if (info.warpStage) {
+        speedLabel = String(info.warpStage).toUpperCase();
+      } else if (info.isLaunch) {
+        speedLabel = `${Math.abs(info.speed || 0).toFixed(2)} km/s`;
+      } else if (exoMode) {
+        speedLabel = `${Math.round(Math.abs(info.speed || 0) * 12.5).toLocaleString()} km/s`;
+      } else {
+        const hudRef = (typeof eveHud !== 'undefined' && eveHud) || (typeof window !== 'undefined' ? window.__cosmicGame?.eveHud : null);
+        const fmtFn = (typeof ScaleUnits !== 'undefined' && ScaleUnits?.fmtTrueSpeed)
+          ? ScaleUnits.fmtTrueSpeed
+          : (typeof fmtTrueSpeed === 'function' ? fmtTrueSpeed : null);
+        let fmt = (hudRef && hudRef._lastTrueSpeedFmt && hudRef._lastTrueSpeedFmt.val != null)
+          ? hudRef._lastTrueSpeedFmt
+          : null;
+        if (!fmt && hudRef && typeof hudRef._lastTrueSpeedKms === 'number' && isFinite(hudRef._lastTrueSpeedKms)) {
+          fmt = fmtFn ? fmtFn(hudRef._lastTrueSpeedKms) : { val: Math.round(hudRef._lastTrueSpeedKms).toLocaleString(), unit: 'km/s' };
+        }
+        if (!fmt && typeof orbitPilot !== 'undefined' && orbitPilot?.active && orbitPilot.target?.kind === 'world' && typeof BODY_GM_KM3_S2 !== 'undefined' && BODY_GM_KM3_S2[orbitPilot.target.id] && info.world?.bodies && info.pos) {
+          const orbRec = info.world.bodies.get(orbitPilot.target.id);
+          const gm = BODY_GM_KM3_S2[orbitPilot.target.id];
+          const altKm = (orbRec && typeof computeSpaceGapKm === 'function')
+            ? computeSpaceGapKm(info.pos, orbRec.worldPos, orbRec.radius, orbRec)
+            : 1000;
+          const rKm = ((typeof REAL_BODY_RADIUS_KM !== 'undefined' && REAL_BODY_RADIUS_KM[orbitPilot.target.id]) || 6371) + altKm;
+          const vOrb = Math.sqrt(gm / Math.max(rKm, 50));
+          fmt = fmtFn ? fmtFn(vOrb) : { val: vOrb < 10 ? vOrb.toFixed(1) : Math.round(vOrb).toLocaleString(), unit: 'km/s' };
+        }
+        if (fmt) {
+          speedLabel = fmt.unit === 'LIGHT' ? `${fmt.val}` : `${fmt.val} ${fmt.unit}`;
+        } else {
+          speedLabel = '0.0 km/s';
+        }
+      }
+      c.fillText(speedLabel, 12, 50);
       const alt = info.alt ?? 0;
       c.font = '10px monospace'; c.fillStyle = '#92c4e8'; c.textAlign = 'right';
       c.fillText(info.isLaunch ? `ALT ${alt.toFixed(0)} km` : `Y ${alt >= 0 ? '+' : ''}${alt.toFixed(1)}`, 244, 46); c.textAlign = 'left';
@@ -385,18 +509,30 @@ class CockpitRig {
       cm.tex.needsUpdate = true;
     }
 
-    // Right MFD: DESTINATION BRIEF (target name, kind, distance, gravity/temp, tour progress)
+    // Right MFD: DESTINATION BRIEF (target name, kind, realistic km/AU distance, gravity/temp, tour progress)
     const rm = this._mfds.right;
     if (rm) {
       const c = rm.ctx, ts = info.tourStatus;
-      this._mfdFrame(c, 'DEST BRIEF', ts?.active ? `STOP ${ts.stopNum}/${ts.total}` : 'LOCK', ts?.active ? '#ffd166' : '#5be4ff');
-      c.font = 'bold 16px monospace'; c.fillStyle = '#fff'; c.fillText(String(info.targetName || 'Open Space').slice(0, 19), 12, 46);
-      c.font = '10px monospace'; c.fillStyle = '#6ee7ff'; c.fillText(String(info.targetKind || 'Sol System').slice(0, 29), 12, 62);
-      c.font = 'bold 14px monospace'; c.fillStyle = '#ffd166'; c.fillText(`DIST  ${String(info.targetDist || '--').slice(0, 15)}`, 12, 84);
-      c.font = '10px monospace'; c.fillStyle = '#b4d4ee'; c.fillText(String(info.targetSub || 'Drag to look around').slice(0, 32), 12, 100);
+      const rmBadge = exoMode ? (exoDistLyStr || 'EXO') : (ts?.active ? `STOP ${ts.stopNum}/${ts.total}` : 'LOCK');
+      this._mfdFrame(c, 'DEST BRIEF', rmBadge, (exoMode || ts?.active) ? '#ffd166' : '#5be4ff');
+      const dispName = exoMode ? (exoTarget?.name || info.targetName || exoSys?.name || 'Star System') : (info.targetName || 'Open Space');
+      const dispKind = exoMode
+        ? (exoSys ? `${exoSysShort} · ${exoDistLyStr}` : (info.targetKind || 'Exoplanets'))
+        : (info.targetKind || 'Sol System');
+      const dispDist = exoMode ? (exoTargetDistStr || '--') : (info.targetDist || '--');
+      const dispSub = exoMode
+        ? (exoTarget?.habitable ? 'Habitable Zone Candidate' : exoTarget?.hot ? 'Close-In Scorching World' : (exoSys?.spectral ? `Class ${exoSys.spectral} · ${exoSys.tempK || ''}K` : 'Exoplanet Flyby'))
+        : (info.targetSub || 'Drag to look around');
+      c.font = 'bold 16px monospace'; c.fillStyle = '#fff'; c.fillText(String(dispName).slice(0, 19), 12, 46);
+      c.font = '10px monospace'; c.fillStyle = '#6ee7ff'; c.fillText(String(dispKind).slice(0, 29), 12, 62);
+      c.font = 'bold 14px monospace'; c.fillStyle = '#ffd166'; c.fillText(`DIST  ${String(dispDist).slice(0, 15)}`, 12, 84);
+      c.font = '10px monospace'; c.fillStyle = '#b4d4ee'; c.fillText(String(dispSub).slice(0, 32), 12, 100);
       c.fillStyle = 'rgba(12,30,54,0.9)'; c.fillRect(10, 111, 236, 22);
       c.strokeStyle = 'rgba(91,228,255,0.28)'; c.strokeRect(10, 111, 236, 22);
-      if (ts?.active) {
+      if (exoMode) {
+        c.font = '9.5px monospace'; c.fillStyle = '#8cc8e8';
+        c.fillText(gx._autopilot ? 'AUTOPILOT FLYBY ENGAGED' : 'EXOPLANET BRIDGE · V EXIT COCKPIT', 16, 125);
+      } else if (ts?.active) {
         c.fillStyle = 'rgba(91,228,255,0.26)'; c.fillRect(11, 112, Math.round(234 * clamp(ts.progress || 0, 0, 1)), 20);
         c.font = 'bold 9.5px monospace'; c.fillStyle = '#ffe599'; c.fillText(`TOUR STOP ${ts.stopNum}/${ts.total}`, 16, 125);
         c.textAlign = 'right'; c.fillStyle = '#e8f7ff';

@@ -60,11 +60,31 @@ function toggleAltitude() {
   audio.tone(G.highAlt ? 520 : 340, { type: 'sine', dur: 0.18, vol: 0.08, slide: G.highAlt ? 760 : 250 });
 }
 
-// E / LAND button: land on nearby base, scan nearby non-landable signature, or warp+land on selected world
+// E / LAND button: land on selected world (preferred if selected & in range or orbited),
+// nearby base, scan nearby non-landable signature, or warp+land on selected world
 function triggerLandOrWarp() {
   if (G.state !== 'run' || G.phase !== 'roam') return;
-  if (G.landCandidate) { beginAtmosphericDescent(G.landCandidate); return; }
   const sel = eveHud?.selected;
+  // 1. Honor explicitly selected world FIRST when genuinely within physical landing range
+  //    (prevents a passing moon like Phobos from hijacking Mars landings AND prevents
+  //    Earth-orbit ships 365,000 km from the Moon from teleport-descending onto the Moon!).
+  if (sel?.kind === 'world') {
+    const selBase = findBaseByBody(sel.id);
+    if (selBase && isWithinDirectLandRange(sel.id)) {
+      beginAtmosphericDescent(selBase);
+      return;
+    }
+  }
+  // 2. If orbiting a world without a different world selected, land on the orbited world.
+  if (orbitPilot.active && orbitPilot.target?.kind === 'world' && (!sel || sel.kind !== 'world')) {
+    const orbBase = findBaseByBody(orbitPilot.target.id);
+    if (orbBase) { beginAtmosphericDescent(orbBase); return; }
+  }
+  // 3. Manual docking near an orbital beacon ring (only when not selecting another world).
+  if (G.landCandidate && !orbitPilot.active && (!sel || sel.kind !== 'world' || sel.id === G.landCandidate.bodyId)) {
+    beginAtmosphericDescent(G.landCandidate);
+    return;
+  }
   if (sel?.kind === 'sig') {
     const it = signatures.get(sel.id);
     if (it && G.pos.distanceTo(it.worldPos) <= it.def.scanRange) {
@@ -84,6 +104,7 @@ function triggerLandOrWarp() {
     triggerLandTarget(sel.id);
     return;
   }
+  if (G.landCandidate) { beginAtmosphericDescent(G.landCandidate); return; }
   const next = findNextUnexploredBase();
   if (next) triggerLandTarget(next.bodyId);
 }
@@ -175,6 +196,8 @@ function updateRun(dt, t) {
   applyLookInput(dt);
   pointer.syncControlsVisibility?.();
   if (typeof V5Flight !== 'undefined') V5Flight.pollGamepad(dt);
+  if (typeof HUDFocus !== 'undefined') HUDFocus.update(G);
+  if (typeof FirstLight !== 'undefined') FirstLight.update?.(dt, G);
 
   if (G.phase === 'launch') { document.body.classList.remove('drone-active'); audio.updateEngineHum({ active: false }); launchSim.update(dt, t, camera); return; }
   if (G.phase === 'stargaze') { document.body.classList.remove('drone-active'); audio.updateEngineHum({ active: false }); if (typeof StargazeMode !== 'undefined') StargazeMode.update(dt, t); return; }
@@ -223,6 +246,30 @@ function updateRun(dt, t) {
     boosting: G.boostT > 0
   }, worldCallbacks);
 
+  // Exact same-frame SOI inertial station-keeping after world.update():
+  // share the containing planet's exact frame displacement so leaving orbit leaves the ship
+  // calmly parked at 0.0 km/s relative to the planet with 0 km drift!
+  const _dirBusy = !!(window.CameraDirector?.busy || (typeof PowersOfTen !== 'undefined' && PowersOfTen.active));
+  if (G.phase === 'roam' && !warpDrive.active && !orbitPilot.active && !G.tapFlyActive && !G.targetPos && !_dirBusy && typeof _findContainingParentSOI === 'function') {
+    const soiBody = _findContainingParentSOI(G.pos, world);
+    if (soiBody && soiBody._prevWorldPos && soiBody.worldPos) {
+      const dSoi = G.pos.distanceTo(soiBody.worldPos);
+      const soiR = typeof getBodySoiUnits === 'function' ? getBodySoiUnits(soiBody) : 140;
+      const holdW = clamp(1 - (dSoi - soiR * 0.55) / Math.max(10, soiR * 0.45), 0, 1);
+      if (holdW > 0.001) {
+        const dpx = (soiBody.worldPos.x - soiBody._prevWorldPos.x) * holdW;
+        const dpy = (soiBody.worldPos.y - soiBody._prevWorldPos.y) * holdW;
+        const dpz = (soiBody.worldPos.z - soiBody._prevWorldPos.z) * holdW;
+        if (dpx * dpx + dpy * dpy + dpz * dpz < 1600) {
+          G.pos.x += dpx;
+          G.pos.y += dpy;
+          G.pos.z += dpz;
+          ship.root.position.copy(G.pos);
+        }
+      }
+    }
+  }
+
   signatures.update(dt, t, G.phase !== 'roam' || warpDrive.stage === 'warp');
   orbitalStation.update(dt, t);
   solarExtras.update(dt, t, camera.position);
@@ -230,6 +277,7 @@ function updateRun(dt, t) {
   if (typeof PhysicsSandbox !== 'undefined') PhysicsSandbox.update(dt, t);
   if (typeof InterstellarJump !== 'undefined') InterstellarJump.update(dt, t, world, G, camera);
   if (typeof PowersOfTen !== 'undefined') PowersOfTen.update(dt, t);
+  if (typeof CameraDirector !== 'undefined') CameraDirector.update(dt, camera, G);
 
   // Dynamic authentic Sun lighting on the frigate & orbital probes in space!
   if (G.pos.lengthSq() > 4) {

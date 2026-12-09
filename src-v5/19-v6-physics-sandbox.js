@@ -1,22 +1,28 @@
 // ============================================================================
-// 19-v6-physics-sandbox.js — Solar System Odyssey v6.0 Live Physics Sandbox
-//   1. Diegetic Live Gravity-Assist Trajectory Predictor (30 instanced glowing
-//      beads, 2-body hyperbolic curvature preview, gold slingshot corridor
-//      detection + velocity impulse & +10 ◆ reward, zero extra HUD clutter).
+// 19-v6-physics-sandbox.js — Solar System Odyssey v6.5 Live Physics Sandbox
+//   1. Diegetic Live Gravity-Assist Trajectory Predictor (48 instanced glowing
+//      beads, 2-body Velocity-Verlet hyperbolic curvature preview activated at
+//      SOI * 3.5 around Mercury–Neptune + Pluto/Ceres, radiant gold prograde
+//      slingshot corridor with +25% speed impulse & +10 ◆ reward, strict
+//      arcVisible guard on gold-arc hints).
 //   2. Interactive Oort Cloud Comet Launcher (real 4x Velocity Verlet 2-body
-//      solar gravity, Kepler's 2nd Law live speed-up, dynamic 1/r solar heating
-//      with GPU ion + dust anti-sunward tails, 40-bead Keplerian breadcrumb
-//      trail, and sleek #v6-comet-pill with Follow & Dismiss).
+//      solar gravity, Kepler's 2nd Law live speed-up, dramatic 1/au^1.35 solar
+//      heating visible from 6.0 AU inward with glowing cyan-white coma, straight
+//      blue ion tail & sweeping warm-gold curved dust tail, direct cinematic
+//      comet framing via CameraDirector with seamless fallback, and sleek
+//      #v6-comet-pill with Follow & Dismiss).
 // ============================================================================
 
 class PhysicsSandboxSystem {
   constructor() {
     // --- Gravity-Assist Trajectory Predictor state ---
-    this._arcCount = 30;
+    this._arcCount = 48;
     this._arcInst = null;
     this._arcMat = null;
-    this._arcPts = Array.from({ length: 30 }, () => new THREE.Vector3());
+    this._arcPts = Array.from({ length: 48 }, () => new THREE.Vector3());
     this._slingshotCD = new Map();
+    this._manualFlightT = 0;
+    this._orbitExitGuardT = 0;
     this.arcVisible = false;
     this.arcGold = false;
     this.arcBodyId = null;
@@ -25,17 +31,26 @@ class PhysicsSandboxSystem {
     // --- Interactive Oort Cloud Comet state ---
     this.cometActive = false;
     this.cometFollow = false;
+    this._usingDirector = false;
+    this._shipWasHidden = false;
+    this._preFollow = null;
+    this._comaTex = null;
     this._cometRoot = null;
     this._cometBody = null;
     this._cometNucleus = null;
+    this._cometNucMat = null;
+    this._cometJetMat = null;
+    this._cometJets = [];
     this._cometComaIn = null;
     this._cometComaOut = null;
+    this._cometJetCore = null;
     this._cometTailPivot = null;
     this._cometIon = null;
     this._cometDust = null;
+    this._cometSparkles = null;
     this._cometTrailInst = null;
-    this._cometTrailCount = 40;
-    this._cometTrailPts = Array.from({ length: 40 }, () => new THREE.Vector3());
+    this._cometTrailCount = 44;
+    this._cometTrailPts = Array.from({ length: 44 }, () => new THREE.Vector3());
     this._cometTrailLen = 0;
     this._cometTrailHead = 0;
     this._cometTrailDist = 0;
@@ -44,7 +59,7 @@ class PhysicsSandboxSystem {
     this._cometPrevRadial = -1;
     this._cometAU = 0;
     this._cometKms = 0;
-    this._cometGM = 1.5887e7; // half-period aphelion (2150 u) -> perihelion (310 u) ~= 34 s
+    this._cometGM = 1.5887e7; // elliptical dive aphelion (~1980 u) -> perihelion (~300 u) ~= 30 s
     this._cometPill = null;
     this._cometPillText = null;
     this._cometPillFollow = null;
@@ -68,15 +83,33 @@ class PhysicsSandboxSystem {
     this._vCurFlank = new THREE.Vector3();
     this._vUp = new THREE.Vector3(0, 1, 0);
     this._vTmp = new THREE.Vector3();
+    this._camFramePos = new THREE.Vector3();
+    this._camFrameLook = new THREE.Vector3();
+    this._camDesiredPos = new THREE.Vector3();
+    this._camDesiredLook = new THREE.Vector3();
+    this._dirPrevPos = new THREE.Vector3();
+    this._dirPrevLook = new THREE.Vector3();
     this._mat4 = new THREE.Matrix4();
     this._quat = new THREE.Quaternion();
     this._scale = new THREE.Vector3();
     this._col = new THREE.Color();
     this._colCyan = new THREE.Color(0x5be4ff);
-    this._colGold = new THREE.Color(0xffd166);
-    this._colGoldHot = new THREE.Color(0xfff3b8);
-    this._colCometLo = new THREE.Color(0x1f82c4);
-    this._colCometHi = new THREE.Color(0x88f4ff);
+    this._colCyanHot = new THREE.Color(0xbef6ff);
+    this._colGold = new THREE.Color(0xffc940);
+    this._colGoldHot = new THREE.Color(0xfff7c2);
+    this._colCometLo = new THREE.Color(0x2292dc);
+    this._colCometHi = new THREE.Color(0x9af6ff);
+  }
+
+  _isCinematicBusy() {
+    return !!(typeof window !== 'undefined' && (window.CameraDirector?.busy || window.FirstLight?.active));
+  }
+
+  _bodySOI(rec) {
+    if (!rec) return 26;
+    const rad = rec.radius || 2;
+    const ringOut = rec.def?.rings?.outer || 0;
+    return Math.max(rad * 3.4, ringOut * 1.35, 26);
   }
 
   _injectCss() {
@@ -89,7 +122,7 @@ class PhysicsSandboxSystem {
       #v6-comet-pill {
         position: fixed;
         left: 50%;
-        bottom: calc(122px + var(--safe-b, 0px));
+        bottom: calc(154px + var(--safe-b, 0px));
         transform: translateX(-50%);
         z-index: 17;
         display: flex;
@@ -106,6 +139,11 @@ class PhysicsSandboxSystem {
         font-size: 11px;
         white-space: nowrap;
         max-width: calc(100vw - 24px);
+        transition: bottom 0.2s ease;
+      }
+      body.v7-director-active #v6-comet-pill,
+      #v6-comet-pill.v6-director-slot {
+        bottom: calc(88px + var(--safe-b, 0px));
       }
       #v6-comet-pill.hidden { display: none !important; }
       body:not(.phase-roam) #v6-comet-pill,
@@ -147,7 +185,9 @@ class PhysicsSandboxSystem {
       }
       #v6-comet-pill .v6-cp-x:hover { background: rgba(248, 113, 113, 0.28); border-color: #f87171; color: #fff; }
       @media (max-width: 680px) {
-        #v6-comet-pill { bottom: calc(108px + var(--safe-b, 0px)); font-size: 10px; gap: 6px; padding: 4px 6px 4px 10px; }
+        #v6-comet-pill { bottom: calc(126px + var(--safe-b, 0px)); font-size: 10px; gap: 6px; padding: 4px 6px 4px 10px; }
+        body.v7-director-active #v6-comet-pill,
+        #v6-comet-pill.v6-director-slot { bottom: calc(84px + var(--safe-b, 0px)); }
       }
     `;
     document.head.appendChild(st);
@@ -158,15 +198,16 @@ class PhysicsSandboxSystem {
     this._arcMat = new THREE.MeshBasicMaterial({
       color: 0xffffff,
       transparent: true,
-      opacity: 0.90,
+      opacity: 0.96,
       blending: THREE.AdditiveBlending,
+      depthTest: true,
       depthWrite: false,
       fog: false
     });
     const inst = new THREE.InstancedMesh(GEO.sphereLo, this._arcMat, this._arcCount);
     inst.frustumCulled = false;
     inst.visible = false;
-    inst.renderOrder = 8;
+    inst.renderOrder = 10;
     this._scale.set(0, 0, 0);
     this._mat4.compose(this._vPos.set(0, 0, 0), this._quat.identity(), this._scale);
     for (let i = 0; i < this._arcCount; i++) {
@@ -189,7 +230,7 @@ class PhysicsSandboxSystem {
       el.id = 'v6-comet-pill';
       el.className = 'hidden';
       el.innerHTML =
-        `<span class="v6-cp-txt" id="v6-comet-txt">☄ Oort Comet · 6.80 AU · 11 km/s</span>` +
+        `<span class="v6-cp-txt" id="v6-comet-txt">☄ Oort Comet · 5.75 AU · 12 km/s</span>` +
         `<button type="button" class="v6-cp-btn" id="v6-comet-follow">Follow</button>` +
         `<button type="button" class="v6-cp-x" id="v6-comet-close" aria-label="Dismiss Oort Comet">✕</button>`;
       document.body.appendChild(el);
@@ -205,6 +246,18 @@ class PhysicsSandboxSystem {
     this._cometPillFollow = fBtn;
   }
 
+  _setShipHidden(hidden) {
+    if (typeof ship !== 'undefined' && ship && ship.root) {
+      if (hidden) {
+        ship.root.visible = false;
+        this._shipWasHidden = true;
+      } else if (this._shipWasHidden) {
+        ship.root.visible = true;
+        this._shipWasHidden = false;
+      }
+    }
+  }
+
   // ==========================================================================
   // Main per-frame entry point
   // ==========================================================================
@@ -215,7 +268,7 @@ class PhysicsSandboxSystem {
   }
 
   // ==========================================================================
-  // 1. Diegetic Live Gravity-Assist Trajectory Predictor
+  // 1. Diegetic Live Gravity-Assist Trajectory Predictor (F15)
   // ==========================================================================
   updateGravityArc(dt, t) {
     if (t !== undefined && this._lastArcT === t) return;
@@ -235,12 +288,21 @@ class PhysicsSandboxSystem {
     const inst = this._arcInst;
     if (!inst) return;
 
+    const cinBusy = this._isCinematicBusy();
+    const autoFlight = !!(
+      cinBusy
+      || (typeof warpDrive !== 'undefined' && warpDrive && warpDrive.active)
+      || (typeof orbitPilot !== 'undefined' && orbitPilot && orbitPilot.active)
+      || (typeof G !== 'undefined' && G && (G.tapFlyActive || G.targetPos))
+      || this.cometFollow
+    );
+    if (autoFlight) {
+      this._manualFlightT = 0;
+      this._orbitExitGuardT = Math.max(this._orbitExitGuardT, 3.5);
+    }
+
     const eligible = typeof G !== 'undefined' && G && G.state === 'run' && G.phase === 'roam'
-      && !(typeof warpDrive !== 'undefined' && warpDrive && warpDrive.active)
-      && !(typeof orbitPilot !== 'undefined' && orbitPilot && orbitPilot.active)
-      && !G.tapFlyActive
-      && !G.targetPos
-      && !this.cometFollow
+      && !autoFlight
       && !G.challengeOpen
       && !G.starChartOpen
       && typeof world !== 'undefined' && world && world.bodies;
@@ -253,16 +315,26 @@ class PhysicsSandboxSystem {
       return;
     }
 
-    // Current 3D velocity vector (no allocation)
-    if (typeof V5Flight !== 'undefined' && V5Flight && V5Flight.vel3 && V5Flight.vel3.lengthSq() > 0.25) {
+    this._manualFlightT += dt;
+    this._orbitExitGuardT = Math.max(0, this._orbitExitGuardT - dt);
+
+    // Current 3D velocity vector (no allocation; falls back seamlessly to G.speed/G.heading right after orbit exit!)
+    const v3Len = (typeof V5Flight !== 'undefined' && V5Flight && V5Flight.vel3) ? V5Flight.vel3.length() : 0;
+    const gSpd = Math.abs(G.speed || 0);
+    if (v3Len >= 1.2 && v3Len >= gSpd * 0.5) {
       this._vVel.copy(V5Flight.vel3);
-    } else {
+    } else if (gSpd >= 1.2) {
       const h = G.heading || 0;
       const sp = G.speed || 0;
-      this._vVel.set(Math.sin(h) * sp, 0, Math.cos(h) * sp);
+      const vy = (typeof V5Flight !== 'undefined' && V5Flight && V5Flight.vel3) ? V5Flight.vel3.y : 0;
+      this._vVel.set(Math.sin(h) * sp, vy, Math.cos(h) * sp);
+    } else if (v3Len > 0) {
+      this._vVel.copy(V5Flight.vel3);
+    } else {
+      this._vVel.set(0, 0, 0);
     }
     const spd = this._vVel.length();
-    if (spd <= 8) {
+    if (spd < 1.2) {
       inst.visible = false;
       this.arcVisible = false;
       this.arcGold = false;
@@ -270,20 +342,22 @@ class PhysicsSandboxSystem {
       return;
     }
 
-    // Locate nearest planet or major moon within proximity threshold
+    // Locate nearest major planet (Mercury–Neptune), Pluto/Ceres, dwarf, or large moon
     let nearRec = null;
-    let nearSurfD = Infinity;
-    let nearThreshold = 45;
+    let nearDist = Infinity;
+    let nearThreshold = 90;
     for (const rec of world.bodies.values()) {
       if (!rec || !rec.worldPos || rec.id === 'sun' || rec.id === 'comet') continue;
       const cat = rec.def?.category;
       const rad = rec.radius || 0;
-      if (cat !== 'planet' && cat !== 'dwarf' && !(cat === 'moon' && rad >= 2.0)) continue;
+      const isMajorTarget = cat === 'planet' || rec.id === 'pluto' || rec.id === 'ceres'
+        || cat === 'dwarf' || (cat === 'moon' && rad >= 2.0);
+      if (!isMajorTarget) continue;
       const d = G.pos.distanceTo(rec.worldPos);
-      const surfD = d - rad;
-      const thresh = Math.max(45, rad * 4.2);
-      if (surfD < thresh && surfD < nearSurfD) {
-        nearSurfD = surfD;
+      const soi = this._bodySOI(rec);
+      const thresh = Math.max(soi * 4.5, (rec.radius || 5) * 10 + 40);
+      if (d < thresh && d < nearDist) {
+        nearDist = d;
         nearRec = rec;
         nearThreshold = thresh;
       }
@@ -297,23 +371,28 @@ class PhysicsSandboxSystem {
       return;
     }
 
-    // Forward-integrate 30 timesteps under smooth 2-body pull from nearest body
+    // Forward-integrate 48 Velocity-Verlet timesteps with clear hyperbolic curvature around the body
     const R = Math.max(1.5, nearRec.radius || 5);
+    const ringOut = nearRec.def?.rings?.outer || 0;
+    const rEff = Math.max(R, ringOut * 0.88);
     const bodyPos = nearRec.worldPos;
-    const mu = R * (1250 + 28 * R);
-    const soft = (R * 0.45) * (R * 0.45);
-    const dtStep = 0.14;
     const N = this._arcCount;
 
+    // Adaptive horizon & vis-viva gravitational coupling so curves clearly bend at both low and high speeds
+    const travelSpan = clamp(Math.max(nearDist * 1.55, rEff * 5.2), 54, 580);
+    const dtStep = clamp(travelSpan / (Math.max(spd, 4) * N), 0.06, 0.52);
+    const vNorm = clamp(spd / 24, 0.16, 2.35);
+    const mu = Math.max(rEff, 4.5) * (380 + 16 * rEff) * vNorm * clamp(spd / 22, 0.25, 2.0);
+    const soft = (R * 0.42) * (R * 0.42);
+
     this._vStartDir.copy(this._vVel).divideScalar(spd);
-    this._vPos.copy(G.pos).addScaledVector(this._vStartDir, 1.4); // start cleanly ahead of nose
+    this._vPos.copy(G.pos).addScaledVector(this._vStartDir, 1.5); // start cleanly ahead of nose
     this._vEndDir.copy(this._vStartDir);
 
     let minR = this._vPos.distanceTo(bodyPos);
     let impactIdx = -1;
 
     for (let i = 0; i < N; i++) {
-      // Acceleration at current position: a = -mu * dir / (r^2 + soft)
       this._vDir.copy(bodyPos).sub(this._vPos);
       const r2 = this._vDir.lengthSq();
       const r = Math.sqrt(r2);
@@ -325,7 +404,7 @@ class PhysicsSandboxSystem {
         const invDen0 = mu / ((r2 + soft) * Math.max(r, 0.001));
         this._vAcc0.copy(this._vDir).multiplyScalar(invDen0);
 
-        // Velocity Verlet step for smooth hyperbolic curvature
+        // Velocity-Verlet integration for smooth, physically accurate hyperbolic curvature
         this._vPos.addScaledVector(this._vVel, dtStep).addScaledVector(this._vAcc0, 0.5 * dtStep * dtStep);
 
         this._vDir.copy(bodyPos).sub(this._vPos);
@@ -344,17 +423,22 @@ class PhysicsSandboxSystem {
 
     const bendRad = Math.acos(clamp(this._vStartDir.dot(this._vEndDir), -1, 1));
     const bendDeg = bendRad * 57.2957795;
-    const inCorridor = minR >= R * 1.15 && minR <= R * 2.35 && bendDeg > 12;
+
+    // Prograde orbital direction around the Sun: tangent = (-sin(ang), 0, cos(ang))
+    const orbAng = Math.atan2(bodyPos.z, bodyPos.x);
+    const progradeDot = (-Math.sin(orbAng) * this._vEndDir.x) + (Math.cos(orbAng) * this._vEndDir.z);
+    const corrMin = rEff * 1.06;
+    const corrMax = Math.max(rEff * 2.55, R + 24);
+    const inCorridor = impactIdx < 0 && minR >= corrMin && minR <= corrMax && bendDeg > 8 && progradeDot > -0.35;
 
     this.arcVisible = true;
     this.arcGold = inCorridor;
     this.arcBodyId = nearRec.id;
     this.arcBendDeg = bendDeg;
 
-    // Update 30 glowing sphere beads (tapered cyan -> luminous gold in slingshot corridor)
-    const camD = (typeof camera !== 'undefined' && camera) ? camera.position.distanceTo(G.pos) : 12;
-    const baseR = clamp(0.15 + R * 0.011 + camD * 0.0055, 0.16, 0.92);
-    const nearFade = clamp(1.0 - (nearSurfD / Math.max(nearThreshold, 1)) * 0.72, 0.24, 1.0);
+    // Update 48 glowing sphere beads (bright luminous cyan -> radiant gold in prograde slingshot corridor!)
+    const camPos = (typeof camera !== 'undefined' && camera) ? camera.position : G.pos;
+    const nearFade = clamp(1.0 - (nearDist / Math.max(nearThreshold, 1)) * 0.58, 0.38, 1.0);
     this._quat.identity();
 
     for (let i = 0; i < N; i++) {
@@ -364,18 +448,21 @@ class PhysicsSandboxSystem {
         inst.setMatrixAt(i, this._mat4);
         continue;
       }
+      const pt = this._arcPts[i];
       const u = i / (N - 1);
-      const wave = 0.80 + 0.20 * Math.sin(nowT * 7.2 - i * 0.52);
-      const sz = baseR * lerp(1.06, 0.26, u) * (0.90 + 0.16 * wave) * (inCorridor ? 1.18 : 1.0);
+      const wave = 0.80 + 0.20 * Math.sin(nowT * 7.6 - i * 0.42);
+      const beadDist = camPos.distanceTo(pt);
+      const baseBead = clamp(0.11 + beadDist * 0.0042, 0.13, 0.62);
+      const sz = baseBead * lerp(1.08, 0.42, u) * (0.92 + 0.14 * wave) * (inCorridor ? 1.18 : 1.0);
       this._scale.set(sz, sz, sz);
-      this._mat4.compose(this._arcPts[i], this._quat, this._scale);
+      this._mat4.compose(pt, this._quat, this._scale);
       inst.setMatrixAt(i, this._mat4);
 
-      const taper = (1.0 - u * 0.76) * wave * nearFade;
+      const taper = (1.0 - u * 0.68) * wave * nearFade;
       if (inCorridor) {
-        this._col.copy(this._colGoldHot).lerp(this._colGold, clamp(u * 1.35, 0, 1)).multiplyScalar(taper * 1.18);
+        this._col.copy(this._colGoldHot).lerp(this._colGold, clamp(u * 1.25, 0, 1)).multiplyScalar(taper * 1.32);
       } else {
-        this._col.copy(this._colCyan).multiplyScalar(taper);
+        this._col.copy(this._colCyanHot).lerp(this._colCyan, clamp(u * 1.15, 0, 1)).multiplyScalar(taper * 1.12);
       }
       inst.setColorAt(i, this._col);
     }
@@ -384,12 +471,23 @@ class PhysicsSandboxSystem {
     if (inst.instanceColor) inst.instanceColor.needsUpdate = true;
     inst.visible = true;
 
-    // Grant silky gravity-slingshot impulse when actually skimming inside the gold corridor!
+    // Show gold-arc hint ONLY when this.arcVisible === true (and never while CameraDirector/FirstLight is busy!)
+    if (this.arcVisible && inCorridor && !cinBusy && G.assistHinted && !G.assistHinted.has(nearRec.id) && (G.bannerTimer || 0) <= 0) {
+      G.assistHinted.add(nearRec.id);
+      if (typeof showBanner === 'function') {
+        const nm = typeof esc === 'function' ? esc(nearRec.def?.name || nearRec.id) : (nearRec.def?.name || nearRec.id);
+        showBanner(`Skim the <b>gold arc</b> past ${nm} for a prograde gravity slingshot (+25% speed)!`, 2.8);
+      }
+    }
+
+    // Grant silky gravity-slingshot impulse only during genuine manual slingshot passes
+    // (NEVER firing immediately upon exiting orbit, warp, or autopilot!)
     const curR = G.pos.distanceTo(bodyPos);
-    if (inCorridor && curR >= R * 1.15 && curR <= R * 2.35 && spd > 10 && !(this._slingshotCD.get(nearRec.id) > 0)) {
+    const canSlingshot = this._manualFlightT > 1.8 && this._orbitExitGuardT <= 0 && spd > 14;
+    if (canSlingshot && inCorridor && curR >= corrMin && curR <= corrMax && !(this._slingshotCD.get(nearRec.id) > 0)) {
       this._vDir.copy(G.pos).sub(bodyPos).divideScalar(Math.max(curR, 0.001));
       const radialDot = this._vStartDir.dot(this._vDir);
-      if (Math.abs(radialDot) < 0.68) {
+      if (Math.abs(radialDot) < 0.72) {
         this._triggerSlingshot(nearRec);
       }
     }
@@ -425,24 +523,561 @@ class PhysicsSandboxSystem {
       if (typeof updateHudReadouts === 'function') updateHudReadouts();
     }
     if (typeof missionEvent === 'function') missionEvent('assist', { bodyId: rec.id });
-    if (typeof showBanner === 'function') {
+    if (typeof showBanner === 'function' && !this._isCinematicBusy()) {
       const name = typeof esc === 'function' ? esc(rec.def?.name || rec.id) : (rec.def?.name || rec.id);
-      showBanner(`<b>Gravity Slingshot around ${name}!</b> +10 ◆`, 3.6);
+      showBanner(`<b>Gravity Slingshot around ${name}!</b> +25% Speed · +10 ◆`, 3.6);
     }
   }
 
   // ==========================================================================
-  // 2. Interactive Oort Cloud Comet Launcher (Keplerian 2-Body Dive)
+  // 2. Interactive Oort Cloud Comet Launcher (Keplerian 2-Body Dive — F16)
   // ==========================================================================
+  _buildCometNucleus() {
+    // Deterministic 3D value-noise FBM for craggy multi-lobe icy potato sculpting
+    const hash3 = (x, y, z) => {
+      const h = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453123;
+      return h - Math.floor(h);
+    };
+    const noise3 = (x, y, z) => {
+      const ix = Math.floor(x), iy = Math.floor(y), iz = Math.floor(z);
+      const fx = x - ix, fy = y - iy, fz = z - iz;
+      const ux = fx * fx * (3 - 2 * fx), uy = fy * fy * (3 - 2 * fy), uz = fz * fz * (3 - 2 * fz);
+      const lerp1 = (a, b, t) => a + (b - a) * t;
+      const n000 = hash3(ix, iy, iz), n100 = hash3(ix + 1, iy, iz);
+      const n010 = hash3(ix, iy + 1, iz), n110 = hash3(ix + 1, iy + 1, iz);
+      const n001 = hash3(ix, iy, iz + 1), n101 = hash3(ix + 1, iy, iz + 1);
+      const n011 = hash3(ix, iy + 1, iz + 1), n111 = hash3(ix + 1, iy + 1, iz + 1);
+      return lerp1(
+        lerp1(lerp1(n000, n100, ux), lerp1(n010, n110, ux), uy),
+        lerp1(lerp1(n001, n101, ux), lerp1(n011, n111, ux), uy),
+        uz
+      );
+    };
+    const fbm3 = (x, y, z) =>
+      noise3(x, y, z) * 0.56
+      + noise3(x * 2.13 + 3.7, y * 2.13 - 1.9, z * 2.13 + 2.3) * 0.29
+      + noise3(x * 4.41 - 2.1, y * 4.41 + 4.3, z * 4.41 - 3.1) * 0.15;
+
+    // Smooth indexed sphere displaced into a sculpted Rosetta 67P bilobed craggy icy nucleus
+    // (welded vertices ensure smooth normals with zero flat-shaded octahedron facets!)
+    const geo = new THREE.SphereGeometry(1.15, 44, 30);
+    const posAttr = geo.attributes.position;
+    const pits = [
+      [0.64, 0.45, -0.62, 0.22],
+      [-0.58, 0.52, 0.62, 0.19],
+      [0.32, -0.78, 0.54, 0.17],
+      [-0.74, -0.35, -0.57, 0.21]
+    ];
+    for (let i = 0; i < posAttr.count; i++) {
+      const vx = posAttr.getX(i), vy = posAttr.getY(i), vz = posAttr.getZ(i);
+      const len = Math.hypot(vx, vy, vz) || 1;
+      const nx = vx / len, ny = vy / len, nz = vz / len;
+      // Multi-lobe bilobed silhouette (Rosetta 67P / Halley potato waist + asymmetric lobes)
+      const neck = 1.0 - 0.24 * Math.exp(-Math.pow((nz - 0.14) / 0.29, 2));
+      const lobe = nz > 0.14 ? 0.86 : 1.08;
+      const ridge = 0.82 + 0.38 * fbm3(nx * 2.45 + 1.3, ny * 2.45 - 0.7, nz * 2.45 + 2.1);
+      let crater = 1.0;
+      for (let k = 0; k < pits.length; k++) {
+        const dx = nx - pits[k][0], dy = ny - pits[k][1], dz = nz - pits[k][2];
+        const d2 = dx * dx + dy * dy + dz * dz;
+        crater -= pits[k][3] * Math.exp(-d2 * 9.0) * (1.0 - 0.35 * Math.exp(-d2 * 26.0));
+      }
+      const rScale = ridge * crater;
+      posAttr.setXYZ(
+        i,
+        vx * 1.24 * lobe * neck * rScale,
+        vy * 0.96 * lobe * neck * rScale,
+        vz * 1.68 * rScale
+      );
+    }
+    posAttr.needsUpdate = true;
+    geo.computeVertexNormals();
+
+    // Photorealistic dark carbonaceous dust crust + exposed crystalline water-ice cliffs & glowing vents
+    const nucMat = new THREE.ShaderMaterial({
+      uniforms: {
+        uTime: typeof GLOBAL_TIME !== 'undefined' ? GLOBAL_TIME : { value: 0 },
+        uHeat: { value: 0.45 }
+      },
+      vertexShader: `
+        varying vec3 vLocal;
+        varying vec3 vWorldPos;
+        varying vec3 vWorldN;
+        void main() {
+          vLocal = position;
+          vec4 wp = modelMatrix * vec4(position, 1.0);
+          vWorldPos = wp.xyz;
+          vWorldN = normalize(mat3(modelMatrix) * normal);
+          gl_Position = projectionMatrix * viewMatrix * wp;
+        }`,
+      fragmentShader: `
+        uniform float uTime;
+        uniform float uHeat;
+        varying vec3 vLocal;
+        varying vec3 vWorldPos;
+        varying vec3 vWorldN;
+        float h3(vec3 p) {
+          p = fract(p * 0.3183099 + vec3(0.11, 0.17, 0.23));
+          p *= 17.0;
+          return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
+        }
+        float n3(vec3 x) {
+          vec3 i = floor(x), f = fract(x);
+          f = f * f * (3.0 - 2.0 * f);
+          return mix(
+            mix(mix(h3(i), h3(i + vec3(1.0, 0.0, 0.0)), f.x),
+                mix(h3(i + vec3(0.0, 1.0, 0.0)), h3(i + vec3(1.0, 1.0, 0.0)), f.x), f.y),
+            mix(mix(h3(i + vec3(0.0, 0.0, 1.0)), h3(i + vec3(1.0, 0.0, 1.0)), f.x),
+                mix(h3(i + vec3(0.0, 1.0, 1.0)), h3(i + vec3(1.0, 1.0, 1.0)), f.x), f.y),
+            f.z
+          );
+        }
+        float fbm(vec3 p) {
+          return n3(p) * 0.55 + n3(p * 2.2 + vec3(2.3, -1.7, 1.9)) * 0.30 + n3(p * 4.7 - vec3(1.4, 3.1, -2.5)) * 0.15;
+        }
+        void main() {
+          vec3 N = normalize(vWorldN);
+          vec3 V = normalize(cameraPosition - vWorldPos);
+          vec3 L = normalize(-vWorldPos); // Sun sits at world origin (0, 0, 0)
+          float f1 = fbm(vLocal * 1.9 + vec3(1.1, -0.5, 0.8));
+          float f2 = fbm(vLocal * 5.2 - vec3(2.4, 1.2, -1.8));
+          // Dark charred silicate regolith crust vs exposed bright crystalline water-ice cliffs
+          vec3 dustDark = vec3(0.10, 0.12, 0.16);
+          vec3 dustMid  = vec3(0.26, 0.29, 0.35);
+          vec3 icePatch = vec3(0.76, 0.94, 1.0);
+          float iceMask = smoothstep(0.58, 0.78, f1 * 0.72 + f2 * 0.28);
+          float frostVein = smoothstep(0.68, 0.84, f2);
+          vec3 albedo = mix(mix(dustDark, dustMid, smoothstep(0.28, 0.72, f1)), icePatch, clamp(iceMask * 0.78 + frostVein * 0.45, 0.0, 1.0));
+          float ndl = max(dot(N, L), 0.0);
+          float lit = 0.16 + ndl * 1.12;
+          float fres = pow(max(1.0 - max(dot(N, V), 0.0), 0.0001), 2.5);
+          // Sublimating cyan-white outgassing glow concentrated on sunlit ice veins
+          float ventPulse = 0.82 + 0.18 * sin(uTime * 4.6 + f1 * 12.0);
+          vec3 ventGlow = vec3(0.55, 0.92, 1.0) * frostVein * (0.35 + 0.65 * ndl) * uHeat * 0.95 * ventPulse;
+          vec3 rimGlow  = vec3(0.42, 0.88, 1.0) * fres * (0.48 + 0.72 * uHeat);
+          vec3 col = albedo * lit + ventGlow + rimGlow;
+          gl_FragColor = vec4(col, 1.0);
+        }`
+    });
+
+    const nucGrp = new THREE.Group();
+    const nucMesh = new THREE.Mesh(geo, nucMat);
+    nucGrp.add(nucMesh);
+
+    // 4 glowing cyan-white sublimating ice jets erupting from active surface vents
+    const jetGeo = new THREE.CylinderGeometry(0.06, 0.68, 1.0, 14, 1, true);
+    jetGeo.translate(0, 0.5, 0);
+    const jetMat = new THREE.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      side: THREE.DoubleSide,
+      fog: false,
+      uniforms: {
+        uTime: typeof GLOBAL_TIME !== 'undefined' ? GLOBAL_TIME : { value: 0 },
+        uHeat: { value: 0.45 }
+      },
+      vertexShader: `
+        varying vec2 vUv;
+        varying vec3 vWorldPos;
+        varying vec3 vWorldN;
+        void main() {
+          vUv = uv;
+          vec4 wp = modelMatrix * vec4(position, 1.0);
+          vWorldPos = wp.xyz;
+          vWorldN = normalize(mat3(modelMatrix) * normal);
+          gl_Position = projectionMatrix * viewMatrix * wp;
+        }`,
+      fragmentShader: `
+        uniform float uTime;
+        uniform float uHeat;
+        varying vec2 vUv;
+        varying vec3 vWorldPos;
+        varying vec3 vWorldN;
+        void main() {
+          float y = vUv.y; // 0 = vent root, 1 = dispersed tip
+          float axial = smoothstep(0.0, 0.10, y) * pow(max(1.0 - y, 0.0001), 1.65);
+          float streak = 0.68 + 0.32 * sin(vUv.x * 37.699 + sin(y * 6.0 - uTime * 6.5));
+          vec3 N = normalize(vWorldN);
+          vec3 V = normalize(cameraPosition - vWorldPos);
+          float softEdge = pow(max(abs(dot(N, V)), 0.0001), 0.75);
+          float a = axial * streak * softEdge * (0.28 + 0.68 * uHeat);
+          vec3 col = mix(vec3(0.92, 0.99, 1.0), vec3(0.32, 0.86, 1.0), smoothstep(0.05, 0.75, y));
+          gl_FragColor = vec4(col * a, a);
+        }`
+    });
+
+    const vents = [
+      { pos: [0.85, 0.48, -0.75], dir: [0.72, 0.45, -0.52], len: 5.2, w: 0.95 },
+      { pos: [-0.72, 0.62, 0.58], dir: [-0.64, 0.62, 0.45], len: 4.6, w: 0.85 },
+      { pos: [0.35, -0.68, -0.35], dir: [0.42, -0.82, -0.38], len: 4.2, w: 0.80 },
+      { pos: [-0.55, -0.25, -1.25], dir: [-0.45, -0.18, -0.87], len: 5.6, w: 1.02 }
+    ];
+    const jets = [];
+    const upAxis = new THREE.Vector3(0, 1, 0);
+    const tmpDir = new THREE.Vector3();
+    for (let i = 0; i < vents.length; i++) {
+      const vt = vents[i];
+      const jm = new THREE.Mesh(jetGeo, jetMat);
+      jm.position.set(vt.pos[0], vt.pos[1], vt.pos[2]);
+      tmpDir.set(vt.dir[0], vt.dir[1], vt.dir[2]).normalize();
+      jm.quaternion.setFromUnitVectors(upAxis, tmpDir);
+      jm.scale.set(vt.w, vt.len, vt.w);
+      jm.userData = { baseLen: vt.len, baseW: vt.w, phase: i * 1.7 };
+      nucGrp.add(jm);
+      jets.push(jm);
+    }
+
+    return { group: nucGrp, mat: nucMat, jetMat, jets };
+  }
+
+  // Sleek crossed 3-plane tapered volumetric plasma/dust ribbon shader mesh (zero blotchy circles!)
+  _buildCometRibbonTail(kind = 'ion') {
+    const isIon = kind === 'ion';
+    const planes = isIon ? [0, Math.PI / 3, (2 * Math.PI) / 3] : [0.12, 1.08, 2.08];
+    const segZ = 48;
+    const segW = 4;
+    const vertsPerPlane = (segZ + 1) * (segW + 1);
+    const totalVerts = planes.length * vertsPerPlane;
+    const positions = new Float32Array(totalVerts * 3);
+    const normals = new Float32Array(totalVerts * 3);
+    const uvs = new Float32Array(totalVerts * 2);
+    const indices = [];
+
+    let vOff = 0;
+    for (let pIdx = 0; pIdx < planes.length; pIdx++) {
+      const ang = planes[pIdx];
+      const ca = Math.cos(ang), sa = Math.sin(ang);
+      const nx = -sa, ny = ca;
+      const baseVertex = pIdx * vertsPerPlane;
+      for (let iz = 0; iz <= segZ; iz++) {
+        const u = iz / segZ; // 0 = nucleus/coma root, 1 = far tail tip
+        for (let iw = 0; iw <= segW; iw++) {
+          const s = (iw / segW) * 2 - 1; // -1 .. +1 across ribbon width
+          positions[vOff * 3] = ca * s;
+          positions[vOff * 3 + 1] = sa * s;
+          positions[vOff * 3 + 2] = u;
+          normals[vOff * 3] = nx;
+          normals[vOff * 3 + 1] = ny;
+          normals[vOff * 3 + 2] = 0;
+          uvs[vOff * 2] = u;
+          uvs[vOff * 2 + 1] = s * 0.5 + 0.5;
+          vOff++;
+        }
+      }
+      for (let iz = 0; iz < segZ; iz++) {
+        for (let iw = 0; iw < segW; iw++) {
+          const a = baseVertex + iz * (segW + 1) + iw;
+          const b = a + 1;
+          const c = a + (segW + 1);
+          const d = c + 1;
+          indices.push(a, c, b, b, c, d);
+        }
+      }
+    }
+
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    geo.setAttribute('normal', new THREE.BufferAttribute(normals, 3));
+    geo.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+    geo.setIndex(indices);
+
+    const mat = new THREE.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      side: THREE.DoubleSide,
+      fog: false,
+      uniforms: {
+        uTime: typeof GLOBAL_TIME !== 'undefined' ? GLOBAL_TIME : { value: 0 },
+        uLen: { value: isIon ? 140.0 : 115.0 },
+        uWidth: { value: isIon ? 1.0 : 1.35 },
+        uCurve: { value: isIon ? 0.0 : 0.0042 },
+        uBright: { value: isIon ? 1.15 : 0.92 },
+        uColorCore: { value: new THREE.Color(isIon ? 0xdffbff : 0xfff0cc) },
+        uColorMid: { value: new THREE.Color(isIon ? 0x3ecbff : 0xf4be62) },
+        uColorEdge: { value: new THREE.Color(isIon ? 0x1a68e8 : 0xc8742a) },
+        uIsIon: { value: isIon ? 1.0 : 0.0 }
+      },
+      vertexShader: `
+        uniform float uTime, uLen, uWidth, uCurve, uIsIon;
+        varying vec2 vUv;
+        varying vec3 vWorldPos;
+        varying vec3 vWorldN;
+        void main() {
+          vUv = uv;
+          float u = position.z;
+          float z = 0.6 + u * uLen;
+          // Smooth physical flare: narrow luminous plasma beam vs broad graceful sweeping dust fan
+          float halfW = (uIsIon > 0.5)
+            ? (1.15 + pow(max(u, 0.0001), 0.85) * uLen * 0.058) * uWidth
+            : (2.10 + pow(max(u, 0.0001), 0.92) * uLen * 0.165) * uWidth;
+          vec3 p = vec3(position.x * halfW, position.y * halfW, z);
+          if (uIsIon > 0.5) {
+            // Subtle solar-wind Alfven wave filament ripple along the straight blue plasma tail
+            float wave = sin(u * 14.0 - uTime * 3.4) * 0.55 + sin(u * 27.0 - uTime * 5.2) * 0.25;
+            p.x += wave * u * 1.65;
+            p.y += cos(u * 11.0 - uTime * 2.8) * u * 0.95;
+          } else {
+            // Graceful Keplerian radiation-pressure curve fanning cleanly in 3D (+Y & +X) so twin tails separate crisply!
+            float bend = uCurve * z * z;
+            p.x += bend * 0.58;
+            p.y += bend * 0.78;
+          }
+          vec4 wp = modelMatrix * vec4(p, 1.0);
+          vWorldPos = wp.xyz;
+          vWorldN = normalize(mat3(modelMatrix) * normal);
+          gl_Position = projectionMatrix * viewMatrix * wp;
+        }`,
+      fragmentShader: `
+        uniform float uTime, uBright, uIsIon;
+        uniform vec3 uColorCore, uColorMid, uColorEdge;
+        varying vec2 vUv;
+        varying vec3 vWorldPos;
+        varying vec3 vWorldN;
+        float hash2(vec2 p) {
+          return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
+        }
+        float noise2(vec2 p) {
+          vec2 i = floor(p), f = fract(p);
+          f = f * f * (3.0 - 2.0 * f);
+          return mix(
+            mix(hash2(i), hash2(i + vec2(1.0, 0.0)), f.x),
+            mix(hash2(i + vec2(0.0, 1.0)), hash2(i + vec2(1.0, 1.0)), f.x),
+            f.y
+          );
+        }
+        void main() {
+          float u = vUv.x;
+          float s = vUv.y * 2.0 - 1.0;
+          float r2 = s * s;
+          // Ultra-soft Gaussian cross-section (ZERO hard edges or circular blotches)
+          float crossEnv = (uIsIon > 0.5)
+            ? exp(-r2 * 7.8) + 0.36 * exp(-r2 * 24.0)
+            : exp(-r2 * 4.4) * (1.0 - 0.18 * smoothstep(0.0, 1.0, s));
+          // Seamless fade-in inside coma -> silky long exponential tail fade-out
+          float axialEnv = smoothstep(0.0, 0.055, u) * pow(max(1.0 - u, 0.0001), uIsIon > 0.5 ? 1.45 : 1.65);
+
+          float flowSpd = uIsIon > 0.5 ? 1.55 : 0.34;
+          float nA = noise2(vec2(u * (uIsIon > 0.5 ? 6.5 : 3.2) - uTime * flowSpd, s * (uIsIon > 0.5 ? 9.5 : 4.2)));
+          float nB = noise2(vec2(u * (uIsIon > 0.5 ? 15.0 : 7.5) - uTime * flowSpd * 1.6, s * (uIsIon > 0.5 ? 19.0 : 8.5) + 3.1));
+          float filaments = (uIsIon > 0.5)
+            ? (0.58 + 0.55 * nA * (0.65 + 0.35 * nB) + 0.25 * exp(-abs(s) * 14.0))
+            : (0.72 + 0.34 * nA + 0.16 * nB);
+
+          // View-angle normalization across the 3 intersecting planes eliminates edge-on seams
+          vec3 N = normalize(vWorldN);
+          vec3 V = normalize(cameraPosition - vWorldPos);
+          float viewSoft = 0.28 + 0.72 * pow(max(abs(dot(N, V)), 0.0001), 0.55);
+
+          float intensity = crossEnv * axialEnv * filaments * viewSoft * uBright * (uIsIon > 0.5 ? 0.42 : 0.34);
+          vec3 col = mix(uColorMid, uColorCore, exp(-r2 * 16.0) * (1.0 - u * 0.65));
+          col = mix(col, uColorEdge, clamp(u * 0.72 + abs(s) * 0.45, 0.0, 1.0));
+          gl_FragColor = vec4(col * intensity, clamp(intensity, 0.0, 1.0));
+        }`
+    });
+
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.frustumCulled = false;
+    mesh.renderOrder = isIon ? 9 : 8;
+    return mesh;
+  }
+
+  // Subtle pinpoint starlight dust & ionized motes inside the tails (strictly <= 4px — zero giant blobs!)
+  _buildCometSparkles(count = 320) {
+    const pos = new Float32Array(count * 3);
+    const seed = new Float32Array(count * 4);
+    for (let i = 0; i < count; i++) {
+      seed[i * 4] = Math.random();
+      seed[i * 4 + 1] = Math.random() * Math.PI * 2;
+      seed[i * 4 + 2] = Math.pow(Math.random(), 1.4);
+      seed[i * 4 + 3] = 0.5 + Math.random() * 0.9; // <0.95 -> ion/dust mix
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    g.setAttribute('aSeed', new THREE.BufferAttribute(seed, 4));
+    const mat = new THREE.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      fog: false,
+      uniforms: {
+        uTime: typeof GLOBAL_TIME !== 'undefined' ? GLOBAL_TIME : { value: 0 },
+        uLen: { value: 120.0 },
+        uCurve: { value: 0.0042 },
+        uBright: { value: 0.9 }
+      },
+      vertexShader: `
+        attribute vec4 aSeed;
+        uniform float uTime, uLen, uCurve;
+        varying float vA;
+        varying float vGold;
+        void main() {
+          float isDust = step(0.45, aSeed.w - 0.5);
+          vGold = isDust;
+          float u = fract(aSeed.x + uTime * (isDust > 0.5 ? 0.022 : 0.055) * aSeed.w);
+          float z = 1.2 + u * uLen * (isDust > 0.5 ? 0.85 : 1.0);
+          float r = (0.8 + z * (isDust > 0.5 ? 0.11 : 0.045)) * aSeed.z;
+          float bend = isDust > 0.5 ? uCurve * z * z : 0.0;
+          vec3 p = vec3(cos(aSeed.y) * r + bend * 0.58, sin(aSeed.y) * r + bend * 0.78, z);
+          vec4 mv = modelViewMatrix * vec4(p, 1.0);
+          vA = smoothstep(0.0, 0.07, u) * pow(max(1.0 - u, 0.0001), 1.35) * (0.55 + 0.45 * sin(uTime * 5.0 + aSeed.y * 7.0));
+          gl_PointSize = clamp((1.5 + (1.0 - aSeed.z) * 2.2), 1.0, 4.2);
+          gl_Position = projectionMatrix * mv;
+        }`,
+      fragmentShader: `
+        uniform float uBright;
+        varying float vA;
+        varying float vGold;
+        void main() {
+          float r = length(gl_PointCoord - 0.5);
+          float a = exp(-r * r * 26.0) * vA * uBright * 0.75;
+          vec3 col = mix(vec3(0.68, 0.94, 1.0), vec3(1.0, 0.88, 0.62), vGold);
+          gl_FragColor = vec4(col * a, a);
+        }`
+    });
+    const pts = new THREE.Points(g, mat);
+    pts.frustumCulled = false;
+    pts.renderOrder = 10;
+    return pts;
+  }
+
+  // Dedicated 128x128 smooth radial Gaussian coma texture (alpha = exp(-r*r*5.8) * smoothstep(1.0, 0.72, r))
+  // Hitting exact 0.0 well before the texture border eliminates any visible circular outer shell rim!
+  _getComaTex() {
+    if (this._comaTex) return this._comaTex;
+    if (typeof document === 'undefined') return null;
+    const size = 128;
+    const cv = document.createElement('canvas');
+    cv.width = size;
+    cv.height = size;
+    const ctx = cv.getContext('2d');
+    if (!ctx) return null;
+    const img = ctx.createImageData(size, size);
+    const data = img.data;
+    const half = size * 0.5;
+    for (let y = 0; y < size; y++) {
+      const ny = (y + 0.5) / half - 1.0;
+      for (let x = 0; x < size; x++) {
+        const nx = (x + 0.5) / half - 1.0;
+        const r = Math.hypot(nx, ny);
+        const t = clamp((1.0 - r) / (1.0 - 0.72), 0.0, 1.0); // smoothstep(1.0, 0.72, r)
+        const edge = t * t * (3.0 - 2.0 * t);
+        const alpha = r >= 1.0 ? 0.0 : Math.exp(-r * r * 5.8) * edge;
+        const idx = (y * size + x) * 4;
+        data[idx] = 255;
+        data[idx + 1] = 255;
+        data[idx + 2] = 255;
+        data[idx + 3] = Math.round(clamp(alpha, 0.0, 1.0) * 255);
+      }
+    }
+    ctx.putImageData(img, 0, 0);
+    const tex = new THREE.CanvasTexture(cv);
+    tex.needsUpdate = true;
+    if (typeof markShared === 'function') {
+      markShared(tex);
+      this._comaTex = tex;
+    }
+    return tex;
+  }
+
+  _hideAutopilotHud() {
+    if (typeof show === 'function') show('autopilot-hud', false);
+    if (typeof document !== 'undefined') document.getElementById('autopilot-hud')?.classList.add('hidden');
+  }
+
+  _restorePreFollow(opts = {}) {
+    const snap = this._preFollow;
+    if (!snap) return false;
+    this._preFollow = null;
+    if (opts.skipRestore) return false;
+    if (typeof G === 'undefined' || !G || !G.pos) return false;
+
+    const wRef = typeof world !== 'undefined' ? world : null;
+    const sRef = typeof signatures !== 'undefined' ? signatures : null;
+    let curOrbitCenter = null;
+    if (snap.orbitTarget && wRef) {
+      if (snap.orbitTarget.kind === 'world') {
+        const rec = wRef.bodies?.get(snap.orbitTarget.id);
+        if (rec?.worldPos) curOrbitCenter = rec.worldPos;
+      } else if (snap.orbitTarget.kind === 'sig') {
+        const it = sRef?.get(snap.orbitTarget.id);
+        if (it?.worldPos) curOrbitCenter = it.worldPos;
+      }
+    }
+
+    // Restore exact pre-follow spacecraft pose (keeping sunlit orbital phase if parent body moved)
+    if (curOrbitCenter && snap.orbitOffset) {
+      G.pos.copy(curOrbitCenter).add(snap.orbitOffset);
+      G.alt = G.pos.y;
+    } else {
+      G.pos.copy(snap.pos);
+      G.alt = snap.alt;
+    }
+    G.heading = snap.heading;
+    G.speed = snap.speed;
+    G.bank = 0;
+    G.pitch = 0;
+    if (typeof V5Flight !== 'undefined' && V5Flight && V5Flight.vel3) {
+      V5Flight.vel3.set(Math.sin(G.heading) * G.speed, 0, Math.cos(G.heading) * G.speed);
+      V5Flight.climbRate = 0;
+    }
+    if (typeof ship !== 'undefined' && ship && ship.root) {
+      ship.root.position.copy(G.pos);
+      ship.root.rotation.set(0, G.heading, 0);
+    }
+
+    const inRoam = G.state === 'run' && G.phase === 'roam';
+    if (inRoam && snap.selected && typeof selectTarget === 'function') {
+      selectTarget(snap.selected.kind, snap.selected.id, true);
+    }
+
+    let frameCenter = curOrbitCenter;
+    if (inRoam && snap.orbitTarget && typeof orbitPilot !== 'undefined' && orbitPilot && typeof orbitPilot.engage === 'function' && wRef) {
+      const arr = orbitPilot.engage(snap.orbitTarget, G.pos, wRef, sRef);
+      if (arr && arr.center) frameCenter = arr.center;
+    } else {
+      this._hideAutopilotHud();
+    }
+
+    if (!frameCenter && snap.selected && wRef) {
+      if (snap.selected.kind === 'world') frameCenter = wRef.bodies?.get(snap.selected.id)?.worldPos || null;
+      else if (snap.selected.kind === 'sig') frameCenter = sRef?.get(snap.selected.id)?.worldPos || null;
+    }
+
+    const camD = snap.camDist || (typeof CAM_DIST !== 'undefined' ? CAM_DIST.world : 5.8);
+    const camEl = snap.camEl !== undefined ? snap.camEl : 0.22;
+    if (frameCenter && typeof frameSpaceCameraOn === 'function') {
+      frameSpaceCameraOn(frameCenter, camD, camEl);
+    } else {
+      if (snap.camAz !== undefined) G.camAz = snap.camAz;
+      G.camEl = camEl;
+      G.camDist = camD;
+      G.camAzVel = 0;
+      G.camElVel = 0;
+    }
+    if (typeof camera !== 'undefined' && camera) {
+      const cosEl = Math.cos(G.camEl || 0.22), sinEl = Math.sin(G.camEl || 0.22), d = G.camDist || camD;
+      camera.position.set(
+        G.pos.x + Math.sin(G.camAz || 0) * cosEl * d,
+        G.pos.y + 0.24 + sinEl * d,
+        G.pos.z + Math.cos(G.camAz || 0) * cosEl * d
+      );
+      camera.lookAt(G.pos.x, G.pos.y + 0.30 + d * 0.055, G.pos.z);
+    }
+    G.camReady = false;
+    return true;
+  }
+
   launchOortComet(opts = {}) {
     if (typeof scene === 'undefined' || !scene || typeof GEO === 'undefined') return false;
     this.clearOortComet(true);
     this._ensurePill();
 
-    // Elliptical Keplerian orbit: aphelion r_a = 2150 u, perihelion r_p = 310 u
-    // Semi-major axis a = 1230 u, e = 0.748, half-period ~= 34 seconds!
-    const rA = opts.aphelion || 2150;
-    const rP = opts.perihelion || 310;
+    // Elliptical Keplerian orbit: aphelion r_a = 1980 u (~5.75 AU — right inside 6.0 AU so tails blaze immediately!),
+    // perihelion r_p = 300 u (~0.32 AU), half-period ~= 30 seconds!
+    const rA = opts.aphelion || 1980;
+    const rP = opts.perihelion || 300;
     const a = (rA + rP) * 0.5;
     const mu = this._cometGM;
     const vA = Math.sqrt(Math.max(10, mu * (2 / rA - 1 / a)));
@@ -467,39 +1102,37 @@ class PhysicsSandboxSystem {
     body.position.copy(this._cometPos);
     root.add(body);
 
-    // Dark frosted potato nucleus (reuses shared GEO.dodeca & cached sciFiMat)
-    const nucMat = typeof sciFiMat === 'function'
-      ? sciFiMat(0x465260, { roughness: 0.86, metalness: 0.08, rimColor: 0x9cf0ff, rimStrength: 0.62 })
-      : new THREE.MeshBasicMaterial({ color: 0x627488 });
-    const nucleus = new THREE.Mesh(GEO.dodeca, nucMat);
-    nucleus.scale.set(1.35, 0.95, 1.75);
+    // Sculpted craggy multi-lobe icy potato nucleus + glowing cyan-white sublimating ice jets
+    const nucBuilt = this._buildCometNucleus();
+    const nucleus = nucBuilt.group;
     body.add(nucleus);
 
-    // Glowing icy coma sprites (reuses shared TEX_STAR -> zero texture allocations!)
-    const starTex = typeof TEX_STAR !== 'undefined' ? TEX_STAR : null;
+    // Soft Gaussian cyan-white coma halo (transparent enough to show the sculpted craggy nucleus, zero shell rim!)
+    const comaTex = this._getComaTex();
     const comaIn = new THREE.Sprite(new THREE.SpriteMaterial({
-      map: starTex, color: 0xe6fcff, transparent: true, opacity: 0.85,
+      map: comaTex, color: 0xe6fdff, transparent: true, opacity: 0.58,
       blending: THREE.AdditiveBlending, depthWrite: false, fog: false
     }));
-    comaIn.scale.set(6.5, 6.5, 1);
+    comaIn.scale.set(9.5, 9.5, 1);
     const comaOut = new THREE.Sprite(new THREE.SpriteMaterial({
-      map: starTex, color: 0x52d8ff, transparent: true, opacity: 0.52,
+      map: comaTex, color: 0x4ad8ff, transparent: true, opacity: 0.34,
       blending: THREE.AdditiveBlending, depthWrite: false, fog: false
     }));
-    comaOut.scale.set(14, 14, 1);
+    comaOut.scale.set(22, 22, 1);
     body.add(comaOut, comaIn);
 
-    // Anti-sunward dual GPU particle tails (reuses buildCometTail from 03b-space-fx.js!)
+    // Anti-sunward twin silky tapered volumetric ribbon tails (straight blue ION + curved warm-gold DUST)
     const tailPivot = new THREE.Group();
     body.add(tailPivot);
-    const ionTail = typeof buildCometTail === 'function' ? buildCometTail('ion', 650) : null;
-    const dustTail = typeof buildCometTail === 'function' ? buildCometTail('dust', 500) : null;
-    if (ionTail) tailPivot.add(ionTail);
-    if (dustTail) tailPivot.add(dustTail);
 
-    // Pooled InstancedMesh of 40 fading cyan orbital breadcrumb beads (reuses shared GEO.sphereLo!)
+    const ionTail = this._buildCometRibbonTail('ion');
+    const dustTail = this._buildCometRibbonTail('dust');
+    const sparkles = this._buildCometSparkles(320);
+    tailPivot.add(dustTail, ionTail, sparkles);
+
+    // Pooled InstancedMesh of delicate cyan orbital telemetry beads (reuses shared GEO.sphereLo!)
     const trailMat = new THREE.MeshBasicMaterial({
-      color: 0xffffff, transparent: true, opacity: 0.88,
+      color: 0xffffff, transparent: true, opacity: 0.45,
       blending: THREE.AdditiveBlending, depthWrite: false, fog: false
     });
     const trailInst = new THREE.InstancedMesh(GEO.sphereLo, trailMat, this._cometTrailCount);
@@ -520,11 +1153,16 @@ class PhysicsSandboxSystem {
     this._cometRoot = root;
     this._cometBody = body;
     this._cometNucleus = nucleus;
+    this._cometNucMat = nucBuilt.mat;
+    this._cometJetMat = nucBuilt.jetMat;
+    this._cometJets = nucBuilt.jets;
     this._cometComaIn = comaIn;
     this._cometComaOut = comaOut;
+    this._cometJetCore = null;
     this._cometTailPivot = tailPivot;
     this._cometIon = ionTail;
     this._cometDust = dustTail;
+    this._cometSparkles = sparkles;
     this._cometTrailInst = trailInst;
     this._cometTrailLen = 0;
     this._cometTrailHead = 0;
@@ -533,13 +1171,14 @@ class PhysicsSandboxSystem {
     this._cometKms = Math.max(4, vA * 0.255);
     this.cometActive = true;
     this.cometFollow = false;
+    this._usingDirector = false;
 
     // Seed visible Oort origin trail extending outward behind spawn point
     const seedCount = 14;
     for (let i = seedCount; i >= 0; i--) {
       const f = i / seedCount;
-      const distBack = f * 780;
-      const sideBack = f * 220;
+      const distBack = f * 720;
+      const sideBack = f * 200;
       this._vTmp.set(
         this._cometPos.x + cAz * cInc * distBack + sAz * sideBack,
         this._cometPos.y + sInc * distBack,
@@ -556,7 +1195,7 @@ class PhysicsSandboxSystem {
     }
     if (opts.follow) {
       this.followComet(true);
-    } else if (typeof showBanner === 'function') {
+    } else if (typeof showBanner === 'function' && !this._isCinematicBusy()) {
       showBanner('<b>☄ Oort Cloud Comet launched!</b> Watch it plunge &amp; ignite — tap <b>Follow</b> to ride alongside.', 4.0);
     }
     return true;
@@ -569,33 +1208,103 @@ class PhysicsSandboxSystem {
     if (this._cometTrailLen < N) this._cometTrailLen++;
   }
 
+  _computeCometCamPos(out) {
+    // Tight sunlit co-moving 3/4 framing: craggy icy nucleus stays locked squarely in the left third
+    // while twin straight blue ion + curved warm-gold dust tails stream across the right two-thirds!
+    const p = this._cometPos;
+    const r = Math.max(p.length(), 1);
+    this._vAway.copy(p).divideScalar(r); // anti-sunward tailDir
+    this._vTmp.set(-this._vAway.z, 0, this._vAway.x); // tailDir x up (broadside -> nucleus on left)
+    if (this._vTmp.lengthSq() < 0.001) this._vTmp.set(1, 0, 0);
+    this._vTmp.normalize();
+    return out.copy(p)
+      .addScaledVector(this._vTmp, 9.5)
+      .addScaledVector(this._vAway, -6.2)
+      .addScaledVector(this._vUp, 2.8);
+  }
+
+  _computeCometLookAt(out) {
+    // Lead lookAt slightly tail-ward along +tailDir so the nucleus stays locked cleanly in the left third
+    const p = this._cometPos;
+    const r = Math.max(p.length(), 1);
+    this._vAway.copy(p).divideScalar(r);
+    return out.copy(p)
+      .addScaledVector(this._vAway, 3.2)
+      .addScaledVector(this._vUp, 0.35);
+  }
+
   followComet(on) {
     if (!this.cometActive) {
       this.cometFollow = false;
+      if (this._usingDirector) {
+        this._usingDirector = false;
+        window.CameraDirector?.release?.({ reason: 'comet_inactive' });
+      }
+      this._setShipHidden(false);
+      this._restorePreFollow();
       this._updateCometPill(true);
       return false;
     }
     const want = on === undefined ? !this.cometFollow : !!on;
     if (!want) {
       this.cometFollow = false;
+      if (this._usingDirector) {
+        this._usingDirector = false;
+        window.CameraDirector?.release?.({ reason: 'follow_off' });
+      }
+      this._setShipHidden(false);
+      this._restorePreFollow();
+      if (typeof G !== 'undefined' && G) G.camReady = false;
       this._updateCometPill(true);
       if (typeof audio !== 'undefined') audio?.tick?.();
       return false;
     }
+    if (this.cometFollow) return true;
     if (typeof G === 'undefined' || G.state !== 'run') return false;
     if (G.starChartOpen && typeof toggleStarChart === 'function') toggleStarChart(false);
     if (G.phase === 'surface' && typeof leaveSurfaceToSpace === 'function') leaveSurfaceToSpace(true);
     if (typeof launchSim !== 'undefined' && launchSim && launchSim.active) launchSim.exit(true);
     if (typeof galaxyExplorer !== 'undefined' && galaxyExplorer && galaxyExplorer.active) galaxyExplorer.exit(true);
     if (G.phase !== 'roam') { G.phase = 'roam'; G.phaseT = 0; }
+
+    // Snapshot pre-follow ship pose & orbital lock BEFORE stopping orbitPilot so releasing Follow returns cleanly!
+    if (!this._preFollow && G.pos) {
+      const orbTgt = (typeof orbitPilot !== 'undefined' && orbitPilot && orbitPilot.active && orbitPilot.target)
+        ? { ...orbitPilot.target }
+        : null;
+      let orbOffset = null;
+      if (orbTgt && typeof world !== 'undefined' && world) {
+        const cPos = orbTgt.kind === 'world'
+          ? world.bodies?.get(orbTgt.id)?.worldPos
+          : (typeof signatures !== 'undefined' ? signatures?.get(orbTgt.id)?.worldPos : null);
+        if (cPos) orbOffset = G.pos.clone().sub(cPos);
+      }
+      this._preFollow = {
+        pos: G.pos.clone(),
+        heading: G.heading || 0,
+        alt: G.alt !== undefined ? G.alt : G.pos.y,
+        speed: G.speed || 0,
+        camAz: G.camAz !== undefined ? G.camAz : 0,
+        camEl: G.camEl !== undefined ? G.camEl : 0.22,
+        camDist: G.camDist || (typeof CAM_DIST !== 'undefined' ? CAM_DIST.world : 5.8),
+        orbitTarget: orbTgt,
+        orbitOffset: orbOffset,
+        selected: (typeof eveHud !== 'undefined' && eveHud && eveHud.selected)
+          ? { ...eveHud.selected }
+          : null
+      };
+    }
+
     if (typeof warpDrive !== 'undefined' && warpDrive && warpDrive.active) warpDrive.cancel();
     if (typeof orbitPilot !== 'undefined' && orbitPilot && orbitPilot.active) orbitPilot.stop();
     if (typeof clearTapFly === 'function') clearTapFly();
     if (typeof clearAutopilot === 'function') clearAutopilot();
+    this._hideAutopilotHud();
 
     this.cometFollow = true;
     this._computeCometFlank(this._vFlank);
     this._vCurFlank.copy(this._vFlank);
+    // Keep player ship tucked safely nearby (invisible during comet cinema) for spatial lighting/audio
     G.pos.copy(this._cometPos).add(this._vCurFlank);
     G.alt = G.pos.y;
     G.heading = Math.atan2(this._cometVel.x, this._cometVel.z);
@@ -606,42 +1315,95 @@ class PhysicsSandboxSystem {
       V5Flight.vel3.set(Math.sin(G.heading) * 18, 0, Math.cos(G.heading) * 18);
       V5Flight.climbRate = 0;
     }
-    // Frame the comet + streaming anti-sunward tails majestically right beside the frigate
-    G.camDist = 14;
-    G.camAz = Math.atan2(this._vFlank.x, this._vFlank.z) + 0.45;
-    G.camEl = 0.24;
-    G.camReady = false;
-    if (typeof ship !== 'undefined' && ship && ship.root) {
-      ship.root.position.copy(G.pos);
-      ship.root.rotation.set(0, G.heading, 0);
+
+    // Primary: frame the COMET directly via CameraDirector (shipAlpha: 0) with 1:1 zero-lag co-moving lock!
+    const initPos = this._computeCometCamPos(this._camDesiredPos);
+    const initLook = this._computeCometLookAt(this._camDesiredLook);
+    this._dirPrevPos.copy(initPos);
+    this._dirPrevLook.copy(initLook);
+    if (typeof camera !== 'undefined' && camera) {
+      camera.position.copy(initPos);
+      camera.lookAt(initLook);
     }
+    if (G.camPos) G.camPos.copy(initPos);
+    if (G.camLook) G.camLook.copy(initLook);
+    G.camReady = true;
+
+    const hasDirector = typeof window !== 'undefined' && window.CameraDirector && typeof window.CameraDirector.frame === 'function';
+    if (hasDirector) {
+      this._usingDirector = true;
+      const updSrc = typeof window.CameraDirector.update === 'function' ? window.CameraDirector.update.toString() : '';
+      const frmSrc = window.CameraDirector.frame.toString();
+      const nativeSnap = /\bsnap\b/.test(updSrc) || /\bsnap\b/.test(frmSrc);
+      const posRateM = updSrc.match(/_curPos\.lerp\([^,]+,\s*1\s*-\s*Math\.exp\(-([\d.]+)/);
+      const lookRateM = updSrc.match(/_curLook\.lerp\([^,]+,\s*1\s*-\s*Math\.exp\(-([\d.]+)/);
+      const posRate = posRateM ? parseFloat(posRateM[1]) : 4.6;
+      const lookRate = lookRateM ? parseFloat(lookRateM[1]) : 5.4;
+
+      const onDirectorDone = (relOpts) => {
+        const wasFollowing = this.cometFollow || !!this._preFollow;
+        this.cometFollow = false;
+        this._usingDirector = false;
+        this._setShipHidden(false);
+        const skipRestore = relOpts?.reason === 'phase'
+          || relOpts?.reason === 'powers10'
+          || relOpts?.reason === 'replaced'
+          || (typeof warpDrive !== 'undefined' && warpDrive && warpDrive.active);
+        if (wasFollowing) this._restorePreFollow({ skipRestore });
+        if (typeof G !== 'undefined' && G) G.camReady = false;
+        this._updateCometPill(true);
+      };
+      window.CameraDirector.frame({
+        snap: true,
+        camPos: (elapsed, safeDt) => {
+          const desired = this._computeCometCamPos(this._camDesiredPos);
+          if (nativeSnap || !safeDt || safeDt <= 1e-5) return this._camFramePos.copy(desired);
+          // Exact discrete feedforward inversion of CameraDirector's exponential lerp -> 0.000 lag!
+          const aP = 1 - Math.exp(-posRate * safeDt);
+          return this._camFramePos.copy(desired).sub(this._dirPrevPos).divideScalar(Math.max(aP, 1e-4)).add(this._dirPrevPos);
+        },
+        lookAt: (elapsed, safeDt) => {
+          const desired = this._computeCometLookAt(this._camDesiredLook);
+          if (nativeSnap || !safeDt || safeDt <= 1e-5) return this._camFrameLook.copy(desired);
+          const aL = 1 - Math.exp(-lookRate * safeDt);
+          return this._camFrameLook.copy(desired).sub(this._dirPrevLook).divideScalar(Math.max(aL, 1e-4)).add(this._dirPrevLook);
+        },
+        onUpdate: (safeDt, elapsed, cam, gRef) => {
+          if (gRef?.camPos) this._dirPrevPos.copy(gRef.camPos);
+          else this._dirPrevPos.copy(this._camDesiredPos);
+          if (gRef?.camLook) this._dirPrevLook.copy(gRef.camLook);
+          else this._dirPrevLook.copy(this._camDesiredLook);
+        },
+        shipAlpha: 0,
+        caption: 'Oort Cloud Comet · Live Keplerian Dive',
+        sub: 'Twin ion & dust tails igniting as it plunges sunward',
+        duration: 28,
+        onRelease: onDirectorDone
+      });
+    } else {
+      // Clean fallback when CameraDirector isn't present: directly point camera at comet & hide ship!
+      this._usingDirector = false;
+      this._setShipHidden(true);
+      if (typeof showBanner === 'function') {
+        showBanner('<b>☄ Oort Cloud Comet</b> · Twin ion &amp; dust tails igniting as it plunges sunward (WASD to break free)', 3.8);
+      }
+    }
+
     if (typeof composer !== 'undefined' && composer) composer.flash = Math.max(composer.flash || 0, 0.16);
     if (typeof audio !== 'undefined') audio?.orbitEngage?.();
-    if (typeof showBanner === 'function') {
-      showBanner('<b>☄ Following Oort Comet</b> · Watch Kepler’s 2nd Law &amp; solar tail ignition live! (WASD to break free)', 3.6);
-    }
     this._updateCometPill(true);
     return true;
   }
 
   _computeCometFlank(out) {
-    // Place ship cleanly beside the comet, slightly sunward & above so both glowing coma & anti-sunward tails shine!
-    const vLen = this._cometVel.length();
-    if (vLen > 0.01) {
-      this._vDir.copy(this._cometVel).divideScalar(vLen);
-    } else {
-      this._vDir.set(0, 0, 1);
-    }
-    out.crossVectors(this._vUp, this._vDir);
+    // Keep ship co-moving cleanly beside the comet camera (sunlit side) for seamless lighting, audio & release
+    const p = this._cometPos;
+    const r = Math.max(p.length(), 1);
+    this._vAway.copy(p).divideScalar(r);
+    out.set(-this._vAway.z, 0, this._vAway.x);
     if (out.lengthSq() < 0.001) out.set(1, 0, 0);
-    out.normalize().multiplyScalar(22);
-    // Slight inward bias toward the Sun so we look past the coma down the long anti-sunward tail
-    const r = this._cometPos.length();
-    if (r > 1) {
-      out.x -= (this._cometPos.x / r) * 8;
-      out.z -= (this._cometPos.z / r) * 8;
-    }
-    out.y += 5.5;
+    out.normalize().multiplyScalar(14.0).addScaledVector(this._vAway, -5.0);
+    out.y += 3.2;
     return out;
   }
 
@@ -687,7 +1449,7 @@ class PhysicsSandboxSystem {
 
     if (this._cometPrevRadial < 0 && radialVel >= 0 && r < 460) {
       if (this.cometFollow || (typeof G !== 'undefined' && G.pos && G.pos.distanceTo(p) < 900)) {
-        if (typeof showBanner === 'function') {
+        if (typeof showBanner === 'function' && !this._isCinematicBusy()) {
           showBanner(`<b>☄ Perihelion Whip!</b> Oort Comet blazing at ${Math.round(this._cometKms)} km/s (${this._cometAU.toFixed(2)} AU) — Kepler’s 2nd Law!`, 4.2);
         }
         if (typeof audio !== 'undefined') audio?.crystal?.(true);
@@ -695,32 +1457,39 @@ class PhysicsSandboxSystem {
     }
     this._cometPrevRadial = radialVel;
 
-    // Append Keplerian orbital breadcrumb bead every ~42 u of travel
+    // Append Keplerian orbital breadcrumb bead every ~40 u of travel
     this._cometTrailDist += spd * dt;
-    if (this._cometTrailDist >= 42) {
+    if (this._cometTrailDist >= 40) {
       this._cometTrailDist = 0;
       this._pushCometTrailPoint(p);
     }
 
     this._syncCometVisuals(dt, nowT);
 
-    // Ship Follow Mode: glide seamlessly beside the diving comet; manual input breaks free cleanly
+    // Direct Comet Follow Mode: cinematic camera rides beside the comet nucleus; manual input breaks free cleanly
     if (this.cometFollow && typeof G !== 'undefined' && G) {
       const inRoam = G.state === 'run' && G.phase === 'roam';
       const mv = typeof readMove === 'function' ? readMove() : { mag: 0 };
-      const override = !inRoam
-        || mv.mag > 0.14
+      const userNavigating = !inRoam
         || (typeof warpDrive !== 'undefined' && warpDrive && warpDrive.active)
         || (typeof orbitPilot !== 'undefined' && orbitPilot && orbitPilot.active)
         || G.tapFlyActive
         || !!G.targetPos;
+      const override = userNavigating || mv.mag > 0.14;
       if (override) {
         this.cometFollow = false;
+        if (this._usingDirector) {
+          this._usingDirector = false;
+          window.CameraDirector?.release?.({ reason: userNavigating ? 'phase' : 'input' });
+        }
+        this._setShipHidden(false);
+        this._restorePreFollow({ skipRestore: userNavigating });
+        G.camReady = false;
         this._updateCometPill(true);
       } else {
+        this._hideAutopilotHud();
         this._computeCometFlank(this._vFlank);
         this._vCurFlank.lerp(this._vFlank, clamp(dt * 4.5, 0, 1));
-        // Anchor directly to comet + smoothed flank so framing stays silky & zero-lag even at 300 u/s perihelion!
         G.pos.copy(p).add(this._vCurFlank);
         G.alt = G.pos.y;
         const targetH = Math.atan2(v.x, v.z);
@@ -735,6 +1504,23 @@ class PhysicsSandboxSystem {
         if (typeof ship !== 'undefined' && ship && ship.root) {
           ship.root.position.copy(G.pos);
           ship.root.rotation.set(0, G.heading, 0);
+        }
+        // Fallback direct camera framing when CameraDirector isn't driving the camera
+        if (this._usingDirector) {
+          if (!window.CameraDirector?.busy) {
+            this.cometFollow = false;
+            this._usingDirector = false;
+            this._setShipHidden(false);
+            this._restorePreFollow();
+            G.camReady = false;
+            this._updateCometPill(true);
+          }
+        } else {
+          this._setShipHidden(true);
+          if (typeof camera !== 'undefined' && camera) {
+            camera.position.copy(this._computeCometCamPos(this._camFramePos));
+            camera.lookAt(this._computeCometLookAt(this._camFrameLook));
+          }
         }
       }
     }
@@ -752,26 +1538,42 @@ class PhysicsSandboxSystem {
     const r = Math.max(p.length(), 1);
     this._cometBody.position.copy(p);
 
-    // Slowly tumbling frosted nucleus
+    // Slowly tumbling craggy multi-lobe nucleus & pulsing sublimating ice jets
     if (this._cometNucleus) {
-      this._cometNucleus.rotation.x += dt * 0.55;
-      this._cometNucleus.rotation.y += dt * 0.82;
-      this._cometNucleus.rotation.z += dt * 0.34;
+      this._cometNucleus.rotation.x += dt * 0.34;
+      this._cometNucleus.rotation.y += dt * 0.52;
+      this._cometNucleus.rotation.z += dt * 0.21;
     }
 
-    // Dynamic solar heating (~1/r^1.32) — cold snowball out past Jupiter -> blazing inferno near Sun!
-    const heat = clamp(Math.pow(900 / Math.max(r, 180), 1.32), 0.16, 3.2);
-    const heatNorm = clamp((heat - 0.16) / 2.8, 0, 1);
+    // Real inverse-power solar heating: 1 / Math.pow(Math.max(0.22, au), 1.35)
+    // Clearly visible glowing coma + blue ion tail + warm-gold dust tail starting from 6.0 AU inward!
+    const au = Math.max(0.22, this._cometAU || (typeof sceneRadiusToRealAU === 'function' ? sceneRadiusToRealAU(r) : r / 814));
+    const solarFlux = 1 / Math.pow(au, 1.35);
+    const onset = clamp((6.8 - au) / 0.8, 0.38, 1.0); // already luminous at 6.0 AU!
+    const heatNorm = clamp(Math.log(1 + solarFlux * 4.5) / Math.log(1 + 7.72 * 4.5), 0.20, 1.0) * onset;
+
+    if (this._cometNucMat?.uniforms?.uHeat) this._cometNucMat.uniforms.uHeat.value = heatNorm;
+    if (this._cometJetMat?.uniforms?.uHeat) this._cometJetMat.uniforms.uHeat.value = heatNorm;
+    if (this._cometJets && this._cometJets.length) {
+      for (let i = 0; i < this._cometJets.length; i++) {
+        const jm = this._cometJets[i];
+        const ud = jm.userData;
+        const pulse = 0.86 + 0.14 * Math.sin(t * 4.2 + ud.phase);
+        const lenScale = lerp(0.55, 1.65, heatNorm) * pulse;
+        const wScale = lerp(0.72, 1.28, heatNorm);
+        jm.scale.set(ud.baseW * wScale, ud.baseLen * lenScale, ud.baseW * wScale);
+      }
+    }
 
     if (this._cometComaIn) {
-      const sIn = clamp(3.8 + heat * 5.2, 4.0, 22.0) * (0.94 + 0.06 * Math.sin(t * 5.5));
+      const sIn = lerp(6.8, 16.5, heatNorm) * (0.95 + 0.05 * Math.sin(t * 5.2));
       this._cometComaIn.scale.set(sIn, sIn, 1);
-      this._cometComaIn.material.opacity = clamp(0.42 + heat * 0.24, 0.40, 0.98);
+      this._cometComaIn.material.opacity = lerp(0.46, 0.76, heatNorm);
     }
     if (this._cometComaOut) {
-      const sOut = clamp(9.5 + heat * 12.0, 9.5, 48.0) * (0.95 + 0.05 * Math.cos(t * 3.8));
+      const sOut = lerp(16.5, 38.0, heatNorm) * (0.96 + 0.04 * Math.cos(t * 3.4));
       this._cometComaOut.scale.set(sOut, sOut, 1);
-      this._cometComaOut.material.opacity = clamp(0.24 + heat * 0.22, 0.22, 0.85);
+      this._cometComaOut.material.opacity = lerp(0.24, 0.48, heatNorm);
     }
 
     // Anti-sunward alignment: +Z of tailPivot ALWAYS streams directly away from the Sun (0,0,0)!
@@ -780,25 +1582,31 @@ class PhysicsSandboxSystem {
       this._cometTailPivot.lookAt(this._vAway);
     }
 
-    const hScale = typeof window !== 'undefined' ? window.innerHeight * 0.5 : 400;
+    const ionLen = lerp(82, 265, heatNorm);
+    const dustLen = lerp(68, 215, heatNorm);
+    const dustCurve = 0.0052 * (110 / Math.max(70, dustLen));
     if (this._cometIon?.material?.uniforms) {
       const u = this._cometIon.material.uniforms;
-      u.uLen.value = lerp(24, 160, heatNorm);
-      u.uBright.value = clamp(0.28 + heat * 0.52, 0.25, 1.85);
-      u.uWidth.value = clamp(0.48 + heat * 0.22, 0.48, 1.18);
-      u.uScale.value = hScale;
+      u.uLen.value = ionLen;
+      u.uBright.value = lerp(0.95, 1.85, heatNorm);
+      u.uWidth.value = lerp(0.88, 1.28, heatNorm);
+      if (u.uCurve) u.uCurve.value = 0.0; // straight blue solar-wind plasma ion tail
     }
     if (this._cometDust?.material?.uniforms) {
       const u = this._cometDust.material.uniforms;
-      const dustLen = lerp(18, 132, heatNorm);
       u.uLen.value = dustLen;
-      u.uBright.value = clamp(0.18 + heat * 0.44, 0.18, 1.48);
-      u.uWidth.value = clamp(0.76 + heat * 0.30, 0.76, 1.68);
-      if (u.uCurve) u.uCurve.value = 0.012 * (72 / Math.max(72, dustLen));
-      u.uScale.value = hScale;
+      u.uBright.value = lerp(0.85, 1.65, heatNorm);
+      u.uWidth.value = lerp(0.96, 1.48, heatNorm);
+      if (u.uCurve) u.uCurve.value = dustCurve; // graceful curved warm-gold dust plume
+    }
+    if (this._cometSparkles?.material?.uniforms) {
+      const u = this._cometSparkles.material.uniforms;
+      u.uLen.value = dustLen;
+      u.uCurve.value = dustCurve;
+      u.uBright.value = lerp(0.62, 1.25, heatNorm);
     }
 
-    // Update 40 fading cyan orbital breadcrumb beads tracing the live Keplerian ellipse
+    // Update fading cyan orbital breadcrumb beads tracing the live Keplerian ellipse
     const tInst = this._cometTrailInst;
     if (tInst) {
       const N = this._cometTrailCount;
@@ -816,13 +1624,13 @@ class PhysicsSandboxSystem {
         }
         const pt = this._cometTrailPts[(startIdx + i) % N];
         const ageFrac = (i + 1) / len; // 0 = oldest, 1 = newest
-        const camDist = camPos.distanceTo(pt);
-        const beadR = clamp(camDist * 0.0085, 0.65, 13.5) * lerp(0.32, 1.0, ageFrac);
+        // Delicate orbital telemetry dots (0.14..0.26 radius) instead of distracting giant cyan balls
+        const beadR = lerp(0.14, 0.26, ageFrac);
         this._scale.set(beadR, beadR, beadR);
         this._mat4.compose(pt, this._quat, this._scale);
         tInst.setMatrixAt(i, this._mat4);
 
-        const fade = ageFrac * ageFrac * (0.35 + 0.65 * ageFrac);
+        const fade = ageFrac * ageFrac * (0.28 + 0.55 * ageFrac);
         this._col.copy(this._colCometLo).lerp(this._colCometHi, ageFrac).multiplyScalar(fade);
         tInst.setColorAt(i, this._col);
       }
@@ -837,6 +1645,8 @@ class PhysicsSandboxSystem {
       && typeof G !== 'undefined' && G && G.state === 'run' && G.phase === 'roam';
     this._cometPill.classList.toggle('hidden', !showPill);
     if (!showPill) return;
+    const dirBusy = !!(typeof window !== 'undefined' && window.CameraDirector?.busy);
+    this._cometPill.classList.toggle('v6-director-slot', dirBusy);
     if (this._cometPillText) {
       const txt = `☄ Oort Comet · ${this._cometAU.toFixed(2)} AU · ${Math.round(this._cometKms)} km/s`;
       if (this._cometPillText.textContent !== txt) this._cometPillText.textContent = txt;
@@ -848,8 +1658,15 @@ class PhysicsSandboxSystem {
   }
 
   clearOortComet(silent = false) {
-    this.cometActive = false;
+    const wasFollowing = this.cometFollow || !!this._preFollow;
     this.cometFollow = false;
+    if (this._usingDirector) {
+      this._usingDirector = false;
+      window.CameraDirector?.release?.({ reason: 'comet_clear' });
+    }
+    this._setShipHidden(false);
+    if (wasFollowing) this._restorePreFollow();
+    this.cometActive = false;
     if (this._cometRoot) {
       if (this._cometRoot.parent) this._cometRoot.parent.remove(this._cometRoot);
       if (typeof disposeTree === 'function') disposeTree(this._cometRoot);
@@ -857,11 +1674,16 @@ class PhysicsSandboxSystem {
     }
     this._cometBody = null;
     this._cometNucleus = null;
+    this._cometNucMat = null;
+    this._cometJetMat = null;
+    this._cometJets = [];
     this._cometComaIn = null;
     this._cometComaOut = null;
+    this._cometJetCore = null;
     this._cometTailPivot = null;
     this._cometIon = null;
     this._cometDust = null;
+    this._cometSparkles = null;
     this._cometTrailInst = null;
     this._cometTrailLen = 0;
     this._cometTrailHead = 0;
@@ -911,3 +1733,17 @@ class PhysicsSandboxSystem {
 }
 
 const PhysicsSandbox = new PhysicsSandboxSystem();
+
+// Guard legacy GravityAssists hint so "Skim the gold arc" NEVER appears unless
+// PhysicsSandbox.arcVisible === true and neither CameraDirector nor FirstLight is active!
+if (typeof GravityAssists !== 'undefined' && GravityAssists.prototype && !GravityAssists.prototype.__v65ArcGuarded) {
+  GravityAssists.prototype.__v65ArcGuarded = true;
+  const _origGravityAssistUpdate = GravityAssists.prototype.update;
+  GravityAssists.prototype.update = function (dt, t, ship, onAssist) {
+    _origGravityAssistUpdate.call(this, dt, t, ship, onAssist);
+    const cinBusy = !!(typeof window !== 'undefined' && (window.CameraDirector?.busy || window.FirstLight?.active));
+    if (cinBusy || !PhysicsSandbox.arcVisible) {
+      this.hint = null;
+    }
+  };
+}

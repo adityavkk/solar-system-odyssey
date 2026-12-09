@@ -54,6 +54,7 @@ function openChallengeModal(tab = 'quiz', { instant = false } = {}) {
   CH.renderedRun = null; CH.renderedIdx = -1; CH.renderedCard = null; CH.renderedSummary = null;
   show('challenge-modal', true);
   show('surf-prompt', false);
+  window.ModalStack?.push('challenge-modal', closeChallengeModal);
   syncBodyClasses();
   if (instant && tab === 'quiz' && G.curBase.mission) { startOpsRun(G.curBase.mission); return; }
   renderChallengeModal();
@@ -61,6 +62,7 @@ function openChallengeModal(tab = 'quiz', { instant = false } = {}) {
 
 function closeChallengeModal() {
   closeQuickCard();
+  window.ModalStack?.remove('challenge-modal');
   if (G.challengeOpen) _stopSpeech();
   if (!G.challengeOpen && $('challenge-modal').classList.contains('hidden')) return;
   stopOpsTimer();
@@ -503,7 +505,11 @@ function renderOpsSummary(m) {
 // Keyboard handling while the modal is open. Returns true if consumed.
 function challengeKey(e, k) {
   if (!G.challengeOpen) return false;
-  if (k === 'Escape') { closeChallengeModal(); return true; }
+  if (k === 'Escape') {
+    if (window.ModalStack?.top()) window.ModalStack.handleEscape();
+    else closeChallengeModal();
+    return true;
+  }
   if (G.challengeTab !== 'quiz') return false;
   if (k === 'Enter') {
     if (CH.run && !CH.intro && CH.card?.kind === 'estimate' && !CH.answered) {
@@ -603,7 +609,125 @@ const EXO_QUICK_TRIVIA = {
 };
 
 // var (not const): closeChallengeModal may run from boot code bundled before this file.
-var QT = { el: null, opts: null, stage: null, q: null, answered: false, recent: [], count: 0, correct: 0, autoT: 0 };
+var QT = { el: null, pillEl: null, opts: null, stage: null, q: null, answered: false, collapsed: false, openedAt: 0, recent: [], count: 0, correct: 0, autoT: 0, watchT: 0 };
+
+const _QT_MOVE_KEYS = ['w', 'a', 's', 'd', 'W', 'A', 'S', 'D', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'];
+
+function _qtIsQuestionStage() {
+  return (QT.stage === 'trivia' || QT.stage === 'question') && !QT.answered && !!QT.q;
+}
+
+function _qtCanCollapseToPill() {
+  return (QT.stage === 'info' && !!QT.opts) || _qtIsQuestionStage();
+}
+
+function _qtHasMoveInput() {
+  const moveKey = typeof keysDown !== 'undefined' && !!keysDown &&
+    _QT_MOVE_KEYS.some(k => keysDown.has(k));
+  const stickMove = typeof pointer !== 'undefined' && (pointer?.move?.mag || 0) > 0.14;
+  const gp = typeof V5Flight !== 'undefined' ? V5Flight?.gp : null;
+  const gpMove = !!(gp && gp.connected && (Math.abs(gp.lx) > 0.25 || Math.abs(gp.ly) > 0.25));
+  const onSurface = typeof G !== 'undefined' && G?.phase === 'surface';
+  const walkMove = !!(onSurface && typeof surface !== 'undefined' && surface?.walkTarget);
+  return moveKey || stickMove || gpMove || walkMove;
+}
+
+function _qtPill() {
+  let pill = document.getElementById('v7-trivia-pill');
+  if (!pill) {
+    pill = document.createElement('button');
+    pill.type = 'button';
+    pill.id = 'v7-trivia-pill';
+    pill.className = 'hidden';
+    pill.setAttribute('aria-label', 'Reopen trivia question');
+    pill.innerHTML = '<span class="tp-ico">❓</span><span class="tp-txt">Trivia Ready · Tap to answer</span>';
+    pill.addEventListener('pointerdown', e => e.stopPropagation());
+    pill.addEventListener('click', e => { e.stopPropagation(); _qtExpandFromPill(); });
+    document.body.appendChild(pill);
+  }
+  QT.pillEl = pill;
+  return pill;
+}
+
+function _qtHidePill() {
+  const pill = QT.pillEl || document.getElementById('v7-trivia-pill');
+  if (pill) pill.classList.add('hidden');
+}
+
+function _qtStopInterruptWatch() {
+  if (QT.watchT) { clearInterval(QT.watchT); QT.watchT = 0; }
+}
+
+function _qtArmQuestionAutoCollapse(ms = 9000) {
+  clearTimeout(QT.autoT);
+  QT.autoT = setTimeout(() => {
+    QT.autoT = 0;
+    if (_qtIsQuestionStage() && !QT.collapsed) collapseActiveTriviaToPill('timeout');
+  }, ms);
+}
+
+function _qtCinematicBusy() {
+  return !!(
+    window.CameraDirector?.busy ||
+    (typeof LivingCosmos !== 'undefined' && LivingCosmos?._eclipseWatch) ||
+    window.LivingCosmos?._eclipseWatch ||
+    window.PhotoStudio?.active ||
+    (typeof PowersOfTen !== 'undefined' && PowersOfTen?.active) ||
+    window.PowersOfTen?.active
+  );
+}
+
+function _qtStartInterruptWatch() {
+  _qtStopInterruptWatch();
+  QT.watchT = setInterval(() => {
+    if (!QT.stage || QT.collapsed) { _qtStopInterruptWatch(); return; }
+    if (_qtCinematicBusy()) {
+      if (_qtCanCollapseToPill()) collapseActiveTriviaToPill('cinematic');
+      else closeQuickCard();
+      return;
+    }
+    const onSurface = typeof G !== 'undefined' && G?.phase === 'surface';
+    const graceMs = onSurface ? 800 : 500;
+    if (performance.now() - (QT.openedAt || 0) >= graceMs && _qtHasMoveInput()) {
+      if (_qtCanCollapseToPill()) collapseActiveTriviaToPill('move');
+      else if (onSurface && QT.answered) closeQuickCard();
+    }
+  }, 100);
+}
+
+function collapseActiveTriviaToPill(reason = 'manual') {
+  if (!_qtCanCollapseToPill() || QT.collapsed) return false;
+  clearTimeout(QT.autoT); QT.autoT = 0;
+  _qtStopInterruptWatch();
+  _stopSpeech();
+  QT.collapsed = true;
+  QT.el?.classList.add('hidden');
+  window.ModalStack?.remove('quick-card');
+  const pill = _qtPill();
+  pill.classList.remove('hidden');
+  return true;
+}
+
+function _qtExpandFromPill() {
+  if (!QT.collapsed || !_qtCanCollapseToPill() || !QT.el) return false;
+  QT.collapsed = false;
+  _qtHidePill();
+  QT.openedAt = performance.now();
+  if (typeof G !== 'undefined' && G?.phase === 'surface' && typeof surface !== 'undefined' && surface?.walkTarget) {
+    surface.walkTarget = null;
+    surface._walkTargetFeature = null;
+  }
+  QT.el.classList.remove('hidden');
+  window.ModalStack?.push('quick-card', closeQuickCard);
+  if (_qtIsQuestionStage()) _qtArmQuestionAutoCollapse(9000);
+  else if (QT.stage === 'info') {
+    clearTimeout(QT.autoT);
+    QT.autoT = setTimeout(() => { if (QT.stage === 'info' && !QT.collapsed) closeQuickCard(); }, 18000);
+  }
+  _qtStartInterruptWatch();
+  audio?.tick?.();
+  return true;
+}
 
 function _qtInjectStyle() {
   if (document.getElementById('v52-qc-style')) return;
@@ -663,13 +787,19 @@ function _qtCard() {
     el.className = 'hidden';
     el.setAttribute('role', 'dialog');
     el.setAttribute('aria-live', 'polite');
-    el.addEventListener('pointerdown', e => { e.stopPropagation(); QT.autoT && clearTimeout(QT.autoT); QT.autoT = 0; });
+    el.addEventListener('pointerdown', e => {
+      e.stopPropagation();
+      if (_qtIsQuestionStage()) _qtArmQuestionAutoCollapse(12000);
+      else if (QT.autoT) { clearTimeout(QT.autoT); QT.autoT = 0; }
+    });
     document.body.appendChild(el);
     window.addEventListener('keydown', _qtKey, true);
     document.addEventListener('pointerdown', e => {
-      if (!QT.stage || el.contains(e.target)) return;
-      // An unanswered question never closes on a stray tap (e.g. steering stick).
-      if (QT.stage === 'trivia' && !QT.answered) return;
+      if (!QT.stage || QT.collapsed || el.contains(e.target) || QT.pillEl?.contains(e.target)) return;
+      // An unanswered question (or surface discovery card) never closes on a stray tap
+      // (e.g. steering stick / tap-to-walk); walking collapses it cleanly to #v7-trivia-pill.
+      if (_qtIsQuestionStage()) return;
+      if (QT.stage === 'info' && typeof G !== 'undefined' && G?.phase === 'surface') return;
       closeQuickCard();
     }, true);
   }
@@ -802,7 +932,7 @@ function showFeatureDiscovery(arg = {}) {
     arg = { bodyId: arg.bodyId || surface?.bodyId, name: arg.def.name, fact: arg.def.fact, isNew: !arg.scanned, kind: arg.def.kind || 'landmark' };
   }
   // Never clobber an active unanswered trivia question (e.g. walking through a ? orb right before reaching a landmark)
-  if (QT.stage === 'trivia' && !QT.answered) {
+  if (_qtIsQuestionStage()) {
     if (!_qtPendingDiscoveries.some(p => p?.name === arg?.name)) _qtPendingDiscoveries.push(arg);
     return false;
   }
@@ -812,7 +942,8 @@ function showFeatureDiscovery(arg = {}) {
   const short = _qtFirstSentence(fact);
   QT.opts = { bodyId, name: name || world, fact: short, isNew, kind, onDone, worldName: world, topic: `${name || ''} ${fact || ''}` };
   QT.usedCustom = false; QT.count = 0; QT.correct = 0;
-  QT.stage = 'info'; QT.q = null; QT.answered = false;
+  QT.stage = 'info'; QT.q = null; QT.answered = false; QT.collapsed = false; QT.openedAt = performance.now();
+  _qtHidePill(); _qtStopInterruptWatch();
   const tag = isNew ? `Discovered · +${reward} ◆` : (world || 'Discovery');
   el.innerHTML = `${_qtHead(tag, isNew)}
     <div class="qc-title">${esc(QT.opts.name)}</div>
@@ -823,10 +954,16 @@ function showFeatureDiscovery(arg = {}) {
     </div>`;
   _qtBindCommon(el);
   el.querySelector('[data-qc="trivia"]').addEventListener('click', e => { e.stopPropagation(); _qtRenderTrivia(); });
+  if (_qtCinematicBusy()) {
+    collapseActiveTriviaToPill('cinematic');
+    return true;
+  }
   el.classList.remove('hidden', 'burst');
+  window.ModalStack?.push('quick-card', closeQuickCard);
   _speakQuestion(_qtInfoSpeech(QT.opts.name, short));
   clearTimeout(QT.autoT);
-  QT.autoT = setTimeout(() => { if (QT.stage === 'info') closeQuickCard(); }, 18000);
+  QT.autoT = setTimeout(() => { if (QT.stage === 'info' && !QT.collapsed) closeQuickCard(); }, 18000);
+  _qtStartInterruptWatch();
   return true;
 }
 
@@ -842,9 +979,11 @@ function _qtRenderTrivia() {
   const el = _qtCard();
   const o = QT.opts || {};
   clearTimeout(QT.autoT); QT.autoT = 0;
+  _qtStopInterruptWatch();
+  _qtHidePill();
   const q = _qtPick(o.bodyId, o.topic);
   if (!q) { closeQuickCard(); return false; }
-  QT.stage = 'trivia'; QT.q = q; QT.answered = false;
+  QT.stage = 'trivia'; QT.q = q; QT.answered = false; QT.collapsed = false; QT.openedAt = performance.now();
   const tag = `Trivia${o.worldName ? ' · ' + o.worldName : ''} · +15 ◆`;
   const header = o.name && QT.count === 0
     ? `<div class="qc-title" style="font-size:15px;opacity:0.86;margin-bottom:4px">${esc(o.name)}</div>` : '';
@@ -856,7 +995,14 @@ function _qtRenderTrivia() {
   _qtBindCommon(el);
   el.querySelectorAll('.qc-opt').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); _qtAnswer(Number(b.dataset.i)); }));
   el.querySelector('[data-qc="again"]').addEventListener('click', e => { e.stopPropagation(); _qtRenderTrivia(); });
+  if (_qtCinematicBusy()) {
+    collapseActiveTriviaToPill('cinematic');
+    return true;
+  }
   el.classList.remove('hidden', 'burst');
+  window.ModalStack?.push('quick-card', closeQuickCard);
+  _qtArmQuestionAutoCollapse(9000);
+  _qtStartInterruptWatch();
   _speakQuestion(q.q);
   return true;
 }
@@ -865,6 +1011,10 @@ function _qtAnswer(i) {
   const q = QT.q, el = QT.el;
   if (!q || QT.answered || !el || i < 0 || i >= q.choices.length) return;
   QT.answered = true;
+  QT.collapsed = false;
+  clearTimeout(QT.autoT); QT.autoT = 0;
+  _qtStopInterruptWatch();
+  _qtHidePill();
   QT.count++;
   const ok = i === q.answer;
   if (ok) QT.correct++;
@@ -893,12 +1043,18 @@ function _qtAnswer(i) {
   el.querySelector('.qc-acts').classList.remove('hidden');
   el.querySelector('[data-qc="again"]')?.focus({ preventScroll: true });
   _speakQuestion(ok ? `Correct. ${exp}` : exp);
+  QT.openedAt = performance.now();
+  _qtStartInterruptWatch();
+  QT.autoT = setTimeout(() => { if (QT.stage === 'trivia' && QT.answered) closeQuickCard(); }, 14000);
 }
 
 function closeQuickCard() {
+  _qtHidePill();
+  _qtStopInterruptWatch();
+  window.ModalStack?.remove('quick-card');
   if (!QT || !QT.stage) return;
   const o = QT.opts, res = { answered: QT.count, correct: QT.correct };
-  QT.stage = null; QT.q = null; QT.answered = false; QT.opts = null;
+  QT.stage = null; QT.q = null; QT.answered = false; QT.collapsed = false; QT.opts = null;
   clearTimeout(QT.autoT); QT.autoT = 0;
   _stopSpeech();
   QT.el?.classList.add('hidden');
@@ -910,11 +1066,31 @@ function closeQuickCard() {
 }
 
 function _qtKey(e) {
-  if (!QT.stage || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (!QT.stage || QT.collapsed || e.ctrlKey || e.metaKey || e.altKey) return;
   if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
   const k = e.key;
-  if (k === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); closeQuickCard(); return; }
-  if (QT.stage === 'trivia' && !QT.answered && /^[1-4]$/.test(k)) {
+  if (k === 'Escape') {
+    e.preventDefault(); e.stopImmediatePropagation();
+    if (window.ModalStack?.top()) window.ModalStack.handleEscape();
+    else closeQuickCard();
+    return;
+  }
+  const lk = k.length === 1 ? k.toLowerCase() : k;
+  if (_qtCanCollapseToPill() && ['w', 'a', 's', 'd', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(lk)) {
+    const onSurface = typeof G !== 'undefined' && G?.phase === 'surface';
+    const graceMs = onSurface ? 800 : 450;
+    if (performance.now() - (QT.openedAt || 0) >= graceMs) {
+      collapseActiveTriviaToPill('move');
+    }
+    return;
+  }
+  if (QT.stage === 'trivia' && QT.answered && typeof G !== 'undefined' && G?.phase === 'surface' &&
+      ['w', 'a', 's', 'd', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(lk) &&
+      performance.now() - (QT.openedAt || 0) >= 800) {
+    closeQuickCard();
+    return;
+  }
+  if (_qtIsQuestionStage() && /^[1-4]$/.test(k)) {
     e.preventDefault(); e.stopImmediatePropagation(); _qtAnswer(Number(k) - 1); return;
   }
   if (k === 'Enter' && !(e.target instanceof HTMLButtonElement)) {
@@ -926,3 +1102,5 @@ function _qtKey(e) {
 window.__openFeatureDiscovery = showFeatureDiscovery;
 window.__openQuickTrivia = openQuickTrivia;
 window.__closeQuickCard = closeQuickCard;
+window.__collapseActiveTriviaToPill = collapseActiveTriviaToPill;
+window.__expandTriviaPill = _qtExpandFromPill;

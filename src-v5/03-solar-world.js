@@ -3,6 +3,161 @@
 // ============================================================================
 
 const ORBIT_TRACK_OPACITY = { quiet: 0.34, tactical: 0.72, moonQuiet: 0.26, moonTactical: 0.58 };
+// Silky 64x48 high-segment sphere for all planets, dwarf planets (Pluto, Ceres, Eris, Makemake, Haumea) & hero moons
+const PLANET_SPHERE_ULTRA = markShared(new THREE.SphereGeometry(1, 64, 48));
+const HERO_MOON_IDS = new Set(['moon', 'io', 'europa', 'ganymede', 'callisto', 'titan', 'enceladus', 'triton', 'charon']);
+const OUTER_GIANT_IDS = new Set(['jupiter', 'saturn', 'uranus', 'neptune']);
+
+// True NASA JPL J2000.0 (2000-01-01 12:00 TT) heliocentric orbital elements:
+// L0 = mean longitude at J2000 (deg), n = mean motion (deg/day),
+// wbar = longitude of perihelion (deg), e = orbital eccentricity.
+const WORLD_J2000_MS = Date.UTC(2000, 0, 1, 12, 0, 0);
+const WORLD_J2000_ELEMENTS = {
+  mercury:  { L0: 252.2509, n: 4.09233445, wbar:  77.4561, e: 0.2056 },
+  venus:    { L0: 181.9798, n: 1.60213034, wbar: 131.5637, e: 0.0068 },
+  earth:    { L0: 100.4664, n: 0.98560911, wbar: 102.9373, e: 0.0167 },
+  mars:     { L0: 355.4330, n: 0.52403295, wbar: 336.0602, e: 0.0934 },
+  vesta:    { L0: 235.1500, n: 0.27154400, wbar: 255.0490, e: 0.0887 },
+  ceres:    { L0: 153.9400, n: 0.21408000, wbar: 153.9000, e: 0.0758 },
+  pallas:   { L0:   6.9300, n: 0.21347500, wbar: 123.1300, e: 0.2309 },
+  hygiea:   { L0: 247.5000, n: 0.17694000, wbar: 236.2000, e: 0.1125 },
+  jupiter:  { L0:  34.3515, n: 0.08309121, wbar:  14.3312, e: 0.0489 },
+  saturn:   { L0:  50.0774, n: 0.03345965, wbar:  93.0572, e: 0.0565 },
+  chiron:   { L0: 234.6000, n: 0.01944000, wbar: 188.9000, e: 0.3790 },
+  chariklo: { L0: 193.2000, n: 0.01564000, wbar: 182.6000, e: 0.1720 },
+  uranus:   { L0: 314.0550, n: 0.01173129, wbar: 173.0052, e: 0.0457 },
+  neptune:  { L0: 304.3487, n: 0.00598106, wbar:  48.1203, e: 0.0113 },
+  pluto:    { L0: 238.9288, n: 0.00397557, wbar: 224.0668, e: 0.2488 },
+  orcus:    { L0: 147.8000, n: 0.00401900, wbar: 141.7000, e: 0.2270 },
+  haumea:   { L0: 196.4000, n: 0.00348130, wbar:   1.1000, e: 0.1950 },
+  quaoar:   { L0: 249.4000, n: 0.00342200, wbar: 344.2000, e: 0.0390 },
+  makemake: { L0: 174.5000, n: 0.00321870, wbar:  14.4000, e: 0.1610 },
+  eris:     { L0:  20.5000, n: 0.00176300, wbar: 187.5900, e: 0.4360 },
+  gonggong: { L0: 318.2000, n: 0.00177900, wbar: 304.1000, e: 0.5030 },
+  sedna:    { L0:  93.2830, n: 0.00008646, wbar:  95.7000, e: 0.8496 }
+};
+
+function _j2000ToDate(dateInput) {
+  if (dateInput instanceof Date && !Number.isNaN(dateInput.getTime())) return dateInput;
+  if (typeof dateInput === 'number' && Number.isFinite(dateInput)) {
+    const d = new Date(dateInput);
+    if (!Number.isNaN(d.getTime())) return d;
+  }
+  if (typeof dateInput === 'string' && dateInput.trim()) {
+    const raw = dateInput.trim();
+    const m = raw.match(/^(-?\d{1,4})-(\d{1,2})-(\d{1,2})/);
+    if (m) {
+      const dt = new Date(Date.UTC(2000, parseInt(m[2], 10) - 1, parseInt(m[3], 10), 12, 0, 0));
+      dt.setUTCFullYear(parseInt(m[1], 10));
+      if (!Number.isNaN(dt.getTime())) return dt;
+    }
+    const parsed = new Date(raw);
+    if (!Number.isNaN(parsed.getTime())) return parsed;
+  }
+  return new Date();
+}
+
+function _j2000Angle(id, date = new Date()) {
+  const el = WORLD_J2000_ELEMENTS[id];
+  if (!el) return null;
+  const dt = _j2000ToDate(date);
+  const d = (dt.getTime() - WORLD_J2000_MS) / 86400000;
+  const d2r = Math.PI / 180;
+  const Ldeg = el.L0 + el.n * d;
+  const M = (Ldeg - el.wbar) * d2r;
+  let nu = Ldeg * d2r + 2 * el.e * Math.sin(M) + 1.25 * el.e * el.e * Math.sin(2 * M);
+  const tau = Math.PI * 2;
+  nu = nu % tau;
+  if (nu < 0) nu += tau;
+  return nu;
+}
+
+function _j2000LunarElongation(date = new Date()) {
+  const dt = _j2000ToDate(date);
+  const d = (dt.getTime() - WORLD_J2000_MS) / 86400000;
+  const d2r = Math.PI / 180;
+  const Ddeg = 297.8501921 + 12.19074912 * d;
+  const Mm = (134.9633964 + 13.06499295 * d) * d2r;
+  const tau = Math.PI * 2;
+  let a = ((Ddeg + 6.289 * Math.sin(Mm)) * d2r) % tau;
+  if (a < 0) a += tau;
+  return a;
+}
+
+// Depth-tested, screen-space anti-aliased orbital hairline that cleanly fades
+// around its host body's sphere & foreground disc so orbit tracks never slice
+// harshly across a planet's face when viewing from near the ecliptic.
+function makeOrbitTrackMat(color, opacity, px = 1.35, bodyRadius = 1, moonRadius = 0) {
+  return new THREE.ShaderMaterial({
+    transparent: true,
+    depthTest: true,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+    blending: THREE.AdditiveBlending,
+    fog: false,
+    uniforms: {
+      uColor: { value: new THREE.Color(color) },
+      uOpacity: { value: opacity },
+      uBodyPos: { value: new THREE.Vector3() },
+      uBodyRadius: { value: bodyRadius },
+      uMoonPos: { value: new THREE.Vector3() },
+      uMoonRadius: { value: moonRadius }
+    },
+    vertexShader: `
+      varying vec2 vP;
+      varying vec3 vWorldPos;
+      void main() {
+        vP = position.xy;
+        vec4 wp = modelMatrix * vec4(position, 1.0);
+        vWorldPos = wp.xyz;
+        gl_Position = projectionMatrix * viewMatrix * wp;
+      }`,
+    fragmentShader: `
+      uniform vec3 uColor;
+      uniform float uOpacity;
+      uniform vec3 uBodyPos;
+      uniform float uBodyRadius;
+      uniform vec3 uMoonPos;
+      uniform float uMoonRadius;
+      varying vec2 vP;
+      varying vec3 vWorldPos;
+      float discAtten(vec3 center, float rad, vec3 seg, float segLen, vec3 rd) {
+        vec3 camToBody = center - cameraPosition;
+        float bodyDist = length(camToBody);
+        float proj = dot(camToBody, rd);
+        if (proj <= 0.0 || segLen >= proj) return 1.0;
+        float perpDist = length(camToBody - rd * proj);
+        float closeView = smoothstep(rad * 9.5, rad * 4.5, bodyDist);
+        float inDisc = 1.0 - smoothstep(rad * 0.96, rad * 1.24, perpDist);
+        return 1.0 - inDisc * closeView * 0.94;
+      }
+      void main() {
+        if (uOpacity <= 0.002) discard;
+        float d = length(vP) - 1.0;
+        float w = max(fwidth(d), 1e-5);
+        float distPx = abs(d) / w;
+        float core = 1.0 - smoothstep(${(px * 0.5).toFixed(2)}, ${(px * 0.5 + 1.05).toFixed(2)}, distPx);
+        float glow = exp(-distPx * 0.52) * 0.26;
+        float a = clamp(core + glow, 0.0, 1.0);
+        if (a <= 0.004) discard;
+        // Softly fade orbit hairline where its own orbiting body sits on the track
+        float bodyFade = uMoonRadius > 0.01
+          ? smoothstep(uMoonRadius * 1.15, uMoonRadius * 2.45, length(vWorldPos - uMoonPos))
+          : smoothstep(uBodyRadius * 1.15, uBodyRadius * 2.45, length(vWorldPos - uBodyPos));
+        // Softly fade foreground orbit arcs projecting straight across the host planet's disc up close
+        vec3 seg = vWorldPos - cameraPosition;
+        float segLen = length(seg);
+        vec3 rd = seg / max(segLen, 0.0001);
+        float discFade = discAtten(uBodyPos, uBodyRadius, seg, segLen, rd);
+        if (uMoonRadius > 0.01) {
+          discFade *= discAtten(uMoonPos, uMoonRadius, seg, segLen, rd);
+        }
+        float finalA = a * uOpacity * bodyFade * discFade;
+        if (finalA <= 0.003) discard;
+        gl_FragColor = vec4(uColor * finalA, finalA);
+      }`
+  });
+}
 
 class SolarWorld {
   constructor(scene) {
@@ -19,6 +174,7 @@ class SolarWorld {
     scene.add(this.dynamicGroup);
     this.crystalField = new CrystalField(scene, 1); // retained stub; v4 removes scattered space crystals
     this._tmpV = new THREE.Vector3();
+    this.epochDate = new Date();
 
     this.buildStarfield();
     this.nebulaDome = createNebulaSkyDome(125000);
@@ -158,17 +314,20 @@ class SolarWorld {
       const group = new THREE.Group();
       this.scene.add(group);
 
-      // Subtle, crisp anti-aliased orbital track in ecliptic plane (ON by default; boosted in Tactical Overlay)
+      // Subtle, crisp anti-aliased orbital track in ecliptic plane (depth-tested; fades near planet disc)
+      let track = null;
       if (def.orbitR > 0) {
         const isMajor = def.category === 'planet';
         const band = clamp(def.orbitR * 0.032, 24, 180);
         const col = isMajor ? 0x8acaf8 : 0x7d9ec8;
         const opMul = isMajor ? 1.0 : 0.72;
-        const track = new THREE.Mesh(
+        track = new THREE.Mesh(
           hairlineRingGeo(def.orbitR, band, 360),
-          hairlineMat(col, ORBIT_TRACK_OPACITY.quiet * opMul, 'ring', isMajor ? 1.4 : 1.15)
+          makeOrbitTrackMat(col, ORBIT_TRACK_OPACITY.quiet * opMul, isMajor ? 1.4 : 1.15, def.radius, 0)
         );
+        track.renderOrder = 0;
         track.userData.opMul = opMul;
+        track.userData.bodyId = def.id;
         track.visible = this.orbitsEnabled;
         track.scale.setScalar(def.orbitR);
         track.rotation.x = -Math.PI / 2;
@@ -192,7 +351,10 @@ class SolarWorld {
         radius: def.radius, ringTex,
         ringR: def.rings ? [def.rings.inner / def.radius, def.rings.outer / def.radius] : null
       });
-      const mesh = new THREE.Mesh(GEO.sphereHi, mat);
+      mat.depthTest = true;
+      mat.depthWrite = true;
+      const mesh = new THREE.Mesh(PLANET_SPHERE_ULTRA, mat);
+      mesh.renderOrder = 0;
       if (def.ellipsoid) {
         mesh.scale.set(def.radius * def.ellipsoid[0], def.radius * def.ellipsoid[1], def.radius * def.ellipsoid[2]);
       } else {
@@ -209,19 +371,25 @@ class SolarWorld {
         tiltPivot.add(cloudMesh);
       }
 
-      // Sun: streamer corona billboard (the optical lens flare lives in the composite pass)
+      // Sun: crisp tightened streamer corona & outer halo (never a 25°-wide orange wall from Earth orbit!)
       if (def.id === 'sun') {
-        const corona = makeCoronaSprite(def.radius * 3.8, 0xffb84a, 1.0);
+        const corona = makeCoronaSprite(def.radius * 2.25, 0xffb84a, 0.95, 0.76);
         group.add(corona);
         this.sunCorona = corona;
-        const halo = makeCoronaSprite(def.radius * 7.2, 0xff7a20, 0.35);
+        const halo = makeCoronaSprite(def.radius * 3.4, 0xff7a20, 0.34, 0.52);
         group.add(halo);
         this.sunHalo = halo;
       }
 
-      if (atmoMap[def.id]) group.add(createAtmosphereShell(def.radius, atmoMap[def.id], atmoStrMap[def.id] * 0.95));
+      let atmoMesh = null;
+      if (atmoMap[def.id]) {
+        atmoMesh = createAtmosphereShell(def.radius, atmoMap[def.id], atmoStrMap[def.id] * 0.95);
+        group.add(atmoMesh);
+      }
 
       // Planetary ring systems: lit by the sun, with the planet's shadow across them
+      let ringMesh = null;
+      const ringBaseR = def.radius * (def.ellipsoid ? def.ellipsoid[1] : 1);
       if (def.rings) {
         const rGeo = new THREE.RingGeometry(def.rings.inner, def.rings.outer, 160, 2);
         const posAttr = rGeo.attributes.position;
@@ -230,20 +398,28 @@ class SolarWorld {
           const dist = Math.hypot(posAttr.getX(i), posAttr.getY(i));
           uvAttr.setXY(i, clamp((dist - def.rings.inner) / (def.rings.outer - def.rings.inner), 0, 1), 0.5);
         }
-        const ringMesh = new THREE.Mesh(rGeo, makeRingMaterial(ringTex, def.radius * (def.ellipsoid ? def.ellipsoid[1] : 1), PLANET_SUN, def.rings.faint ? 0.75 : 1));
+        ringMesh = new THREE.Mesh(rGeo, makeRingMaterial(ringTex, ringBaseR, PLANET_SUN, def.rings.faint ? 0.75 : 1));
         ringMesh.rotation.x = -Math.PI / 2;
         tiltPivot.add(ringMesh);
       }
 
       // v4: No floating 3D name pills cluttering deep space — diegetic EVE hairline brackets handle target readout!
 
-      const angle = def.startAngle || 0;
+      const j2kAng = def.orbitR > 0 ? _j2000Angle(def.id, this.epochDate) : null;
+      const angle = j2kAng !== null ? j2kAng : (def.startAngle || 0);
       group.position.set(Math.cos(angle) * def.orbitR, 0, Math.sin(angle) * def.orbitR);
+      if (track && track.material.uniforms?.uBodyPos) {
+        track.material.uniforms.uBodyPos.value.copy(group.position);
+      }
 
       const rec = {
-        id: def.id, def, group, mesh, cloudMesh, tiltPivot, angle,
+        id: def.id, def, group, mesh, cloudMesh, tiltPivot, atmoMesh,
+        _atmoBaseScale: atmoMesh ? atmoMesh.scale.x : 1,
+        ringMesh, _ringBaseR: ringBaseR,
+        angle,
         orbitR: def.orbitR, radius: def.radius,
-        worldPos: group.position.clone()
+        worldPos: group.position.clone(),
+        _prevWorldPos: group.position.clone()
       };
       this.bodies.set(def.id, rec);
 
@@ -253,9 +429,15 @@ class SolarWorld {
           const mGroup = new THREE.Group();
           group.add(mGroup);
 
-          // Crisp subtle moon orbit hairline (generous carrier band prevents grazing-angle dropout)
+          // Crisp subtle depth-tested moon orbit hairline (fades cleanly across host planet disc up close)
           const moBand = clamp(mdef.dist * 0.06, 3.0, 22);
-          const moTrack = new THREE.Mesh(hairlineRingGeo(mdef.dist, moBand, 128), hairlineMat(0x90c8f0, ORBIT_TRACK_OPACITY.moonQuiet, 'ring', 1.2));
+          const moTrack = new THREE.Mesh(
+            hairlineRingGeo(mdef.dist, moBand, 128),
+            makeOrbitTrackMat(0x90c8f0, ORBIT_TRACK_OPACITY.moonQuiet, 1.2, def.radius, mdef.radius)
+          );
+          moTrack.renderOrder = 0;
+          moTrack.userData.parentId = def.id;
+          moTrack.userData.moonId = mdef.id;
           moTrack.visible = this.orbitsEnabled;
           moTrack.scale.setScalar(mdef.dist);
           moTrack.rotation.x = -Math.PI / 2;
@@ -263,24 +445,35 @@ class SolarWorld {
           this.moonOrbitRings.push(moTrack);
 
           const usePlanetShader = !!PLANET_PARAMS[mdef.id] || !mdef.potato;
-          const mGeo = (mdef.potato && !PLANET_PARAMS[mdef.id]) ? GEO.dodeca : GEO.sphere;
+          const mGeo = (mdef.potato && !PLANET_PARAMS[mdef.id])
+            ? GEO.dodeca
+            : (HERO_MOON_IDS.has(mdef.id) ? PLANET_SPHERE_ULTRA : GEO.sphereHi);
           const mMat = usePlanetShader
             ? makePlanetMaterial(mdef.id, { radius: mdef.radius })
             : sciFiMat(mdef.color, { roughness: 0.75, metalness: 0.08 });
+          mMat.depthTest = true;
+          mMat.depthWrite = true;
           const mMesh = new THREE.Mesh(mGeo, mMat);
+          mMesh.renderOrder = 0;
           if (mdef.potato) mMesh.scale.set(mdef.radius * 1.25, mdef.radius * 0.85, mdef.radius * 0.96);
           else mMesh.scale.setScalar(mdef.radius);
           mMesh.userData.bodyId = mdef.id;
           mGroup.add(mMesh);
 
-          const ma = mdef.startAngle || 0;
+          const ma = mdef.id === 'moon'
+            ? ((angle + Math.PI + _j2000LunarElongation(this.epochDate)) % (Math.PI * 2))
+            : (mdef.startAngle || 0);
           mGroup.position.set(Math.cos(ma) * mdef.dist, 0, Math.sin(ma) * mdef.dist);
 
+          const mWorldPos = group.position.clone().add(mGroup.position);
           const mRec = {
             id: mdef.id, def: mdef, group: mGroup, mesh: mMesh, parentId: def.id,
             dist: mdef.dist, angle: ma, orbitSpeed: mdef.orbitSpeed, radius: mdef.radius,
-            worldPos: new THREE.Vector3()
+            worldPos: mWorldPos,
+            _prevWorldPos: mWorldPos.clone()
           };
+          moTrack.material.uniforms.uBodyPos.value.copy(group.position);
+          moTrack.material.uniforms.uMoonPos.value.copy(mRec.worldPos);
           this.moons.push(mRec);
           this.bodies.set(mdef.id, mRec);
         }
@@ -829,7 +1022,7 @@ class SolarWorld {
       ? b.def.rings.outer + clamp(r * 0.16, 3.8, 8.0)
       : maxR + clamp(r * 0.42, 3.6, 15.0);
     const sunAngle = Math.atan2(-center.z, -center.x);
-    const a = (bodyId === 'sun' ? 0.65 : sunAngle + 1.05) + slotIdx * 1.6;
+    const a = (bodyId === 'sun' ? 0.65 : (bodyId === 'earth' ? sunAngle + 0.95 : sunAngle + 0.62)) + slotIdx * 1.6;
     return new THREE.Vector3(
       center.x + Math.cos(a) * padDist,
       center.y + (bodyId === 'comet' ? 1.8 : 0.4),
@@ -880,12 +1073,72 @@ class SolarWorld {
     this.clearRunObjects();
   }
 
+  // Align all Solar System planets, dwarfs, Moon, orbit hairlines & Trojan swarms
+  // to true NASA JPL J2000 Keplerian heliocentric longitudes for any calendar date.
+  setEpochDate(date = new Date()) {
+    const d = _j2000ToDate(date);
+    this.epochDate = d;
+    for (const rec of this.bodies.values()) {
+      if (!rec || rec.parentId || !rec.orbitR || rec.id === 'comet') continue;
+      const ang = _j2000Angle(rec.id, d);
+      if (ang === null) continue;
+      rec.angle = ang;
+      rec.group.position.set(Math.cos(ang) * rec.orbitR, 0, Math.sin(ang) * rec.orbitR);
+      rec.worldPos.copy(rec.group.position);
+      if (!rec._prevWorldPos) rec._prevWorldPos = rec.worldPos.clone();
+      else rec._prevWorldPos.copy(rec.worldPos);
+    }
+    const earth = this.bodies.get('earth');
+    const moon = this.bodies.get('moon');
+    if (earth && moon) {
+      const lunarAng = (earth.angle + Math.PI + _j2000LunarElongation(d)) % (Math.PI * 2);
+      moon.angle = lunarAng;
+      moon.group.position.set(Math.cos(lunarAng) * moon.dist, 0, Math.sin(lunarAng) * moon.dist);
+    }
+    for (const m of this.moons) {
+      const par = this.bodies.get(m.parentId);
+      if (par) {
+        m.worldPos.set(
+          par.worldPos.x + m.group.position.x,
+          par.worldPos.y + m.group.position.y,
+          par.worldPos.z + m.group.position.z
+        );
+        if (!m._prevWorldPos) m._prevWorldPos = m.worldPos.clone();
+        else m._prevWorldPos.copy(m.worldPos);
+      }
+    }
+    for (const tr of this.orbitRings) {
+      const b = this.bodies.get(tr.userData.bodyId);
+      if (b && tr.material.uniforms?.uBodyPos) tr.material.uniforms.uBodyPos.value.copy(b.worldPos);
+    }
+    for (const tr of this.moonOrbitRings) {
+      const p = this.bodies.get(tr.userData.parentId);
+      const m = this.bodies.get(tr.userData.moonId);
+      if (p && tr.material.uniforms?.uBodyPos) tr.material.uniforms.uBodyPos.value.copy(p.worldPos);
+      if (m && tr.material.uniforms?.uMoonPos) tr.material.uniforms.uMoonPos.value.copy(m.worldPos);
+    }
+    const jup = this.bodies.get('jupiter');
+    if (jup && this.trojanL4 && this.trojanL5) {
+      this.trojanL4.rotation.y = -(jup.angle + Math.PI / 3);
+      this.trojanL5.rotation.y = -(jup.angle - Math.PI / 3);
+    }
+    const nep = this.bodies.get('neptune');
+    if (nep && this.nepTrojanL4 && this.nepTrojanL5) {
+      this.nepTrojanL4.rotation.y = -(nep.angle + Math.PI / 3);
+      this.nepTrojanL5.rotation.y = -(nep.angle - Math.PI / 3);
+    }
+    return this.epochDate;
+  }
+
   update(dt, t, shipState, callbacks) {
     // 1. Gently rotate & revolve all Solar System bodies
     const orbitFreeze = shipState.freezeOrbits ? 0 : 1;
+    const viewPos = shipState?.pos || (typeof camera !== 'undefined' && camera?.position) || null;
     for (const rec of this.bodies.values()) {
       if (rec.id === 'comet') continue;
       if (rec.parentId) continue; // moons handled below
+      if (!rec._prevWorldPos) rec._prevWorldPos = rec.worldPos.clone();
+      else rec._prevWorldPos.copy(rec.worldPos);
       if (rec.orbitR > 0 && orbitFreeze) {
         rec.angle += rec.def.orbitSpeed * dt * 0.22;
         rec.group.position.set(Math.cos(rec.angle) * rec.orbitR, 0, Math.sin(rec.angle) * rec.orbitR);
@@ -893,26 +1146,62 @@ class SolarWorld {
       rec.mesh.rotation.y += (rec.def.rotSpeed || 0.3) * dt;
       if (rec.cloudMesh) rec.cloudMesh.rotation.y += (rec.def.rotSpeed || 0.3) * 0.25 * dt;
       rec.worldPos.copy(rec.group.position);
+
+      // Subtle distant outer-giant visual moderation: keeps Saturn/Jupiter/Uranus/Neptune
+      // 100% colossal up close (<= 1200 u) while preventing 5-deg giant stickers across inner space (>= 2600 u).
+      // Scales ONLY visual mesh/rings/atmo — NEVER rec.radius or moons!
+      if (OUTER_GIANT_IDS.has(rec.id) && rec.tiltPivot && viewPos) {
+        const dView = viewPos.distanceTo(rec.worldPos);
+        const tFar = clamp((dView - 1200) / 1400, 0, 1);
+        const sVis = lerp(1.0, 0.34, tFar * tFar * (3 - 2 * tFar));
+        rec.tiltPivot.scale.setScalar(sVis);
+        if (rec.atmoMesh) rec.atmoMesh.scale.setScalar(rec._atmoBaseScale * sVis);
+        if (rec.ringMesh?.material?.uniforms?.uR) rec.ringMesh.material.uniforms.uR.value = rec._ringBaseR * sVis;
+      }
     }
 
     // Breathe the Sun corona & gently expand beacon scale when viewing Sol from interstellar space
     if (this.sunCorona) {
-      const sunR = this.bodies.get('sun')?.radius || 138;
+      const sunR = this.bodies.get('sun')?.radius || 64;
       const farR = shipState?.pos ? shipState.pos.length() : 0;
-      const farBoost = lerp(1.0, 2.9, clamp((farR - 6200) / 12000, 0, 1));
-      this.sunCorona.scale.setScalar(sunR * (3.8 + Math.sin(t * 0.9) * 0.09) * farBoost);
-      if (this.sunHalo) this.sunHalo.scale.setScalar(sunR * 7.2 * lerp(1.0, 2.3, clamp((farR - 6200) / 12000, 0, 1)));
+      const farT = clamp((farR - 6200) / 12000, 0, 1);
+      const farBoost = lerp(1.0, 2.9, farT);
+      const haloBoost = lerp(1.0, 2.3, farT);
+      this.sunCorona.scale.setScalar(sunR * (2.25 + Math.sin(t * 0.9) * 0.05) * farBoost);
+      if (this.sunCorona.material.uniforms?.uCore) this.sunCorona.material.uniforms.uCore.value = 0.76 / farBoost;
+      if (this.sunHalo) {
+        this.sunHalo.scale.setScalar(sunR * 3.4 * haloBoost);
+        if (this.sunHalo.material.uniforms?.uCore) this.sunHalo.material.uniforms.uCore.value = 0.52 / haloBoost;
+      }
     }
 
     // Update Moons orbiting their parent planets
     for (const m of this.moons) {
+      if (!m._prevWorldPos) m._prevWorldPos = m.worldPos.clone();
+      else m._prevWorldPos.copy(m.worldPos);
       if (orbitFreeze) m.angle += m.orbitSpeed * dt * 0.45;
       m.group.position.set(Math.cos(m.angle) * m.dist, 0, Math.sin(m.angle) * m.dist);
       m.mesh.rotation.y += 0.5 * dt;
       m.group.getWorldPosition(m.worldPos);
     }
 
+    // Keep depth-tested orbit tracks synced with live planet & moon positions for clean disc fade
+    for (const tr of this.orbitRings) {
+      const b = this.bodies.get(tr.userData.bodyId);
+      if (b && tr.material.uniforms?.uBodyPos) tr.material.uniforms.uBodyPos.value.copy(b.worldPos);
+    }
+    for (const tr of this.moonOrbitRings) {
+      const p = this.bodies.get(tr.userData.parentId);
+      const m = this.bodies.get(tr.userData.moonId);
+      if (p && tr.material.uniforms?.uBodyPos) tr.material.uniforms.uBodyPos.value.copy(p.worldPos);
+      if (m && tr.material.uniforms?.uMoonPos) tr.material.uniforms.uMoonPos.value.copy(m.worldPos);
+    }
+
     // Update Halley's Comet
+    if (this.cometRec?.worldPos) {
+      if (!this.cometRec._prevWorldPos) this.cometRec._prevWorldPos = this.cometRec.worldPos.clone();
+      else this.cometRec._prevWorldPos.copy(this.cometRec.worldPos);
+    }
     if (orbitFreeze) this.updateCometPos(dt * 0.35);
 
     // Subtle rotation of Asteroid, Kuiper & Inner Oort Belts + Jupiter & Neptune L4/L5 Trojan swarms locked at ±60°

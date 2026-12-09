@@ -43,17 +43,17 @@ class WarpTunnelFX {
           // Seamless periodic angular coordinates; features stream aft (toward z = 0)
           vec2 u1 = vec2(cos(ang) * 3.0 + sin(ang) * 3.0, z * 3.2 + uTime * 4.4);
           vec2 u2 = vec2(cos(ang * 2.0) * 5.0, z * 5.5 + uTime * 7.8);
-          float streak1 = pow(n2(vec2(vUv.x * 38.0, z * 2.2 + uTime * 5.5)), 2.2);
-          float streak2 = pow(n2(vec2(vUv.x * 72.0 + 13.7, z * 3.5 + uTime * 9.5)), 3.0);
+          float streak1 = pow(max(n2(vec2(vUv.x * 38.0, z * 2.2 + uTime * 5.5)), 0.0001), 2.2);
+          float streak2 = pow(max(n2(vec2(vUv.x * 72.0 + 13.7, z * 3.5 + uTime * 9.5)), 0.0001), 3.0);
           float ribbon = n2(u1) * 0.6 + n2(u2) * 0.4;
-          float endFade = smoothstep(0.0, 0.3, z);
+          float endFade = smoothstep(0.0, 0.3, z) * smoothstep(0.96, 0.58, z);
           float core = smoothstep(0.7, 1.0, z);
-          ribbon += core * 0.9; streak1 += core * 0.5;
+          ribbon += core * 0.35; streak1 += core * 0.22;
           vec3 colCyan = vec3(0.24, 0.78, 1.0) * (streak1 * 0.95 + ribbon * 0.35);
           vec3 colViolet = vec3(0.32, 0.38, 0.95) * ribbon * 0.42;
           vec3 colCore = vec3(0.88, 0.97, 1.0) * streak2 * 1.15;
-          vec3 col = (colCyan + colViolet + colCore) * endFade * uIntensity;
-          float a = clamp((streak1 * 0.5 + streak2 * 0.65 + ribbon * 0.22) * endFade * uIntensity, 0.0, 0.92);
+          vec3 col = (colCyan + colViolet + colCore) * endFade * uIntensity * 0.52;
+          float a = clamp((streak1 * 0.5 + streak2 * 0.65 + ribbon * 0.22) * endFade * uIntensity * 0.68, 0.0, 0.58);
           gl_FragColor = vec4(col, a);
         }`
     });
@@ -75,7 +75,7 @@ class WarpTunnelFX {
     const rng = makeRng(7713);
     for (let i = 0; i < streakCount; i++) {
       const a = rng() * Math.PI * 2;
-      const r = 1.8 + Math.pow(rng(), 0.75) * 9.5;
+      const r = 2.6 + Math.pow(rng(), 0.75) * 9.5;
       this._streakMeta.push({
         x: Math.cos(a) * r,
         y: Math.sin(a) * r,
@@ -104,7 +104,7 @@ class WarpTunnelFX {
         uniform float uTime, uAlpha;
         void main() {
           vec3 V = normalize(cameraPosition - vW);
-          float fres = pow(1.0 - abs(dot(normalize(vN), V)), 2.6);
+          float fres = pow(max(1.0 - abs(dot(normalize(vN), V)), 0.0001), 2.6);
           float wave = 0.65 + 0.35 * sin(vP.z * 9.0 - uTime * 16.0);
           float bow = smoothstep(-1.0, 0.85, vP.z);
           float a = fres * wave * (0.35 + 0.65 * bow) * uAlpha;
@@ -136,11 +136,11 @@ class WarpTunnelFX {
     this.root.position.copy(pos);
     this.root.rotation.set(0, heading, 0);
 
-    this.tunnelMat.uniforms.uIntensity.value = tunnelAmt * 0.88;
-    this.bubbleMat.uniforms.uAlpha.value = bubbleAmt * 0.62;
-    this.streakMat.opacity = tunnelAmt * 0.85;
+    this.tunnelMat.uniforms.uIntensity.value = tunnelAmt * 0.72;
+    this.bubbleMat.uniforms.uAlpha.value = bubbleAmt * 0.48;
+    this.streakMat.opacity = tunnelAmt * 0.52;
     if (this.vortexSprite.material.uniforms?.uStrength) {
-      this.vortexSprite.material.uniforms.uStrength.value = tunnelAmt * 0.95;
+      this.vortexSprite.material.uniforms.uStrength.value = tunnelAmt * 0.45;
     }
 
     if (tunnelAmt > 0.01) {
@@ -198,9 +198,9 @@ function computeArrivalPose(world, sigs, ref) {
   const hasRings = !!(rec.def && rec.def.rings);
 
   if (ref.id === 'sun') {
-    standOff = r * 2.65; // ~365 u: monumental granulation/sunspots via solar-visor auto-exposure!
+    standOff = r * 2.65; // ~170 u at r=64: monumental granulation/sunspots via solar-visor auto-exposure!
     orbitR = standOff;
-    elev = 28;
+    elev = clamp(r * 0.24, 12, 28);
     incline = 0.08;
   } else if (hasRings && ref.id === 'saturn') {
     standOff = rec.def.rings.outer + 40; // ~146 u
@@ -224,10 +224,22 @@ function computeArrivalPose(world, sigs, ref) {
     incline = 0.08;
   }
 
-  // Angle ~62 deg off the sunline puts the terminator square across the planet's face!
-  // On Earth this frames glowing night city lights right next to sunlit oceans & clouds.
-  const sunAng = ref.id === 'sun' ? 0.68 : Math.atan2(-center.z, -center.x);
-  const termOffset = ref.id === 'earth' ? 1.48 : ref.id === 'saturn' ? 1.02 : 1.12;
+  // Place arrival pose on the LEADING sunlit flank so OrbitPilot (which advances angle += +angSpd * dt)
+  // sweeps serenely ACROSS the sunlit 3/4 face (keeping Earth, Moon & Pluto brightly sunlit for 50-85+ s!):
+  // - Earth: sunAng - 0.58 -> sweeps through radiant full Blue Marble (-0.58 -> 0.0 -> +0.75) into golden cities!
+  // - Saturn: sunAng - 0.50 -> sunlit globe + crisp Cassini ring shadow vista!
+  // - Pluto, Ceres, moons & all other planets: sunAng - 0.34 -> squarely sunlit arrival framing Tombaugh Regio & Occator!
+  const toSun = center.lengthSq() > 1
+    ? new THREE.Vector3(-center.x, 0, -center.z).normalize()
+    : new THREE.Vector3(1, 0, 0);
+  const sunAng = ref.id === 'sun' ? 0.68 : Math.atan2(toSun.z, toSun.x);
+  const termOffset = ref.id === 'sun'
+    ? 0.0
+    : ref.id === 'earth'
+      ? -0.58
+      : ref.id === 'saturn'
+        ? -0.50
+        : -0.34;
   const a = sunAng + termOffset;
   const pos = new THREE.Vector3(
     center.x + Math.cos(a) * standOff,
@@ -265,6 +277,67 @@ class WarpDrive {
     this._tmpA = new THREE.Vector3();
     this._tmpB = new THREE.Vector3();
     this._tmpC = new THREE.Vector3();
+    this._tmpD = new THREE.Vector3();
+    this._tmpE = new THREE.Vector3();
+    this._tmpF = new THREE.Vector3();
+    this._startTargetOff = new THREE.Vector3();
+    this._decelStartOff = new THREE.Vector3();
+    this._initialDist = 0;
+    this._alignMoved = 0;
+    this._spoolMoved = 0;
+    this._usePolarWarp = false;
+    this._usePolarDecel = false;
+  }
+
+  _chordClipsTarget(startPos, endPos, targetCenter, safeR) {
+    const ab = this._tmpA.subVectors(endPos, startPos);
+    const lenSq = ab.lengthSq();
+    if (lenSq < 1e-4) return false;
+    const toC = this._tmpB.subVectors(targetCenter, startPos);
+    const tClose = clamp(toC.dot(ab) / lenSq, 0, 1);
+    if (tClose >= 0.995) return false;
+    const closest = this._tmpC.copy(startPos).addScaledVector(ab, tClose);
+    return closest.distanceTo(targetCenter) < safeR;
+  }
+
+  _slerpOrbitPos(center, startOff, endOff, frac, outPos) {
+    const r0 = startOff.length();
+    const r1 = endOff.length();
+    if (r0 < 1e-4 || r1 < 1e-4) {
+      return outPos.copy(center).add(this._tmpD.lerpVectors(startOff, endOff, frac));
+    }
+    const d0 = this._tmpD.copy(startOff).divideScalar(r0);
+    const d1 = this._tmpE.copy(endOff).divideScalar(r1);
+    const dot = clamp(d0.dot(d1), -1, 1);
+    const r = lerp(r0, r1, frac);
+    const dir = this._tmpF;
+    if (dot > 0.9995) {
+      dir.lerpVectors(d0, d1, frac).normalize();
+    } else if (dot < -0.999) {
+      if (Math.abs(d0.y) < 0.85) dir.set(-d0.z, 0, d0.x).normalize();
+      else dir.set(1, 0, 0);
+      const ang = Math.PI * frac;
+      dir.multiplyScalar(Math.sin(ang)).addScaledVector(d0, Math.cos(ang)).normalize();
+    } else {
+      const omega = Math.acos(dot);
+      const sinO = Math.sin(omega);
+      const w0 = Math.sin((1 - frac) * omega) / sinO;
+      const w1 = Math.sin(frac * omega) / sinO;
+      dir.copy(d0).multiplyScalar(w0).addScaledVector(d1, w1).normalize();
+    }
+    return outPos.copy(center).addScaledVector(dir, r);
+  }
+
+  _prepareDecel(curPos) {
+    this._usePolarDecel = false;
+    const c = this.arrival?.center;
+    if (!c) return;
+    const r0 = curPos.distanceTo(c);
+    const r1 = this.endPos.distanceTo(c);
+    if (r0 > 0.5 && r1 > 0.5 && this._chordClipsTarget(curPos, this.endPos, c, Math.min(r0, r1) * 0.995)) {
+      this._usePolarDecel = true;
+      this._decelStartOff.subVectors(curPos, c);
+    }
   }
 
   _computeSunAvoidance(world) {
@@ -274,8 +347,8 @@ class WarpDrive {
     // Keep decel handoff within ~28 u of target so long interplanetary warps never drop short inside the Sun
     this._warpFrac = 1 - Math.min(0.06, 28 / Math.max(20, this.totalDist));
     const sunRec = world && world.bodies ? world.bodies.get('sun') : null;
-    const sunR = (sunRec && sunRec.radius) ? sunRec.radius : 138;
-    const safeR = sunR + 28; // ~166 u clearance around giant Sun core
+    const sunR = (sunRec && sunRec.radius) ? sunRec.radius : 64;
+    const safeR = sunR + 28; // safe clearance around Sun core
 
     const ab = this._tmpA.subVectors(this.endPos, this.startPos);
     const lenSq = ab.lengthSq();
@@ -343,6 +416,11 @@ class WarpDrive {
     this.endPos.copy(arr.pos);
     this.startHeading = shipHeading;
     this.totalDist = dist;
+    this._initialDist = dist;
+    this._alignMoved = 0;
+    this._spoolMoved = 0;
+    this._usePolarWarp = false;
+    this._usePolarDecel = false;
     this.warpHeading = dist > 0.5 ? Math.atan2(arr.pos.x - shipPos.x, arr.pos.z - shipPos.z) : shipHeading;
     this.t = 0;
 
@@ -352,6 +430,7 @@ class WarpDrive {
       this.dur = 0.55;
       this.tunnelAmt = 0;
       this.bubbleAmt = 0.25;
+      this._prepareDecel(shipPos);
       return 'short';
     }
     this.stage = 'align';
@@ -385,9 +464,17 @@ class WarpDrive {
       while (diff < -Math.PI) diff += Math.PI * 2;
       out.heading += clamp(diff, -5.2 * dt, 5.2 * dt);
       out.bank = clamp(-diff * 0.9, -0.58, 0.58);
-      out.speed = damp(out.speed, 32, 3.8, dt);
-      out.pos.x += Math.sin(out.heading) * out.speed * dt;
-      out.pos.z += Math.cos(out.heading) * out.speed * dt;
+      // Hold position with gentle alignment drift (<= 1.5 u/s, <= 2% of total distance)
+      // so short-range warps (e.g. Earth -> Moon) never cross the target before warp entry!
+      const maxAlignTotal = Math.max(0, this._initialDist * 0.02);
+      const alignSpdCap = Math.min(1.5, maxAlignTotal / Math.max(0.25, this.dur));
+      const remAlign = Math.max(0, maxAlignTotal - this._alignMoved);
+      const distNow = out.pos.distanceTo(this.endPos);
+      const step = Math.min(alignSpdCap * dt, remAlign, Math.max(0, distNow * 0.02));
+      out.pos.x += Math.sin(out.heading) * step;
+      out.pos.z += Math.cos(out.heading) * step;
+      this._alignMoved += step;
+      out.speed = dt > 1e-4 ? step / dt : 0;
       this.spoolFrac = u * 0.42;
       this.bubbleAmt = u * 0.35;
       this.tunnelAmt = 0;
@@ -399,6 +486,7 @@ class WarpDrive {
         this.t = 0;
         this.dur = 0.65;
         this.startPos.copy(out.pos);
+        this._spoolMoved = 0;
         evt = 'spool';
       }
     } else if (this.stage === 'spool') {
@@ -410,9 +498,17 @@ class WarpDrive {
       while (diff < -Math.PI) diff += Math.PI * 2;
       out.heading += diff * clamp(dt * 10, 0, 1);
       out.bank = damp(out.bank, 0, 6, dt);
-      out.speed = lerp(32, 95, e);
-      out.pos.x += Math.sin(out.heading) * out.speed * dt;
-      out.pos.z += Math.cos(out.heading) * out.speed * dt;
+      // Minimal warp-bubble anticipation creep (<= 2.5 u/s, <= 2.5% of total distance; align+spool < 5%)
+      const maxSpoolTotal = Math.max(0, this._initialDist * 0.025);
+      const spoolSpdCap = Math.min(2.5, maxSpoolTotal / Math.max(0.25, this.dur));
+      const wantSpd = lerp(Math.min(0.4, spoolSpdCap), spoolSpdCap, e);
+      const remSpool = Math.max(0, maxSpoolTotal - this._spoolMoved);
+      const distNow = out.pos.distanceTo(this.endPos);
+      const step = Math.min(wantSpd * dt, remSpool, Math.max(0, distNow * 0.03));
+      out.pos.x += Math.sin(out.heading) * step;
+      out.pos.z += Math.cos(out.heading) * step;
+      this._spoolMoved += step;
+      out.speed = dt > 1e-4 ? step / dt : 0;
       this.spoolFrac = 0.42 + u * 0.58;
       this.bubbleAmt = 0.35 + u * 0.65;
       this.tunnelAmt = Math.pow(u, 2.4) * 0.32;
@@ -420,16 +516,44 @@ class WarpDrive {
       out.fov = 48.5 - u * 4.5 + Math.pow(u, 4) * 14; // crisp anticipation pullback
 
       if (u >= 1) {
-        this.stage = 'warp';
-        this.t = 0;
         this.startPos.copy(out.pos);
-        this.totalDist = Math.max(20, this.startPos.distanceTo(this.endPos));
-        // Punchy, dramatic, never tedious: 1.5s for nearby worlds up to 3.6s across grand frontier
-        this.dur = clamp(1.35 + Math.sqrt(this.totalDist) * 0.028, 1.5, 3.6);
-        this._computeSunAvoidance(world);
-        // Real heliocentric AU covered (scene is compressed) drives the AU/s readout
-        this.realAU = Math.max(0.02, toRealAU(this.startPos, _realA).distanceTo(toRealAU(this.endPos, _realB)));
-        evt = 'enter';
+        const liveDist = this.startPos.distanceTo(this.endPos);
+        this.totalDist = liveDist;
+        if (liveDist < 6) {
+          this.stage = 'decel';
+          this.t = 0;
+          this.dur = 0.55;
+          this._prepareDecel(out.pos);
+          evt = 'exit';
+        } else {
+          this.stage = 'warp';
+          this.t = 0;
+          // Punchy, dramatic, never tedious: 1.5s for nearby worlds up to 3.6s across grand frontier
+          this.dur = clamp(1.35 + Math.sqrt(Math.max(20, this.totalDist)) * 0.028, 1.5, 3.6);
+          this._computeSunAvoidance(world);
+          this._usePolarWarp = false;
+          const tCenter = this.arrival?.center;
+          const tOrbitR = this.arrival?.orbitR || 0;
+          if (tCenter && tOrbitR > 1) {
+            const r0 = this.startPos.distanceTo(tCenter);
+            const r1 = this.endPos.distanceTo(tCenter);
+            if (this.totalDist < tOrbitR * 12 && r0 > r1 * 0.98 && this._chordClipsTarget(this.startPos, this.endPos, tCenter, r1 * 0.995)) {
+              // Short-range warp whose chord would cut through target sphere (e.g. Earth -> Sunward Moon):
+              // sweep smoothly around target limb with strictly monotonic radius!
+              this._usePolarWarp = true;
+              this._sunArcAmp = 0;
+              this._startTargetOff.subVectors(this.startPos, tCenter);
+            } else if (this._chordClipsTarget(this.startPos, this.endPos, tCenter, r1 * 0.99)) {
+              // Long interplanetary warp approaching far sunlit flank: exit warp on near flank before target center
+              const tStop = (r0 - Math.max(r1 * 1.25, 28)) / Math.max(1, this.totalDist);
+              this._warpFrac = Math.min(this._warpFrac, clamp(tStop, 0.78, 0.96));
+            }
+          }
+          // Real heliocentric AU covered drives fallback AU/s telemetry
+          const auFn = typeof pointToTrueAU === 'function' ? pointToTrueAU : toRealAU;
+          this.realAU = Math.max(0.0005, auFn(this.startPos, _realA, world).distanceTo(auFn(this.endPos, _realB, world)));
+          evt = 'enter';
+        }
       }
     } else if (this.stage === 'warp') {
       const u = clamp(this.t / this.dur, 0, 1);
@@ -440,18 +564,23 @@ class WarpDrive {
       const bell = Math.sin(u * Math.PI);
       const chordT = s * this._warpFrac;
       this._prevPos.copy(out.pos);
-      out.pos.lerpVectors(this.startPos, this.endPos, chordT);
-      if (this._sunArcAmp > 0) {
-        // Sun-avoidance curved warp arc peaks right at closest solar approach so ship clears the 138 u core
-        const arch = chordT > 0 ? Math.sin(Math.PI * Math.pow(chordT, this._sunArcPow)) : 0;
-        out.pos.addScaledVector(this._sunArcDir, arch * this._sunArcAmp);
+      if (this._usePolarWarp && this.arrival?.center) {
+        const endOff = this._tmpA.subVectors(this.endPos, this.arrival.center);
+        this._slerpOrbitPos(this.arrival.center, this._startTargetOff, endOff, chordT, out.pos);
       } else {
-        // Gentle subtle vertical arc on clear interplanetary chords
-        out.pos.y += bell * clamp(this.totalDist * 0.02, 2, 24);
+        out.pos.lerpVectors(this.startPos, this.endPos, chordT);
+        if (this._sunArcAmp > 0) {
+          // Sun-avoidance curved warp arc peaks right at closest solar approach so ship clears the Sun core
+          const arch = chordT > 0 ? Math.sin(Math.PI * Math.pow(chordT, this._sunArcPow)) : 0;
+          out.pos.addScaledVector(this._sunArcDir, arch * this._sunArcAmp);
+        } else {
+          // Gentle subtle vertical arc on clear interplanetary chords
+          out.pos.y += bell * clamp(this.totalDist * 0.018, 0.5, 24);
+        }
       }
       const dx = out.pos.x - this._prevPos.x;
       const dz = out.pos.z - this._prevPos.z;
-      this.warpHeading = (this._sunArcAmp > 0 && (dx * dx + dz * dz) > 1e-4)
+      this.warpHeading = ((this._sunArcAmp > 0 || this._usePolarWarp) && (dx * dx + dz * dz) > 1e-6)
         ? Math.atan2(dx, dz)
         : Math.atan2(this.endPos.x - this.startPos.x, this.endPos.z - this.startPos.z);
       out.heading = this.warpHeading;
@@ -468,12 +597,18 @@ class WarpDrive {
         this.t = 0;
         this.dur = 0.72;
         this.startPos.copy(out.pos);
+        this._prepareDecel(out.pos);
         evt = 'exit';
       }
     } else if (this.stage === 'decel') {
       const u = clamp(this.t / this.dur, 0, 1);
       const e = 1 - Math.pow(1 - u, 3);
-      out.pos.lerpVectors(this.startPos, this.endPos, e);
+      if (this._usePolarDecel && this.arrival?.center) {
+        const endOff = this._tmpA.subVectors(this.endPos, this.arrival.center);
+        this._slerpOrbitPos(this.arrival.center, this._decelStartOff, endOff, e, out.pos);
+      } else {
+        out.pos.lerpVectors(this.startPos, this.endPos, e);
+      }
       // Smoothly turn tangent/toward the arrived target for gorgeous framing
       const arrH = this.arrival ? this.arrival.heading : out.heading;
       let diff = arrH - out.heading;
@@ -489,7 +624,13 @@ class WarpDrive {
       out.fov = lerp(64, 50, e);
 
       if (u >= 1) {
+        const finalArr = computeArrivalPose(world, sigs, this.target);
+        if (finalArr) {
+          this.arrival = finalArr;
+          this.endPos.copy(finalArr.pos);
+        }
         out.pos.copy(this.endPos);
+        if (this.arrival) out.heading = this.arrival.heading;
         this.tunnelAmt = 0;
         this.bubbleAmt = 0;
         this.spoolFrac = 0;

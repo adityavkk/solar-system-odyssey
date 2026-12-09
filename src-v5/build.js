@@ -50,6 +50,7 @@ const JS_FILES = [
   '06h-survey-route.js',
   '14-v5-surface-tools.js',
   '20-v6-surface-outpost.js',
+  '25-v7-first-light.js',
   '08-touch-controls.js',
   '09-space-gameplay.js',
   '10a-eve-units.js',
@@ -60,6 +61,7 @@ const JS_FILES = [
   '10g-eve-orbit-tactical.js',
   '10c-eve-hud.js',
   '10f-eve-hud-flight.js',
+  '22-v7-hud-focus.js',
   '11-v5-camera-flight.js',
   '11b-v5-learning-data.js',
   '11c-v5-learning-ui.js',
@@ -69,6 +71,7 @@ const JS_FILES = [
   '13b-v5-constellations.js',
   '13-v5-galaxy.js',
   '13c-v5-solar-extras.js',
+  '23-v7-camera-director.js',
   '18-v6-living-cosmos.js',
   '19-v6-physics-sandbox.js',
   '15-v5-cockpit-ride.js',
@@ -76,6 +79,7 @@ const JS_FILES = [
   '16-v5-stargaze.js',
   '17-v6-interstellar.js',
   '21-v6-photo-studio.js',
+  '27-v7-journal.js',
   '05b-hud-ui.js',
   '05k-ops-puzzles.js',
   '05e-challenge.js',
@@ -273,7 +277,21 @@ function photoCode() {
   }
   const n = Object.keys(data).length;
   console.log(`Embedded ${n} real photos: ${kb(bytes)} (${kb(Math.ceil(bytes / 3) * 4)} base64).`);
-  return { code: `const STATIC_PHOTOS = ${JSON.stringify(data)};\n`, n, bytes };
+
+  // Inline 2K NASA Blue Marble & Black Marble Earth textures for authentic real-continent rendering offline
+  let earthTexCode = '';
+  const texDir = path.join(rootDir, 'sky-media', 'textures');
+  const dayPath = path.join(texDir, 'earth_day.jpg');
+  const nightPath = path.join(texDir, 'earth_night.jpg');
+  if (fs.existsSync(dayPath) && fs.existsSync(nightPath)) {
+    const dayBuf = fs.readFileSync(dayPath);
+    const nightBuf = fs.readFileSync(nightPath);
+    earthTexCode =
+      `window.EARTH_TEX_DAY = ${JSON.stringify('data:image/jpeg;base64,' + dayBuf.toString('base64'))};\n` +
+      `window.EARTH_TEX_NIGHT = ${JSON.stringify('data:image/jpeg;base64,' + nightBuf.toString('base64'))};\n`;
+    console.log(`Embedded NASA Earth 2K maps (Blue + Black Marble): ${kb(dayBuf.length + nightBuf.length)}.`);
+  }
+  return { code: `const STATIC_PHOTOS = ${JSON.stringify(data)};\n${earthTexCode}`, n, bytes };
 }
 
 async function main() {

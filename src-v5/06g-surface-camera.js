@@ -12,6 +12,30 @@ const SURFACE_INTRO_T = 3.6;
 const ROVER_CAM = { distK: 0.86, distAdd: 0.6, pitchMin: 0.27, pitchMax: 0.55, lookH: 1.9, ahead: 3.2, fov: 58 };
 
 Object.assign(PlanetSurfaceWorld.prototype, {
+  // Smooth one-shot camera pan framing the low Sun azimuth (e.g. Martian Mie-scattered Blue Sunset)
+  turnTowardSun(sunDir, opts = {}) {
+    const dir = sunDir || this.sunDir || GLOBAL_LIGHT_DIR?.value;
+    if (!dir) return false;
+    const lenXZ = Math.hypot(dir.x, dir.z);
+    if (lenXZ < 1e-4) return false;
+    const goalYaw = Math.atan2(-dir.x, -dir.z);
+    const goalPitch = opts.pitch !== undefined ? clamp(opts.pitch, 0.08, 0.45) : 0.14;
+    const instant = !!(opts.instant || window.ComfortUI?.isReducedMotion?.());
+    if (instant) {
+      this.camYaw = goalYaw;
+      this.camPitch = goalPitch;
+      this._sunPan = null;
+      return true;
+    }
+    this._sunPan = {
+      goalYaw,
+      goalPitch,
+      t: 0,
+      dur: opts.dur || 1.15
+    };
+    return true;
+  },
+
   updateCamera(camera, dt) {
     const driving = !!this.rover?.active;
     const intro = clamp((this.introT || 0) / SURFACE_INTRO_T, 0, 1);
@@ -34,11 +58,28 @@ Object.assign(PlanetSurfaceWorld.prototype, {
       return;
     }
 
+    // One-shot smooth Sun-framing yaw/pitch pan (triggered on dusk / sunset transition)
+    if (this._sunPan) {
+      if (this.lookHeld || Math.hypot(this.vel.x, this.vel.z) > 2.4) {
+        this._sunPan = null;
+      } else {
+        this._sunPan.t += dt;
+        let dYaw = this._sunPan.goalYaw - this.camYaw;
+        while (dYaw > Math.PI) dYaw -= Math.PI * 2;
+        while (dYaw < -Math.PI) dYaw += Math.PI * 2;
+        this.camYaw += dYaw * (1 - Math.exp(-5.4 * dt));
+        this.camPitch = damp(this.camPitch, this._sunPan.goalPitch, 4.8, dt);
+        if (this._sunPan.t >= this._sunPan.dur || (Math.abs(dYaw) < 0.008 && Math.abs(this.camPitch - this._sunPan.goalPitch) < 0.008)) {
+          this._sunPan = null;
+        }
+      }
+    }
+
     // Track camera look idle time & smoothly glide third-person camera behind walking astronaut / rover
     if (this.lookHeld) this._camIdleT = 0;
     else this._camIdleT = (this._camIdleT || 0) + dt;
     const spdXZNow = Math.hypot(this.vel.x, this.vel.z);
-    if (!this.lookHeld && !focus && !this.scan && ease < 0.05 && this._camIdleT > 0.45) {
+    if (!this.lookHeld && !focus && !this.scan && !this._sunPan && ease < 0.05 && this._camIdleT > 0.45) {
       let followYaw = null;
       let followRate = 0;
       if (driving && spdXZNow > 0.8) {
@@ -162,3 +203,14 @@ Object.assign(PlanetSurfaceWorld.prototype, {
     camera.lookAt(this.camLook);
   }
 });
+
+// Expose surfaceCam convenience facade so callers/tests can invoke surfaceCam.turnTowardSun(sunDir)
+const surfaceCam = {
+  turnTowardSun(sunDir, opts) {
+    if (typeof surface !== 'undefined' && surface && typeof surface.turnTowardSun === 'function') {
+      return surface.turnTowardSun(sunDir, opts);
+    }
+    return false;
+  }
+};
+if (typeof window !== 'undefined') window.surfaceCam = surfaceCam;

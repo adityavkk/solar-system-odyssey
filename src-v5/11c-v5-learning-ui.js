@@ -213,6 +213,79 @@ function haversineDegKm(lon1, lat1, lon2, lat2) {
   return { deg: c / R, km: Math.round(c * 6371) };
 }
 
+// Bespoke per-world Descent Clearance micro-questions for Asteroid Belt, Dwarf Planets,
+// Moons, Outer Giants, and Comets — guarantees startDescentQuiz NEVER asks about a wrong world.
+const LOCAL_DESCENT_MICRO_BANK = [
+  { id: 'dm_loc_ceres_1', track: 'astronomy', diff: 'medium', body: 'ceres', q: 'What are the gleaming bright spots inside Ceres’s Occator Crater?',
+    options: ['Salt deposits left by briny water', 'Pools of molten gold', 'Giant glass mirrors'], ans: 0, explain: 'NASA’s Dawn spacecraft found reflective sodium carbonate salts left behind as salty underground brine erupted and evaporated!' },
+  { id: 'dm_loc_ceres_2', track: 'astronomy', diff: 'easy', body: 'ceres', q: 'Where in our Solar System does the dwarf planet Ceres orbit?',
+    options: ['Inside Saturn’s rings', 'In the Main Asteroid Belt between Mars and Jupiter', 'Closer to the Sun than Mercury'], ans: 1, explain: 'Ceres is the largest body in the Main Asteroid Belt and the only dwarf planet in the inner Solar System!' },
+  { id: 'dm_loc_vesta', track: 'astronomy', diff: 'medium', body: 'vesta', q: 'What towers 22 km high inside giant Rheasilvia Crater at Vesta’s south pole?',
+    options: ['A massive central impact peak', 'A frozen methane ocean', 'A ring of active volcanoes'], ans: 0, explain: 'Rheasilvia’s central mountain rivals Mars’s Olympus Mons — blasted upward by an ancient colossal asteroid impact!' },
+  { id: 'dm_loc_pallas', track: 'astronomy', diff: 'hard', body: 'pallas', q: 'What makes asteroid 2 Pallas’s path through the Main Belt unusually tricky for spacecraft to visit?',
+    options: ['It orbits backwards', 'An extreme ~35° orbital tilt above and below the ecliptic', 'It disappears behind the Sun'], ans: 1, explain: 'Pallas plunges steeply above and below the planetary plane at a 34.8° inclination, demanding huge rocket fuel changes!' },
+  { id: 'dm_loc_hygiea', track: 'astronomy', diff: 'medium', body: 'hygiea', q: 'Why do astronomers consider dark, carbon-rich Hygiea a dwarf-planet candidate?',
+    options: ['Its own gravity pulled it nearly round', 'It glows brighter than Venus', 'It has liquid oceans'], ans: 0, explain: 'Sharp telescope imaging revealed Hygiea is nearly spherical — the fourth-largest world in the Main Asteroid Belt!' },
+  { id: 'dm_loc_saturn', track: 'physics', diff: 'easy', body: 'saturn', q: 'What are Saturn’s dazzling broad rings mostly made of?',
+    options: ['Billions of water-ice chunks and icy dust', 'Solid bands of liquid lava', 'Clouds of green smoke'], ans: 0, explain: 'Saturn’s rings consist of over 95% bright water ice, ranging from microscopic frost grains to house-sized boulders!' },
+  { id: 'dm_loc_neptune', track: 'astronomy', diff: 'medium', body: 'neptune', q: 'How was the deep-blue ice giant Neptune first discovered in 1846?',
+    options: ['Predicted by math from Uranus’s gravity wobble', 'Spotted with the naked eye', 'Visited first by Apollo'], ans: 0, explain: 'Mathematicians calculated Neptune’s exact sky position from tiny gravitational tugs on Uranus before telescopes pointed there!' },
+  { id: 'dm_loc_pluto', track: 'astronomy', diff: 'easy', body: 'pluto', q: 'What forms the bright heart-shaped plain (Sputnik Planitia) on Pluto?',
+    options: ['A vast convecting glacier of frozen nitrogen', 'Warm tropical sand', 'Liquid iron lava'], ans: 0, explain: 'New Horizons revealed a giant basin of slowly churning solid nitrogen and carbon-monoxide ice shaping Pluto’s famous heart!' },
+  { id: 'dm_loc_eris', track: 'astronomy', diff: 'hard', body: 'eris', q: 'Why does distant dwarf planet Eris reflect almost as much sunlight as freshly fallen snow?',
+    options: ['Its thin methane air freezes onto its surface as bright frost', 'It sits right next to the Sun', 'It is coated in polished chrome'], ans: 0, explain: 'At ~68 AU from the Sun, Eris is so frigid (-240 °C) that nitrogen and methane freeze into a dazzlingly reflective white frost!' },
+  { id: 'dm_loc_haumea', track: 'physics', diff: 'medium', body: 'haumea', q: 'Why is Kuiper Belt dwarf planet Haumea stretched into a fast-spinning egg shape?',
+    options: ['It whips around once every ~4 hours', 'Jupiter squeezes it daily', 'It is made of hollow foam'], ans: 0, explain: 'Haumea is one of the fastest-spinning large objects in our Solar System — centrifugal force stretches its equator outward!' },
+  { id: 'dm_loc_makemake', track: 'astronomy', diff: 'medium', body: 'makemake', q: 'What gives Kuiper Belt dwarf planet Makemake its warm reddish-brown tint?',
+    options: ['Sun-baked organic molecules called tholins on icy frost', 'Active red lava rivers', 'Thick orange oxygen clouds'], ans: 0, explain: 'Ultraviolet sunlight slowly cooks frozen methane and ethane on Makemake into reddish-brown organic tholins!' },
+  { id: 'dm_loc_sedna', track: 'astronomy', diff: 'hard', body: 'sedna', q: 'Roughly how long does distant Sedna take to complete ONE elongated orbit around the Sun?',
+    options: ['About 11,400 Earth years', 'About 12 Earth years', 'About 88 Earth days'], ans: 0, explain: 'Sedna swings from 76 AU out to over 900 AU — bridging the Kuiper Belt and the inner Oort Cloud on an ~11,400-year loop!' },
+  { id: 'dm_loc_quaoar', track: 'astronomy', diff: 'hard', body: 'quaoar', q: 'What surprising feature did astronomers spot circling dwarf planet Quaoar in 2023?',
+    options: ['A dense icy ring far outside its expected Roche limit', 'Liquid water waterfalls', 'Active silicate volcanoes'], ans: 0, explain: 'Quaoar’s icy ring orbits over seven planetary radii out — challenging classic rules about where rings should clump into moons!' },
+  { id: 'dm_loc_gonggong', track: 'astronomy', diff: 'medium', body: 'gonggong', q: 'What deep-space region is reddish icy world Gonggong and its moon Xiangliu part of?',
+    options: ['The Scattered Disc beyond Neptune', 'Inside Mercury’s orbit', 'Saturn’s inner A-ring'], ans: 0, explain: 'Gonggong loops far past Neptune on an eccentric scattered-disc orbit coated in dark red methane frost!' },
+  { id: 'dm_loc_chariklo', track: 'astronomy', diff: 'hard', body: 'chariklo', q: 'What made icy centaur 10199 Chariklo famous when it passed in front of a distant star?',
+    options: ['First known small body discovered with its own twin rings', 'Largest star near Sol', 'Closest moon to Earth'], ans: 0, explain: 'Twin crisp narrow rings orbit Chariklo between Saturn and Uranus — proving small worlds can host ring systems too!' },
+  { id: 'dm_loc_europa', track: 'nature', diff: 'medium', body: 'europa', q: 'What lies hidden beneath Europa’s criss-crossed global shell of water ice?',
+    options: ['A deep salty liquid ocean warmed by Jupiter’s tides', 'A hollow cave of dry sand', 'Solid frozen mercury'], ans: 0, explain: 'Jupiter’s tidal flexing warms Europa’s interior, keeping a salty global ocean with roughly twice Earth’s ocean water liquid!' },
+  { id: 'dm_loc_titan', track: 'physics', diff: 'medium', body: 'titan', q: 'What liquid fills the rivers, rain clouds, and lakes on Saturn’s giant moon Titan?',
+    options: ['Liquid methane and ethane', 'Liquid water at room temperature', 'Molten iron'], ans: 0, explain: 'At -179 °C, hydrocarbons behave like water on Earth — carving real methane river valleys and vast polar seas on Titan!' },
+  { id: 'dm_loc_enceladus', track: 'nature', diff: 'easy', body: 'enceladus', q: 'What blasts high into space from the warm "tiger stripe" cracks near Enceladus’s south pole?',
+    options: ['Towering geysers of salty water-ice spray', 'Streams of molten rock', 'Clouds of solid gold dust'], ans: 0, explain: 'Enceladus’s icy plumes erupt straight from a warm subsurface ocean — feeding Saturn’s wispy outer E-ring!' },
+  { id: 'dm_loc_io', track: 'physics', diff: 'easy', body: 'io', q: 'What powers the hundreds of roaring sulfur volcanoes on Jupiter’s moon Io?',
+    options: ['Relentless tidal flexing from Jupiter’s gravity', 'Sunlight melting its ice', 'Stormy hurricane winds'], ans: 0, explain: 'Jupiter and sibling moons Europa and Ganymede constantly stretch and squeeze Io, melting rock deep inside!' },
+  { id: 'dm_loc_ganymede', track: 'astronomy', diff: 'medium', body: 'ganymede', q: 'What makes Jupiter’s giant moon Ganymede unique among ALL moons in our Solar System?',
+    options: ['It generates its own internal magnetic field', 'It orbits closer than Mercury', 'It has thick orange rings'], ans: 0, explain: 'Bigger than planet Mercury, Ganymede’s liquid iron-rich core drives a magnetic magnetosphere with glowing polar auroras!' },
+  { id: 'dm_loc_callisto', track: 'astronomy', diff: 'medium', body: 'callisto', q: 'Why is Jupiter’s outer moon Callisto covered in more craters than almost any other world?',
+    options: ['Its ancient icy crust has barely resurfaced for 4 billion years', 'It sits inside the Sun’s corona', 'Volcanoes erase craters daily'], ans: 0, explain: 'Unlike tidally kneaded Io and Europa, Callisto preserved an ancient impact record — including the giant multi-ring Valhalla basin!' },
+  { id: 'dm_loc_mimas', track: 'astronomy', diff: 'easy', body: 'mimas', q: 'Which colossal impact crater gives Saturn’s icy moon Mimas its famous "Death Star" look?',
+    options: ['Herschel Crater', 'Tycho Crater', 'Olympus Mons'], ans: 0, explain: 'Herschel Crater spans 130 km — nearly one-third the width of Mimas itself — from an impact that almost shattered the moon!' },
+  { id: 'dm_loc_tethys', track: 'astronomy', diff: 'medium', body: 'tethys', q: 'What giant 2,000-km-long canyon system slices three-quarters of the way around Saturn’s moon Tethys?',
+    options: ['Ithaca Chasma', 'Valles Marineris', 'Caloris Basin'], ans: 0, explain: 'Ithaca Chasma likely cracked open as Tethys’s liquid interior froze and expanded, paired with huge Odysseus Crater!' },
+  { id: 'dm_loc_dione', track: 'astronomy', diff: 'medium', body: 'dione', q: 'What created the bright "wispy" streaks seen along Saturn’s icy moon Dione?',
+    options: ['Steep tectonic ice cliffs exposing fresh bright frost', 'Rivers of dark mud', 'Thick green forest belts'], ans: 0, explain: 'Cassini close-ups revealed the "wisps" are towering fractured ice cliffs hundreds of meters tall shining brightly in sunlight!' },
+  { id: 'dm_loc_rhea', track: 'astronomy', diff: 'easy', body: 'rhea', q: 'Where does icy, crater-scarred Rhea rank in size among Saturn’s moons?',
+    options: ['Second-largest, right after hazy Titan', 'Smaller than a house', 'Bigger than Jupiter'], ans: 0, explain: 'At 1,528 km wide, Rhea is Saturn’s second-largest moon — a frigid world of dirty water ice and bright ray craters!' },
+  { id: 'dm_loc_iapetus', track: 'astronomy', diff: 'hard', body: 'iapetus', q: 'What two striking mysteries make Saturn’s outer moon Iapetus unlike any other moon?',
+    options: ['Yin-yang dark/bright halves & a 20-km equatorial ridge', 'Liquid oceans & green clouds', 'Active lava fountains & purple rings'], ans: 0, explain: 'Iapetus sweeps up dark dust on its leading face while sporting a towering walnut-like mountain ridge right along its equator!' },
+  { id: 'dm_loc_miranda', track: 'astronomy', diff: 'medium', body: 'miranda', q: 'What astonishing landmark plunges ~20 km straight down on Uranus’s patchwork moon Miranda?',
+    options: ['Verona Rupes — the tallest known cliff in the Solar System', 'A swirling red gas storm', 'An active iron volcano'], ans: 0, explain: 'In Miranda’s tiny gravity, falling down 20-km-tall Verona Rupes would take over 12 minutes!' },
+  { id: 'dm_loc_ariel', track: 'astronomy', diff: 'medium', body: 'ariel', q: 'What carved the wide, smooth-floored valleys across Uranus’s brightest moon Ariel?',
+    options: ['Tectonic stretching and past icy cryovolcanic flows', 'Warm tropical rainstorms', 'Giant metallic sandstorms'], ans: 0, explain: 'Ariel shows some of the youngest icy plains around Uranus, resurfaced by tectonic canyons and slushy frost flows!' },
+  { id: 'dm_loc_oberon', track: 'astronomy', diff: 'medium', body: 'oberon', q: 'Where does heavily cratered Oberon orbit among Uranus’s five major moons?',
+    options: ['As the outermost major moon of Uranus', 'Inside Uranus’s inner rings', 'Between Earth and Mars'], ans: 0, explain: 'Oberon is Uranus’s outermost large moon, showing ancient icy craters flooded with mysterious dark carbonaceous material!' },
+  { id: 'dm_loc_triton', track: 'astronomy', diff: 'medium', body: 'triton', q: 'Why does Neptune’s largest moon Triton orbit BACKWARDS compared to Neptune’s spin?',
+    options: ['It is a captured Kuiper Belt dwarf world', 'It bounced off Mars', 'Solar wind reversed its orbit'], ans: 0, explain: 'Triton’s retrograde orbit proves Neptune snagged this icy Kuiper Belt cousin — complete with active nitrogen geysers!' },
+  { id: 'dm_loc_charon', track: 'astronomy', diff: 'easy', body: 'charon', q: 'How do Pluto and its huge moon Charon face each other as they orbit?',
+    options: ['Both stay locked showing the same face to each other', 'Charon spins backwards 100 times a day', 'Pluto never rotates at all'], ans: 0, explain: 'Because Charon is half Pluto’s diameter, the pair are mutually tidally locked — like cosmic dance partners facing eye to eye!' },
+  { id: 'dm_loc_phobos', track: 'astronomy', diff: 'medium', body: 'phobos', q: 'Why does Mars’s inner moon Phobos rise in the WEST and set in the EAST?',
+    options: ['It orbits Mars faster than Mars rotates', 'Mars spins backwards like Venus', 'Phobos hovers stationary in the sky'], ans: 0, explain: 'Skimming just 6,000 km above Mars, Phobos whips around every 7.7 hours — lapping Mars’s 24.6-hour day three times!' },
+  { id: 'dm_loc_deimos', track: 'astronomy', diff: 'easy', body: 'deimos', q: 'How does tiny outer Martian moon Deimos look compared to heavily grooved Phobos?',
+    options: ['Smoother, blanketed by a deep layer of loose dust', 'Covered in blue oceans', 'Ringed by bright golden ice'], ans: 0, explain: 'Deimos is only ~12 km across, its craters softened by loose dusty regolith as it slowly drifts outward from Mars!' },
+  { id: 'dm_loc_comet', track: 'physics', diff: 'easy', body: 'comet', q: 'Which way do a comet’s glowing ion and dust tails ALWAYS point in space?',
+    options: ['Directly away from the Sun', 'Straight behind its flight path', 'Toward the nearest planet'], ans: 0, explain: 'Solar wind and sunlight push outgassing plasma and dust outward from the Sun — even when the comet flies away!' }
+];
+
 const V5Learning = {
   recentIds: [],
   descent: null,
@@ -333,11 +406,69 @@ const V5Learning = {
     } catch { return false; }
   },
 
+  // Strictly select a descent clearance question belonging ONLY to `bodyId`.
+  // Checks exact-body matches in DESCENT_MICRO_BANK + LOCAL_DESCENT_MICRO_BANK first,
+  // then falls back strictly to that exact body's WORLD_MISSIONS entry, or returns null
+  // (skipping cleanly — NEVER substituting another world's question like Mercury for Ceres!).
+  pickDescentItem(bodyId, diff = null) {
+    if (!bodyId) return null;
+    const useDiff = diff || (typeof G !== 'undefined' && G ? G.diff : 'medium') || 'medium';
+    const baseBank = typeof DESCENT_MICRO_BANK !== 'undefined' && Array.isArray(DESCENT_MICRO_BANK)
+      ? DESCENT_MICRO_BANK
+      : [];
+    const exactPool = [
+      ...baseBank.filter(x => x && x.body === bodyId),
+      ...LOCAL_DESCENT_MICRO_BANK.filter(x => x && x.body === bodyId)
+    ];
+    if (exactPool.length) {
+      return this._pickFrom(exactPool, { bodyId, diff: useDiff });
+    }
+    // Fallback strictly to this exact world's WORLD_MISSIONS quiz/challenges
+    if (typeof WORLD_MISSIONS !== 'undefined' && Array.isArray(WORLD_MISSIONS)) {
+      const m = WORLD_MISSIONS.find(x => x && x.bodyId === bodyId);
+      if (m) {
+        const missionPool = [];
+        const pushQ = (qObj, idx, tag) => {
+          if (!qObj || !qObj.q) return;
+          const opts = Array.isArray(qObj.options) ? qObj.options : (Array.isArray(qObj.choices) ? qObj.choices : null);
+          const ans = typeof qObj.ans === 'number' ? qObj.ans : (typeof qObj.answer === 'number' ? qObj.answer : -1);
+          if (!opts || opts.length < 2 || ans < 0 || ans >= opts.length) return;
+          missionPool.push({
+            id: `dm_wm_${bodyId}_${tag}_${idx}`,
+            track: 'astronomy',
+            diff: tag === 'quiz' ? useDiff : tag,
+            body: bodyId,
+            q: qObj.q,
+            options: opts,
+            ans,
+            explain: qObj.explain || ''
+          });
+        };
+        if (Array.isArray(m.quiz)) m.quiz.forEach((q, i) => pushQ(q, i, 'quiz'));
+        else if (m.quiz && typeof m.quiz === 'object') pushQ(m.quiz, 0, 'quiz');
+        if (!missionPool.length && m.challenges) {
+          for (const dKey of [useDiff, 'medium', 'easy', 'hard']) {
+            const list = m.challenges[dKey];
+            if (!Array.isArray(list)) continue;
+            list.forEach((q, i) => {
+              if (q.type === 'math' && q.q && q.q.length > 110) return;
+              pushQ(q, i, dKey);
+            });
+          }
+        }
+        if (missionPool.length) {
+          return this._pickFrom(missionPool, { bodyId, diff: useDiff });
+        }
+      }
+    }
+    return null;
+  },
+
   // --- Pre-landing non-blocking Descent Clearance micro-radio --------------
   startDescentQuiz(base, onFinish) {
     this.clearDescentQuiz();
     if (!base || SAVE.descentQuizOn === false) return false;
-    const item = this._pickFrom(DESCENT_MICRO_BANK, { bodyId: base.bodyId, diff: G.diff });
+    const item = this.pickDescentItem(base.bodyId, G.diff);
     const el = $('descent-quiz');
     if (!el || !item) return false;
     const tr = this.trackMeta(item.track);

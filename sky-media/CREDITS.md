@@ -48,3 +48,7 @@ All photographs and videos are public-domain assets fetched from the official NA
 - `tethys.jpg` (28 KB) — Here Looking at You, Tethys (`PIA20518`, Credit: NASA/JPL-Caltech/Space Science Institute)
 - `triton.jpg` (55 KB) — Global Color Mosaic of Triton (`PIA00317`, Credit: NASA/JPL/USGS)
 - `vesta.jpg` (29 KB) — Vesta Full Rotation Movie (`PIA14321`, Credit: NASA/JPL-Caltech/UCLA/MPS/DLR/IDA)
+
+### Planetary Surface Maps (`sky-media/textures/`)
+- `earth_day.jpg` (2048×1024) — Blue Marble Next Generation (Public Domain, Credit: NASA Earth Observatory / Visible Earth)
+- `earth_night.jpg` (2048×1024) — Black Marble Earth at Night (Public Domain, Credit: NASA Earth Observatory / Suomi NPP VIIRS)

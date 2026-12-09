@@ -27,6 +27,7 @@ class HangarUI {
     this.onChange = onChange;
     this.onLocked = onLocked;
     this.onName = onName;
+    this.onDone = onDone;
     this.tab = 'suit';
     this.tabsEl = el.querySelector('.hangar-tabs');
     this.itemsEl = el.querySelector('.hangar-items');
@@ -64,10 +65,12 @@ class HangarUI {
     if (tab) this.tab = tab;
     this.nameInput.value = SAVE.name || '';
     this.el.classList.remove('hidden');
+    window.ModalStack?.push('hangar', () => this.onDone?.());
     this.render();
   }
 
   close() {
+    window.ModalStack?.remove('hangar');
     this.el.classList.add('hidden');
     this.nameInput.blur();
   }
@@ -134,11 +137,74 @@ class HangarUI {
 // capture it with the onboard telescope or land on that world. v2 replaced the
 // v1 3D friend portraits (which needed an offscreen render per card).
 // ============================================================================
+function formatCodexText(raw) {
+  const s = String(raw || '');
+  return s.replace(/\((\d+(?:\.\d+)?)\s*u\)/gi, (_, num) => {
+    const val = Number(num);
+    if (!isFinite(val)) return '';
+    const dist = typeof fmtSpaceDist === 'function' ? fmtSpaceDist(val) : `${Math.round(val * 528).toLocaleString()} km`;
+    return `(${dist})`;
+  });
+}
+
+function codexWorldProfile(entry) {
+  const id = entry.bodyId;
+  let b = null, parentName = '';
+  if (typeof SOLAR_BODIES !== 'undefined') {
+    for (const p of SOLAR_BODIES) {
+      if (p.id === id) { b = p; break; }
+      const m = (p.moons || []).find(x => x.id === id);
+      if (m) { b = m; parentName = p.name; break; }
+    }
+  }
+  if (!b && typeof getBodyMeta === 'function') b = getBodyMeta(id);
+  const hex = (n, fb) => (typeof n === 'number' ? '#' + n.toString(16).padStart(6, '0') : fb);
+  const c1 = hex(b?.color ?? entry.color, '#6ee7ff');
+  const c2 = hex(b?.accent, id === 'comet' ? '#1c4d7a' : '#1b263b');
+  const hasRing = !!(b?.rings);
+  const ringCol = hex(b?.rings?.color, '#e6d8b5');
+  let region = '';
+  if (id === 'comet') {
+    region = 'Periodic Comet · Sol';
+  } else if (parentName) {
+    const rawKind = String(b?.kind || 'Moon');
+    const moonKind = /volcan/i.test(rawKind) ? 'Volcanic Moon'
+      : /hazy/i.test(rawKind) ? 'Giant Moon'
+      : /ice|icy|geyser|canyon|cliff|fractured|two-tone|retrograde|pure-ice|outer uranian/i.test(rawKind) ? 'Ice Moon'
+      : /binary/i.test(rawKind) ? 'Binary Moon'
+      : /crater|ancient/i.test(rawKind) ? 'Cratered Moon'
+      : /largest/i.test(rawKind) ? 'Giant Moon'
+      : /natural satellite|martian/i.test(rawKind) ? 'Moon'
+      : rawKind;
+    region = `${moonKind} · ${parentName}`;
+  } else {
+    const rawKind = String(b?.kind || 'World')
+      .replace(/\s*\([^)]*\)/g, '')
+      .replace(/Inner Oort Cloud Dwarf Candidate/i, 'Oort Dwarf')
+      .replace(/Giant Protoplanet|Tilted Protoplanet/i, 'Protoplanet')
+      .replace(/Ringed Centaur Asteroid/i, 'Ringed Centaur')
+      .replace(/Ringed Dwarf Planet/i, 'Ringed Dwarf')
+      .trim();
+    const au = b?.au ? String(b.au).split(' (')[0] : '';
+    region = au ? `${rawKind} · ${au}` : rawKind;
+  }
+  return {
+    id, c1, c2, hasRing, ringCol, region,
+    isStar: id === 'sun',
+    isComet: id === 'comet',
+    isVerticalRing: id === 'uranus',
+    isWideRing: id === 'saturn',
+    isOval: id === 'haumea'
+  };
+}
+
 class CodexUI {
   constructor({ el, onSay, onClose }) {
     this.el = el;
     this.onSay = onSay;
+    this.onClose = onClose;
     this.tab = 'photos'; // photos | sigs
+    this.tabsWrap = el.querySelector('.codex-tabs');
     this.grid = el.querySelector('.codex-grid');
     this.countEl = el.querySelector('.codex-count');
     this.subEl = el.querySelector('#codex-sub');
@@ -153,10 +219,46 @@ class CodexUI {
     });
   }
 
+  _syncJournalTab() {
+    const hasJournal = !!(window.CosmicJournal && typeof window.CosmicJournal.open === 'function');
+    if (!this.tabsWrap) return hasJournal;
+    let btn = this.tabsWrap.querySelector('.cx-tab[data-cx="journal"]');
+    if (hasJournal && !btn) {
+      btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'cx-tab';
+      btn.dataset.cx = 'journal';
+      btn.textContent = '✦ Cosmic Journal';
+      btn.addEventListener('click', () => {
+        window.CosmicJournal.open({
+          onClose: () => this.onClose?.(),
+          openClassic: (classicTab) => this.open([], classicTab || 'photos')
+        });
+      });
+      this.tabsWrap.insertBefore(btn, this.tabsWrap.firstChild);
+    } else if (!hasJournal && btn) {
+      btn.remove();
+    }
+    return hasJournal;
+  }
+
   open(newWords = [], tab = null) {
-    if (tab) this.tab = tab;
+    const hasJournal = this._syncJournalTab();
+    const wantClassic = tab === 'photos' || tab === 'sigs' || tab === 'classic';
+    if (tab === 'photos' || tab === 'sigs') this.tab = tab;
+    else if (tab === 'classic') this.tab = 'photos';
     this.render(newWords);
     this.el.classList.remove('hidden');
+    window.ModalStack?.push('codex', () => this.onClose?.());
+    if (hasJournal && !wantClassic) {
+      try {
+        window.CosmicJournal.open({
+          tab: typeof tab === 'string' ? tab : null,
+          onClose: () => this.onClose?.(),
+          openClassic: (classicTab) => this.open(newWords, classicTab || 'photos')
+        });
+      } catch {}
+    }
   }
 
   render(newWords = []) {
@@ -180,10 +282,10 @@ class CodexUI {
         frame.innerHTML = `<span class="sig-tile-glyph" style="color:${isDisc ? col : 'rgba(130,175,215,0.28)'}">${isDisc ? sigTypeGlyph(s) : '?'}</span>`;
         const nm = document.createElement('span');
         nm.className = 'name';
-        nm.textContent = isDisc ? s.name : `Unresolved (${s.code})`;
+        nm.textContent = isDisc ? formatCodexText(s.name) : `Unresolved (${s.code})`;
         const sub = document.createElement('span');
         sub.className = 'card-sub';
-        sub.textContent = isScan ? `${s.agency} · ${s.au.split(' (')[0]}` : isDisc ? 'Detected — warp close & scan' : 'Pulse D-Scan (X) to locate';
+        sub.textContent = isScan ? `${s.agency} · ${formatCodexText(s.au).split(' (')[0]}` : isDisc ? 'Detected — warp close & scan' : 'Pulse D-Scan (X) to locate';
         card.append(frame, nm, sub);
         if (isScan) {
           const badge = document.createElement('span');
@@ -204,8 +306,9 @@ class CodexUI {
     for (const entry of COSMIC_FRIENDS) {
       const unlocked = isPhotoUnlocked(entry.bodyId);
       const p = WORLD_PHOTOS[entry.bodyId];
+      const prof = codexWorldProfile(entry);
       const card = document.createElement('button');
-      card.className = 'card photo-card-tile' + (unlocked ? '' : ' locked');
+      card.className = 'card photo-card-tile' + (unlocked ? '' : ' locked unexplored');
       const frame = document.createElement('span');
       frame.className = 'tile-img';
       if (unlocked) {
@@ -216,7 +319,18 @@ class CodexUI {
         img.loading = 'lazy';
         frame.appendChild(img);
       } else {
-        frame.textContent = '?';
+        frame.style.setProperty('--c1', prof.c1);
+        frame.style.setProperty('--c2', prof.c2);
+        const embCls = [
+          'cx-emblem',
+          prof.isStar ? 'is-star' : '',
+          prof.isComet ? 'is-comet' : '',
+          prof.isOval ? 'is-oval' : '',
+          prof.hasRing ? (prof.isWideRing ? 'has-ring wide' : prof.isVerticalRing ? 'has-ring vert' : 'has-ring thin') : ''
+        ].filter(Boolean).join(' ');
+        const ringHtml = prof.hasRing ? `<span class="cx-ring" style="--rc:${prof.ringCol}"></span>` : '';
+        const tailHtml = prof.isComet ? '<span class="cx-comet-tail"></span>' : '';
+        frame.innerHTML = `<span class="${embCls}" aria-hidden="true">${tailHtml}<span class="cx-planet"></span>${ringHtml}</span>`;
       }
 
       const nm = document.createElement('span');
@@ -225,7 +339,7 @@ class CodexUI {
 
       const sub = document.createElement('span');
       sub.className = 'card-sub';
-      sub.textContent = unlocked && p ? `${p.by.split(' (')[0]} · ${p.year}` : 'Photograph it with your telescope';
+      sub.textContent = unlocked && p ? `${p.by.split(' (')[0]} · ${p.year}` : prof.region;
 
       card.append(frame, nm, sub);
       if (SAVE.photos && SAVE.photos[entry.bodyId]) {
@@ -233,6 +347,11 @@ class CodexUI {
         badge.className = 'badge';
         badge.textContent = 'CAPTURED';
         card.appendChild(badge);
+      } else if (!unlocked) {
+        const tag = document.createElement('span');
+        tag.className = 'cx-unexplored';
+        tag.textContent = 'UNEXPLORED';
+        card.appendChild(tag);
       }
       if (newWords.includes(entry.word)) {
         const nt = document.createElement('span');
@@ -253,18 +372,20 @@ class CodexUI {
   }
 
   showSigFact(s, isDisc, isScan) {
+    const cleanName = formatCodexText(s.name);
+    const cleanAu = formatCodexText(s.au);
     if (!isDisc) {
       this.factPanel.innerHTML = `<div class="fact-head"><b>${esc(s.code)}</b> · unresolved cosmic signature</div>
         <div class="fact-text">Launch into space and press <b>X</b> (or tap <b>D-SCAN</b> on the ship HUD) to triangulate this hidden astronomical signal.</div>`;
     } else if (!isScan) {
-      this.factPanel.innerHTML = `<div class="fact-head"><b>${esc(s.name)}</b> · ${esc(s.code)} · signal detected</div>
-        <div class="fact-text">Located at ${esc(s.au)}. Select it in your <b>Overview → Sigs</b> tab, engage <b>Warp</b>, and press <b>T / E</b> up close to archive its full dossier (+${s.rewardCrystals} crystals, +${s.rewardStars} star${s.rewardStars > 1 ? 's' : ''}).</div>`;
+      this.factPanel.innerHTML = `<div class="fact-head"><b>${esc(cleanName)}</b> · ${esc(s.code)} · signal detected</div>
+        <div class="fact-text">Located at ${esc(cleanAu)}. Select it in your <b>Overview → Sigs</b> tab, engage <b>Warp</b>, and press <b>T / E</b> up close to archive its full dossier (+${s.rewardCrystals} crystals, +${s.rewardStars} star${s.rewardStars > 1 ? 's' : ''}).</div>`;
     } else {
       this.factPanel.innerHTML = `
-        <div class="fact-head"><b>${esc(s.name)}</b> · ${esc(s.kind)} · ${esc(s.agency)}</div>
-        <div class="fact-text">${esc(s.summary)}</div>
-        <div class="fact-stats"><span>${esc(s.au)}</span><span>${esc(s.launched)}</span><span>${esc(s.signalFreq)}</span><span>${esc(s.telemetry)}</span></div>
-        <ul class="sg-lore" style="margin-top:8px">${s.lore.map(l => `<li>${esc(l)}</li>`).join('')}</ul>`;
+        <div class="fact-head"><b>${esc(cleanName)}</b> · ${esc(s.kind)} · ${esc(s.agency)}</div>
+        <div class="fact-text">${esc(formatCodexText(s.summary))}</div>
+        <div class="fact-stats"><span>${esc(cleanAu)}</span><span>${esc(s.launched)}</span><span>${esc(s.signalFreq)}</span><span>${esc(formatCodexText(s.telemetry))}</span></div>
+        <ul class="sg-lore" style="margin-top:8px">${s.lore.map(l => `<li>${esc(formatCodexText(l))}</li>`).join('')}</ul>`;
     }
     this.factPanel.classList.remove('hidden');
     this.factPanel.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
@@ -274,9 +395,10 @@ class CodexUI {
     const id = entry.bodyId;
     const meta = getBodyMeta(id);
     if (!isPhotoUnlocked(id)) {
+      const prof = codexWorldProfile(entry);
       this.factPanel.innerHTML = `
-        <div class="fact-head"><b>${esc(meta.name)}</b> · photo locked</div>
-        <div class="fact-text">Fly close to ${esc(meta.name)} and press <b>T</b> (or tap <b>PHOTO</b>) to capture its real photograph, or land on it.</div>`;
+        <div class="fact-head"><b>${esc(meta.name)}</b> · ${esc(prof.region)} · <span class="cx-unexp-inline">Unexplored</span></div>
+        <div class="fact-text">Fly close to ${esc(meta.name)} and press <b>T</b> (Scope) to reveal its real NASA/ESA photograph, or land on its surface to archive its field dossier.</div>`;
       this.factPanel.classList.remove('hidden');
       return;
     }
@@ -302,6 +424,10 @@ class CodexUI {
   }
 
   close() {
+    window.ModalStack?.remove('codex');
     this.el.classList.add('hidden');
+    if (window.CosmicJournal?.active) {
+      try { window.CosmicJournal.close?.(); } catch {}
+    }
   }
 }

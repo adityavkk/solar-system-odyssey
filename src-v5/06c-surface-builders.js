@@ -51,7 +51,8 @@ function surfaceTerrainSegs() {
 }
 
 // Animated shader water / methane / cryo-borehole surface material
-function makeSurfaceWaterMat(mode, baseCol, glowCol) {
+function makeSurfaceWaterMat(mode, baseCol, glowCol, opts = null) {
+  const cArr = opts?.center || [0, 0, 0];
   return new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, side: THREE.DoubleSide,
     uniforms: {
@@ -59,7 +60,11 @@ function makeSurfaceWaterMat(mode, baseCol, glowCol) {
       uLightDir: GLOBAL_LIGHT_DIR,
       uBase: { value: new THREE.Color(baseCol) },
       uGlow: { value: new THREE.Color(glowCol) },
-      uMode: { value: mode === 'methane' ? 1.0 : mode === 'cryobot' ? 2.0 : 0.0 }
+      uMode: { value: mode === 'methane' ? 1.0 : mode === 'cryobot' ? 2.0 : 0.0 },
+      uCenter: { value: new THREE.Vector3(cArr[0], cArr[1], cArr[2]) },
+      uLakeR: { value: opts?.radius || 21.0 },
+      uFogColor: { value: new THREE.Color(opts?.fogColor ?? 0x8f521e) },
+      uFog: { value: new THREE.Vector2(opts?.fogNear ?? 26, opts?.fogFar ?? 135) }
     },
     vertexShader: `
       varying vec2 vUv; varying vec3 vW;
@@ -70,8 +75,9 @@ function makeSurfaceWaterMat(mode, baseCol, glowCol) {
         gl_Position = projectionMatrix * viewMatrix * wp;
       }`,
     fragmentShader: `
-      uniform float uTime, uMode;
-      uniform vec3 uBase, uGlow, uLightDir;
+      uniform float uTime, uMode, uLakeR;
+      uniform vec3 uBase, uGlow, uLightDir, uCenter, uFogColor;
+      uniform vec2 uFog;
       varying vec2 vUv; varying vec3 vW;
       void main() {
         vec2 p = vUv * 2.0 - 1.0;
@@ -83,8 +89,8 @@ function makeSurfaceWaterMat(mode, baseCol, glowCol) {
         float w2 = cos(vW.z * 1.8 - uTime * 1.7 + sin(vW.x * 1.3) * 1.1);
         vec3 N = normalize(vec3((w1 + w2) * 0.08, 1.0, (w2 - w1) * 0.08));
         vec3 H = normalize(L + V);
-        float spec = pow(max(dot(N, H), 0.0), 42.0);
-        float fres = pow(1.0 - max(dot(N, V), 0.0), 3.0);
+        float spec = pow(max(dot(N, H), 0.0001), 42.0);
+        float fres = pow(max(1.0 - max(dot(N, V), 0.0), 0.0001), 3.0);
         vec3 col = uBase * (0.72 + 0.28 * (1.0 - r * 0.55));
         float alpha = 0.86;
         if (uMode < 0.5) {
@@ -95,11 +101,44 @@ function makeSurfaceWaterMat(mode, baseCol, glowCol) {
           col += vec3(1.0, 0.98, 0.9) * spec * 1.35;
           alpha = mix(0.86, 0.95, foam) * smoothstep(1.0, 0.94, r);
         } else if (uMode < 1.5) {
-          // Titan reflective golden-amber methane sea
-          float ripple = 0.5 + 0.5 * sin(r * 18.0 - uTime * 1.6 + w1 * 2.0);
-          col = mix(vec3(0.28, 0.20, 0.10), vec3(0.86, 0.58, 0.24), 0.32 + fres * 0.55 + ripple * 0.14);
-          col += vec3(1.0, 0.85, 0.55) * spec * 1.1;
-          alpha = 0.9 * smoothstep(1.0, 0.93, r);
+          // Titan Kraken Mare: authentic dark glossy obsidian-mirror liquid methane/ethane sea
+          // Analytical normal-perturbed wave ripples from 4 multi-directional capillary wave sines
+          float p1 = vW.x * 1.85 + vW.z * 0.72 + uTime * 1.45;
+          float p2 = vW.x * -1.15 + vW.z * 2.25 - uTime * 1.18;
+          float p3 = vW.x * 3.40 - vW.z * 2.60 + uTime * 2.05;
+          float p4 = vW.x * 0.65 + vW.z * -4.10 - uTime * 1.72;
+          float hWave = sin(p1) * 0.36 + sin(p2) * 0.30 + sin(p3) * 0.19 + sin(p4) * 0.15;
+          float dHdx = cos(p1) * (0.36 * 1.85) + cos(p2) * (0.30 * -1.15)
+                     + cos(p3) * (0.19 * 3.40) + cos(p4) * (0.15 * 0.65);
+          float dHdz = cos(p1) * (0.36 * 0.72) + cos(p2) * (0.30 * 2.25)
+                     + cos(p3) * (0.19 * -2.60) + cos(p4) * (0.15 * -4.10);
+          vec3 Nt = normalize(vec3(-dHdx * 0.085, 1.0, -dHdz * 0.085));
+          float ndv = clamp(dot(Nt, V), 0.0, 1.0);
+          vec3 R = reflect(-V, Nt);
+          // Deep dark glossy indigo-obsidian hydrocarbon base
+          vec3 deepCol = vec3(0.022, 0.024, 0.036) * (0.86 + 0.14 * (hWave * 0.5 + 0.5));
+          // Subtle mirror-like amber Titan sky Fresnel reflection (keeps dark obsidian sea center!)
+          float fresT = pow(max(1.0 - ndv, 0.0001), 3.1);
+          vec3 skyBand = mix(vec3(0.42, 0.22, 0.07), vec3(0.76, 0.44, 0.14), smoothstep(0.0, 0.65, 1.0 - max(R.y, 0.0)));
+          vec3 fresCol = mix(vec3(0.62, 0.34, 0.10), skyBand, 0.35) * fresT * 0.46;
+          // Crisp golden liquid specular highlights along capillary ripples
+          float rdl = max(dot(R, L), 0.0001);
+          float specT = pow(rdl, 64.0) * 0.58;
+          float glintT = pow(rdl, 180.0) * 0.72;
+          vec3 specCol = vec3(1.0, 0.78, 0.38) * specT + vec3(1.0, 0.93, 0.74) * glintT;
+          // Dark wet shoreline lapping foam & sheen edge aligned with organic shoreline shape
+          vec2 dLoc = vW.xz - uCenter.xz;
+          float angW = atan(dLoc.y, dLoc.x);
+          float rModW = 0.94 + 0.05 * sin(angW * 3.0 + 0.5) + 0.03 * cos(angW * 5.0 - 1.1);
+          float shoreU = length(dLoc) / max(uLakeR * rModW * 0.93, 0.001);
+          float shoreEdge = smoothstep(0.78, 0.99, shoreU);
+          float lap = 0.5 + 0.5 * sin(uTime * 2.4 - shoreU * 34.0 + hWave * 2.1);
+          vec3 shoreSheen = mix(vec3(0.055, 0.042, 0.032), vec3(0.48, 0.31, 0.15), lap * 0.65) * shoreEdge;
+          col = deepCol + fresCol + specCol + shoreSheen * 0.55;
+          float distW = length(cameraPosition - vW);
+          float fogW = smoothstep(uFog.x * 1.3, uFog.y * 1.4, distW) * 0.62;
+          col = mix(col, uFogColor, fogW);
+          alpha = mix(0.97, 0.88, shoreEdge * 0.6) * smoothstep(1.0, 0.94, r);
         } else {
           // Europa translucent glowing cyan bore-hole ice shelf
           float ring = smoothstep(0.18, 0.32, r) * (1.0 - smoothstep(0.32, 0.46, r));
@@ -143,8 +182,10 @@ function makeVortexDiscMat(f) {
           float seg = 1.04719755; // PI / 3
           float hexD = cos(floor(0.5 + a / seg) * seg - a) * length(rp);
           float edge = smoothstep(0.84, 0.78, hexD);
-          float jetBand = exp(-pow((hexD - 0.72) * 14.0, 2.0));
-          float midBand = exp(-pow((hexD - 0.50) * 10.0, 2.0));
+          float dJet = (hexD - 0.72) * 14.0;
+          float dMid = (hexD - 0.50) * 10.0;
+          float jetBand = exp(-(dJet * dJet));
+          float midBand = exp(-(dMid * dMid));
           float eye = smoothstep(0.24, 0.06, r);
           float swirl = 0.5 + 0.5 * sin(a * 6.0 - r * 14.0 + uTime * 2.4);
           col = mix(vec3(0.10, 0.34, 0.48), vec3(0.92, 0.78, 0.42), midBand * 0.82 + swirl * 0.22);
@@ -178,7 +219,8 @@ function makeVortexDiscMat(f) {
           if (er > 1.0) discard;
           float a = atan(ep.y, ep.x);
           float spiral = 0.5 + 0.5 * sin(a * 4.0 + er * 12.0 - uTime * 1.6);
-          float ring = exp(-pow((er - 0.62) * 5.5, 2.0));
+          float dRing = (er - 0.62) * 5.5;
+          float ring = exp(-(dRing * dRing));
           col = mix(vec3(0.68, 0.16, 0.08), vec3(0.95, 0.46, 0.22), spiral * 0.55 + ring * 0.45);
           col = mix(col, vec3(0.96, 0.80, 0.56), smoothstep(0.75, 0.95, er) * 0.75);
           alpha = smoothstep(1.0, 0.84, er) * 0.9;
@@ -204,11 +246,14 @@ Object.assign(PlanetSurfaceWorld.prototype, {
     const strataBasalt = new THREE.Color(0x522518);
     const strataSand = new THREE.Color(0xdcb080);
     const snowCol = new THREE.Color(0xf4f9ff);
+    const moonEjectaCol = new THREE.Color(0xb8bcc4);
     const basaltCol = new THREE.Color(0x45261c);
     const tholinRim = new THREE.Color(0x6e3126);
     const deltaSilt = new THREE.Color(0xebb98a);
     const pyriteCol = new THREE.Color(0xdfd094);
     const icePeakCol = new THREE.Color(0xd2edff);
+    const wetShoreCol = new THREE.Color(0x2e2118);
+    const seaBedCol = new THREE.Color(0x0b0d14);
     const featCol = this.spec.features.map(f => [new THREE.Color(f.col), new THREE.Color(f.glow)]);
 
     for (let i = 0; i < pos.count; i++) {
@@ -269,7 +314,7 @@ Object.assign(PlanetSurfaceWorld.prototype, {
           const ang = Math.atan2(dz, dx);
           const ray = Math.pow(Math.max(0, Math.sin(ang * 7 + 0.4) * 0.5 + Math.cos(ang * 11 - 0.8) * 0.5), 3);
           const fade = clamp(1 - (d - f.r * 0.7) / (f.r * 1.4), 0, 1);
-          tmpC.lerp(snowCol, ray * fade * 0.45);
+          tmpC.lerp(this.bodyId === 'moon' ? moonEjectaCol : snowCol, ray * fade * (this.bodyId === 'moon' ? 0.36 : 0.45));
         }
         if (d >= f.r * 1.05) return;
         const u = d / f.r;
@@ -277,13 +322,26 @@ Object.assign(PlanetSurfaceWorld.prototype, {
         if (f.kind === 'saltcrater') {
           tmpC.lerp(featCol[k][0], Math.pow(blend, 0.65) * 0.92);
         } else if (f.kind === 'volcano') {
-          const ang = Math.atan2(dz, dx);
-          const channel = Math.pow(Math.max(0, Math.sin(ang * 11 + u * 6.0)), 4);
           if (f.cryo) {
             if (u < 0.45) tmpC.lerp(icePeakCol, (1 - u / 0.45) * 0.78);
+          } else if (f.shieldWide) {
+            // Olympus Mons: weathered broad basaltic shield flows + layered basal escarpment cliff band (zero cartoon stripes!)
+            const scarpU = f.scarp || 0.85;
+            const scarpBand = Math.exp(-Math.pow((u - scarpU) / 0.075, 2));
+            const lavaLobe = clamp(fbm2(x * 0.065 + 7.1, z * 0.065 - 4.3, 3) * 0.5 + 0.5, 0, 1);
+            const flowTone = clamp(fbm2(x * 0.14 - 2.4, z * 0.14 + 5.7, 2) * 0.5 + 0.5, 0, 1);
+            tmpC.lerp(strataRust, blend * 0.36 * (0.65 + 0.35 * lavaLobe));
+            const ft = clamp((flowTone - 0.56) / 0.28, 0, 1);
+            tmpC.lerp(basaltCol, ft * ft * (3 - 2 * ft) * blend * 0.32);
+            // Dramatic towering dark-rust/basalt basal escarpment face around the perimeter
+            tmpC.lerp(strataBasalt, scarpBand * 0.62);
+            tmpC.lerp(strataOchre, Math.exp(-Math.pow((u - (scarpU + 0.065)) / 0.055, 2)) * 0.36);
+            if (u < (f.calderaR || 0.26)) {
+              tmpC.lerp(strataBasalt, (1 - u / (f.calderaR || 0.26)) * 0.52);
+            }
           } else {
-            // Subtle radial cooled basaltic lava channels on shield flanks
-            tmpC.lerp(basaltCol, channel * blend * 0.42);
+            const lavaLobe = clamp(fbm2(x * 0.09 + 3.2, z * 0.09 - 1.8, 3) * 0.5 + 0.5, 0, 1);
+            tmpC.lerp(basaltCol, lavaLobe * blend * 0.36);
             if (f.lavaGlow && u < (f.calderaR || 0.26)) {
               tmpC.lerp(featCol[k][1], (1 - u / (f.calderaR || 0.26)) * 0.72);
             } else if (u < (f.calderaR || 0.28)) {
@@ -295,6 +353,14 @@ Object.assign(PlanetSurfaceWorld.prototype, {
           const ang = Math.atan2(dz, dx);
           const fanDir = Math.exp(-Math.pow((ang + Math.PI * 0.75) * 1.5, 2));
           tmpC.lerp(deltaSilt, (fanDir * 0.55 + blend * 0.22) * clamp(1 - u, 0, 1));
+        } else if (f.kind === 'lake' && this._isTitanSea?.(f)) {
+          // Wet hydrocarbon-darkened pebble beach apron & dark submerged Kraken Mare floor
+          const ang = Math.atan2(dz, dx);
+          const rMod = this._lakeShapeMod(f, ang);
+          const lu = d / (f.r * rMod);
+          const wetBand = Math.exp(-Math.pow((lu - 0.96) / 0.13, 2));
+          if (wetBand > 0.02) tmpC.lerp(wetShoreCol, wetBand * 0.72);
+          if (lu < 0.92) tmpC.lerp(seaBedCol, clamp((0.92 - lu) * 4.5, 0, 0.92));
         } else if (f.kind === 'icedome' && f.flatTop && u > 0.45 && u < 0.98) {
           // Pale salt streaks down Ahuna Mons steep flanks
           const streak = Math.pow(Math.max(0, Math.sin(Math.atan2(dz, dx) * 14)), 4);
@@ -311,7 +377,9 @@ Object.assign(PlanetSurfaceWorld.prototype, {
     const icyWorld = ['europa', 'pluto', 'haumea', 'eris', 'ceres', 'comet'].includes(this.bodyId);
     const isEuropa = this.bodyId === 'europa';
     const isMars = this.bodyId === 'mars';
-    const isBrightDay = ['earth', 'mars', 'venus', 'titan'].includes(this.bodyId);
+    const isMoon = this.bodyId === 'moon';
+    const isTitan = this.bodyId === 'titan';
+    const isBrightDay = ['earth', 'mars', 'venus'].includes(this.bodyId);
     const mat = new THREE.ShaderMaterial({
       uniforms: {
         uLightDir: GLOBAL_LIGHT_DIR,
@@ -323,7 +391,9 @@ Object.assign(PlanetSurfaceWorld.prototype, {
         uFogNear: { value: this.spec.fogNear },
         uFogFar: { value: this.spec.fogFar },
         uCliffCol: { value: new THREE.Color(this.spec.rockCol) },
-        uSpec: { value: icyWorld ? 0.55 : 0.16 },
+        uSpec: { value: isMoon ? 0.02 : icyWorld ? 0.55 : isTitan ? 0.10 : 0.16 },
+        uRimGain: { value: isMoon ? 0.16 : isTitan ? 0.42 : 0.75 },
+        uDimGain: { value: isTitan ? 0.68 : 1.0 },
         uEuropa: { value: isEuropa ? 1.0 : 0.0 },
         uMars: { value: isMars ? 1.0 : 0.0 },
         uBrightDay: { value: isBrightDay ? 1.0 : 0.0 }
@@ -346,7 +416,7 @@ Object.assign(PlanetSurfaceWorld.prototype, {
       `,
       fragmentShader: `
         uniform vec3 uLightDir, uSkyCol, uGroundCol, uFogColor, uCliffCol, uSunCol, uGlowCol;
-        uniform float uFogNear, uFogFar, uSpec, uEuropa, uMars, uBrightDay;
+        uniform float uFogNear, uFogFar, uSpec, uRimGain, uDimGain, uEuropa, uMars, uBrightDay;
         varying vec3 vColor, vNormalW, vWorldPos;
         varying float vShade;
         float h2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123); }
@@ -412,13 +482,13 @@ Object.assign(PlanetSurfaceWorld.prototype, {
           float hemiGain = mix(0.76, 0.94, uBrightDay);
           vec3 hemi = mix(uGroundCol, uSkyCol, Np.y * 0.5 + 0.5) * hemiGain * ao;
           vec3 H = normalize(L + V);
-          float spec = pow(max(dot(Np, H), 0.0), icyPow()) * max(specK, 0.05) * diff;
-          float rim = pow(1.0 - max(dot(N, V), 0.0), 3.0) * pow(max(dot(-V, L), 0.0), 2.0);
-          float fill = mix(0.22 + 0.07 * Np.y, 0.28 + 0.08 * Np.y, uBrightDay);
+          float spec = pow(max(dot(Np, H), 0.0001), icyPow()) * max(specK, 0.0) * diff;
+          float rim = pow(max(1.0 - max(dot(N, V), 0.0), 0.0001), 3.0) * pow(max(dot(-V, L), 0.0001), 2.0);
+          float fill = mix(0.20 + 0.06 * Np.y, 0.28 + 0.08 * Np.y, uBrightDay);
           vec3 marsBounce = vec3(0.075, 0.034, 0.018) * uMars * (1.0 - clamp(diff, 0.0, 1.0)) * (0.65 + 0.35 * slope);
-          vec3 col = albedo * (hemi + fill + diff * uSunCol * 1.12) + marsBounce + vec3(spec) + mix(uGlowCol, uSunCol, 0.5) * albedo * rim * 0.75;
+          vec3 col = (albedo * (hemi + fill + diff * uSunCol * 1.12) + marsBounce + vec3(spec) + mix(uGlowCol, uSunCol, 0.5) * albedo * rim * uRimGain) * uDimGain;
           float fogF = smoothstep(uFogNear, uFogFar, dist);
-          float sunHaze = pow(max(dot(-V, L), 0.0), 6.0);
+          float sunHaze = pow(max(dot(-V, L), 0.0001), 6.0);
           col = mix(col, uFogColor + uGlowCol * sunHaze * 0.22, fogF);
           gl_FragColor = vec4(col, 1.0);
         }
@@ -463,6 +533,7 @@ Object.assign(PlanetSurfaceWorld.prototype, {
         uFogNear: { value: this.spec.fogNear },
         uFogFar: { value: this.spec.fogFar },
         uEuropa: { value: isEuropa ? 1.0 : 0.0 },
+        uDimGain: { value: isTitan ? 0.68 : 1.0 },
         uBrightDay: { value: isBrightDay ? 1.0 : 0.0 }
       },
       vertexShader: `
@@ -477,7 +548,7 @@ Object.assign(PlanetSurfaceWorld.prototype, {
       `,
       fragmentShader: `
         uniform vec3 uLightDir, uSkyCol, uGroundCol, uGroundA, uGroundB, uSunCol, uGlowCol, uFogColor, uSkyHoriz;
-        uniform float uFogNear, uFogFar, uEuropa, uBrightDay;
+        uniform float uFogNear, uFogFar, uEuropa, uDimGain, uBrightDay;
         varying vec3 vWorldPos, vNormalW;
         float h2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123); }
         float n2(vec2 p) {
@@ -499,12 +570,12 @@ Object.assign(PlanetSurfaceWorld.prototype, {
           float diff = max(dot(N, L), 0.0);
           vec3 hemi = mix(uGroundCol, uSkyCol, N.y * 0.5 + 0.5) * mix(0.74, 0.92, uBrightDay);
           float fill = mix(0.24, 0.32, uBrightDay);
-          vec3 col = albedo * (hemi + fill + diff * uSunCol * 1.05);
+          vec3 col = albedo * (hemi + fill + diff * uSunCol * 1.05) * uDimGain;
           float rad = length(vWorldPos.xz);
           float dist = length(cameraPosition - vWorldPos);
           float radFade = smoothstep(168.0, 385.0, rad);
           float fogF = clamp(max(smoothstep(uFogNear, uFogFar, dist), radFade), 0.0, 1.0);
-          float sunHaze = pow(max(dot(-V, L), 0.0), 6.0);
+          float sunHaze = pow(max(dot(-V, L), 0.0001), 6.0);
           vec3 horizCol = mix(uFogColor, uSkyHoriz * 0.96, smoothstep(240.0, 440.0, rad)) + uGlowCol * sunHaze * 0.22;
           gl_FragColor = vec4(mix(col, horizCol, fogF), 1.0);
         }
@@ -514,36 +585,231 @@ Object.assign(PlanetSurfaceWorld.prototype, {
     skirt.name = 'surface_horizon_skirt';
     this.worldGroup.add(skirt);
 
-    // Instanced boulders: lit by the sun, colour-jittered, sunk into regolith
+    // Instanced world-authentic surface geology:
+    //   • Europa: pale fractured water-ice chaos plates + translucent blue-cyan ice blocks (zero red boulders!)
+    //   • Titan: smooth rounded pale water-ice cobbles (zero red Mars rocks!)
+    //   • Mars: rust-iron basalt rocks + layered red sandstone slabs
+    //   • Other worlds: sun-lit color-jittered local regolith boulders
     const rng = makeRng(this.bodyId.charCodeAt(0) * 131 + 7);
-    const count = PLATFORM.touchPrimary ? 160 : 240;
-    const rockMat = rockInstancedMat(this.spec.rockCol, { fog: { color: this.spec.fogColor, near: this.spec.fogNear, far: this.spec.fogFar } });
-    const inst = new THREE.InstancedMesh(GEO.dodeca, rockMat, count);
+    const fogCfg = { color: this.spec.fogColor, near: this.spec.fogNear, far: this.spec.fogFar };
     const dummy = new THREE.Object3D();
     const c = new THREE.Color();
-    for (let i = 0; i < count; i++) {
-      let x, z;
-      if (i < count * 0.35) {
-        const f = this.spec.features[i % this.spec.features.length];
-        const a = rng() * Math.PI * 2, r = f.r * (0.9 + rng() * 0.8);
-        x = f.x + Math.cos(a) * r; z = f.z + Math.sin(a) * r;
-      } else { x = (rng() - 0.5) * 220; z = (rng() - 0.5) * 220; }
-      if (Math.hypot(x, z - 14) < 15 || Math.hypot(x - this.shipPos.x, z - this.shipPos.z) < 6 || Math.hypot(x - this.basePos.x, z - this.basePos.z) < 6) dummy.scale.setScalar(0.001);
-      else {
-        const y = this.getHeight(x, z);
-        const s = 0.22 + Math.pow(rng(), 2.8) * 1.7;
-        dummy.position.set(x, y + s * 0.12, z);
-        dummy.rotation.set(rng() * 6, rng() * 6, rng() * 6);
-        dummy.scale.set(s * (1 + rng() * 0.5), s * (0.5 + rng() * 0.35), s);
+    const isClearZone = (x, z) =>
+      Math.hypot(x, z - 14) < 15 ||
+      Math.hypot(x - this.shipPos.x, z - this.shipPos.z) < 6 ||
+      Math.hypot(x - this.basePos.x, z - this.basePos.z) < 6;
+
+    if (this.bodyId === 'europa') {
+      // 1) Pale fractured water-ice chaos plates (tilted Conamara Chaos ice rafts)
+      const plateCount = PLATFORM.touchPrimary ? 105 : 160;
+      const plateMat = rockInstancedMat(0xdaf0ff, { fog: fogCfg });
+      const plates = new THREE.InstancedMesh(GEO.box, plateMat, plateCount);
+      for (let i = 0; i < plateCount; i++) {
+        let x, z;
+        if (i < plateCount * 0.35) {
+          const f = this.spec.features[i % this.spec.features.length];
+          const a = rng() * Math.PI * 2, r = f.r * (0.85 + rng() * 0.9);
+          x = f.x + Math.cos(a) * r; z = f.z + Math.sin(a) * r;
+        } else { x = (rng() - 0.5) * 220; z = (rng() - 0.5) * 220; }
+        if (isClearZone(x, z)) dummy.scale.setScalar(0.001);
+        else {
+          const y = this.getHeight(x, z);
+          const s = 0.65 + Math.pow(rng(), 2.1) * 2.4;
+          dummy.position.set(x, y + s * 0.08, z);
+          dummy.rotation.set((rng() - 0.5) * 0.36, rng() * Math.PI * 2, (rng() - 0.5) * 0.36);
+          dummy.scale.set(s * (1.2 + rng() * 0.8), s * (0.20 + rng() * 0.16), s * (0.9 + rng() * 0.7));
+        }
+        dummy.updateMatrix();
+        plates.setMatrixAt(i, dummy.matrix);
+        const cool = 0.86 + rng() * 0.16;
+        plates.setColorAt(i, c.setRGB(cool * 0.94, cool * 0.98, Math.min(1.08, cool * 1.04)));
       }
-      dummy.updateMatrix();
-      inst.setMatrixAt(i, dummy.matrix);
-      inst.setColorAt(i, c.setScalar(0.82 + rng() * 0.42));
+      plates.instanceMatrix.needsUpdate = true;
+      plates.instanceColor.needsUpdate = true;
+      plates.computeBoundingSphere();
+      this.worldGroup.add(plates);
+
+      // 2) Translucent blue-cyan fractured glacial ice blocks
+      const blockCount = PLATFORM.touchPrimary ? 60 : 92;
+      const iceBlockMat = new THREE.ShaderMaterial({
+        transparent: true,
+        uniforms: {
+          uLightDir: GLOBAL_LIGHT_DIR,
+          uSkyCol: GLOBAL_SKY_COL,
+          uGroundCol: GLOBAL_GROUND_COL,
+          uFogColor: { value: new THREE.Color(fogCfg.color) },
+          uFog: { value: new THREE.Vector2(fogCfg.near, fogCfg.far) }
+        },
+        vertexShader: `
+          varying vec3 vN; varying vec3 vW; varying vec3 vC;
+          void main() {
+            mat4 im = instanceMatrix;
+            vec4 wp = modelMatrix * im * vec4(position, 1.0);
+            vW = wp.xyz;
+            vN = normalize(mat3(modelMatrix) * mat3(im) * normal);
+            #ifdef USE_INSTANCING_COLOR
+              vC = instanceColor;
+            #else
+              vC = vec3(1.0);
+            #endif
+            gl_Position = projectionMatrix * viewMatrix * wp;
+          }`,
+        fragmentShader: `
+          uniform vec3 uLightDir, uSkyCol, uGroundCol, uFogColor; uniform vec2 uFog;
+          varying vec3 vN; varying vec3 vW; varying vec3 vC;
+          void main() {
+            vec3 N = normalize(vN);
+            vec3 V = normalize(cameraPosition - vW);
+            vec3 L = normalize(uLightDir);
+            float ndl = max((dot(N, L) + 0.35) / 1.35, 0.0);
+            float fres = pow(max(1.0 - max(dot(N, V), 0.0), 0.0001), 2.6);
+            float spec = pow(max(dot(N, normalize(L + V)), 0.0001), 64.0);
+            vec3 iceBody = vec3(0.46, 0.84, 0.99) * vC;
+            vec3 hemi = mix(uGroundCol, uSkyCol, N.y * 0.5 + 0.5) * 0.65 + vec3(0.18, 0.24, 0.30);
+            vec3 col = iceBody * (hemi + ndl * 0.95) + vec3(0.76, 0.96, 1.0) * (fres * 0.52 + spec * 0.95);
+            float fogF = smoothstep(uFog.x, uFog.y, length(cameraPosition - vW));
+            gl_FragColor = vec4(mix(col, uFogColor, fogF), mix(0.76, 0.94, fres));
+          }`
+      });
+      const iceBlocks = new THREE.InstancedMesh(GEO.octa, iceBlockMat, blockCount);
+      for (let i = 0; i < blockCount; i++) {
+        const x = (rng() - 0.5) * 210, z = (rng() - 0.5) * 210;
+        if (isClearZone(x, z)) dummy.scale.setScalar(0.001);
+        else {
+          const y = this.getHeight(x, z);
+          const s = 0.28 + Math.pow(rng(), 2.2) * 1.15;
+          dummy.position.set(x, y + s * 0.32, z);
+          dummy.rotation.set(rng() * 1.4, rng() * Math.PI * 2, rng() * 1.4);
+          dummy.scale.set(s * (0.85 + rng() * 0.55), s * (0.65 + rng() * 0.65), s * (0.8 + rng() * 0.5));
+        }
+        dummy.updateMatrix();
+        iceBlocks.setMatrixAt(i, dummy.matrix);
+        iceBlocks.setColorAt(i, c.setRGB(0.78 + rng() * 0.22, 0.92 + rng() * 0.08, 1.0));
+      }
+      iceBlocks.instanceMatrix.needsUpdate = true;
+      iceBlocks.instanceColor.needsUpdate = true;
+      iceBlocks.computeBoundingSphere();
+      this.worldGroup.add(iceBlocks);
+    } else if (this.bodyId === 'titan') {
+      // Smooth rounded pale water-ice cobbles tumbled by liquid methane rivers (Huygens imagery)
+      const cobbleCount = PLATFORM.touchPrimary ? 150 : 220;
+      const cobbleMat = rockInstancedMat(0xbcd0dc, { fog: fogCfg });
+      const cobbles = new THREE.InstancedMesh(GEO.sphereLo, cobbleMat, cobbleCount);
+      for (let i = 0; i < cobbleCount; i++) {
+        let x, z;
+        if (i < cobbleCount * 0.42) {
+          const f = this.spec.features[i % this.spec.features.length];
+          const a = rng() * Math.PI * 2, r = f.r * (0.82 + rng() * 0.65);
+          x = f.x + Math.cos(a) * r; z = f.z + Math.sin(a) * r;
+        } else { x = (rng() - 0.5) * 210; z = (rng() - 0.5) * 210; }
+        if (isClearZone(x, z)) dummy.scale.setScalar(0.001);
+        else {
+          let inSea = false;
+          for (const lf of this.spec.features) {
+            if (!this._isTitanSea?.(lf)) continue;
+            const ld = Math.hypot(x - lf.x, z - lf.z);
+            const lrMod = this._lakeShapeMod(lf, Math.atan2(z - lf.z, x - lf.x));
+            if (ld < lf.r * lrMod * 0.91) { inSea = true; break; }
+          }
+          if (inSea) { dummy.scale.setScalar(0.001); }
+          else {
+            const y = this.getHeight(x, z);
+            const s = 0.20 + Math.pow(rng(), 2.5) * 0.95;
+            dummy.position.set(x, y + s * 0.16, z);
+            dummy.rotation.set((rng() - 0.5) * 0.35, rng() * Math.PI * 2, (rng() - 0.5) * 0.35);
+            dummy.scale.set(s * (1.15 + rng() * 0.45), s * (0.48 + rng() * 0.22), s * (0.95 + rng() * 0.35));
+          }
+        }
+        dummy.updateMatrix();
+        cobbles.setMatrixAt(i, dummy.matrix);
+        const iceShade = 0.84 + rng() * 0.22;
+        cobbles.setColorAt(i, c.setRGB(iceShade * 0.96, iceShade * 1.0, Math.min(1.08, iceShade * 1.04)));
+      }
+      cobbles.instanceMatrix.needsUpdate = true;
+      cobbles.instanceColor.needsUpdate = true;
+      cobbles.computeBoundingSphere();
+      this.worldGroup.add(cobbles);
+    } else if (this.bodyId === 'mars') {
+      // 1) Angular dark rust-iron Martian basalt rocks
+      const basaltCount = PLATFORM.touchPrimary ? 115 : 170;
+      const basaltMat = rockInstancedMat(0x5d3728, { fog: fogCfg });
+      const basalt = new THREE.InstancedMesh(GEO.dodeca, basaltMat, basaltCount);
+      for (let i = 0; i < basaltCount; i++) {
+        let x, z;
+        if (i < basaltCount * 0.35) {
+          const f = this.spec.features[i % this.spec.features.length];
+          const a = rng() * Math.PI * 2, r = f.r * (0.85 + rng() * 0.75);
+          x = f.x + Math.cos(a) * r; z = f.z + Math.sin(a) * r;
+        } else { x = (rng() - 0.5) * 220; z = (rng() - 0.5) * 220; }
+        if (isClearZone(x, z)) dummy.scale.setScalar(0.001);
+        else {
+          const y = this.getHeight(x, z);
+          const s = 0.22 + Math.pow(rng(), 2.7) * 1.55;
+          dummy.position.set(x, y + s * 0.14, z);
+          dummy.rotation.set(rng() * 6, rng() * 6, rng() * 6);
+          dummy.scale.set(s * (1.05 + rng() * 0.45), s * (0.52 + rng() * 0.34), s);
+        }
+        dummy.updateMatrix();
+        basalt.setMatrixAt(i, dummy.matrix);
+        const shade = 0.80 + rng() * 0.36;
+        basalt.setColorAt(i, c.setRGB(shade * 1.05, shade * 0.94, shade * 0.88));
+      }
+      basalt.instanceMatrix.needsUpdate = true;
+      basalt.instanceColor.needsUpdate = true;
+      basalt.computeBoundingSphere();
+      this.worldGroup.add(basalt);
+
+      // 2) Layered red Martian sandstone slabs (sedimentary outcrop plates)
+      const slabCount = PLATFORM.touchPrimary ? 60 : 95;
+      const slabMat = rockInstancedMat(0xa55c3c, { fog: fogCfg });
+      const slabs = new THREE.InstancedMesh(GEO.box, slabMat, slabCount);
+      for (let i = 0; i < slabCount; i++) {
+        const x = (rng() - 0.5) * 215, z = (rng() - 0.5) * 215;
+        if (isClearZone(x, z)) dummy.scale.setScalar(0.001);
+        else {
+          const y = this.getHeight(x, z);
+          const s = 0.75 + Math.pow(rng(), 2.1) * 2.1;
+          dummy.position.set(x, y + s * 0.06, z);
+          dummy.rotation.set((rng() - 0.5) * 0.22, rng() * Math.PI * 2, (rng() - 0.5) * 0.22);
+          dummy.scale.set(s * (1.35 + rng() * 0.7), s * (0.18 + rng() * 0.12), s * (0.95 + rng() * 0.55));
+        }
+        dummy.updateMatrix();
+        slabs.setMatrixAt(i, dummy.matrix);
+        const tint = 0.84 + rng() * 0.28;
+        slabs.setColorAt(i, c.setRGB(Math.min(1.15, tint * 1.08), tint * 0.92, tint * 0.82));
+      }
+      slabs.instanceMatrix.needsUpdate = true;
+      slabs.instanceColor.needsUpdate = true;
+      slabs.computeBoundingSphere();
+      this.worldGroup.add(slabs);
+    } else {
+      const count = PLATFORM.touchPrimary ? 160 : 240;
+      const rockMat = rockInstancedMat(this.spec.rockCol, { fog: fogCfg });
+      const inst = new THREE.InstancedMesh(GEO.dodeca, rockMat, count);
+      for (let i = 0; i < count; i++) {
+        let x, z;
+        if (i < count * 0.35) {
+          const f = this.spec.features[i % this.spec.features.length];
+          const a = rng() * Math.PI * 2, r = f.r * (0.9 + rng() * 0.8);
+          x = f.x + Math.cos(a) * r; z = f.z + Math.sin(a) * r;
+        } else { x = (rng() - 0.5) * 220; z = (rng() - 0.5) * 220; }
+        if (isClearZone(x, z)) dummy.scale.setScalar(0.001);
+        else {
+          const y = this.getHeight(x, z);
+          const s = 0.22 + Math.pow(rng(), 2.8) * 1.7;
+          dummy.position.set(x, y + s * 0.12, z);
+          dummy.rotation.set(rng() * 6, rng() * 6, rng() * 6);
+          dummy.scale.set(s * (1 + rng() * 0.5), s * (0.5 + rng() * 0.35), s);
+        }
+        dummy.updateMatrix();
+        inst.setMatrixAt(i, dummy.matrix);
+        inst.setColorAt(i, c.setScalar(0.82 + rng() * 0.42));
+      }
+      inst.instanceMatrix.needsUpdate = true;
+      inst.instanceColor.needsUpdate = true;
+      inst.computeBoundingSphere();
+      this.worldGroup.add(inst);
     }
-    inst.instanceMatrix.needsUpdate = true;
-    inst.instanceColor.needsUpdate = true;
-    inst.computeBoundingSphere();
-    this.worldGroup.add(inst);
   },
 
   _buildCloudDeckWorld() {
@@ -574,7 +840,7 @@ Object.assign(PlanetSurfaceWorld.prototype, {
           vec3 col = mix(uA, uB, clamp(bands * 0.6 + c * 0.7 - 0.15, 0.0, 1.0));
           float bump = fbm(p * 6.0 + q * 3.0);
           col *= 0.82 + 0.45 * bump * (0.65 + 0.35 * uLightDir.y);
-          if (uSunSea > 0.5) col = col * 1.65 + vec3(1.2, 0.55, 0.08) * pow(c, 3.0) * 2.0;
+          if (uSunSea > 0.5) col = col * 1.65 + vec3(1.2, 0.55, 0.08) * pow(max(c, 0.0001), 3.0) * 2.0;
           col += vec3(1.0, 0.95, 0.85) * uFlash * smoothstep(0.55, 0.8, c) * 1.2;
           float d = length(vW.xz - cameraPosition.xz);
           col = mix(col, uFog, smoothstep(65.0, 235.0, d));
@@ -630,7 +896,7 @@ Object.assign(PlanetSurfaceWorld.prototype, {
 
   _crystalCluster(parent, col, glow, at, scale = 1, n = 7, seed = 1) {
     const rng = makeRng(seed * 977 + 13);
-    const mat = sciFiMat(col, { roughness: 0.08, metalness: 0.25, emissive: glow, emissiveIntensity: 0.26, env: 1, rimColor: glow, rimStrength: 0.55 });
+    const mat = sciFiMat(col, { roughness: 0.14, metalness: 0.22, emissive: glow, emissiveIntensity: 0.12, env: 1, rimColor: glow, rimStrength: 0.38 });
     const g = new THREE.Group();
     g.position.set(at[0], at[1], at[2]);
     for (let i = 0; i < n; i++) {
@@ -742,13 +1008,34 @@ Object.assign(PlanetSurfaceWorld.prototype, {
             addPart(g, GEO.box, lavaM, [Math.cos(a) * 4.6, 0.28, Math.sin(a) * 4.6], { scale: [0.22, 0.08, 3.2], rot: [0, -a, 0] });
           }
         } else {
-          // Olympus Mons (Mars): rocky nested caldera rim monoliths + sleek Martian volcanic survey station
-          const basaltM = sciFiMat(0x6b2c1a, { roughness: 0.85, metalness: 0.05 });
-          for (let i = 0; i < 6; i++) {
-            const a = (i / 6) * Math.PI * 2 + 0.2;
-            const rr = 4.2 + (i % 2) * 1.1;
+          // Olympus Mons (Mars): broad low-angle shield caldera rim terraces, towering stratified
+          // basal escarpment cliff buttresses along the player-facing rim, and Martian survey station
+          const basaltM = sciFiMat(0x5e3020, { roughness: 0.86, metalness: 0.06 });
+          const scarpM = sciFiMat(0x7c3e26, { roughness: 0.84, metalness: 0.04 });
+          const strataM = sciFiMat(0x9e5938, { roughness: 0.82, metalness: 0.04 });
+          // Wide nested caldera rim slabs around the summit plateau
+          for (let i = 0; i < 8; i++) {
+            const a = (i / 8) * Math.PI * 2 + 0.18;
+            const rr = 6.2 + (i % 2) * 1.8;
             const wy = this.getHeight(f.x + Math.cos(a) * rr, f.z + Math.sin(a) * rr) - y;
-            addPart(g, GEO.dodeca, basaltM, [Math.cos(a) * rr, wy + 0.45, Math.sin(a) * rr], { scale: [1.5, 0.9, 1.3], rot: [0.1, a, 0.15] });
+            addPart(g, GEO.box, i % 2 === 0 ? basaltM : strataM, [Math.cos(a) * rr, wy + 0.35, Math.sin(a) * rr], {
+              scale: [3.2, 0.85, 1.9], rot: [0.06, -a + Math.PI / 2, 0.08]
+            });
+          }
+          // Natural weathered basalt talus formations along the southern basal scarp
+          if (f.shieldWide) {
+            const scarpR = (f.r || 46) * (f.scarp || 0.85);
+            const talusM = sciFiMat(0x9a4a2a, { roughness: 0.88, metalness: 0.03 });
+            for (let i = 0; i < 14; i++) {
+              const a = Math.PI * 0.15 + (i / 13) * Math.PI * 0.70;
+              const rr = scarpR * (0.94 + (i % 3) * 0.04);
+              const bx = Math.cos(a) * rr, bz = Math.sin(a) * rr;
+              const wy = this.getHeight(f.x + bx, f.z + bz) - y;
+              const sx = 2.6 + (i % 3) * 1.1, sy = 1.1 + (i % 2) * 0.65, sz = 1.9 + ((i + 1) % 3) * 0.6;
+              addPart(g, GEO.rock, i % 2 === 0 ? talusM : scarpM, [bx, wy + sy * 0.28, bz], {
+                scale: [sx, sy, sz], rot: [0.18 * (i % 2 ? 1 : -1), -a + 0.4 * i, 0.12]
+              });
+            }
           }
           addPart(g, GEO.cyl, darkM, [0, 0.35, 0], { scale: [0.9, 0.5, 0.9] });
           addPart(g, GEO.cyl, steelM, [0, 1.8, 0], { scale: [0.12, 2.6, 0.12] });
@@ -890,23 +1177,47 @@ Object.assign(PlanetSurfaceWorld.prototype, {
           g.add(meltBeam);
           tagY = 7.4;
         } else {
-          // Earth turquoise ocean bay OR Titan golden-amber methane shoreline!
+          // Earth turquoise ocean bay OR Titan dark glossy obsidian-mirror liquid methane shoreline!
+          const isTitanSea = !!this._isTitanSea?.(f);
           const mode = f.methane ? 'methane' : 'earth';
-          const waterMat = makeSurfaceWaterMat(mode, f.col, f.glow);
-          const pool = new THREE.Mesh(new THREE.CircleGeometry(f.r * 0.86, 48), waterMat);
-          pool.rotation.x = -Math.PI / 2; pool.position.y = 0.75;
+          const lakeM = isTitanSea ? this._lakeMetrics(f) : null;
+          const poolY = isTitanSea ? (lakeM.waterY - y) : 0.75;
+          const poolR = isTitanSea ? lakeM.poolR : f.r * 0.86;
+          const waterMat = makeSurfaceWaterMat(mode, f.col, f.glow, {
+            center: [f.x, isTitanSea ? lakeM.waterY : (y + 0.75), f.z],
+            radius: f.r,
+            fogColor: this.spec.fogColor,
+            fogNear: this.spec.fogNear,
+            fogFar: this.spec.fogFar
+          });
+          const pool = new THREE.Mesh(new THREE.CircleGeometry(poolR, isTitanSea ? 64 : 48), waterMat);
+          pool.rotation.x = -Math.PI / 2; pool.position.y = poolY;
+          pool.renderOrder = 2;
           g.add(pool);
-          // Shoreline boulders / tidepool rocks (or icy cobbles on Titan)
-          const shoreRockM = sciFiMat(f.methane ? 0x8fa3b0 : 0x68737d, { roughness: 0.65, metalness: 0.1 });
-          for (let i = 0; i < 8; i++) {
-            const a = (i / 8) * Math.PI * 2 + 0.2;
-            const rr = f.r * (0.76 + (i % 2) * 0.08);
+          // Shoreline rocks: smooth pale water-ice cobbles along Titan's wet pebble beach, stone boulders on Earth/Io
+          const isTitanShore = this.bodyId === 'titan';
+          const shoreRockM = sciFiMat(isTitanShore ? 0xc4d8e6 : (f.methane ? 0x5c3624 : 0x68737d), {
+            roughness: isTitanShore ? 0.30 : 0.65,
+            metalness: isTitanShore ? 0.16 : 0.1,
+            rimColor: isTitanShore ? 0xf5d6a6 : 0x7acbff,
+            rimStrength: isTitanShore ? 0.36 : 0.18
+          });
+          const shoreCount = isTitanShore ? 20 : 8;
+          for (let i = 0; i < shoreCount; i++) {
+            const a = (i / shoreCount) * Math.PI * 2 + 0.2;
+            const rMod = isTitanSea ? this._lakeShapeMod(f, a) : 1.0;
+            const rr = isTitanSea
+              ? f.r * rMod * (0.945 + (i % 3) * 0.045)
+              : f.r * (0.76 + (i % 3) * 0.055);
             const sx = Math.cos(a) * rr, sz = Math.sin(a) * rr;
             const sy = this.getHeight(f.x + sx, f.z + sz) - y;
-            const sc = 0.65 + (i % 3) * 0.35;
-            addPart(g, GEO.dodeca, shoreRockM, [sx, sy + sc * 0.2, sz], { scale: [sc * 1.4, sc * 0.65, sc * 1.1], rot: [0.1, a, 0.1] });
+            const sc = isTitanShore ? (0.36 + (i % 4) * 0.16) : (0.65 + (i % 3) * 0.35);
+            addPart(g, isTitanShore ? GEO.sphere : GEO.dodeca, shoreRockM, [sx, sy + sc * 0.18, sz], {
+              scale: isTitanShore ? [sc * 1.35, sc * 0.56, sc * 1.1] : [sc * 1.4, sc * 0.65, sc * 1.1],
+              rot: [0.08, a, 0.08]
+            });
           }
-          tagY = 4.6;
+          tagY = isTitanSea ? (poolY + 4.8) : 4.6;
         }
 
       } else if (f.kind === 'vortex') {
@@ -1104,10 +1415,12 @@ Object.assign(PlanetSurfaceWorld.prototype, {
         depthWrite: false
       });
       const ringScale = scanned ? 1.55 : 2.1;
-      const ring = addPart(g, GEO.torusThin, ringM, [0, 0.22, 0], { scale: ringScale, rot: [Math.PI / 2, 0, 0] });
+      const ringY = this._isTitanSea?.(f) ? (this._lakeMetrics(f).waterY - y + 0.12) : 0.22;
+      const ring = addPart(g, GEO.torusThin, ringM, [0, ringY, 0], { scale: ringScale, rot: [Math.PI / 2, 0, 0] });
       const tag = makeSurfaceBadgeSprite(f.name, 'rgba(10,16,38,0.84)', '#' + f.glow.toString(16).padStart(6, '0'), 1.34);
       tag.position.set(0, tagY, 0);
       g.add(tag);
+      this._trackSurfaceTag?.(tag);
 
       this.worldGroup.add(g);
       this.features.push({ def: f, pos, group: g, ring, tag, scanned, _arriveCooldown: 0 });
@@ -1127,15 +1440,27 @@ Object.assign(PlanetSurfaceWorld.prototype, {
     const shipTag = makeSurfaceBadgeSprite('Starship — Launch to Space', 'rgba(10,20,46,0.84)', '#55e2ff', 1.18);
     shipTag.position.set(this.shipPos.x, shipY + 3.4, this.shipPos.z);
     this.worldGroup.add(shipTag);
+    this._trackSurfaceTag?.(shipTag);
 
     const baseY = this.getHeight(this.basePos.x, this.basePos.z);
     this.basePos.y = baseY;
     const baseGroup = new THREE.Group();
     baseGroup.position.copy(this.basePos);
-    const domeM = sciFiMat(0x70d8ff, { roughness: 0.1, metalness: 0.8, opacity: 0.34, transparent: true });
+    const isTitanHab = this.bodyId === 'titan';
+    const domeM = sciFiMat(isTitanHab ? 0xffcb78 : 0x70d8ff, { roughness: 0.1, metalness: 0.72, opacity: isTitanHab ? 0.40 : 0.34, transparent: true });
     addPart(baseGroup, GEO.cyl, sciFiMat(0x28324d, { metalness: 0.65 }), [0, 0.2, 0], { scale: [3.2, 0.4, 3.2] });
     addPart(baseGroup, GEO.sphere, domeM, [0, 0.4, 0], { scale: [2.8, 2.1, 2.8] });
-    addPart(baseGroup, GEO.sphere, new THREE.MeshBasicMaterial({ color: 0xffe4a8 }), [0, 1.0, 0], { scale: 0.85 });
+    addPart(baseGroup, GEO.sphere, new THREE.MeshBasicMaterial({ color: isTitanHab ? 0xffe8a6 : 0xffe4a8 }), [0, 1.0, 0], { scale: isTitanHab ? 1.05 : 0.85 });
+    if (isTitanHab) {
+      // Warm interior Hab Dome beacon glow popping gently through Titan's dim amber twilight haze
+      const habHalo = new THREE.Sprite(new THREE.SpriteMaterial({
+        map: TEX_DOT, color: 0xffc86a, transparent: true, opacity: 0.56,
+        blending: THREE.AdditiveBlending, depthWrite: false, fog: false
+      }));
+      habHalo.position.set(0, 1.4, 0);
+      habHalo.scale.set(8.2, 6.4, 1);
+      baseGroup.add(habHalo);
+    }
     this.companion = buildCosmicFriend(this.mission);
     this.companion.position.set(3.2, 0.15, 2.2);
     this.companion.lookAt(0, 0.15, 14);
@@ -1143,6 +1468,7 @@ Object.assign(PlanetSurfaceWorld.prototype, {
     const bTag = makeSurfaceBadgeSprite(`${this.mission.friendName} • Challenges`, 'rgba(18,16,48,0.86)', '#ffd24a', 1.24);
     bTag.position.set(0, 4.2, 0);
     baseGroup.add(bTag);
+    this._trackSurfaceTag?.(bTag);
     this.worldGroup.add(baseGroup);
 
     this.astronaut = new AstronautModel(look);

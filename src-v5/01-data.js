@@ -7,7 +7,7 @@
 const SOLAR_BODIES = [
   {
     id: 'sun', name: 'The Sun', icon: '☀️', kind: 'G-Type Star', category: 'star',
-    orbitR: 0, radius: 138, tilt: 7.25, rotSpeed: 0.14, orbitSpeed: 0,
+    orbitR: 0, radius: 64, tilt: 7.25, rotSpeed: 0.14, orbitSpeed: 0,
     color: 0xffb830, accent: 0xff6a00,
     au: '0 AU', diameter: '1,392,700 km', moonsCount: '8 Planets, 5 Dwarf Planets',
     dayLen: '25 Earth days', yearLen: '230M yr (Galactic)', gravity: '27.9g', temp: '5,500 °C',
@@ -45,7 +45,7 @@ const SOLAR_BODIES = [
         id: 'moon', name: 'The Moon', icon: '🌙', kind: 'Natural Satellite', category: 'moon',
         dist: 17.5, radius: 5.66, orbitSpeed: 0.36, startAngle: 0.8,
         color: 0xc8ccd4, accent: 0x8e939e,
-        au: '1.00 AU (384,400 km from Earth)', diameter: '3,474 km', moonsCount: '0',
+        au: '384,400 km from Earth', diameter: '3,474 km', moonsCount: '0',
         dayLen: '27.3 days', yearLen: '27.3 days', gravity: '0.165g', temp: '-130 to 120 °C',
         landmark: 'Sea of Tranquility & Tycho Crater',
         fact: 'The Moon has 1/6th of Earth’s gravity, so astronauts bounce six times higher! The same side always faces Earth.'
@@ -83,7 +83,7 @@ const SOLAR_BODIES = [
   },
   {
     id: 'vesta', name: '4 Vesta', icon: '🪨', kind: 'Giant Protoplanet (Main Asteroid Belt)', category: 'dwarf',
-    orbitR: 114, radius: 2.21, ellipsoid: [1.14, 0.90, 1.08], tilt: 29, rotSpeed: 0.92, orbitSpeed: 0.0165, startAngle: 1.9,
+    orbitR: 126, radius: 2.21, ellipsoid: [1.14, 0.90, 1.08], tilt: 29, rotSpeed: 0.92, orbitSpeed: 0.0165, startAngle: 1.9,
     color: 0xbab3aa, accent: 0x7d766e,
     au: '2.36 AU', diameter: '525 km', moonsCount: '0',
     dayLen: '5.34 hours', yearLen: '3.63 Earth years', gravity: '0.025g', temp: '-85 °C',
@@ -92,7 +92,7 @@ const SOLAR_BODIES = [
   },
   {
     id: 'ceres', name: 'Ceres', icon: '🪨', kind: 'Dwarf Planet (Main Asteroid Belt)', category: 'dwarf',
-    orbitR: 122, radius: 2.84, tilt: 4.0, rotSpeed: 0.55, orbitSpeed: 0.015, startAngle: -1.75,
+    orbitR: 135, radius: 2.84, tilt: 4.0, rotSpeed: 0.55, orbitSpeed: 0.015, startAngle: -1.75,
     color: 0x8d8f94, accent: 0xd9eef5,
     au: '2.77 AU', diameter: '940 km', moonsCount: '0',
     dayLen: '9 hours', yearLen: '4.6 Earth years', gravity: '0.03g', temp: '-105 °C',
@@ -101,7 +101,7 @@ const SOLAR_BODIES = [
   },
   {
     id: 'pallas', name: '2 Pallas', icon: '🪨', kind: 'Tilted Protoplanet (Main Asteroid Belt)', category: 'dwarf',
-    orbitR: 130, radius: 2.19, ellipsoid: [1.1, 0.96, 0.92], tilt: 34.8, rotSpeed: 0.72, orbitSpeed: 0.0142, startAngle: -0.35,
+    orbitR: 136, radius: 2.19, ellipsoid: [1.1, 0.96, 0.92], tilt: 34.8, rotSpeed: 0.72, orbitSpeed: 0.0142, startAngle: -0.35,
     color: 0x9b9ca4, accent: 0x6b6d76,
     au: '2.77 AU', diameter: '512 km', moonsCount: '0',
     dayLen: '7.8 hours', yearLen: '4.62 Earth years', gravity: '0.021g', temp: '-109 °C',
@@ -110,7 +110,7 @@ const SOLAR_BODIES = [
   },
   {
     id: 'hygiea', name: '10 Hygiea', icon: '🌑', kind: 'Dwarf Candidate (Main Asteroid Belt)', category: 'dwarf',
-    orbitR: 138, radius: 2.06, tilt: 3.8, rotSpeed: 0.48, orbitSpeed: 0.0131, startAngle: 0.85,
+    orbitR: 144, radius: 2.06, tilt: 3.8, rotSpeed: 0.48, orbitSpeed: 0.0131, startAngle: 0.85,
     color: 0x686b73, accent: 0x42444c,
     au: '3.14 AU', diameter: '434 km', moonsCount: '0',
     dayLen: '13.8 hours', yearLen: '5.57 Earth years', gravity: '0.018g', temp: '-109 °C',

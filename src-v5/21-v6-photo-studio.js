@@ -626,6 +626,9 @@ const PhotoStudio = (() => {
           <button type="button" class="v6-st-btn on" id="v6-st-ship" title="Toggle player spacecraft visibility" aria-label="Toggle Ship Visibility">
             <span>🚀</span><span class="v6-lbl-opt">Ship</span>
           </button>
+          <button type="button" class="v6-st-btn" id="v6-st-flare" title="Toggle cinematic lens flare" aria-label="Toggle Cinematic Flare">
+            <span>✦</span><span class="v6-lbl-opt">Flare</span>
+          </button>
           <span class="v6-st-sep" aria-hidden="true"></span>
           <div class="v6-st-fov" aria-label="Camera FOV and Zoom">
             <button type="button" id="v6-st-fov-out" title="Zoom out (wider FOV)" aria-label="Zoom out">−</button>
@@ -656,6 +659,14 @@ const PhotoStudio = (() => {
         _barEl.querySelector('#v6-st-ship').addEventListener('click', e => {
           e.stopPropagation();
           toggleShip();
+        });
+        _barEl.querySelector('#v6-st-flare')?.addEventListener('click', e => {
+          e.stopPropagation();
+          const b = e.currentTarget;
+          const next = !b.classList.contains('on');
+          b.classList.toggle('on', next);
+          if (typeof composer !== 'undefined' && composer?.setFlareBoost) composer.setFlareBoost(next ? 1 : 0);
+          try { if (typeof audio !== 'undefined' && audio && audio.tick) audio.tick(); } catch {}
         });
         _barEl.querySelector('#v6-st-fov-out').addEventListener('click', e => {
           e.stopPropagation();
@@ -1453,6 +1464,8 @@ const PhotoStudio = (() => {
 
     if (_vfEl) _vfEl.classList.add('hidden');
     if (_barEl) _barEl.classList.add('hidden');
+    _barEl?.querySelector('#v6-st-flare')?.classList.remove('on');
+    if (typeof composer !== 'undefined' && composer?.setFlareBoost) composer.setFlareBoost(0);
 
     try {
       if (typeof audio !== 'undefined' && audio && typeof audio.tick === 'function') audio.tick();
@@ -1553,6 +1566,17 @@ const PhotoStudio = (() => {
 
     _lastDataUrl = dataUrl;
     _lastSlug = tel.slug;
+
+    try {
+      window.CosmicJournal?.record?.({
+        kind: 'postcard',
+        id: `${tel.slug}-${Date.now().toString(36)}`,
+        title: tel.title || 'Mission Postcard',
+        subtitle: tel.rightLine || 'Captured in NASA Photo Studio',
+        worldId: tel.bodyId || null,
+        thumbDataUrl: dataUrl
+      });
+    } catch {}
 
     // 3) Shutter audio + brief white flash + polaroid preview toast
     if (!opts || opts.silent !== true) {

@@ -44,6 +44,9 @@ class GalaxyExplorer {
     this.camTarget = new THREE.Vector3();
     this.anims = [];
     this._scaledTags = [];
+    this._mwPins = [];
+    this._mwArmTags = [];
+    this._mwUp = new THREE.Vector3(0, 1, 0);
     this._tmpTagPos = new THREE.Vector3();
     this._softCloudTex = null;
     this.deformNode = null;
@@ -238,10 +241,23 @@ class GalaxyExplorer {
     }, { passive: true });
   }
 
+  _hideInterstellarPrompt() {
+    if (typeof InterstellarJump !== 'undefined' && typeof InterstellarJump._hidePrompt === 'function') {
+      InterstellarJump._hidePrompt();
+    } else if (typeof document !== 'undefined') {
+      const ijp = document.getElementById('ij-prompt');
+      if (ijp) {
+        ijp.classList.remove('show');
+        ijp.classList.add('hidden');
+      }
+    }
+  }
+
   open(view = 'milkyway', subId = null) {
     if (G.state !== 'run') startVoyage(G.diff || 'medium');
     if (G.phase === 'surface') leaveSurfaceToSpace(true);
     if (typeof launchSim !== 'undefined' && launchSim.active) launchSim.exit(true);
+    this._hideInterstellarPrompt();
     resetTransient();
     this._ensureFlyStyles();
     this._wireFlyInputs();
@@ -274,7 +290,10 @@ class GalaxyExplorer {
     }
     const wasFly = this.flyMode;
     this.toggleFlyMode(true);
-    if (wasFly && opts && opts.fromInterstellar) this._renderHud();
+    if (wasFly && opts && opts.fromInterstellar) {
+      this._initSystemFlight();
+      this._renderHud();
+    }
     return true;
   }
 
@@ -298,6 +317,8 @@ class GalaxyExplorer {
   _clearView() {
     this.anims = [];
     this._scaledTags = [];
+    this._mwPins = [];
+    this._mwArmTags = [];
     this.flyMode = false;
     this.flyCockpit = false;
     this._flyGroup = null;
@@ -327,6 +348,7 @@ class GalaxyExplorer {
   }
 
   setView(view, subId = null) {
+    this._hideInterstellarPrompt();
     this.view = view;
     this._pulsarAudio = false;
     this._clearView();
@@ -417,19 +439,41 @@ class GalaxyExplorer {
     this.root.add(this._flyGroup);
 
     const starR = this._exoStar ? this._exoStar.r : 5.5;
-    const maxPlanetD = this._exoBodies.length ? Math.max(...this._exoBodies.map(b => b.dist)) : 0;
-    const spawnZ = this._exoSys.id === 'betelgeuse' ? 46 : Math.max(starR + 22, maxPlanetD > 32 ? maxPlanetD + 12.0 : 38);
-    this._shipPos.set(0, 2.2, spawnZ);
+    const planetOrbits = this._exoBodies
+      .filter(b => !b.p?.isStarCompanion)
+      .map(b => b.dist);
+    const maxPlanetOrbit = planetOrbits.length
+      ? Math.max(...planetOrbits)
+      : (this._exoSys?.id === 'betelgeuse' ? 36 : starR + 12);
+    const spawnX = 7.0;
+    const spawnY = 6.5;
+    let spawnZ = Math.max(starR + 22, maxPlanetOrbit + 14);
+    this._shipPos.set(spawnX, spawnY, spawnZ);
+    // Guarantee zero overlap with any planet or companion star sphere on spawn
+    for (let pass = 0; pass < 3; pass++) {
+      let clear = true;
+      for (const b of this._exoBodies) {
+        const bp = b.pm?.position;
+        if (!bp) continue;
+        const safeD = (b.r || 1.5) + 8.0;
+        if (this._shipPos.distanceTo(bp) < safeD) {
+          spawnZ += safeD;
+          this._shipPos.set(spawnX, spawnY, spawnZ);
+          clear = false;
+        }
+      }
+      if (clear) break;
+    }
     this._shipVel.set(0, 0, 0);
-    this._shipHeading = Math.PI; // facing inward toward the star & inner worlds
+    this._shipHeading = Math.atan2(-this._shipPos.x, -this._shipPos.z); // facing inward toward the star & inner worlds
     this._shipSpeed = 0;
     this._shipBank = 0;
     this._shipPitch = 0;
     this._shipThrust = 0;
     this._shipBoost = false;
     this._starHeat = 0;
-    this.flyCamAz = 0; // behind ship (+Z) looking inward toward the star & orbiting worlds
-    this.flyCamEl = 0.20;
+    this.flyCamAz = Math.atan2(this._shipPos.x, this._shipPos.z); // behind ship looking inward toward the star & orbiting worlds
+    this.flyCamEl = clamp(Math.atan2(this._shipPos.y, Math.hypot(this._shipPos.x, this._shipPos.z)) + 0.02, 0.13, 0.22);
     this.flyCamDist = 3.6;
     this._flySnap = true;
     this._flyCamIdle = 2.0;
@@ -575,7 +619,7 @@ class GalaxyExplorer {
     const rng = makeRng(77411);
     const pos = new Float32Array(count * 3);
     const col = new Float32Array(count * 3);
-    const cStar = new THREE.Color(this._exoSys?.glowCol || 0x8be2ff);
+    const cStar = new THREE.Color(this._exoSys?.id === 'proxima' ? 0xd83222 : (this._exoSys?.glowCol || 0x8be2ff));
     const cCool = new THREE.Color(0xdcf3ff);
     const tmp = new THREE.Color();
     for (let i = 0; i < count; i++) {
@@ -670,6 +714,7 @@ class GalaxyExplorer {
     const fact = bodyObj.fact || bodyObj.p?.fact || bodyObj.p?.desc || sys.summary;
     const badge = isStar
       ? (sys.isPulsar ? 'MILLISECOND PULSAR' : 'STAR FLYBY')
+      : bodyObj.p?.isStarCompanion ? (bodyObj.p.companionBadge || 'BINARY COMPANION STAR')
       : bodyObj.p?.isWhiteDwarf ? 'WHITE DWARF'
       : bodyObj.p?.isHycean ? '★ HYCEAN OCEAN'
       : bodyObj.p?.habitable ? '★ HABITABLE ZONE'
@@ -678,9 +723,17 @@ class GalaxyExplorer {
       : 'EXOPLANET';
     this._flybyCard = {
       key, sysId: sys.id, title: bodyObj.name, badge,
-      hot: !!(bodyObj.p?.hot || isStar),
+      hot: !!(bodyObj.p?.hot || isStar || bodyObj.p?.isStarCompanion),
       fact, isFirst, timer: 10.0
     };
+    if (typeof window !== 'undefined' && window.CosmicJournal && typeof window.CosmicJournal.record === 'function') {
+      window.CosmicJournal.record({
+        kind: 'exoplanet',
+        id: key,
+        title: bodyObj.name,
+        subtitle: `${sys.name} · ${sys.distLy} ly · ${badge}`
+      });
+    }
     speech?.say?.(fact, { pitch: 1.1 });
     this._renderHud();
   }
@@ -726,9 +779,46 @@ class GalaxyExplorer {
     ctx.strokeStyle = colHex; ctx.lineWidth = 2;
     ctx.strokeRect(10, 8, 236, 40);
     ctx.fillStyle = '#f4f9ff';
-    ctx.fillText(text, 128, 28);
+    ctx.fillText(text, 128, 28, 224);
     const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(cv), transparent: true, depthWrite: false }));
     sp.scale.set(scale, scale * 0.22, 1);
+    return sp;
+  }
+
+  _makeArmTag(text, borderCol = '#7ec8ff', scale = 25.0) {
+    const cv = document.createElement('canvas');
+    cv.width = 640; cv.height = 128;
+    const ctx = cv.getContext('2d');
+    ctx.font = '700 56px system-ui, -apple-system, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    const tw = Math.min(560, ctx.measureText(text).width);
+    const pillW = Math.min(620, Math.max(230, tw + 68));
+    const pillH = 96;
+    const rx = (640 - pillW) * 0.5;
+    const ry = (128 - pillH) * 0.5;
+    const rad = pillH * 0.5;
+    ctx.fillStyle = 'rgba(8, 16, 36, 0.72)';
+    ctx.beginPath();
+    if (ctx.roundRect) ctx.roundRect(rx, ry, pillW, pillH, rad);
+    else ctx.rect(rx, ry, pillW, pillH);
+    ctx.fill();
+    ctx.strokeStyle = borderCol;
+    ctx.globalAlpha = 0.56;
+    ctx.lineWidth = 3;
+    ctx.stroke();
+    ctx.globalAlpha = 1.0;
+    ctx.fillStyle = '#c9e4ff';
+    ctx.fillText(text, 320, 65, 560);
+    const tex = new THREE.CanvasTexture(cv);
+    tex.minFilter = tex.magFilter = THREE.LinearFilter;
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: tex, transparent: true, opacity: 0.92, depthWrite: false
+    }));
+    sp.scale.set(scale, scale * 0.20, 1);
+    sp.renderOrder = 10;
+    sp.userData.pillFrac = pillW / 640;
+    sp.userData.aspect = 0.20;
     return sp;
   }
 
@@ -808,50 +898,117 @@ class GalaxyExplorer {
     return sp;
   }
 
-  // --- VIEW 1: 16,000-Star GPU Barred Spiral Milky Way ---------------------
+  // --- VIEW 1: 22,000-Star GPU 4-Arm Logarithmic Barred Spiral Milky Way ---
   _buildMilkyWay() {
-    const count = 16000;
+    const count = 22000;
     this.starCount = count;
     const rng = makeRng(202655);
     const pos = new Float32Array(count * 3);
     const col = new Float32Array(count * 3);
     const sz = new Float32Array(count);
-    const arms = 4;
-    const cCore = new THREE.Color(0xfff0c8), cInner = new THREE.Color(0xffb86c);
-    const cArm = new THREE.Color(0x66c4ff), cNeb = new THREE.Color(0xe868b8), cOut = new THREE.Color(0x8ba6d9);
+
+    // Galactic scale: ~528 ly/unit -> Sol sits at [28, 0.8, 42] (r = 50.48 u = 26,653 ly on the Orion Spur!)
+    const solX = 28, solZ = 42;
+    const solR = Math.hypot(solX, solZ); // 50.48 u (~26,670 ly)
+    const solAng = Math.atan2(solZ, solX); // 0.9828 rad
+    const barAngle = solAng - 0.47; // ~27° galactic bar inclination relative to Sol-Core axis
+    const cBar = Math.cos(barAngle), sBar = Math.sin(barAngle);
+
+    // 4 true logarithmic spiral arms: theta(r) = phi + log(r / 12) * 3.15
+    // Calibrated so Sagittarius Arm sweeps through Pillars M16 (inward of Sol) and Perseus Arm outside Sol near Crab M1!
+    const armPhis = [-4.33, -2.76, -1.19, 0.38]; // Scutum-Centaurus, Sagittarius, Perseus, Outer
+    const armWeights = [1.0, 0.82, 1.0, 0.78];   // Scutum-Centaurus & Perseus are primary dense arms
+    const logTwist = (r) => Math.log(Math.max(r, 4) / 12.0) * 3.15;
+
+    const cCore = new THREE.Color(0xfff4d4);
+    const cGold = new THREE.Color(0xffbe68);
+    const cAmber = new THREE.Color(0xe68b48);
+    const cBlue = new THREE.Color(0x5ec6ff);
+    const cIce = new THREE.Color(0xdcf2ff);
+    const cHii = new THREE.Color(0xf462b6);
+    const cOut = new THREE.Color(0x88a8dc);
     const tmp = new THREE.Color();
 
     for (let i = 0; i < count; i++) {
       let x, y, z, s;
-      if (i < 2400) {
-        // Golden galactic bulge & central bar
-        const r = Math.pow(rng(), 1.6) * 20;
+      if (i < 3800) {
+        // Luminous golden-amber central bar bulge (angled 27 deg to Sol-Sgr A* line!)
+        const isBulgeCore = i < 1600;
+        const t = Math.pow(rng(), isBulgeCore ? 1.75 : 1.15);
+        const r = t * (isBulgeCore ? 17.5 : 27.0);
         const a = rng() * Math.PI * 2;
-        x = Math.cos(a) * r * 1.45;
-        z = Math.sin(a) * r * 0.72;
-        y = (rng() - 0.5) * (1 - r / 24) * 9.5;
-        tmp.copy(cCore).lerp(cInner, r / 20);
-        s = 1.6 + rng() * 3.4;
-      } else {
-        const arm = i % arms;
-        const t = Math.pow(rng(), 0.78);
-        const r = 10 + t * 88;
-        const twist = r * 0.068;
-        const baseA = (arm / arms) * Math.PI * 2 + twist;
-        const spread = (rng() + rng() - 1) * (0.28 + t * 0.42);
+        const lx = Math.cos(a) * r * (isBulgeCore ? 1.25 : 1.62);
+        const lz = Math.sin(a) * r * (isBulgeCore ? 0.84 : 0.48);
+        x = lx * cBar - lz * sBar;
+        z = lx * sBar + lz * cBar;
+        y = (rng() + rng() - 1) * (1 - t * 0.72) * (isBulgeCore ? 6.8 : 4.2);
+        tmp.copy(cCore).lerp(cGold, clamp(t * 1.15, 0, 1)).lerp(cAmber, Math.max(0, t - 0.55) * 1.1);
+        const br = 0.62 + Math.pow(rng(), 1.9) * 0.68;
+        tmp.multiplyScalar(br);
+        s = 1.45 + Math.pow(rng(), 2.2) * 3.2;
+      } else if (i < 17600) {
+        // 4 logarithmic spiral arms (dense blue young OB ridges + warm inner disk + pink H-II knots!)
+        const pick = rng();
+        const arm = pick < 0.29 ? 0 : pick < 0.51 ? 1 : pick < 0.80 ? 2 : 3;
+        const wArm = armWeights[arm];
+        const t = Math.pow(rng(), 0.76);
+        const r = 13.0 + t * 86.0;
+        const baseA = armPhis[arm] + logTwist(r);
+        // Tight luminous spine + softer feathered skirt so arms read unmistakably at every zoom!
+        const tight = rng() < 0.58;
+        const spread = (rng() + rng() + rng() - 1.5) * (tight ? (0.14 + t * 0.16) : (0.34 + t * 0.36));
+        const ang = baseA + spread;
+        x = Math.cos(ang) * r;
+        z = Math.sin(ang) * r;
+        y = (rng() + rng() - 1) * (2.5 * (1 - t * 0.55));
+
+        const roll = rng();
+        if (roll < 0.095 && t > 0.12 && Math.abs(spread) < 0.22) {
+          // Pink H-II star-forming nebular knots nestled along spiral arm ridges
+          tmp.copy(cHii).lerp(cIce, rng() * 0.22);
+          s = 1.8 + rng() * 3.1;
+        } else if (tight && t > 0.10) {
+          // Bright young blue-white OB arm stars
+          tmp.copy(cGold).lerp(cBlue, clamp(t * 1.45, 0.25, 1.0)).lerp(cIce, rng() * 0.42);
+          s = 1.15 + Math.pow(rng(), 2.4) * 3.5;
+        } else {
+          tmp.copy(cGold).lerp(cBlue, clamp(t * 1.05, 0, 1)).lerp(cOut, Math.max(0, t - 0.52) * 1.4);
+          s = 0.95 + Math.pow(rng(), 3.0) * 2.8;
+        }
+        const bright = (0.44 + Math.pow(rng(), 2.0) * 0.88) * (0.85 + 0.25 * wArm);
+        tmp.multiplyScalar(bright);
+      } else if (i < 19200) {
+        // Local Orion Spur (curving cleanly through Sol at r = 50.48 u between Sagittarius & Perseus Arms!)
+        const t = rng();
+        const r = 41.0 + t * 22.0;
+        const baseA = solAng + Math.log(r / solR) * 3.15;
+        const spread = (rng() + rng() - 1) * 0.15;
         x = Math.cos(baseA + spread) * r;
         z = Math.sin(baseA + spread) * r;
-        y = (rng() + rng() - 1) * (2.6 * (1 - t * 0.55));
-        if (rng() < 0.09) tmp.copy(cNeb);
-        else tmp.copy(cInner).lerp(cArm, clamp(t * 1.1, 0, 1)).lerp(cOut, Math.max(0, t - 0.55) * 1.5);
-        const bright = 0.45 + Math.pow(rng(), 2.2) * 0.9;
-        tmp.multiplyScalar(bright);
-        s = 1.1 + Math.pow(rng(), 3.2) * 4.4;
+        y = (rng() + rng() - 1) * 1.4;
+        if (rng() < 0.12) {
+          tmp.copy(cHii).lerp(cIce, 0.2);
+          s = 1.6 + rng() * 2.4;
+        } else {
+          tmp.copy(cBlue).lerp(cIce, 0.35 + rng() * 0.55);
+          s = 1.1 + Math.pow(rng(), 2.4) * 3.0;
+        }
+        tmp.multiplyScalar(0.55 + Math.pow(rng(), 1.9) * 0.72);
+      } else {
+        // Diffuse galactic disk & faint outer globular halo (rich continuous glow, never sparse!)
+        const r = 16.0 + Math.pow(rng(), 0.72) * 86.0;
+        const a = rng() * Math.PI * 2;
+        x = Math.cos(a) * r;
+        z = Math.sin(a) * r;
+        y = (rng() + rng() - 1) * (3.8 + (r / 100) * 5.2);
+        tmp.copy(rng() < 0.45 ? cGold : cOut).lerp(cIce, rng() * 0.35).multiplyScalar(0.28 + rng() * 0.42);
+        s = 0.85 + Math.pow(rng(), 2.8) * 2.0;
       }
       pos[i * 3] = x; pos[i * 3 + 1] = y; pos[i * 3 + 2] = z;
       col[i * 3] = tmp.r; col[i * 3 + 1] = tmp.g; col[i * 3 + 2] = tmp.b;
       sz[i] = s;
     }
+
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
     geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
@@ -864,7 +1021,7 @@ class GalaxyExplorer {
         void main() {
           vC = color;
           vec4 mv = modelViewMatrix * vec4(position, 1.0);
-          gl_PointSize = clamp(aSize * uDpr * (150.0 / max(18.0, -mv.z)), 1.2, 14.0);
+          gl_PointSize = clamp(aSize * uDpr * (155.0 / max(18.0, -mv.z)), 1.25, 13.5);
           gl_Position = projectionMatrix * mv;
         }`,
       fragmentShader: `
@@ -879,41 +1036,97 @@ class GalaxyExplorer {
     const spiral = new THREE.Points(geo, mat);
     this.root.add(spiral);
 
-    // Soft solid golden galactic core bulge sprite
-    const coreCv = document.createElement('canvas'); coreCv.width = 128; coreCv.height = 128;
-    const cctx = coreCv.getContext('2d');
-    const cg = cctx.createRadialGradient(64, 64, 0, 64, 64, 64);
-    cg.addColorStop(0, 'rgba(255,248,224,0.95)');
-    cg.addColorStop(0.22, 'rgba(255,212,138,0.62)');
-    cg.addColorStop(0.55, 'rgba(255,168,88,0.18)');
-    cg.addColorStop(1, 'rgba(255,140,60,0)');
-    cctx.fillStyle = cg; cctx.fillRect(0, 0, 128, 128);
-    const coreHalo = new THREE.Sprite(new THREE.SpriteMaterial({
-      map: new THREE.CanvasTexture(coreCv), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false
-    }));
-    coreHalo.scale.set(58, 42, 1);
-    this.root.add(coreHalo);
+    // Volumetric soft luminous bar bulge & spiral-arm nebula clouds (zero hard rings!)
+    const coreHot = this._makeCloudSprite(32, 0xfff4d6, 0.58);
+    const coreBar = this._makeCloudSprite(58, 0xffbe68, 0.28);
+    coreBar.scale.set(66, 38, 1);
+    const coreHalo = this._makeCloudSprite(88, 0xd89c5a, 0.11);
+    spiral.add(coreHalo, coreBar, coreHot);
 
-    // Waypoint beacons: Sol System (Orion Spur ~26,670 ly from core) + Sgr A* + wonders
-    const pins = [
-      { pos: [0, 0, 0], label: 'SGR A* · CORE', col: '#ffae42', sc: 17 },
-      { pos: [28, 1.2, 42], label: '☀ SOL SYSTEM (YOU)', col: '#6ee7ff', sc: 18 },
-      { pos: [-46, 0.8, 36], label: 'ORION NEBULA M42', col: '#f472b6', sc: 15 },
-      { pos: [52, 1.0, -34], label: 'PILLARS M16', col: '#4ad69a', sc: 14 },
-      { pos: [-54, 0.5, -28], label: 'CRAB PULSAR M1', col: '#60a5fa', sc: 14 }
+    for (let arm = 0; arm < 4; arm++) {
+      for (let k = 0; k < 7; k++) {
+        const r = 22 + k * 10.5;
+        const a = armPhis[arm] + logTwist(r);
+        const isPink = (k + arm) % 3 === 1;
+        const wCol = isPink ? 0xf264b6 : (k < 2 ? 0xffc67c : 0x5cc4ff);
+        const wsp = this._makeCloudSprite(15 + (k % 3) * 4.5, wCol, isPink ? 0.052 : 0.048, rng() * Math.PI * 2);
+        wsp.position.set(Math.cos(a) * r, (rng() - 0.5) * 1.4, Math.sin(a) * r);
+        spiral.add(wsp);
+      }
+    }
+
+    // Clean Spiral-Arm labels positioned smoothly along each logarithmic arm
+    const armLabelDefs = [
+      { label: 'SCUTUM–CENTAURUS', arm: 0, r: 54, col: '#9fd4ff', sc: 25.0 },
+      { label: 'SAGITTARIUS ARM',  arm: 1, r: 74, col: '#9fd4ff', sc: 25.0 },
+      { label: 'PERSEUS ARM',      arm: 2, r: 76, col: '#84d0ff', sc: 25.0 },
+      { label: 'OUTER ARM',        arm: 3, r: 72, col: '#92b4e6', sc: 25.0 }
     ];
+    this._mwArmTags = [];
+    for (const al of armLabelDefs) {
+      const ang = armPhis[al.arm] + logTwist(al.r);
+      const sp = this._makeArmTag(al.label, al.col, al.sc);
+      sp.position.set(Math.cos(ang) * al.r, 2.2, Math.sin(ang) * al.r);
+      sp.material.opacity = 0.92;
+      spiral.add(sp);
+      this._mwArmTags.push({ tag: sp, sc: al.sc });
+    }
+    // Local Orion–Cygnus Spur label placed right on Sol's actual spiral filament (r = 55.5 u, ~16.5 u from Sol)
+    const spurR = 55.5;
+    const spurLblAng = solAng + Math.log(spurR / solR) * 3.15;
+    const spurTag = this._makeArmTag('ORION SPUR', '#7de2ff', 22.5);
+    spurTag.position.set(Math.cos(spurLblAng) * spurR, 1.4, Math.sin(spurLblAng) * spurR);
+    spurTag.material.opacity = 0.94;
+    spiral.add(spurTag);
+    this._mwArmTags.push({ tag: spurTag, sc: 22.5 });
+
+    // Real astronomical Deep-Sky Wonder coordinates at ~528 ly/unit relative to Sol [28, 0.8, 42]:
+    //  - Sgr A* Core: [0, 0, 0] (~26,670 ly from Sol)
+    //  - Orion Nebula M42: ~1,344 ly (2.54 u < 2.6 u) from Sol toward outer Orion Spur [30.1, 0.5, 43.4]
+    //  - Pillars of Creation M16: ~6,500 ly (12.29 u) from Sol toward Sagittarius Arm / Core [18.5, 0.9, 34.2]
+    //  - Crab Pulsar M1: ~6,500 ly (12.29 u) from Sol outward toward Perseus/Anticenter [35.8, 0.6, 51.5]
+    const pins = [
+      { id: 'sgra', pos: [0, 0, 0],         pref: 'top',   prio: 4, label: 'SGR A* · CORE',          col: '#ffae42', sc: 17,   r: 2.8  },
+      { id: 'sol',  pos: [28, 0.8, 42],     pref: 'left',  prio: 0, label: '☀ SOL SYSTEM (YOU)',     col: '#6ee7ff', sc: 17,   r: 2.0  },
+      { id: 'm42',  pos: [30.1, 0.5, 43.4], pref: 'right', prio: 1, label: 'ORION M42 · 1,344 ly',   col: '#f472b6', sc: 14.5, r: 1.35 },
+      { id: 'm16',  pos: [18.5, 0.9, 34.2], pref: 'left',  prio: 2, label: 'PILLARS M16 · 6,500 ly', col: '#4ad69a', sc: 14.5, r: 1.7  },
+      { id: 'm1',   pos: [35.8, 0.6, 51.5], pref: 'right', prio: 3, label: 'CRAB M1 · 6,500 ly',     col: '#60a5fa', sc: 14.5, r: 1.7  }
+    ];
+    this._mwPins = [];
     for (const p of pins) {
       const ring = new THREE.Mesh(
-        new THREE.TorusGeometry(2.6, 0.16, 8, 28),
-        new THREE.MeshBasicMaterial({ color: p.col, transparent: true, opacity: 0.9 })
+        new THREE.TorusGeometry(p.r, 0.14, 8, 28),
+        new THREE.MeshBasicMaterial({ color: p.col, transparent: true, opacity: 0.94 })
       );
       ring.rotation.x = Math.PI / 2;
-      ring.position.set(...p.pos);
+      ring.position.set(p.pos[0], p.pos[1], p.pos[2]);
+      ring.renderOrder = 4;
+      spiral.add(ring);
+
+      const stem = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.055, 0.055, 1.0, 6),
+        new THREE.MeshBasicMaterial({ color: p.col, transparent: true, opacity: 0.72, depthTest: false, depthWrite: false })
+      );
+      stem.renderOrder = 14;
+      stem.frustumCulled = false;
+
       const tag = this._makeTagSprite(p.label, p.col, p.sc);
-      tag.position.set(p.pos[0], p.pos[1] + 5.2, p.pos[2]);
-      spiral.add(ring, tag);
+      tag.material.depthTest = false;
+      tag.material.depthWrite = false;
+      tag.renderOrder = 20;
+      tag.frustumCulled = false;
+      tag.position.set(p.pos[0], p.pos[1] + 4.0, p.pos[2]);
+
+      this.root.add(stem, tag);
+      this._mwPins.push({
+        id: p.id, pref: p.pref, prio: p.prio, r: p.r, sc: p.sc,
+        ring, stem, tag,
+        _ringW: new THREE.Vector3(),
+        _w0: new THREE.Vector3(),
+        _w1: new THREE.Vector3()
+      });
     }
-    this.anims.push((dt) => { spiral.rotation.y += dt * 0.028; });
+    this.anims.push((dt) => { spiral.rotation.y += dt * 0.026; });
   }
 
   // --- VIEW 2: 3D Hipparcos Deformable Constellation Lab ---------------------
@@ -940,12 +1153,17 @@ class GalaxyExplorer {
     this._exoSys = sys;
     this._exoBodies = [];
     const isBetel = sys.id === 'betelgeuse';
+    const isProxima = sys.id === 'proxima';
     const isPulsar = !!sys.isPulsar;
-    const starR = sys.starR || (isBetel ? 15.22 : clamp(2.8 + Math.log10(Math.max(0.1, sys.radiusSun) + 1) * 3.0, 2.2, 5.2) * 1.45);
-    // Animated boiling plasma GPU star shader (or blazing violet-cyan neutron star shader for pulsars)
+    const starR = isProxima
+      ? 2.1
+      : (sys.starR || (isBetel ? 15.22 : clamp(2.8 + Math.log10(Math.max(0.1, sys.radiusSun) + 1) * 3.0, 2.2, 5.2) * 1.45));
+    const starCol = isProxima ? 0xd83222 : sys.color;
+    const starGlow = isProxima ? 0xe63c2a : (sys.glowCol || sys.color);
+    // Animated boiling plasma GPU star shader (crimson M5.5Ve red dwarf for Proxima, violet-cyan neutron star for pulsars)
     const starMat = isPulsar
       ? new THREE.ShaderMaterial({
-          uniforms: { uTime: GLOBAL_TIME, uCol: { value: new THREE.Color(sys.color) }, uGlow: { value: new THREE.Color(sys.glowCol || 0x62e6ff) } },
+          uniforms: { uTime: GLOBAL_TIME, uCol: { value: new THREE.Color(starCol) }, uGlow: { value: new THREE.Color(sys.glowCol || 0x62e6ff) } },
           vertexShader: `varying vec3 vP; varying vec3 vN; varying vec3 vV; void main() { vP = normalize(position); vec4 wp = modelMatrix * vec4(position, 1.0); vN = normalize(mat3(modelMatrix)*normal); vV = normalize(cameraPosition - wp.xyz); gl_Position = projectionMatrix * viewMatrix * wp; }`,
           fragmentShader: `
             uniform float uTime; uniform vec3 uCol; uniform vec3 uGlow;
@@ -959,20 +1177,37 @@ class GalaxyExplorer {
               gl_FragColor = vec4(c, 1.0);
             }`
         })
-      : new THREE.ShaderMaterial({
-          uniforms: { uTime: GLOBAL_TIME, uCol: { value: new THREE.Color(sys.color) }, uGlow: { value: new THREE.Color(sys.glowCol || sys.color) } },
-          vertexShader: `varying vec3 vP; varying vec3 vN; varying vec3 vV; void main() { vP = normalize(position); vec4 wp = modelMatrix * vec4(position, 1.0); vN = normalize(mat3(modelMatrix)*normal); vV = normalize(cameraPosition - wp.xyz); gl_Position = projectionMatrix * viewMatrix * wp; }`,
-          fragmentShader: `
-            uniform float uTime; uniform vec3 uCol; uniform vec3 uGlow;
-            varying vec3 vP; varying vec3 vN; varying vec3 vV;
-            float n3(vec3 p){ return sin(p.x*5.0+uTime)*cos(p.y*5.0-uTime*0.8)*sin(p.z*5.0+uTime*0.6); }
-            void main() {
-              float cells = 0.5 + 0.5 * (n3(vP*2.2)*0.6 + n3(vP*5.1)*0.4);
-              float limb = pow(max(0.0, 1.0 - max(dot(normalize(vN), normalize(vV)), 0.0)), 1.8);
-              vec3 c = mix(uCol * 0.84, uGlow * 1.48, cells) + uGlow * limb * 0.82;
-              gl_FragColor = vec4(c, 1.0);
-            }`
-        });
+      : isProxima
+        ? new THREE.ShaderMaterial({
+            uniforms: { uTime: GLOBAL_TIME, uCol: { value: new THREE.Color(starCol) }, uGlow: { value: new THREE.Color(starGlow) } },
+            vertexShader: `varying vec3 vP; varying vec3 vN; varying vec3 vV; void main() { vP = normalize(position); vec4 wp = modelMatrix * vec4(position, 1.0); vN = normalize(mat3(modelMatrix)*normal); vV = normalize(cameraPosition - wp.xyz); gl_Position = projectionMatrix * viewMatrix * wp; }`,
+            fragmentShader: `
+              uniform float uTime; uniform vec3 uCol; uniform vec3 uGlow;
+              varying vec3 vP; varying vec3 vN; varying vec3 vV;
+              float n3(vec3 p){ return sin(p.x*5.4+uTime*0.9)*cos(p.y*5.4-uTime*0.75)*sin(p.z*5.4+uTime*0.55); }
+              void main() {
+                float cells = 0.5 + 0.5 * (n3(vP*2.4)*0.6 + n3(vP*5.6)*0.4);
+                float spots = smoothstep(0.18, 0.45, cells);
+                float limb = pow(max(0.0, 1.0 - max(dot(normalize(vN), normalize(vV)), 0.0)), 1.9);
+                vec3 deepCrimson = uCol * 0.52;
+                vec3 c = mix(deepCrimson, uGlow * 1.16, spots) + uGlow * limb * 0.62;
+                gl_FragColor = vec4(c, 1.0);
+              }`
+          })
+        : new THREE.ShaderMaterial({
+            uniforms: { uTime: GLOBAL_TIME, uCol: { value: new THREE.Color(starCol) }, uGlow: { value: new THREE.Color(starGlow) } },
+            vertexShader: `varying vec3 vP; varying vec3 vN; varying vec3 vV; void main() { vP = normalize(position); vec4 wp = modelMatrix * vec4(position, 1.0); vN = normalize(mat3(modelMatrix)*normal); vV = normalize(cameraPosition - wp.xyz); gl_Position = projectionMatrix * viewMatrix * wp; }`,
+            fragmentShader: `
+              uniform float uTime; uniform vec3 uCol; uniform vec3 uGlow;
+              varying vec3 vP; varying vec3 vN; varying vec3 vV;
+              float n3(vec3 p){ return sin(p.x*5.0+uTime)*cos(p.y*5.0-uTime*0.8)*sin(p.z*5.0+uTime*0.6); }
+              void main() {
+                float cells = 0.5 + 0.5 * (n3(vP*2.2)*0.6 + n3(vP*5.1)*0.4);
+                float limb = pow(max(0.0, 1.0 - max(dot(normalize(vN), normalize(vV)), 0.0)), 1.8);
+                vec3 c = mix(uCol * 0.84, uGlow * 1.48, cells) + uGlow * limb * 0.82;
+                gl_FragColor = vec4(c, 1.0);
+              }`
+          });
     const star = new THREE.Mesh(new THREE.SphereGeometry(starR, 40, 28), starMat);
     if (isPulsar) {
       // Soft center-bright Gaussian neutron-star halos (zero hollow corona ring)
@@ -1015,7 +1250,7 @@ class GalaxyExplorer {
         }
       });
     } else {
-      this.root.add(star, makeCoronaSprite(starR * 4.7, sys.glowCol || sys.color, 0.84));
+      this.root.add(star, makeCoronaSprite(starR * (isProxima ? 4.1 : 4.7), isProxima ? 0xc8261a : starGlow, isProxima ? 0.66 : 0.84));
     }
     this._exoStar = {
       mesh: star, r: starR, name: sys.name,
@@ -1157,16 +1392,119 @@ class GalaxyExplorer {
         pm.add(halo);
       }
       const tag = this._makeTagSprite(p.name.replace(/ \(.*\)/, '') + (p.habitable ? ' ★HZ' : ''), p.habitable ? '#4ad69a' : '#cde8ff', 4.6);
-      tag.position.y = p.r + 1.45;
+      tag.position.y = p.r + (isProxima && p.habitable ? 1.85 : 1.55);
+      tag.userData.baseY = tag.position.y;
+      tag.frustumCulled = false;
       pm.add(tag);
       this._scaledTags.push(tag);
       this.root.add(pm);
-      const ang = idx * 1.15;
+      // Place Proxima b cleanly on the left/front flank (~0.65 rad off sightline) away from Proxima Centauri
+      const ang = (isProxima && p.habitable)
+        ? 1.74
+        : (isProxima && idx === 0)
+          ? -0.25
+          : idx * 1.15;
       pm.position.set(Math.cos(ang) * p.dist, 0, Math.sin(ang) * p.dist);
       const bodyObj = { id: `${sys.id}:${p.name}`, p, pm, dist: p.dist, speed: p.speed, ang, r: p.r, name: p.name, fact: p.fact || p.desc };
       orbs.push(bodyObj);
       this._exoBodies.push(bodyObj);
     });
+
+    // Iconic Alpha Centauri Triple-Star Binary Pair (Alpha Cen A golden G2V + Alpha Cen B warm orange K1V!)
+    if (sys.id === 'proxima') {
+      const makeCompanionStarMat = (colHex, glowHex) => new THREE.ShaderMaterial({
+        uniforms: { uTime: GLOBAL_TIME, uCol: { value: new THREE.Color(colHex) }, uGlow: { value: new THREE.Color(glowHex) } },
+        vertexShader: `varying vec3 vP; varying vec3 vN; varying vec3 vV; void main() { vP = normalize(position); vec4 wp = modelMatrix * vec4(position, 1.0); vN = normalize(mat3(modelMatrix)*normal); vV = normalize(cameraPosition - wp.xyz); gl_Position = projectionMatrix * viewMatrix * wp; }`,
+        fragmentShader: `
+          uniform float uTime; uniform vec3 uCol; uniform vec3 uGlow;
+          varying vec3 vP; varying vec3 vN; varying vec3 vV;
+          float n3(vec3 p){ return sin(p.x*5.2+uTime*1.1)*cos(p.y*5.2-uTime*0.85)*sin(p.z*5.2+uTime*0.65); }
+          void main() {
+            float cells = 0.5 + 0.5 * (n3(vP*2.3)*0.6 + n3(vP*5.4)*0.4);
+            float limb = pow(max(0.0, 1.0 - max(dot(normalize(vN), normalize(vV)), 0.0)), 1.7);
+            vec3 c = mix(uCol * 0.88, uGlow * 1.48, cells) + uGlow * limb * 0.85;
+            gl_FragColor = vec4(c, 1.0);
+          }`
+      });
+
+      const abBaryR = 58.0;
+      const abBaryY = 4.8;
+      let abSystemAng = -0.72;
+      let abBinaryAng = 0.45;
+      const abSemiA = 5.4;
+      const abSemiB = 6.6;
+
+      // Subtle mutual binary orbit track hovering around Alpha Cen A & B barycenter
+      const abTrack = new THREE.Mesh(
+        new THREE.TorusGeometry(abSemiA + abSemiB, 0.09, 8, 72),
+        new THREE.MeshBasicMaterial({ color: 0xffd27d, transparent: true, opacity: 0.34, blending: THREE.AdditiveBlending, depthWrite: false })
+      );
+      abTrack.rotation.set(Math.PI / 2 - 0.22, 0, 0.16);
+      this.root.add(abTrack);
+
+      // Alpha Centauri A — luminous golden G2V sun (1.22x our Sun's radius)
+      const rA = 4.4;
+      const starA = new THREE.Mesh(new THREE.SphereGeometry(rA, 32, 24), makeCompanionStarMat(0xffe69c, 0xffcc5c));
+      starA.add(makeCoronaSprite(rA * 5.2, 0xffda78, 0.88));
+      const tagA = this._makeTagSprite('α CEN A · G2V', '#ffe494', 5.2);
+      tagA.position.y = -(rA + 2.4);
+      tagA.userData.baseY = tagA.position.y;
+      tagA.userData.isCompanion = true;
+      tagA.frustumCulled = false;
+      starA.add(tagA);
+      this._scaledTags.push(tagA);
+      this.root.add(starA);
+
+      // Alpha Centauri B — warm orange K1V companion (0.86x our Sun's radius)
+      const rB = 3.35;
+      const starB = new THREE.Mesh(new THREE.SphereGeometry(rB, 32, 24), makeCompanionStarMat(0xff9e48, 0xff7b32));
+      starB.add(makeCoronaSprite(rB * 5.0, 0xff9a48, 0.84));
+      const tagB = this._makeTagSprite('α CEN B · K1V', '#ffb36b', 5.0);
+      tagB.position.y = -(rB + 2.2);
+      tagB.userData.baseY = tagB.position.y;
+      tagB.userData.isCompanion = true;
+      tagB.frustumCulled = false;
+      starB.add(tagB);
+      this._scaledTags.push(tagB);
+      this.root.add(starB);
+
+      const syncBinaryAB = () => {
+        const bx = Math.cos(abSystemAng) * abBaryR;
+        const bz = Math.sin(abSystemAng) * abBaryR;
+        abTrack.position.set(bx, abBaryY, bz);
+        const ca = Math.cos(abBinaryAng), sa = Math.sin(abBinaryAng);
+        starA.position.set(bx + ca * abSemiA, abBaryY + sa * 1.4, bz + sa * abSemiA);
+        starB.position.set(bx - ca * abSemiB, abBaryY - sa * 1.7, bz - sa * abSemiB);
+      };
+      syncBinaryAB();
+
+      this._exoBodies.push(
+        {
+          id: 'proxima:Alpha Centauri A',
+          p: { name: 'Alpha Centauri A', r: rA, dist: abBaryR, isStarCompanion: true, companionBadge: '★ GOLDEN G2V SUN', hot: true },
+          pm: starA, dist: abBaryR, speed: 0.04, ang: abSystemAng, r: rA,
+          name: 'Alpha Centauri A',
+          fact: 'Alpha Centauri A is a bright golden G2V star slightly larger and warmer than our Sun, locked in a graceful 80-year binary dance with Alpha Centauri B!'
+        },
+        {
+          id: 'proxima:Alpha Centauri B',
+          p: { name: 'Alpha Centauri B', r: rB, dist: abBaryR, isStarCompanion: true, companionBadge: '★ ORANGE K1V STAR', hot: true },
+          pm: starB, dist: abBaryR, speed: 0.04, ang: abSystemAng, r: rB,
+          name: 'Alpha Centauri B',
+          fact: 'Alpha Centauri B is a warm orange K1V companion star orbiting Alpha Centauri A every 79.9 years — shining like a brilliant twin jewel in Proxima b’s sky!'
+        }
+      );
+
+      this.anims.push((dt) => {
+        const rate = this.flyMode ? 0.32 : 0.52;
+        abBinaryAng += dt * rate;
+        abSystemAng += dt * (this.flyMode ? 0.012 : 0.025);
+        starA.rotation.y += dt * 0.16;
+        starB.rotation.y += dt * 0.22;
+        syncBinaryAB();
+      });
+    }
+
     this.anims.push((dt) => {
       star.rotation.y += dt * (isPulsar ? 1.8 : 0.14);
       const orbRate = this.flyMode ? 0.22 : 0.42; // gentler orbital motion while piloting ship so approaches feel intuitive
@@ -1756,6 +2094,8 @@ class GalaxyExplorer {
         );
         const tag = this._makeTagSprite(label, '#ffe3a8', 4.6);
         tag.position.set(0, ry + 1.55, 0);
+        tag.userData.baseY = tag.position.y;
+        tag.frustumCulled = false;
         dg.add(tag);
         this._scaledTags.push(tag);
         return dg;
@@ -1954,8 +2294,258 @@ class GalaxyExplorer {
     });
   }
 
+  _layoutMilkyWayPins(camera) {
+    if (!this._mwPins || !this._mwPins.length || !camera) return;
+    this.root.updateMatrixWorld(true);
+    camera.updateMatrixWorld(true);
+    const W = typeof window !== 'undefined' ? (window.innerWidth || 1280) : 1280;
+    const H = typeof window !== 'undefined' ? (window.innerHeight || 720) : 720;
+    const tanHalfFov = Math.tan(THREE.MathUtils.degToRad((camera.fov || 50) * 0.5));
+    const camFwd = this._tmpV2;
+    camera.getWorldDirection(camFwd);
+    const vNdc = this._tmpV1;
+    const tmpDelta = this._tmpV3;
+
+    // Keep spiral-arm labels a crisp 11–14 px tall across viewports & collect their pill boxes as obstacles
+    const armBoxes = [];
+    for (const a of (this._mwArmTags || [])) {
+      a.tag.getWorldPosition(this._tmpTagPos);
+      tmpDelta.subVectors(this._tmpTagPos, camera.position);
+      const zEye = tmpDelta.dot(camFwd);
+      if (zEye <= 1) continue;
+      const aspect = a.tag.userData.aspect || 0.20;
+      const distK = clamp(Math.pow(zEye / 148, 0.76), 0.60, 1.38);
+      const effSc = a.sc * distK;
+      a.tag.scale.set(effSc, effSc * aspect, 1);
+      vNdc.copy(this._tmpTagPos).project(camera);
+      if (vNdc.z < -1 || vNdc.z > 1) continue;
+      const pxU = (H * 0.5) / Math.max(1, zEye * tanHalfFov);
+      const pillFrac = a.tag.userData.pillFrac || 0.85;
+      armBoxes.push({
+        x: (vNdc.x * 0.5 + 0.5) * W,
+        y: (-vNdc.y * 0.5 + 0.5) * H,
+        w: clamp(effSc * pillFrac * pxU, 64, 240),
+        h: clamp(effSc * aspect * 0.78 * pxU, 18, 48)
+      });
+    }
+
+    const items = [];
+    for (const p of this._mwPins) {
+      p.ring.getWorldPosition(p._ringW);
+      tmpDelta.subVectors(p._ringW, camera.position);
+      const zEye = tmpDelta.dot(camFwd);
+      vNdc.copy(p._ringW).project(camera);
+      if (zEye <= 1 || vNdc.z < -1 || vNdc.z > 1) {
+        p.tag.visible = false;
+        p.stem.visible = false;
+        continue;
+      }
+      p.tag.visible = true;
+      const rx = (vNdc.x * 0.5 + 0.5) * W;
+      const ry = (-vNdc.y * 0.5 + 0.5) * H;
+      const pxU = (H * 0.5) / Math.max(1, zEye * tanHalfFov);
+      const ringPxR = clamp(p.r * pxU + 4, 11, 44);
+      const boxW = clamp(p.sc * pxU * 0.96, 86, 224);
+      const boxH = clamp(p.sc * 0.22 * pxU * 0.86, 20, 52);
+      items.push({ p, rx, ry, ndcZ: vNdc.z, ringPxR, boxW, boxH, sx: rx, sy: ry });
+    }
+    if (!items.length) return;
+
+    const circleHitsRect = (cx, cy, r, bx, by, bw, bh) => {
+      const dx = Math.max(0, Math.abs(cx - bx) - bw * 0.5);
+      const dy = Math.max(0, Math.abs(cy - by) - bh * 0.5);
+      return dx * dx + dy * dy < r * r;
+    };
+    const rectsOverlap = (ax, ay, aw, ah, bx, by, bw, bh, padX = 10, padY = 8) =>
+      Math.abs(ax - bx) < (aw + bw) * 0.5 + padX &&
+      Math.abs(ay - by) < (ah + bh) * 0.5 + padY;
+
+    const cardW = Math.min(486, W * 0.52);
+    const cardTop = H - 122;
+    const topSafe = 122;
+    const ordered = items.slice().sort((a, b) => a.p.prio - b.p.prio);
+    const placed = [];
+
+    for (const it of ordered) {
+      const hw = it.boxW * 0.5;
+      const hh = it.boxH * 0.5;
+      const rr = it.ringPxR;
+      const gap = it.p.id === 'sol' ? 11 : 13;
+      const minX = hw + 10;
+      const maxX = Math.max(minX, W - hw - 10);
+      const minY = Math.max(topSafe + hh, hh + 14);
+      const maxY = Math.max(minY, H - hh - 14);
+
+      const slots = {
+        left:        [-(hw + rr + gap), -12],
+        leftFlat:    [-(hw + rr + gap), 0],
+        leftUp:      [-(hw + rr + gap), -(hh + 12)],
+        leftDown:    [-(hw + rr + gap),  (hh + 12)],
+        right:       [ (hw + rr + gap), 4],
+        rightUp:     [ (hw + rr + gap), -(hh + 12)],
+        rightDown:   [ (hw + rr + gap),  (hh + 14)],
+        top:         [ 0, -(hh + rr + gap)],
+        topLeft:     [-(hw * 0.68), -(hh + rr + gap)],
+        topRight:    [ (hw * 0.68), -(hh + rr + gap)],
+        bottom:      [ 0,  (hh + rr + gap)],
+        bottomLeft:  [-(hw * 0.68),  (hh + rr + gap)],
+        bottomRight: [ (hw * 0.68),  (hh + rr + gap)],
+        farLeftUp:   [-(hw + rr + gap + 26), -(hh + 26)],
+        farRightDown:[ (hw + rr + gap + 26),  (hh + 28)],
+        farLeftDown: [-(hw + rr + gap + 26),  (hh + 28)],
+        farRightUp:  [ (hw + rr + gap + 26), -(hh + 26)],
+        farTop:      [ 0, -(hh + rr + gap + 28)],
+        farBottom:   [ 0,  (hh + rr + gap + 28)],
+        wideLeft:    [-(hw + rr + gap + 48), 0],
+        wideRight:   [ (hw + rr + gap + 48), 0],
+        wideTop:     [ 0, -(hh + rr + gap + 52)],
+        wideBottom:  [ 0,  (hh + rr + gap + 52)]
+      };
+      const orderKeys = it.p.pref === 'left'
+        ? ['left', 'leftFlat', 'leftUp', 'leftDown', 'topLeft', 'bottomLeft', 'top', 'bottom', 'right', 'rightUp', 'rightDown', 'topRight', 'bottomRight', 'farLeftUp', 'farLeftDown', 'farRightUp', 'farRightDown', 'farTop', 'farBottom', 'wideLeft', 'wideRight', 'wideTop', 'wideBottom']
+        : it.p.pref === 'right'
+          ? ['right', 'rightDown', 'rightUp', 'bottomRight', 'topRight', 'bottom', 'top', 'left', 'leftDown', 'leftUp', 'bottomLeft', 'topLeft', 'farRightDown', 'farRightUp', 'farLeftDown', 'farLeftUp', 'farBottom', 'farTop', 'wideRight', 'wideLeft', 'wideBottom', 'wideTop']
+          : ['top', 'topLeft', 'topRight', 'leftUp', 'rightUp', 'left', 'right', 'bottom', 'bottomLeft', 'bottomRight', 'leftDown', 'rightDown', 'farTop', 'farLeftUp', 'farRightUp', 'farBottom', 'farLeftDown', 'farRightDown', 'wideTop', 'wideBottom', 'wideLeft', 'wideRight'];
+
+      let bestX = clamp(it.rx + slots[orderKeys[0]][0], minX, maxX);
+      let bestY = clamp(it.ry + slots[orderKeys[0]][1], minY, maxY);
+      let bestScore = Infinity;
+
+      for (let ci = 0; ci < orderKeys.length; ci++) {
+        const [ox, oy] = slots[orderKeys[ci]];
+        const sx = clamp(it.rx + ox, minX, maxX);
+        const sy = clamp(it.ry + oy, minY, maxY);
+        let score = ci * 2.5 + Math.hypot(sx - it.rx, sy - it.ry) * 0.06;
+
+        // Hard penalty if label overlaps ANY Milky Way beacon ring
+        for (const rIt of items) {
+          if (circleHitsRect(rIt.rx, rIt.ry, rIt.ringPxR + 5, sx, sy, it.boxW + 6, it.boxH + 6)) {
+            score += 2400;
+          }
+        }
+        // Hard penalty if label overlaps ANY already-placed beacon label
+        for (const pl of placed) {
+          if (rectsOverlap(sx, sy, it.boxW, it.boxH, pl.sx, pl.sy, pl.boxW, pl.boxH, 10, 8)) {
+            score += 1800;
+          }
+        }
+        // Soft penalty for overlapping bottom-left Galaxy info card or top tab strip
+        if ((sx - hw) < cardW && (sy + hh) > cardTop) score += 160;
+        if ((sy - hh) < topSafe) score += 160;
+        // Strong separation penalty so beacon tags stay cleanly clear of enlarged spiral-arm pills
+        for (const ab of armBoxes) {
+          if (rectsOverlap(sx, sy, it.boxW, it.boxH, ab.x, ab.y, ab.w, ab.h, 8, 6)) score += 1100;
+        }
+        if (score < bestScore) {
+          bestScore = score;
+          bestX = sx;
+          bestY = sy;
+          if (score < 12) break;
+        }
+      }
+      it.sx = bestX;
+      it.sy = bestY;
+      it._minX = minX; it._maxX = maxX;
+      it._minY = minY; it._maxY = maxY;
+      placed.push(it);
+    }
+
+    // Final pairwise label de-overlap safety pass (beacon vs beacon & beacon vs spiral-arm pills)
+    for (let iter = 0; iter < 14; iter++) {
+      let moved = false;
+      for (let i = 0; i < placed.length; i++) {
+        const a = placed[i];
+        for (let j = i + 1; j < placed.length; j++) {
+          const b = placed[j];
+          if (!rectsOverlap(a.sx, a.sy, a.boxW, a.boxH, b.sx, b.sy, b.boxW, b.boxH, 8, 6)) continue;
+          moved = true;
+          const ovX = (a.boxW + b.boxW) * 0.5 + 8 - Math.abs(a.sx - b.sx);
+          const ovY = (a.boxH + b.boxH) * 0.5 + 6 - Math.abs(a.sy - b.sy);
+          const aShare = a.p.id === 'sol' ? 0.2 : 0.5;
+          const bShare = 1 - aShare;
+          if (ovY <= ovX) {
+            const dir = b.sy >= a.sy ? 1 : -1;
+            a.sy = clamp(a.sy - dir * (ovY + 1) * aShare, a._minY, a._maxY);
+            b.sy = clamp(b.sy + dir * (ovY + 1) * bShare, b._minY, b._maxY);
+          } else {
+            const dir = b.sx >= a.sx ? 1 : -1;
+            a.sx = clamp(a.sx - dir * (ovX + 1) * aShare, a._minX, a._maxX);
+            b.sx = clamp(b.sx + dir * (ovX + 1) * bShare, b._minX, b._maxX);
+          }
+        }
+        for (const ab of armBoxes) {
+          if (!rectsOverlap(a.sx, a.sy, a.boxW, a.boxH, ab.x, ab.y, ab.w, ab.h, 6, 4)) continue;
+          const ovX = (a.boxW + ab.w) * 0.5 + 6 - Math.abs(a.sx - ab.x);
+          const ovY = (a.boxH + ab.h) * 0.5 + 4 - Math.abs(a.sy - ab.y);
+          let nx = a.sx, ny = a.sy;
+          if (ovY <= ovX) {
+            const dir = a.sy >= ab.y ? 1 : -1;
+            ny = clamp(a.sy + dir * (ovY + 1), a._minY, a._maxY);
+          } else {
+            const dir = a.sx >= ab.x ? 1 : -1;
+            nx = clamp(a.sx + dir * (ovX + 1), a._minX, a._maxX);
+          }
+          let hitsRing = false;
+          for (const rIt of items) {
+            if (circleHitsRect(rIt.rx, rIt.ry, rIt.ringPxR + 2, nx, ny, a.boxW, a.boxH)) { hitsRing = true; break; }
+          }
+          if (!hitsRing) {
+            a.sx = nx;
+            a.sy = ny;
+            moved = true;
+          }
+        }
+      }
+      if (!moved) break;
+    }
+
+    // Apply unprojected world positions to each tag sprite and crisp edge-to-edge leader stem
+    for (const it of placed) {
+      vNdc.set((it.sx / W) * 2 - 1, -(it.sy / H) * 2 + 1, it.ndcZ);
+      it.p.tag.position.copy(vNdc).unproject(camera);
+
+      const vx = it.sx - it.rx;
+      const vy = it.sy - it.ry;
+      const distPx = Math.hypot(vx, vy);
+      if (distPx > it.ringPxR + 3) {
+        const ux = vx / distPx, uy = vy / distPx;
+        const s0x = it.rx + ux * Math.max(4, it.ringPxR - 2);
+        const s0y = it.ry + uy * Math.max(4, it.ringPxR - 2);
+        const halfW = it.boxW * 0.5 + 1;
+        const halfH = it.boxH * 0.5 + 1;
+        const tBox = Math.min(
+          Math.abs(vx) > 0.001 ? halfW / Math.abs(vx) : 1e9,
+          Math.abs(vy) > 0.001 ? halfH / Math.abs(vy) : 1e9
+        );
+        const s1x = it.sx - vx * tBox;
+        const s1y = it.sy - vy * tBox;
+        if ((s1x - s0x) * ux + (s1y - s0y) * uy > 2) {
+          vNdc.set((s0x / W) * 2 - 1, -(s0y / H) * 2 + 1, it.ndcZ);
+          it.p._w0.copy(vNdc).unproject(camera);
+          vNdc.set((s1x / W) * 2 - 1, -(s1y / H) * 2 + 1, it.ndcZ);
+          it.p._w1.copy(vNdc).unproject(camera);
+          tmpDelta.subVectors(it.p._w1, it.p._w0);
+          const sLen = tmpDelta.length();
+          if (sLen > 0.15) {
+            it.p.stem.visible = true;
+            it.p.stem.position.addVectors(it.p._w0, it.p._w1).multiplyScalar(0.5);
+            it.p.stem.scale.set(1, sLen, 1);
+            it.p.stem.quaternion.setFromUnitVectors(this._mwUp, tmpDelta.divideScalar(sLen));
+          } else {
+            it.p.stem.visible = false;
+          }
+        } else {
+          it.p.stem.visible = false;
+        }
+      } else {
+        it.p.stem.visible = false;
+      }
+    }
+  }
+
   update(dt, t, camera) {
     if (!this.active) return;
+    this._hideInterstellarPrompt();
     if (typeof PowersOfTen !== 'undefined' && PowersOfTen.active) {
       PowersOfTen.update(dt, t);
       if (!this.active) return;
@@ -1985,16 +2575,152 @@ class GalaxyExplorer {
       camera.lookAt(this.camTarget);
     }
 
-    // Screen-space scale clamp on exoplanet label sprites for crisp uniform readability near & far
+    if (this.view === 'milkyway' && this._mwPins?.length) {
+      this._layoutMilkyWayPins(camera);
+    }
+
+    // Screen-space scale & HUD-safe Y/X clamp on exoplanet & companion-star label sprites
     if (this._scaledTags.length) {
+      camera.updateMatrixWorld();
       const wp = this._tmpTagPos;
+      const vNdc = this._tmpV1;
+      const W = typeof window !== 'undefined' ? (window.innerWidth || 1280) : 1280;
+      const H = typeof window !== 'undefined' ? (window.innerHeight || 720) : 720;
+      const minY = Math.max(96, 112);
+      const maxY = Math.max(minY + 40, H - 96);
+      const minX = 82;
+      const maxX = Math.max(minX + 40, W - 82);
+      const placed = [];
+
+      // Project central star disc so planet labels NEVER sit on top of the star
+      let starSx = -9999, starSy = -9999, starPadX = 0, starPadY = 0;
+      if (this._exoStar) {
+        const sPos = this._tmpV2.set(0, 0, 0);
+        const starCamD = Math.max(1, camera.position.length());
+        sPos.project(camera);
+        if (sPos.z >= -1 && sPos.z <= 1) {
+          starSx = (sPos.x * 0.5 + 0.5) * W;
+          starSy = (-sPos.y * 0.5 + 0.5) * H;
+          const tanHalfFov = Math.tan(THREE.MathUtils.degToRad((camera.fov || 50) * 0.5));
+          const starPxR = clamp((this._exoStar.r / (starCamD * tanHalfFov)) * (H * 0.5), 18, 120);
+          starPadX = starPxR + 64;
+          starPadY = starPxR + 24;
+        }
+      }
+
       for (const sp of this._scaledTags) {
+        const baseY = sp.userData.baseY !== undefined ? sp.userData.baseY : (sp.userData.baseY = sp.position.y);
+        sp.position.set(0, baseY, 0);
         sp.getWorldPosition(wp);
         const d = camera.position.distanceTo(wp);
         const sc = clamp(d * (this.flyMode ? 0.115 : 0.13), 1.8, 7.8);
         sp.scale.set(sc, sc * 0.22, 1);
+
+        vNdc.copy(wp).project(camera);
+        if (vNdc.z >= -1 && vNdc.z <= 1) {
+          let sx = (vNdc.x * 0.5 + 0.5) * W;
+          let sy = (-vNdc.y * 0.5 + 0.5) * H;
+          if (sx >= -80 && sx <= W + 80 && sy >= -80 && sy <= H + 80) {
+            const origX = sx;
+            const origY = sy;
+            // Offset companion star labels (Alpha Cen A / B) slightly below their star disc (+24px Y);
+            // keep planet labels lifted cleanly above their disc and clear of the central star
+            if (sp.userData.isCompanion) {
+              sy += 24;
+            } else {
+              sy -= 10;
+              if (starPadX > 0 && Math.abs(sx - starSx) < starPadX && Math.abs(sy - starSy) < starPadY) {
+                const aboveY = starSy - starPadY - 6;
+                const belowY = starSy + starPadY + 6;
+                sy = aboveY >= minY ? aboveY : Math.min(maxY, belowY);
+              }
+            }
+            sx = clamp(sx, minX, maxX);
+            sy = clamp(sy, minY, maxY);
+            // De-overlap sibling labels vertically so companion star badges never stack
+            for (let j = 0; j < placed.length; j++) {
+              const o = placed[j];
+              if (Math.abs(sx - o.x) < 116 && Math.abs(sy - o.y) < 26) {
+                sy = clamp(o.y + 28, minY, maxY);
+              }
+            }
+            placed.push({ x: sx, y: sy });
+            if (Math.abs(sx - origX) > 0.5 || Math.abs(sy - origY) > 0.5) {
+              vNdc.x = (sx / W) * 2 - 1;
+              vNdc.y = -(sy / H) * 2 + 1;
+              wp.copy(vNdc).unproject(camera);
+              if (sp.parent) {
+                sp.parent.worldToLocal(wp);
+                sp.position.copy(wp);
+              } else {
+                sp.position.copy(wp);
+              }
+              sp.updateMatrixWorld(true);
+            }
+          }
+        }
       }
     }
+  }
+
+  // Format exoplanet system distances in realistic km / M km / AU (NEVER leak raw "u" units!)
+  _fmtExoDist(sceneDist, bodyObj) {
+    if (!isFinite(sceneDist) || sceneDist < 0) return '120 km';
+    const sys = this._exoSys;
+    const isStar = !bodyObj || bodyObj === this._exoStar || !!bodyObj.p?.isStarCompanion;
+    const bodyR = Math.max(bodyObj?.r || 1.2, 0.4);
+    const KM_AU = 149597870.7;
+
+    // Realistic system orbital span in AU for each star system
+    const sysAuRef = {
+      proxima: 0.0485,
+      trappist1: 0.0619,
+      sirius: 20.0,
+      betelgeuse: 5.2,
+      pegasi51: 0.0527,
+      kepler186: 0.432,
+      tau_ceti: 1.35,
+      k2_18: 0.159,
+      hr_8799: 68.0,
+      psr_b1257: 0.46,
+      barnards: 0.032,
+      eps_eri: 3.53
+    };
+    const maxSceneOrb = this._exoBodies.length
+      ? Math.max(...this._exoBodies.filter(b => !b.p?.isStarCompanion).map(b => b.dist), 24)
+      : 36;
+    const auPerUnit = (sysAuRef[sys?.id] || 1.0) / Math.max(maxSceneOrb, 12);
+
+    // Close body-anchored physical altitude in km when near a world or star
+    let realBodyKm = 6371;
+    if (isStar) {
+      const rSun = bodyObj?.p?.isStarCompanion
+        ? (bodyObj.name.includes('A') ? 1.22 : 0.86)
+        : Math.max(0.08, sys?.radiusSun || 1.0);
+      realBodyKm = sys?.isPulsar ? 12 : Math.round(696340 * Math.min(rSun, 800));
+    } else if (bodyObj?.p?.isWhiteDwarf) {
+      realBodyKm = 5840;
+    } else if (bodyObj?.p?.isYoungGiant || bodyR >= 2.2) {
+      realBodyKm = 69911;
+    } else if (bodyObj?.p?.isHycean) {
+      realBodyKm = 16500;
+    } else {
+      realBodyKm = Math.round(6371 * clamp(bodyR / 1.15, 0.55, 2.2));
+    }
+
+    const closeKm = Math.max(120, Math.round((sceneDist / bodyR) * realBodyKm));
+    const farKm = Math.max(closeKm, sceneDist * auPerUnit * KM_AU);
+    const km = sceneDist < bodyR * 10
+      ? closeKm
+      : sceneDist < bodyR * 22
+        ? Math.round(lerp(closeKm, farKm, (sceneDist - bodyR * 10) / (bodyR * 12)))
+        : farKm;
+
+    if (typeof fmtKm === 'function') return fmtKm(km, { preferKm: km < 8e6 });
+    if (km < 1e6) return `${Math.max(120, Math.round(km)).toLocaleString()} km`;
+    if (km < 2.5e6) return `${(km / 1e6).toFixed(2)}M km`;
+    const au = km / KM_AU;
+    return `${au < 10 ? au.toFixed(2) : au.toFixed(1)} AU`;
   }
 
   _updateSystemFlight(dt, t, camera, look, zoom) {
@@ -2213,7 +2939,7 @@ class GalaxyExplorer {
         alt: this._shipPos.y,
         targetName: nearestBody?.name || this._exoSys?.name || 'Star System',
         targetKind: this._exoSys ? `${this._exoSys.spectral} · ${this._exoSys.distLy} ly` : 'Exoplanets',
-        targetDist: `${nearestDist.toFixed(1)} u`,
+        targetDist: this._fmtExoDist(nearestDist, nearestBody),
         targetSub: this._autopilot ? 'Autopilot Flyby Active' : 'WASD Fly · V Exit Cockpit'
       });
     } else {
@@ -2272,9 +2998,9 @@ class GalaxyExplorer {
 
     if (this.view === 'milkyway') {
       speakText = 'The Milky Way galaxy spans over 100,000 light-years. Our Solar System sits 26,670 light-years out on the Orion Spur.';
-      infoHtml = `<div style="display:flex;align-items:center;gap:6px"><b>Milky Way</b> <span class="gx-dim" style="display:inline">100,000+ ly · Orion Spur</span>
+      infoHtml = `<div style="display:flex;align-items:center;gap:6px"><b>Milky Way</b> <span class="gx-dim" style="display:inline">100,000+ ly · 4 Spiral Arms &amp; Orion Spur</span>
         <button type="button" class="gx-mini" id="gx-speak" style="margin-left:auto" title="Read aloud">🔊</button></div>
-        <p class="gx-p">16,000 GPU stars — drag 360° or tap a beacon to explore.</p>`;
+        <p class="gx-p">22,000 GPU stars — drag 360° or tap a beacon to explore.</p>`;
       subHtml = `<button class="gx-chip" data-go="wonders:sgr_a">⚫ Sgr A*</button>
         <button class="gx-chip" data-go="exoplanets:trappist1">🪐 TRAPPIST-1</button>
         <button class="gx-chip" data-go="wonders:orion_neb">✨ Orion M42</button>
@@ -2315,7 +3041,9 @@ class GalaxyExplorer {
         if (this._exoBodies.length) {
           const cleanSys = s.name.replace(/ \(.*\)/, '');
           pillsHtml += this._exoBodies.map((b, i) => {
-            const shortN = b.name.replace(s.name + ' ', '').replace(cleanSys + ' ', '').replace('TRAPPIST-', '').replace('Kepler-', '').replace('Proxima ', '').replace(/ \(.*\)/, '');
+            const shortN = b.p?.isStarCompanion
+              ? b.name.replace('Alpha Centauri ', '⭐ α Cen ')
+              : b.name.replace(s.name + ' ', '').replace(cleanSys + ' ', '').replace('TRAPPIST-', '').replace('Kepler-', '').replace('Proxima ', '').replace(/ \(.*\)/, '');
             const vis = this._visitedExo.has(`${s.id}:${b.name}`);
             const isTgt = this._autopilot?.body === b;
             return `<button type="button" class="gx-wpill ${b.p?.habitable ? 'hz' : ''} ${vis ? 'vis' : ''} ${isTgt ? 'tgt' : ''}" data-fly-idx="${i}">${vis ? '✓ ' : ''}${esc(shortN)}${b.p?.habitable ? ' ★' : ''}</button>`;

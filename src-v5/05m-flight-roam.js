@@ -25,8 +25,8 @@ function updateRoam(dt, t) {
   }
 
   // 3-zone smooth manual cruise envelope (ship-relative camera eliminates lag at all speeds!):
-  //   1) Near planets/moons/stations: nimble 64 u/s (fast) / 38 u/s (cruise)
-  //   2) Open interplanetary space: brisk 135 u/s (fast) / 74 u/s (cruise)
+  //   1) Near planets/moons/stations: nimble 44 u/s (fast) / 28 u/s (cruise)
+  //   2) Open interplanetary space: controlled 86 u/s (fast) / 52 u/s (cruise)
   //   3) Beyond Oort Cloud or high above ecliptic: Interstellar Cruise up to 1,650 u/s!
   let nearSurfD = 99999;
   for (const rec of world.bodies.values()) {
@@ -40,13 +40,15 @@ function updateRoam(dt, t) {
   const _it = clamp((r3 - 5200) / 5800, 0, 1);
   const _ht = clamp((Math.abs(G.pos.y) - 380) / 2400, 0, 1);
   const deepT = Math.max(_it * _it * (3 - 2 * _it), _ht * _ht * (3 - 2 * _ht) * 0.85);
-  const localFast = lerp(64, 135, openSpaceT);
-  const localCruise = lerp(38, 74, openSpaceT);
+  const localFast = lerp(44, 86, openSpaceT);
+  const localCruise = lerp(28, 52, openSpaceT);
   const baseMaxSpd = G.speedMode === 'fast'
     ? lerp(localFast, 1650, deepT)
     : lerp(localCruise, 850, deepT);
   const boostMul = G.boostT > 0 ? Math.min(1.55, gearTuning().boostMul) : 1.0;
-  let maxSpd = baseMaxSpd * boostMul;
+  const flMul = (typeof FirstLight !== 'undefined' && typeof FirstLight.getSpeedMultiplier === 'function')
+    ? FirstLight.getSpeedMultiplier() : 1.0;
+  let maxSpd = baseMaxSpd * boostMul * flMul;
   let warpVisual = 0;
 
   if (warpDrive.active) {
@@ -72,7 +74,19 @@ function updateRoam(dt, t) {
     apHud?.classList.add('warp');
     if (warpDrive.stage === 'align') setText($('ap-label'), `ALIGNING → ${nm} · ${Math.round(warpDrive.spoolFrac * 100)}%`);
     else if (warpDrive.stage === 'spool') setText($('ap-label'), `WARP DRIVE SPOOLING → ${nm}`);
-    else if (warpDrive.stage === 'warp') setText($('ap-label'), `WARP TUNNEL → ${nm} · ${warpDrive.auPerSec.toFixed(1)} AU/s · ${fmtSpaceGap(G.pos, warpDrive.endPos)}`);
+    else if (warpDrive.stage === 'warp') {
+      const wt = warpDrive.target;
+      const wRec = wt?.kind === 'world' ? world.bodies.get(wt.id) : null;
+      const wCenter = wRec ? world.getBodyWorldPos(wt.id, _orbCenter) : warpDrive.endPos;
+      const wDistLbl = fmtSpaceGap(G.pos, wCenter, wRec?.radius || 0, wRec || null);
+      const wFmt = eveHud?._lastTrueSpeedFmt;
+      const wSpdLbl = (wFmt && wFmt.val && Number(wFmt.val) > 0)
+        ? `${wFmt.val} ${wFmt.unit}`
+        : (typeof fmtTrueSpeed === 'function'
+            ? (() => { const f = fmtTrueSpeed(Math.max(5000, (warpDrive.auPerSec || 0) * 149597870.7)); return `${f.val} ${f.unit}`; })()
+            : `${warpDrive.auPerSec.toFixed(1)} AU/s`);
+      setText($('ap-label'), `WARP → ${nm} · ${wSpdLbl} · ${wDistLbl}`);
+    }
     else if (warpDrive.stage === 'decel') setText($('ap-label'), `DECELERATING → ${nm} ORBIT`);
     show('autopilot-hud', warpDrive.active);
     show('btn-ap-land', warpDrive.target?.kind === 'world' && !warpDrive.autoLand);
@@ -92,12 +106,17 @@ function updateRoam(dt, t) {
       G.capacitor = Math.max(0.12, G.capacitor - 0.22);
       audio.warpSpool(0.65);
     } else if (evt === 'enter') {
+      hideBanner(); // Clear "Aligning warp vector" toast cleanly on warp tunnel entry
       audio.warpEnter();
-      G.shake = Math.max(G.shake, 0.34);
-      composer.flash = Math.max(composer.flash, 0.22);
+      const rm = typeof ComfortUI !== 'undefined' && ComfortUI.isReducedMotion?.();
+      if (!rm) {
+        G.shake = Math.max(G.shake, 0.34);
+        composer.flash = Math.max(composer.flash, 0.22);
+      }
     } else if (evt === 'exit') {
       audio.warpExit();
-      composer.flash = Math.max(composer.flash, 0.16);
+      const rm = typeof ComfortUI !== 'undefined' && ComfortUI.isReducedMotion?.();
+      if (!rm) composer.flash = Math.max(composer.flash, 0.16);
       G.camFollowSoft = false;
     } else if (evt === 'arrived') {
       apHud?.classList.remove('warp');
@@ -149,7 +168,10 @@ function updateRoam(dt, t) {
     const tg = orbitPilot.target;
     const tName = tg.kind === 'sig' ? (signatures.get(tg.id)?.def.shortName || '') : getBodyMeta(tg.id).name;
     const orbRadius = tg.kind === 'world' ? (world.bodies.get(tg.id)?.radius || 0) : 0;
-    const orbLbl = orbitPilot.getCenter(world, signatures, _orbCenter) ? fmtSpaceGap(G.pos, _orbCenter, orbRadius) : fmtSpaceDist(orbitPilot.radius);
+    const orbBodyId = tg.kind === 'world' ? tg.id : null;
+    const orbLbl = orbitPilot.getCenter(world, signatures, _orbCenter)
+      ? fmtSpaceGap(G.pos, _orbCenter, orbRadius, orbBodyId)
+      : fmtSpaceDist(orbitPilot.radius);
     setText($('ap-label'), `ORBITING ${tName.toUpperCase()} · ${orbLbl}`);
     // Cinematic flyby: once the pilot leaves the camera alone for a few seconds,
     // drift the azimuth so the orbited world stays framed beside the frigate.
@@ -234,6 +256,7 @@ function updateRoam(dt, t) {
   } else {
     // v5 True 3D Manual Free Flight (WASD / Arrows / Thumbstick / Cursor-Steer / Gamepad)
     show('autopilot-hud', false);
+    setText($('ap-label'), '');
     const cs = typeof V5Flight !== 'undefined' ? V5Flight.readCursorSteer() : { yaw: 0, pitch: 0, active: false };
     const gp = typeof V5Flight !== 'undefined' ? V5Flight.gp : null;
     const keyClimb = (keysDown.has(' ') ? 1 : 0) - (keysDown.has('f') ? 1 : 0);
@@ -388,12 +411,17 @@ function updateRoam(dt, t) {
     });
   }
 
-  // Gravity assists (manual flight only)
-  const isManual = !warpDrive.active && !orbitPilot.active && !G.targetPos && !G.tapFlyActive;
-  assists.update(dt, t, { pos: G.pos, heading: G.heading, speed: G.speed, manual: isManual }, onGravityAssist);
-  if (assists.hint && !G.assistHinted.has(assists.hint.rec.id) && G.bannerTimer <= 0) {
-    G.assistHinted.add(assists.hint.rec.id);
-    showBanner(`Skim the <b>gold arc</b> past ${assists.hint.rec.def.name} for a speed boost`, 2.6);
+  // Gravity assists (manual flight only; suppressed during CameraDirector, Powers of Ten, or First Light)
+  const directorBusy = !!(window.CameraDirector?.busy || (typeof PowersOfTen !== 'undefined' && PowersOfTen.active) || (typeof FirstLight !== 'undefined' && FirstLight.active));
+  const isManual = !directorBusy && !warpDrive.active && !orbitPilot.active && !G.targetPos && !G.tapFlyActive;
+  if (directorBusy) {
+    assists.hideAll();
+  } else {
+    assists.update(dt, t, { pos: G.pos, heading: G.heading, speed: G.speed, manual: isManual }, onGravityAssist);
+    if (assists.hint && window.PhysicsSandbox?.arcVisible && !G.assistHinted.has(assists.hint.rec.id) && G.bannerTimer <= 0) {
+      G.assistHinted.add(assists.hint.rec.id);
+      showBanner(`Skim the <b>gold arc</b> past ${assists.hint.rec.def.name} for a speed boost`, 2.6);
+    }
   }
 
   // Space Telescope framing & Signature deep-scan framing
@@ -407,9 +435,9 @@ function updateRoam(dt, t) {
   else if (sigEvt?.event === 'done') onSignatureScanned(sigEvt.item, sigEvt.isNew);
   else if (sigEvt?.event === 'lost') { showViewfinder(false); showBanner('Signal lost · Fly closer to complete deep scan.', 2.2); }
 
-  // Manual docking prompt when parked near an orbital beacon ring
+  // Manual docking prompt when parked near an orbital beacon ring (never latch passing moons while orbiting)
   let candidate = null, candD = Infinity;
-  if (!warpDrive.active) {
+  if (!warpDrive.active && !orbitPilot.active) {
     for (const base of G.bases) {
       if (base === G.curBase && G.phaseT < 2.2) continue;
       const br = world.bodies.get(base.bodyId)?.radius || 4;
@@ -1152,7 +1180,7 @@ function updateSpaceCamera(dt, t) {
         world, selId: sel?.id || null,
         targetName: meta?.name || sigDef?.shortName || 'Open Space',
         targetKind: meta?.kind || sigDef?.code || 'Sol System',
-        targetDist: selWp ? fmtSpaceGap(G.pos, selWp, sel?.kind === 'world' ? (world.bodies.get(sel.id)?.radius || 0) : 0) : '--',
+        targetDist: selWp ? fmtSpaceGap(G.pos, selWp, sel?.kind === 'world' ? (world.bodies.get(sel.id)?.radius || 0) : 0, sel?.kind === 'world' ? sel.id : null) : '--',
         targetSub: meta ? `${meta.gravity} · ${meta.temp}` : (sigDef?.au || ''),
         tourStatus: CockpitRide.getStatus ? CockpitRide.getStatus() : null,
         isLaunch: false
@@ -1212,6 +1240,31 @@ function updateOverlays(dt) {
 
   eveHud?.updateShipHud();
   eveHud?.updateBrackets(camera);
+  // Sync Orbit & Warp Banner distance AFTER world.update() & eveHud.updateShipHud() so Banner,
+  // Target Chip, Speed Gauge, Bridge MFD & Tactical Bracket display exact synced values every frame.
+  if (warpDrive.active && warpDrive.stage === 'warp') {
+    const nm = (warpDrive.arrival?.name || '').toUpperCase();
+    const wt = warpDrive.target;
+    const wRec = wt?.kind === 'world' ? world.bodies.get(wt.id) : null;
+    const wCenter = wRec ? world.getBodyWorldPos(wt.id, _orbCenter) : warpDrive.endPos;
+    const wDistLbl = fmtSpaceGap(G.pos, wCenter, wRec?.radius || 0, wRec || null);
+    const wFmt = eveHud?._lastTrueSpeedFmt;
+    const wSpdLbl = (wFmt && wFmt.val && Number(wFmt.val) > 0)
+      ? `${wFmt.val} ${wFmt.unit}`
+      : (typeof fmtTrueSpeed === 'function'
+          ? (() => { const f = fmtTrueSpeed(Math.max(5000, (warpDrive.auPerSec || 0) * 149597870.7)); return `${f.val} ${f.unit}`; })()
+          : `${warpDrive.auPerSec.toFixed(1)} AU/s`);
+    setText($('ap-label'), `WARP → ${nm} · ${wSpdLbl} · ${wDistLbl}`);
+  } else if (orbitPilot.active && orbitPilot.target && !warpDrive.active) {
+    const tg = orbitPilot.target;
+    const tName = tg.kind === 'sig' ? (signatures.get(tg.id)?.def.shortName || '') : getBodyMeta(tg.id).name;
+    const orbRadius = tg.kind === 'world' ? (world.bodies.get(tg.id)?.radius || 0) : 0;
+    const orbBodyId = tg.kind === 'world' ? tg.id : null;
+    const orbLbl = orbitPilot.getCenter(world, signatures, _orbCenter)
+      ? fmtSpaceGap(G.pos, _orbCenter, orbRadius, orbBodyId)
+      : fmtSpaceDist(orbitPilot.radius);
+    setText($('ap-label'), `ORBITING ${tName.toUpperCase()} · ${orbLbl}`);
+  }
   if (typeof V5Flight !== 'undefined') V5Flight.updateOverlays();
 
   // Off-screen directional edge chevron ONLY when selected target is outside screen
@@ -1220,7 +1273,7 @@ function updateOverlays(dt) {
     const v = tmpVec.copy(selWp).project(camera);
     const off = v.z > 1 || Math.abs(v.x) > 0.88 || Math.abs(v.y) > 0.82;
     if (off) {
-      pip.update(camera, selWp, `${eveHud.getSelectedName()} · ${fmtSpaceGap(G.pos, selWp, eveHud.selected?.kind === 'world' ? (world.bodies.get(eveHud.selected.id)?.radius || 0) : 0)}`);
+      pip.update(camera, selWp, `${eveHud.getSelectedName()} · ${fmtSpaceGap(G.pos, selWp, eveHud.selected?.kind === 'world' ? (world.bodies.get(eveHud.selected.id)?.radius || 0) : 0, eveHud.selected?.kind === 'world' ? eveHud.selected.id : null)}`);
     } else {
       pip.hide();
     }

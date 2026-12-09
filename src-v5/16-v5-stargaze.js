@@ -37,6 +37,80 @@ const _SG_CARDINALS = [
   [0, 'N', true], [45, 'NE', false], [90, 'E', true], [135, 'SE', false],
   [180, 'S', true], [225, 'SW', false], [270, 'W', true], [315, 'NW', false]
 ];
+const _SG_MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const _SG_MONTH_CUMDAYS = [0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334];
+const _SG_SEASONS = [
+  { id: 'winter', label: '❄ Winter', short: '❄ Win', month: 1, day: 15, hero: 'orion', desc: 'Orion, Taurus & Pleiades high in the South' },
+  { id: 'spring', label: '🌸 Spring', short: '🌸 Spr', month: 4, day: 15, hero: 'leo', desc: 'Leo, Big Dipper & Whirlpool Galaxy soaring overhead' },
+  { id: 'summer', label: '☀ Summer', short: '☀ Sum', month: 7, day: 15, hero: 'scorpius', desc: 'Scorpius, Milky Way Core & Cygnus blazing across the South' },
+  { id: 'autumn', label: '🍂 Autumn', short: '🍂 Aut', month: 10, day: 15, hero: 'cassiopeia', desc: 'Andromeda Galaxy, Cassiopeia & Cygnus crowning the sky' }
+];
+
+function _sgSeasonForMonth(month) {
+  const m = ((Math.round(month) - 1) % 12 + 12) % 12 + 1;
+  if (m === 12 || m <= 2) return 'winter';
+  if (m <= 5) return 'spring';
+  if (m <= 8) return 'summer';
+  return 'autumn';
+}
+
+function _sgMonthDayToDayOfYear(month, day = 15) {
+  const m = _sgClamp(Math.round(month) || 1, 1, 12);
+  const d = _sgClamp(Math.round(day) || 15, 1, 31);
+  return _SG_MONTH_CUMDAYS[m - 1] + d;
+}
+
+// Local Sidereal Time (hours 0..24) at evening local solar time (default 22:00) for a given calendar month/day.
+// At Vernal Equinox (Mar 21, day 80), Sun RA = 0h -> at 24:00 LST = 12h -> at 22:00 LST = 10.0h.
+function _sgComputeLstHours(month, day = 15, localHour = 22.0) {
+  const doy = _sgMonthDayToDayOfYear(month, day);
+  const lst = (localHour - 12.0 + ((doy - 80) / 365.25) * 24.0) % 24.0;
+  return lst < 0 ? lst + 24.0 : lst;
+}
+
+// Exact Equatorial J2000 (RA hours, Dec deg) -> Horizontal (Az deg 0=N/90=E/180=S/270=W, El deg -90..+90)
+function _sgRaDecToAzEl(raHours, decDeg, latDeg, lstHours) {
+  const H = (lstHours - raHours) * 15.0 * _SG_DEG;
+  const dec = decDeg * _SG_DEG;
+  const lat = latDeg * _SG_DEG;
+  const sinDec = Math.sin(dec), cosDec = Math.cos(dec);
+  const sinLat = Math.sin(lat), cosLat = Math.cos(lat);
+  const sinH = Math.sin(H), cosH = Math.cos(H);
+  const sinEl = sinLat * sinDec + cosLat * cosDec * cosH;
+  const el = Math.asin(_sgClamp(sinEl, -1, 1)) * _SG_RAD;
+  const az = _sgWrapAz(Math.atan2(-cosDec * sinH, sinDec * cosLat - cosDec * sinLat * cosH) * _SG_RAD);
+  return { az, el };
+}
+
+// Pure right-handed rotation matrix from J2000 Equatorial unit vector -> Horizontal (East=+X, Up=+Y, South=+Z)
+function _sgBuildCelestialMatrix(latDeg, lstHours, outMat4) {
+  const lat = latDeg * _SG_DEG;
+  const lst = lstHours * 15.0 * _SG_DEG;
+  const sL = Math.sin(lst), cL = Math.cos(lst);
+  const sP = Math.sin(lat), cP = Math.cos(lat);
+  const m = outMat4 || new THREE.Matrix4();
+  return m.set(
+    -sL,      cL,      0,   0,
+    cP * cL,  cP * sL, sP,  0,
+    sP * cL,  sP * sL, -cP, 0,
+    0,        0,       0,   1
+  );
+}
+
+function _sgReadLivingCosmosDate() {
+  const lc = (typeof window !== 'undefined' && window.LivingCosmos)
+    || (typeof LivingCosmos !== 'undefined' ? LivingCosmos : null);
+  if (lc && lc.isRealDate && typeof lc.currentDateStr === 'string' && lc.currentDateStr !== 'LIVE') {
+    const m = lc.currentDateStr.trim().match(/^-?\d{1,5}-(\d{1,2})-(\d{1,2})$/);
+    if (m) {
+      const month = _sgClamp(parseInt(m[1], 10) || 1, 1, 12);
+      const day = _sgClamp(parseInt(m[2], 10) || 15, 1, 31);
+      return { month, day, source: 'ephemeris' };
+    }
+  }
+  const now = new Date();
+  return { month: now.getMonth() + 1, day: now.getDate(), source: 'clock' };
+}
 
 function _sgEsc(s) {
   return String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -392,14 +466,19 @@ class StargazeController {
     this.curFov = _SG_ZOOM_LEVELS[0].fov;
     this._panAnim = null;
 
-    // Observatory visual toggles
+    // Observatory visual toggles & real seasonal celestial sphere state (default 35°N, 22:00 local)
     this.bortle = 2.2; // 1 = Dark Sky Reserve, 9 = City Skyglow
     this.constLinesOn = true;
     this.skyPhotosOn = true;
+    this.latDeg = 35;
+    this.localHour = 22.0;
+    this.seasonMonth = 1;
+    this.seasonDay = 15;
 
     // Scene handles (populated in enter(), nulled in exit())
     this._skyMat = null;
     this._starMat = null;
+    this._starPts = null;
     this._auroraMats = [];
     this._fireflyMat = null;
     this._campfireHaloMat = null;
@@ -490,9 +569,16 @@ class StargazeController {
     this.onExit = typeof onExit === 'function' ? onExit : null;
     this._time = 0;
 
-    // Reset view to breathtaking opening south-southwest vista
-    this.az = 192;
-    this.el = 36;
+    // Sync seasonal sky from LivingCosmos date/month (default 35°N latitude, evening 22:00 local time)
+    const dInfo = _sgReadLivingCosmosDate();
+    this.latDeg = 35;
+    this.localHour = 22.0;
+    this.seasonMonth = dInfo.month;
+    this.seasonDay = dInfo.day;
+
+    // Reset view to dramatic south seasonal showcase vista
+    this.az = 185;
+    this.el = 38;
     this.velAz = 0;
     this.velEl = 0;
     this.zoomIdx = 0;
@@ -508,10 +594,12 @@ class StargazeController {
     this._mwHoldingIss = false;
 
     this._buildScene();
+    this._applySeasonalSky({ snapHero: true });
     this._injectStyles();
     this._buildHud();
     this._wireInput();
     this.setSubMode(mode || 'free', true);
+    this._syncSeasonUi();
     this._syncCompass();
     this._syncControlsUi();
     this._updateCamera(0.016);
@@ -604,6 +692,7 @@ class StargazeController {
     this._root = null;
     this._skyMat = null;
     this._starMat = null;
+    this._starPts = null;
     this._auroraMats = [];
     this._fireflyMat = null;
     this._campfireHaloMat = null;
@@ -787,24 +876,29 @@ class StargazeController {
       [1.00, 0.87, 0.66], // K gold-apricot
       [1.00, 0.71, 0.56]  // M coral-orange
     ];
-    const galNormal = new THREE.Vector3(-0.62, 0.42, 0.66).normalize();
+    // Real North Galactic Pole in J2000 Equatorial coordinates (RA = 12.857h, Dec = +27.128 deg)
+    const ngpRa = 12.857 * 15 * _SG_DEG, ngpDec = 27.128 * _SG_DEG;
+    const galNormal = new THREE.Vector3(
+      Math.cos(ngpDec) * Math.cos(ngpRa),
+      Math.cos(ngpDec) * Math.sin(ngpRa),
+      Math.sin(ngpDec)
+    ).normalize();
     const gU = new THREE.Vector3(1, 0, 0).cross(galNormal).normalize();
     const gV = galNormal.clone().cross(gU).normalize();
     const tmp = new THREE.Vector3();
 
     for (let i = 0; i < count; i++) {
-      // 38% clustered near Milky Way band for lush realism, 62% isotropic upper hemisphere
+      // Whole-sphere J2000 equatorial stars (38% clustered along real Milky Way plane, 62% isotropic)
+      // Rotated live into horizontal Alt/Az by _sgBuildCelestialMatrix(latDeg, lstHours)!
       if (i < count * 0.38) {
         const ang = rng() * Math.PI * 2;
-        const spread = (rng() + rng() + rng() - 1.5) * 0.26;
+        const spread = (rng() + rng() + rng() - 1.5) * 0.25;
         tmp.copy(gU).multiplyScalar(Math.cos(ang)).addScaledVector(gV, Math.sin(ang)).addScaledVector(galNormal, spread).normalize();
-        if (tmp.y < 0.03) tmp.y = Math.abs(tmp.y) + 0.04;
-        tmp.normalize();
       } else {
-        const u = 0.025 + Math.pow(rng(), 0.92) * 0.975;
+        const u = rng() * 2 - 1;
         const a = rng() * Math.PI * 2;
         const sr = Math.sqrt(Math.max(0, 1 - u * u));
-        tmp.set(sr * Math.cos(a), u, sr * Math.sin(a));
+        tmp.set(sr * Math.cos(a), sr * Math.sin(a), u);
       }
       const dist = 160 + rng() * 11;
       pos[i * 3] = tmp.x * dist;
@@ -856,7 +950,7 @@ class StargazeController {
         varying float vBright;
 
         void main() {
-          vec3 dir = normalize(position);
+          vec3 dir = normalize((modelMatrix * vec4(position, 0.0)).xyz);
           // Atmospheric scintillation is strongest low near the horizon!
           float lowBoost = 1.0 + 1.8 * pow(max(0.0, 1.0 - dir.y * 2.4), 2.0);
           float speed = 1.7 + mod(aPhase, 2.8) * 0.9;
@@ -869,13 +963,13 @@ class StargazeController {
           float vis = smoothstep(threshold - 0.08, threshold + 0.14, aMag);
           float horizFade = smoothstep(0.02, 0.14, dir.y);
 
-          vCol = aColor * (0.9 + 0.18 * sin(uTime * 3.1 + aPhase * 2.3) * (1.0 - dir.y));
+          vCol = aColor * (0.9 + 0.18 * sin(uTime * 3.1 + aPhase * 2.3) * (1.0 - max(0.0, dir.y)));
           vAlpha = vis * horizFade * tw * (0.55 + 0.45 * aMag);
           vBright = aMag;
 
           vec4 mv = modelViewMatrix * vec4(position, 1.0);
           gl_Position = projectionMatrix * mv;
-          gl_PointSize = clamp(aSize * uPixelRatio * (0.85 + 0.35 * tw) * (0.9 + 0.25 * uZoomBoost), 1.0, 22.0);
+          gl_PointSize = horizFade > 0.005 ? clamp(aSize * uPixelRatio * (0.85 + 0.35 * tw) * (0.9 + 0.25 * uZoomBoost), 1.0, 22.0) : 0.0;
         }
       `,
       fragmentShader: `
@@ -883,6 +977,7 @@ class StargazeController {
         varying float vAlpha;
         varying float vBright;
         void main() {
+          if (vAlpha < 0.005) discard;
           vec2 p = gl_PointCoord - 0.5;
           float d = length(p);
           if (d > 0.5) discard;
@@ -899,7 +994,9 @@ class StargazeController {
 
     const pts = new THREE.Points(geo, this._starMat);
     pts.frustumCulled = false;
+    pts.matrixAutoUpdate = false;
     this._root.add(pts);
+    this._starPts = pts;
   }
 
   _buildAuroraCurtains() {
@@ -1368,13 +1465,13 @@ class StargazeController {
       const baseCol = new THREE.Color(c.color || '#7dd3fc');
       const starPos = c.stars.map(s => _sgAzElToVec3(s.az, s.el, R));
 
-      // Glowing beam edges via thin CylinderGeometry (ZERO THREE.Line / LineSegments!)
+      // Glowing beam edges via unit-height CylinderGeometry scaled dynamically by live Alt/Az separation!
       const edgeMeshes = [];
       for (const [ai, bi] of c.edges) {
         const pA = starPos[ai], pB = starPos[bi];
         const diff = pB.clone().sub(pA);
-        const len = diff.length();
-        const beamGeo = new THREE.CylinderGeometry(0.24, 0.24, len, 6, 1, true);
+        const len = Math.max(0.01, diff.length());
+        const beamGeo = new THREE.CylinderGeometry(0.24, 0.24, 1.0, 6, 1, true);
         const beamMat = new THREE.ShaderMaterial({
           transparent: true,
           depthWrite: false,
@@ -1407,10 +1504,11 @@ class StargazeController {
         });
         const beam = new THREE.Mesh(beamGeo, beamMat);
         beam.position.copy(pA).add(pB).multiplyScalar(0.5);
+        beam.scale.set(1, len, 1);
         beam.quaternion.setFromUnitVectors(_SG_UP, diff.normalize());
         beam.frustumCulled = false;
         cGroup.add(beam);
-        edgeMeshes.push({ mesh: beam, mat: beamMat, a: ai, b: bi });
+        edgeMeshes.push({ mesh: beam, mat: beamMat, a: ai, b: bi, aboveHorizon: true });
       }
 
       // Luminous spectral constellation star billboards
@@ -1455,7 +1553,7 @@ class StargazeController {
         sm.lookAt(this._camPos);
         sm.frustumCulled = false;
         cGroup.add(sm);
-        starMeshes.push({ mesh: sm, mat: sMat, star: s, worldPos: starPos[idx].clone(), idx });
+        starMeshes.push({ mesh: sm, mat: sMat, star: s, worldPos: starPos[idx].clone(), az: s.az, el: s.el, aboveHorizon: true, idx });
       });
 
       this._root.add(cGroup);
@@ -1465,6 +1563,9 @@ class StargazeController {
         starMeshes,
         edgeMeshes,
         baseCol,
+        centerAz: c.centerAz,
+        centerEl: c.centerEl,
+        aboveHorizon: true,
         centerPos: _sgAzElToVec3(c.centerAz, c.centerEl, R)
       });
     }
@@ -1585,6 +1686,9 @@ class StargazeController {
         cardMat,
         haloMesh,
         haloMat,
+        liveAz: t.az,
+        liveEl: t.el,
+        aboveHorizon: true,
         worldPos: pos.clone(),
         curOpacity: 0.42,
         curScale: 1.0,
@@ -1901,6 +2005,184 @@ class StargazeController {
     if (typeof zoomIdx === 'number') this.setZoom(zoomIdx);
   }
 
+  // --------------------------------------------------------------------------
+  // Real Seasonal Celestial Sphere Engine (Local Sidereal Time @ 35°N, 22:00)
+  // --------------------------------------------------------------------------
+  _getTargetNode(targetOrId) {
+    const id = typeof targetOrId === 'string' ? targetOrId : targetOrId?.id;
+    if (!id) return null;
+    return this._targetNodes.find(n => n.data.id === id) || null;
+  }
+
+  _getTargetLiveCoords(targetOrId) {
+    const node = this._getTargetNode(targetOrId);
+    if (node) return { az: node.liveAz, el: node.liveEl, aboveHorizon: node.aboveHorizon };
+    const t = typeof targetOrId === 'object' ? targetOrId : null;
+    return { az: t?.az ?? 180, el: t?.el ?? 35, aboveHorizon: true };
+  }
+
+  _applySeasonalSky(opts = {}) {
+    const lstHours = _sgComputeLstHours(this.seasonMonth, this.seasonDay, this.localHour);
+    const lat = this.latDeg;
+
+    // 1. Rotate 2,600-star J2000 equatorial starfield into live horizontal coordinates
+    if (this._starPts) {
+      _sgBuildCelestialMatrix(lat, lstHours, this._starPts.matrix);
+      this._starPts.matrixWorldNeedsUpdate = true;
+    }
+
+    // 2. Rotate procedural Milky Way dust band + Great Rift + Galactic Core in SkyDome shader
+    if (this._skyMat && this._skyMat.uniforms) {
+      const coreHz = _sgRaDecToAzEl(17.761, -29.008, lat, lstHours);
+      const ngpHz = _sgRaDecToAzEl(12.857, 27.128, lat, lstHours);
+      _sgAzElToVec3(coreHz.az, coreHz.el, 1, this._skyMat.uniforms.uGalCore.value).normalize();
+      _sgAzElToVec3(ngpHz.az, ngpHz.el, 1, this._skyMat.uniforms.uGalNormal.value).normalize();
+    }
+
+    // 3. Recompute live horizontal Alt/Az for all 8 constellations & their stars/beams
+    const R_CONST = 140;
+    const diff = this._tmpV1;
+    for (const cn of this._constNodes) {
+      const c = cn.data;
+      let aboveCnt = 0;
+      for (const sm of cn.starMeshes) {
+        const s = sm.star;
+        const hz = (typeof s.raHours === 'number' && typeof s.decDeg === 'number')
+          ? _sgRaDecToAzEl(s.raHours, s.decDeg, lat, lstHours)
+          : { az: s.az, el: s.el };
+        sm.az = hz.az;
+        sm.el = hz.el;
+        sm.aboveHorizon = hz.el > 3.5;
+        if (sm.aboveHorizon) aboveCnt++;
+        _sgAzElToVec3(hz.az, hz.el, R_CONST, sm.worldPos);
+        sm.mesh.position.copy(sm.worldPos);
+        sm.mesh.lookAt(this._camPos);
+        sm.mesh.visible = sm.aboveHorizon;
+      }
+      for (const em of cn.edgeMeshes) {
+        const smA = cn.starMeshes[em.a];
+        const smB = cn.starMeshes[em.b];
+        em.aboveHorizon = !!(smA && smB && smA.aboveHorizon && smB.aboveHorizon);
+        if (em.aboveHorizon) {
+          diff.copy(smB.worldPos).sub(smA.worldPos);
+          const len = Math.max(0.01, diff.length());
+          em.mesh.position.copy(smA.worldPos).add(smB.worldPos).multiplyScalar(0.5);
+          em.mesh.scale.set(1, len, 1);
+          em.mesh.quaternion.setFromUnitVectors(_SG_UP, diff.divideScalar(len));
+        }
+        em.mesh.visible = em.aboveHorizon;
+      }
+      const cHz = (typeof c.raHours === 'number' && typeof c.decDeg === 'number')
+        ? _sgRaDecToAzEl(c.raHours, c.decDeg, lat, lstHours)
+        : { az: c.centerAz, el: c.centerEl };
+      cn.centerAz = cHz.az;
+      cn.centerEl = cHz.el;
+      cn.aboveHorizon = aboveCnt >= Math.ceil(cn.starMeshes.length * 0.5) && cHz.el > 4.5;
+      _sgAzElToVec3(cHz.az, cHz.el, R_CONST, cn.centerPos);
+      cn.group.visible = cn.aboveHorizon;
+    }
+
+    // 4. Recompute live horizontal Alt/Az for all 18 deep-sky targets & planets
+    const R_TGT = 126;
+    for (const node of this._targetNodes) {
+      const t = node.data;
+      if (t.localHorizon || typeof t.raHours !== 'number' || typeof t.decDeg !== 'number') {
+        node.liveAz = t.az;
+        node.liveEl = t.el;
+        node.aboveHorizon = true;
+      } else {
+        const hz = _sgRaDecToAzEl(t.raHours, t.decDeg, lat, lstHours);
+        node.liveAz = hz.az;
+        node.liveEl = hz.el;
+        node.aboveHorizon = hz.el >= 6.0;
+      }
+      _sgAzElToVec3(node.liveAz, node.liveEl, R_TGT, node.worldPos);
+      node.group.position.copy(node.worldPos);
+      node.group.lookAt(this._camPos);
+      node.group.visible = node.aboveHorizon;
+    }
+
+    // Optionally frame the season's hero constellation cleanly in the south/zenith vista
+    if (opts.snapHero || opts.panHero) {
+      const sId = _sgSeasonForMonth(this.seasonMonth);
+      const sMeta = _SG_SEASONS.find(x => x.id === sId) || _SG_SEASONS[0];
+      const heroCn = this._constNodes.find(cn => cn.data.id === sMeta.hero && cn.aboveHorizon)
+        || this._constNodes.find(cn => cn.aboveHorizon);
+      const goalAz = heroCn ? heroCn.centerAz : 180;
+      const goalEl = heroCn ? _sgClamp(heroCn.centerEl, 22, 62) : 36;
+      if (opts.snapHero) {
+        this.az = goalAz;
+        this.el = goalEl;
+      } else {
+        this.lookAt(goalAz, goalEl, 0);
+      }
+    }
+
+    this._lastCompKey = '';
+    if (this._hud) {
+      this._syncSeasonUi();
+      this._syncQuickBar();
+      this._syncCompass();
+      this._syncModeBanner();
+    }
+  }
+
+  setSeasonMonth(month, opts = {}) {
+    const m = ((Math.round(month) - 1) % 12 + 12) % 12 + 1;
+    this.seasonMonth = m;
+    this.seasonDay = opts.day || 15;
+    if (typeof opts.latDeg === 'number') this.latDeg = _sgClamp(opts.latDeg, -65, 65);
+    this._applySeasonalSky({ panHero: !!opts.panHero });
+    if (!opts.silent) {
+      const sId = _sgSeasonForMonth(this.seasonMonth);
+      const sMeta = _SG_SEASONS.find(x => x.id === sId) || _SG_SEASONS[0];
+      const mName = _SG_MONTH_NAMES[this.seasonMonth - 1];
+      const latStr = `${Math.abs(Math.round(this.latDeg))}°${this.latDeg >= 0 ? 'N' : 'S'}`;
+      this._showToast(`${sMeta.label} (${mName} · 22:00 · ${latStr}) — ${sMeta.desc}`, 'cyan');
+    }
+    try { if (!opts.silent && typeof audio !== 'undefined' && audio && audio.tick) audio.tick(); } catch {}
+  }
+
+  setSeason(seasonId, opts = {}) {
+    const s = _SG_SEASONS.find(x => x.id === seasonId) || _SG_SEASONS[0];
+    this.latDeg = 35;
+    this.setSeasonMonth(s.month, { day: s.day, panHero: opts.panHero !== false, silent: !!opts.silent });
+  }
+
+  stepMonth(delta) {
+    this.latDeg = 35;
+    this.setSeasonMonth(this.seasonMonth + (delta || 1), { day: 15, panHero: false });
+  }
+
+  _syncSeasonUi() {
+    if (!this._hud) return;
+    const curSeason = _sgSeasonForMonth(this.seasonMonth);
+    this._hud.querySelectorAll('.sg-sbtn').forEach(b => {
+      b.classList.toggle('on', b.dataset.season === curSeason && this.latDeg >= 0);
+    });
+    const mLbl = this._hud.querySelector('#sg-m-lbl');
+    if (mLbl) {
+      const latStr = `${Math.abs(Math.round(this.latDeg))}°${this.latDeg >= 0 ? 'N' : 'S'}`;
+      mLbl.textContent = `${_SG_MONTH_NAMES[this.seasonMonth - 1]} · ${latStr}`;
+    }
+  }
+
+  getStatus() {
+    const lstHours = _sgComputeLstHours(this.seasonMonth, this.seasonDay, this.localHour);
+    return {
+      active: this.active,
+      subMode: this.subMode,
+      season: _sgSeasonForMonth(this.seasonMonth),
+      month: this.seasonMonth,
+      monthName: _SG_MONTH_NAMES[this.seasonMonth - 1],
+      latDeg: this.latDeg,
+      localHour: this.localHour,
+      lstHours: Number(lstHours.toFixed(2)),
+      visibleConstellations: this._constNodes.filter(c => c.aboveHorizon).map(c => c.data.id),
+      visibleTargets: this._targetNodes.filter(n => n.aboveHorizon).map(n => n.data.id)
+    };
+  }
+
   openTarget(targetOrId, opts = {}) {
     const targets = (typeof STARGAZE_TARGETS !== 'undefined' && STARGAZE_TARGETS) || [];
     let data = null;
@@ -1930,6 +2212,14 @@ class StargazeController {
         }
       } else {
         try { if (typeof audio !== 'undefined' && audio && audio.hit) audio.hit(); } catch {}
+      }
+      if (typeof window !== 'undefined' && window.CosmicJournal && typeof window.CosmicJournal.record === 'function') {
+        window.CosmicJournal.record({
+          kind: 'stargaze',
+          id: data.id,
+          title: data.name,
+          subtitle: `${data.catalog} · ${data.distance}`
+        });
       }
     }
 
@@ -1963,15 +2253,22 @@ class StargazeController {
   // --------------------------------------------------------------------------
   _startHuntRound(resetQueue = false) {
     const targets = (typeof STARGAZE_TARGETS !== 'undefined' && STARGAZE_TARGETS) || [];
+    const upTargets = targets.filter(t => this._getTargetLiveCoords(t).aboveHorizon);
+    const poolBase = upTargets.length ? upTargets : targets;
     if (resetQueue || !this._huntQueue.length) {
       const sv = _sgEnsureSave();
-      const unseen = targets.filter(t => !(sv && sv.skyDiscovered[t.id]));
-      const seen = targets.filter(t => sv && sv.skyDiscovered[t.id]);
+      const unseen = poolBase.filter(t => !(sv && sv.skyDiscovered[t.id]));
+      const seen = poolBase.filter(t => sv && sv.skyDiscovered[t.id]);
       const shuffle = arr => arr.slice().sort(() => Math.random() - 0.5);
       this._huntQueue = [...shuffle(unseen), ...shuffle(seen)];
       if (resetQueue) { this._huntStreak = 0; this._huntCapturedCount = 0; }
     }
-    this._huntTarget = this._huntQueue.shift() || targets[0] || null;
+    // Pick next target that is currently above the horizon (or shift season cleanly if needed)
+    let next = this._huntQueue.shift() || poolBase[0] || targets[0] || null;
+    if (next && !this._getTargetLiveCoords(next).aboveHorizon && typeof next.bestMonth === 'number') {
+      this.setSeasonMonth(next.bestMonth, { day: 15, latDeg: next.southernSky ? -35 : 35, panHero: false, silent: true });
+    }
+    this._huntTarget = next;
     this._huntCharge = 0;
     this._huntPingTimer = 0.6;
     this._syncModeBanner();
@@ -2007,7 +2304,19 @@ class StargazeController {
     this._constStep = 0;
     this._constVisited = new Set();
     this._constJustDone = false;
-    if (shouldPan) this.lookAt(c.centerAz, c.centerEl, 0);
+    let cn = this._constNodes.find(x => x.data.id === c.id);
+    if (cn && !cn.aboveHorizon && typeof c.bestMonth === 'number') {
+      const wantLat = c.southernSky ? -35 : 35;
+      this.setSeasonMonth(c.bestMonth, { day: 15, latDeg: wantLat, panHero: false, silent: true });
+      const sMeta = _SG_SEASONS.find(x => x.id === _sgSeasonForMonth(this.seasonMonth));
+      const latTxt = c.southernSky ? '35°S Southern Sky' : `${_SG_MONTH_NAMES[this.seasonMonth - 1]} · 35°N`;
+      this._showToast(`${sMeta ? sMeta.label : '✨'} (${latTxt}) — ${c.name} is now high in the sky!`, 'cyan');
+    }
+    if (shouldPan) {
+      const az = cn ? cn.centerAz : c.centerAz;
+      const el = cn ? cn.centerEl : c.centerEl;
+      this.lookAt(az, _sgClamp(el, 16, 74), 0);
+    }
     this._syncModeBanner();
   }
 
@@ -2052,6 +2361,14 @@ class StargazeController {
         }
       } catch {}
       this._showToast(`✨ ${c.name} Complete! +${reward} ◆`, 'gold');
+      if (typeof window !== 'undefined' && window.CosmicJournal && typeof window.CosmicJournal.record === 'function') {
+        window.CosmicJournal.record({
+          kind: 'stargaze',
+          id: `const_${c.id}`,
+          title: c.name,
+          subtitle: c.subtitle
+        });
+      }
       _sgSpeak(c.story);
       this._syncTopCounter();
     }
@@ -2177,7 +2494,12 @@ class StargazeController {
 
     for (const node of this._targetNodes) {
       const d = node.data;
-      const sep = _sgAngSepDeg(this.az, this.el, d.az, d.el);
+      if (!node.aboveHorizon) {
+        node.group.visible = false;
+        continue;
+      }
+      node.group.visible = true;
+      const sep = _sgAngSepDeg(this.az, this.el, node.liveAz, node.liveEl);
       if (sep < bestSep) { bestSep = sep; bestTarget = node; }
 
       const prox = _sgClamp(1 - sep / 24, 0, 1);
@@ -2222,15 +2544,21 @@ class StargazeController {
       this._syncReticleBadge();
     }
 
-    // 4. Update 8 constellations (glowing Cylinder beams & twinkling stars)
+    // 4. Update 8 constellations (glowing Cylinder beams & twinkling stars — seasonal visibility respected!)
     const sv = _sgEnsureSave();
     for (const cn of this._constNodes) {
       const cid = cn.data.id;
       const isDone = !!(sv && sv.skyConstellations[cid]);
       const isActive = (this.subMode === 'constellations' && cid === this._activeConstId);
+      cn.group.visible = cn.aboveHorizon;
+      if (!cn.aboveHorizon) continue;
 
       for (const em of cn.edgeMeshes) {
         em.mat.uniforms.uTime.value = now;
+        if (!em.aboveHorizon) {
+          em.mesh.visible = false;
+          continue;
+        }
         if (isActive) {
           const lit = this._constJustDone || (this._constVisited.has(em.a) && this._constVisited.has(em.b));
           em.mat.uniforms.uOpacity.value = lit ? 0.92 : 0.14;
@@ -2245,6 +2573,8 @@ class StargazeController {
       }
 
       for (const sm of cn.starMeshes) {
+        sm.mesh.visible = sm.aboveHorizon;
+        if (!sm.aboveHorizon) continue;
         sm.mat.uniforms.uTime.value = now;
         const isNext = isActive && !this._constJustDone && cn.data.traceOrder[this._constStep] === sm.idx;
         const isVis = isActive && (this._constJustDone || this._constVisited.has(sm.idx));
@@ -2255,7 +2585,8 @@ class StargazeController {
     // 5. Update Sky Hunt radar & lock-on charge
     if (this.subMode === 'hunt' && this._huntTarget && !this.openCardData) {
       const ht = this._huntTarget;
-      const sep = _sgAngSepDeg(this.az, this.el, ht.az, ht.el);
+      const hPos = this._getTargetLiveCoords(ht);
+      const sep = _sgAngSepDeg(this.az, this.el, hPos.az, hPos.el);
       const lockTol = this.zoomIdx === 2 ? 4.8 : (this.zoomIdx === 1 ? 6.4 : 8.2);
       if (sep <= lockTol) {
         this._huntCharge = Math.min(1, this._huntCharge + step / 0.72);
@@ -2690,6 +3021,37 @@ class StargazeController {
         padding: 6px 13px; font-size: 12px; font-weight: 700; color: #e2f2ff;
       }
       .sg-stat-pill b { color: #fde047; }
+      .sg-season-pill {
+        pointer-events: auto; display: inline-flex; align-items: center; gap: 3px;
+        background: rgba(5,13,28,0.78); backdrop-filter: blur(12px);
+        border: 1px solid rgba(125,211,252,0.34); border-radius: 99px;
+        padding: 3px 5px;
+      }
+      .sg-sbtn {
+        padding: 4px 8px; border-radius: 99px; border: none;
+        background: transparent; color: #b9dbf5; font-family: inherit;
+        font-size: 11px; font-weight: 700; cursor: pointer;
+        transition: background 0.14s, color 0.14s; white-space: nowrap;
+        touch-action: manipulation;
+      }
+      .sg-sbtn:hover { color: #fff; background: rgba(125,211,252,0.16); }
+      .sg-sbtn.on {
+        color: #191202; background: linear-gradient(135deg, #fde047, #fbbf24);
+        box-shadow: 0 0 10px rgba(253,224,71,0.45);
+      }
+      .sg-mscrub {
+        display: inline-flex; align-items: center; gap: 3px; margin-left: 2px;
+        padding-left: 5px; border-left: 1px solid rgba(125,211,252,0.28);
+        font-size: 11px; font-weight: 700; color: #a5e8ff; white-space: nowrap;
+      }
+      .sg-mstep {
+        width: 20px; height: 20px; border-radius: 50%; border: none;
+        background: rgba(125,211,252,0.14); color: #e2f5ff; font-weight: 800;
+        font-size: 13px; line-height: 1; cursor: pointer; display: inline-flex;
+        align-items: center; justify-content: center; padding: 0;
+      }
+      .sg-mstep:hover { background: rgba(125,211,252,0.3); color: #fff; }
+      .sg-qp.below { opacity: 0.56; border-style: dashed; }
       #sg-exit-btn {
         margin-left: auto; pointer-events: auto; cursor: pointer;
         padding: 8px 15px; border-radius: 99px; font-family: inherit;
@@ -3012,6 +3374,14 @@ class StargazeController {
           <button type="button" class="sg-tab" data-mode="constellations">✨ Constellations</button>
           <button type="button" class="sg-tab" data-mode="meteors">🌠 Meteor &amp; ISS Watch</button>
         </div>
+        <div class="sg-season-pill" id="sg-season-pill" role="group" aria-label="Seasonal night sky selector">
+          ${_SG_SEASONS.map(s => `<button type="button" class="sg-sbtn" data-season="${s.id}" title="${_sgEsc(s.label)} · ${_sgEsc(s.desc)}">${_sgEsc(s.short)}</button>`).join('')}
+          <span class="sg-mscrub">
+            <button type="button" class="sg-mstep" id="sg-m-prev" aria-label="Previous month" title="Previous month">‹</button>
+            <span id="sg-m-lbl">${_sgEsc(_SG_MONTH_NAMES[this.seasonMonth - 1])} · 35°N</span>
+            <button type="button" class="sg-mstep" id="sg-m-next" aria-label="Next month" title="Next month">›</button>
+          </span>
+        </div>
         <div class="sg-stat-pill" id="sg-stat-pill"></div>
         <button type="button" id="sg-exit-btn">${_sgEsc(backLabel)}</button>
       </div>
@@ -3054,6 +3424,11 @@ class StargazeController {
     el.querySelectorAll('.sg-tab').forEach(b => {
       b.addEventListener('click', e => { e.stopPropagation(); this.setSubMode(b.dataset.mode); });
     });
+    el.querySelectorAll('.sg-sbtn').forEach(b => {
+      b.addEventListener('click', e => { e.stopPropagation(); this.setSeason(b.dataset.season); });
+    });
+    el.querySelector('#sg-m-prev')?.addEventListener('click', e => { e.stopPropagation(); this.stepMonth(-1); });
+    el.querySelector('#sg-m-next')?.addEventListener('click', e => { e.stopPropagation(); this.stepMonth(1); });
     el.querySelector('#sg-exit-btn').addEventListener('click', e => { e.stopPropagation(); this.exit(); });
     el.querySelectorAll('.sg-zbtn').forEach(b => {
       b.addEventListener('click', e => { e.stopPropagation(); this.setZoom(Number(b.dataset.zoom)); });
@@ -3201,24 +3576,36 @@ class StargazeController {
     if (!qb) return;
     const sv = _sgEnsureSave();
     const targets = (typeof STARGAZE_TARGETS !== 'undefined' && STARGAZE_TARGETS) || [];
+    const ordered = targets.slice().sort((a, b) => {
+      const ua = this._getTargetLiveCoords(a).aboveHorizon ? 0 : 1;
+      const ub = this._getTargetLiveCoords(b).aboveHorizon ? 0 : 1;
+      return ua - ub;
+    });
     const pills = [
       `<button type="button" class="sg-qp surprise" data-surprise="1">✨ Surprise Me!</button>`,
-      ...targets.map(t => {
+      ...ordered.map(t => {
         const done = !!(sv && sv.skyDiscovered[t.id]);
+        const up = this._getTargetLiveCoords(t).aboveHorizon;
         const vid = t.video ? ' ▶' : '';
-        return `<button type="button" class="sg-qp ${done ? 'done' : ''}" data-tid="${_sgEsc(t.id)}" title="${_sgEsc(t.name)}">
-          <span class="sg-qp-dot" style="background:${_sgEsc(t.color)}"></span>${done ? '✓ ' : ''}${_sgEsc(t.shortName || t.name)}${vid}
+        const offHint = !up && typeof t.bestMonth === 'number'
+          ? ` (${t.southernSky ? '35°S' : _SG_MONTH_NAMES[t.bestMonth - 1]})`
+          : '';
+        return `<button type="button" class="sg-qp ${done ? 'done' : ''} ${up ? '' : 'below'}" data-tid="${_sgEsc(t.id)}" title="${_sgEsc(t.name)}${up ? '' : ' — tap to shift season into view'}">
+          <span class="sg-qp-dot" style="background:${_sgEsc(t.color)}"></span>${done ? '✓ ' : ''}${_sgEsc(t.shortName || t.name)}${vid}${_sgEsc(offHint)}
         </button>`;
       })
     ];
     qb.innerHTML = pills.join('');
     qb.querySelector('[data-surprise]')?.addEventListener('click', e => {
       e.stopPropagation();
-      const unseen = targets.filter(t => !(sv && sv.skyDiscovered[t.id]));
-      const pool = unseen.length ? unseen : targets;
+      const upPool = targets.filter(t => this._getTargetLiveCoords(t).aboveHorizon);
+      const base = upPool.length ? upPool : targets;
+      const unseen = base.filter(t => !(sv && sv.skyDiscovered[t.id]));
+      const pool = unseen.length ? unseen : base;
       const pick = pool[Math.floor(Math.random() * pool.length)];
       if (pick) {
-        this.lookAt(pick.az, pick.el, pick.bestTool === 'Telescope' ? 1 : 0);
+        const lc = this._getTargetLiveCoords(pick);
+        this.lookAt(lc.az, lc.el, pick.bestTool === 'Telescope' ? 1 : 0);
         this._showToast(`🔭 Slewing toward ${pick.name}…`, 'cyan');
       }
     });
@@ -3227,7 +3614,14 @@ class StargazeController {
         e.stopPropagation();
         const t = targets.find(x => x.id === b.dataset.tid);
         if (!t) return;
-        this.lookAt(t.az, t.el, this.zoomIdx === 0 ? 1 : this.zoomIdx);
+        let lc = this._getTargetLiveCoords(t);
+        if (!lc.aboveHorizon && typeof t.bestMonth === 'number') {
+          this.setSeasonMonth(t.bestMonth, { day: 15, latDeg: t.southernSky ? -35 : 35, panHero: false, silent: true });
+          lc = this._getTargetLiveCoords(t);
+          const lbl = t.southernSky ? '35°S Southern Sky' : `${_SG_MONTH_NAMES[this.seasonMonth - 1]} · 22:00`;
+          this._showToast(`🌌 Shifted sky to ${lbl} for ${t.name}!`, 'cyan');
+        }
+        this.lookAt(lc.az, lc.el, this.zoomIdx === 0 ? 1 : this.zoomIdx);
       });
     });
   }
@@ -3291,13 +3685,22 @@ class StargazeController {
         b.onclick = e => { e.stopPropagation(); this._selectConstellation(b.dataset.cid, true); };
       });
       const ph = mb.querySelector('#sg-const-photo');
-      if (ph && linked) ph.onclick = e => { e.stopPropagation(); this.lookAt(linked.az, linked.el, 1); this.openTarget(linked); };
+      if (ph && linked) ph.onclick = e => {
+        e.stopPropagation();
+        const lc = this._getTargetLiveCoords(linked);
+        this.lookAt(lc.az, lc.el, 1);
+        this.openTarget(linked);
+      };
       const stBtn = mb.querySelector('#sg-const-story');
       if (stBtn && cur) stBtn.onclick = e => { e.stopPropagation(); _sgSpeak(cur.story); };
       const rsBtn = mb.querySelector('#sg-const-reset');
       if (rsBtn && cur) rsBtn.onclick = e => { e.stopPropagation(); this._selectConstellation(cur.id, false); };
       const ctBtn = mb.querySelector('#sg-const-center');
-      if (ctBtn && cur) ctBtn.onclick = e => { e.stopPropagation(); this.lookAt(cur.centerAz, cur.centerEl, 0); };
+      if (ctBtn && cur) ctBtn.onclick = e => {
+        e.stopPropagation();
+        const cn = this._constNodes.find(x => x.data.id === cur.id);
+        this.lookAt(cn ? cn.centerAz : cur.centerAz, _sgClamp(cn ? cn.centerEl : cur.centerEl, 16, 74), 0);
+      };
     } else if (this.subMode === 'meteors') {
       const sv = _sgEnsureSave();
       const best = (sv && sv.skyHighScore) || 0;
@@ -3331,8 +3734,9 @@ class StargazeController {
     if (ret) ret.classList.toggle('locked', this._huntCharge > 0.05);
     if (!el) return;
 
-    const dAz = _sgDeltaAz(this.az, this._huntTarget.az);
-    const dEl = this._huntTarget.el - this.el;
+    const hPos = this._getTargetLiveCoords(this._huntTarget);
+    const dAz = _sgDeltaAz(this.az, hPos.az);
+    const dEl = hPos.el - this.el;
     if (this._huntCharge > 0.05) {
       el.className = 'sg-hunt-dir hot';
       el.textContent = `📸 HOLD STEADY — LOCKING ${Math.round(this._huntCharge * 100)}%`;
@@ -3380,7 +3784,7 @@ class StargazeController {
     const ro = this._hud.querySelector('#sg-readout');
     if (!track) return;
 
-    const compKey = `${(this.az * 5) | 0}|${(this.el * 2) | 0}|${this.subMode}|${this.zoomIdx}|${this._huntTarget ? this._huntTarget.id : ''}|${this._iss && this._iss.active ? ((this._iss.az * 4) | 0) : -1}`;
+    const compKey = `${(this.az * 5) | 0}|${(this.el * 2) | 0}|${this.subMode}|${this.zoomIdx}|${this.seasonMonth}|${this.latDeg}|${this._huntTarget ? this._huntTarget.id : ''}|${this._iss && this._iss.active ? ((this._iss.az * 4) | 0) : -1}`;
     if (compKey === this._lastCompKey) return;
     this._lastCompKey = compKey;
 
@@ -3392,12 +3796,13 @@ class StargazeController {
       const pct = 50 + (d / span) * 100;
       html += `<span class="sg-c-mark ${major ? 'major' : ''}" style="left:${pct.toFixed(1)}%">${lbl}</span>`;
     }
-    // Target direction ticks
-    const targets = (typeof STARGAZE_TARGETS !== 'undefined' && STARGAZE_TARGETS) || [];
-    for (const t of targets) {
+    // Target direction ticks (only objects currently above the horizon in this season!)
+    for (const node of this._targetNodes) {
+      if (!node.aboveHorizon) continue;
+      const t = node.data;
       const isHunt = this.subMode === 'hunt' && this._huntTarget && this._huntTarget.id === t.id;
       if (this.subMode === 'hunt' && !isHunt) continue;
-      const d = _sgDeltaAz(this.az, t.az);
+      const d = _sgDeltaAz(this.az, node.liveAz);
       if (Math.abs(d) > span * 0.52) continue;
       const pct = 50 + (d / span) * 100;
       html += `<span class="sg-c-tick ${isHunt ? 'hunt' : ''}" style="left:${pct.toFixed(1)}%;background:${isHunt ? '#fde047' : _sgEsc(t.color)}"></span>`;
@@ -3411,7 +3816,8 @@ class StargazeController {
 
     if (ro) {
       const z = _SG_ZOOM_LEVELS[this.zoomIdx] || _SG_ZOOM_LEVELS[0];
-      ro.textContent = `AZ ${String(Math.round(this.az)).padStart(3, '0')}° ${_sgCompassLabel(this.az)} · EL ${Math.round(this.el)}° · ${z.label} ${z.name.toUpperCase()}`;
+      const latStr = `${Math.abs(Math.round(this.latDeg))}°${this.latDeg >= 0 ? 'N' : 'S'}`;
+      ro.textContent = `AZ ${String(Math.round(this.az)).padStart(3, '0')}° ${_sgCompassLabel(this.az)} · EL ${Math.round(this.el)}° · ${_SG_MONTH_NAMES[this.seasonMonth - 1].toUpperCase()} 22:00 ${latStr} · ${z.label} ${z.name.toUpperCase()}`;
     }
   }
 
@@ -3423,13 +3829,13 @@ class StargazeController {
     const sv = _sgEnsureSave();
     const showFreeLabels = this.subMode === 'free' && !this.openCardData;
 
-    // 1. Persistent sky object labels (smooth 60fps reposition, zero click drop!)
+    // 1. Persistent sky object labels (smooth 60fps reposition, zero click drop — seasonal visibility respected!)
     for (const node of this._targetNodes) {
       const t = node.data;
       const el = this._labelEls.get(t.id);
       if (!el) continue;
       const isFocused = this.focusedTarget && this.focusedTarget.id === t.id;
-      if (!showFreeLabels || isFocused) {
+      if (!node.aboveHorizon || !showFreeLabels || isFocused) {
         el.style.display = 'none';
         continue;
       }
@@ -3463,7 +3869,7 @@ class StargazeController {
       const done = !!(sv && sv.skyConstellations[cid]);
       const clEl = this._constLblEls.get(cid);
       if (clEl) {
-        if (this.constLinesOn && this.subMode !== 'hunt') {
+        if (cn.aboveHorizon && this.constLinesOn && this.subMode !== 'hunt') {
           const cp = this._tmpV1.copy(cn.centerPos).project(this.camera);
           const cy = (-cp.y * 0.5 + 0.5) * h - 18;
           if (cp.z < 1 && Math.abs(cp.x) < 0.92 && Math.abs(cp.y) < 0.82 && cy > 64 && cy < h - 90) {
@@ -3479,10 +3885,11 @@ class StargazeController {
         }
       }
 
-      if (this.subMode === 'constellations' && cid === this._activeConstId && !this._constJustDone) {
+      if (cn.aboveHorizon && this.subMode === 'constellations' && cid === this._activeConstId && !this._constJustDone) {
         cn.data.traceOrder.forEach((starIdx, orderPos) => {
           if (usedStars >= this._starNodeEls.length) return;
           const sm = cn.starMeshes[starIdx];
+          if (!sm || !sm.aboveHorizon) return;
           const sp = this._tmpV1.copy(sm.worldPos).project(this.camera);
           if (sp.z >= 1 || Math.abs(sp.x) > 0.98 || Math.abs(sp.y) > 0.94) return;
           const btn = this._starNodeEls[usedStars++];
@@ -3985,9 +4392,10 @@ class StargazeController {
     // 3. In Constellations mode, generous tap hit testing on active constellation stars
     if (this.subMode === 'constellations' && !this._constJustDone) {
       const cn = this._constNodes.find(x => x.data.id === this._activeConstId);
-      if (cn) {
+      if (cn && cn.aboveHorizon) {
         let bestS = -1, bestSD = 64;
         for (const sm of cn.starMeshes) {
+          if (!sm.aboveHorizon) continue;
           const sp = this._tmpV1.copy(sm.worldPos).project(this.camera);
           if (sp.z >= 1) continue;
           const sx = (sp.x * 0.5 + 0.5) * w;
@@ -4002,10 +4410,11 @@ class StargazeController {
       }
     }
 
-    // 4. In Free Sky (or tapping target card), open closest sky wonder within 58px!
+    // 4. In Free Sky (or tapping target card), open closest visible sky wonder within 58px!
     if (this.subMode === 'free') {
       let bestNode = null, bestD = 58;
       for (const node of this._targetNodes) {
+        if (!node.aboveHorizon) continue;
         const sp = this._tmpV1.copy(node.worldPos).project(this.camera);
         if (sp.z >= 1) continue;
         const sx = (sp.x * 0.5 + 0.5) * w;

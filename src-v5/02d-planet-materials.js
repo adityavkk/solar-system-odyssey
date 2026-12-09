@@ -11,9 +11,9 @@ const PLANET_PARAMS = {
   mercury: { style: 'ROCKY', a: 0xb2ada6, b: 0x7a7570, maria: 0.35, crater: 1.3, atmo: 0x999999, atmoStr: 0.05 },
   venus: { style: 'VENUS', atmo: 0xffd890, atmoStr: 0.9 },
   earth: { style: 'EARTH', atmo: 0x5aa8ff, atmoStr: 0.85, clouds: true },
-  moon: { style: 'ROCKY', a: 0xccd0d6, b: 0x62666e, maria: 1.0, crater: 1.2, atmo: 0x9aa0aa, atmoStr: 0.03 },
+  moon: { style: 'MOON', a: 0xd0d2d6, b: 0x565a62, maria: 1.0, crater: 1.25, atmo: 0x9aa0aa, atmoStr: 0.03 },
   mars: { style: 'MARS', atmo: 0xf4a878, atmoStr: 0.45 },
-  ceres: { style: 'ROCKY', a: 0x8c9098, b: 0x646870, maria: 0.2, crater: 1.1, spot: [0.35, 0.4, 0.05], spotCol: 0xf6fbff, atmo: 0x9fb4c8, atmoStr: 0.04 },
+  ceres: { style: 'CERES', a: 0x524d48, b: 0x2b2928, maria: 0.15, crater: 0.45, atmo: 0x8ea4b8, atmoStr: 0.03 },
   jupiter: { style: 'JUPITER', atmo: 0xf0c08a, atmoStr: 0.5 },
   saturn: { style: 'SATURN', atmo: 0xf2d9a0, atmoStr: 0.45 },
   uranus: { style: 'ICEGIANT', a: 0xbaf4fa, b: 0x82dae6, band: 5.0, spot: 0, atmo: 0x9af4ff, atmoStr: 0.7 },
@@ -73,6 +73,74 @@ function planetOctaves() {
 }
 
 const PLANET_MAT_CACHE = new Map();
+
+// Lazy cached 2K NASA Blue Marble (day) + Black Marble (night) equirectangular maps.
+// Starts with a valid 1x1 DataTexture and uHasEarthMaps = 0.0 for zero WebGL warnings before decode.
+let _earthMaps = null;
+function getEarthMaps() {
+  if (_earthMaps) return _earthMaps;
+  const dummy = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1, THREE.RGBAFormat);
+  dummy.needsUpdate = true;
+  markShared(dummy);
+
+  const dayUniform = { value: dummy };
+  const nightUniform = { value: dummy };
+  const hasUniform = { value: 0.0 };
+  _earthMaps = { dayUniform, nightUniform, hasUniform, earthDayTex: null, earthNightTex: null };
+
+  const daySrc = typeof window !== 'undefined' ? window.EARTH_TEX_DAY : null;
+  const nightSrc = typeof window !== 'undefined' ? window.EARTH_TEX_NIGHT : null;
+  if (!daySrc || typeof Image === 'undefined') return _earthMaps;
+
+  let dayReady = false;
+  let nightReady = !nightSrc;
+  const configureTex = (img) => {
+    const tex = new THREE.Texture(img);
+    if (THREE.SRGBColorSpace) tex.colorSpace = THREE.SRGBColorSpace;
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.ClampToEdgeWrapping;
+    tex.minFilter = THREE.LinearFilter;
+    tex.magFilter = THREE.LinearFilter;
+    tex.generateMipmaps = false;
+    tex.needsUpdate = true;
+    markShared(tex);
+    return tex;
+  };
+  const activateIfReady = () => {
+    if (dayReady && nightReady) {
+      if (_earthMaps.earthDayTex) dayUniform.value = _earthMaps.earthDayTex;
+      if (_earthMaps.earthNightTex) nightUniform.value = _earthMaps.earthNightTex;
+      hasUniform.value = 1.0;
+    }
+  };
+
+  const dayImg = new Image();
+  const onDayLoad = () => {
+    if (dayReady || !dayImg.naturalWidth) return;
+    dayReady = true;
+    _earthMaps.earthDayTex = configureTex(dayImg);
+    activateIfReady();
+  };
+  dayImg.onload = onDayLoad;
+  dayImg.src = daySrc;
+  if (dayImg.complete && dayImg.naturalWidth > 0) onDayLoad();
+
+  if (nightSrc) {
+    const nightImg = new Image();
+    const onNightLoad = () => {
+      if (nightReady || !nightImg.naturalWidth) return;
+      nightReady = true;
+      _earthMaps.earthNightTex = configureTex(nightImg);
+      activateIfReady();
+    };
+    nightImg.onload = onNightLoad;
+    nightImg.src = nightSrc;
+    if (nightImg.complete && nightImg.naturalWidth > 0) onNightLoad();
+  }
+
+  return _earthMaps;
+}
+
 // sun: PLANET_SUN (space) or a { value: Vector4 } for surface skies. Cached
 // only for the shared space light; surface copies are disposed with the world.
 function makePlanetMaterial(id, { sun = PLANET_SUN, radius = 1, ringTex = null, ringR = null } = {}) {
@@ -82,7 +150,7 @@ function makePlanetMaterial(id, { sun = PLANET_SUN, radius = 1, ringTex = null, 
   const P = PLANET_PARAMS[id] || { style: 'ROCKY', a: 0xa8a8b0, b: 0x6c6c74, maria: 0.4, crater: 0.9 };
   let mat;
   if (P.style === 'SUN') {
-    mat = new THREE.ShaderMaterial({ uniforms: { uTime: GLOBAL_TIME }, vertexShader: PLANET_VERT, fragmentShader: SUN_FRAG });
+    mat = new THREE.ShaderMaterial({ depthTest: true, depthWrite: true, uniforms: { uTime: GLOBAL_TIME }, vertexShader: PLANET_VERT, fragmentShader: SUN_FRAG });
   } else {
     const sp = P.spot ? (Array.isArray(P.spot) ? P.spot : null) : null;
     const defines = { ['S_' + P.style]: '', OCT: planetOctaves() };
@@ -101,7 +169,13 @@ function makePlanetMaterial(id, { sun = PLANET_SUN, radius = 1, ringTex = null, 
       uniforms.uRingTex = { value: ringTex };
       uniforms.uRingR = { value: new THREE.Vector2(ringR ? ringR[0] : 1.5, ringR ? ringR[1] : 2.5) };
     }
-    mat = new THREE.ShaderMaterial({ defines, uniforms, vertexShader: PLANET_VERT, fragmentShader: PLANET_FRAG });
+    if (P.style === 'EARTH') {
+      const maps = getEarthMaps();
+      uniforms.uEarthDayMap = maps.dayUniform;
+      uniforms.uEarthNightMap = maps.nightUniform;
+      uniforms.uHasEarthMaps = maps.hasUniform;
+    }
+    mat = new THREE.ShaderMaterial({ depthTest: true, depthWrite: true, defines, uniforms, vertexShader: PLANET_VERT, fragmentShader: PLANET_FRAG });
   }
   if (shared) { PLANET_MAT_CACHE.set(key, mat); markShared(mat); }
   return mat;
@@ -128,24 +202,30 @@ function makeCloudMaterial(sun = PLANET_SUN) {
         float lat = abs(p.y);
         float belt = 0.55 + 0.45 * (smoothstep(0.35, 0.0, abs(lat - 0.05)) * 0.4 + smoothstep(0.25, 0.0, abs(lat - 0.62)));
         float c = fbm(p * 3.2 + w * 1.4 + vec3(t * 2.0, 0.0, 0.0), OCT) * belt + 0.04;
-        float a = smoothstep(0.05, 0.42, c);
+        float a = smoothstep(0.09, 0.46, c);
         float ndl = dot(N, L);
-        float lit = smoothstep(-0.18, 0.30, ndl);
+        float lit = smoothstep(-0.14, 0.26, ndl);
         float eShadow = 1.0;
         if (uEclipse.w > 0.01) {
           vec3 em = uEclipse.xyz - vWorldPos;
           float proj = dot(em, L);
           if (proj > 0.0) {
-            float perp = length(em - L * proj);
-            float umb = smoothstep(uEclipse.w * 0.42, uEclipse.w * 1.18, perp);
-            eShadow = mix(0.08, 1.0, umb);
+            float rShadow = uEclipse.w;
+            float dPerp = length(em - L * proj);
+            // Crisp tight totality umbra spot surrounded by a delicate soft penumbra ring
+            float umbCore = smoothstep(rShadow * 0.14, rShadow * 0.28, dPerp);
+            float penumbra = smoothstep(rShadow * 0.24, rShadow * 0.56, dPerp);
+            eShadow = mix(0.05, mix(0.65, 1.0, penumbra), umbCore);
           }
         }
-        vec3 col = vec3(0.96, 0.98, 1.0) * (0.14 + 0.96 * lit * max(ndl, 0.0) * eShadow);
+        // Deep earthshine shading on night-side clouds so real NASA Blue/Black Marble shines cleanly
+        vec3 nightCloud = vec3(0.028, 0.044, 0.085) * (1.0 - lit * 0.8);
+        vec3 col = nightCloud + vec3(0.97, 0.99, 1.0) * (1.02 * lit * max(ndl, 0.0) * eShadow);
         float ctm = ndl * 5.8;
-        col += vec3(1.0, 0.54, 0.28) * exp(-ctm * ctm) * 0.24;
-        float edge = pow(clamp(1.0 - max(dot(N, V), 0.0), 0.0, 1.0), 3.0);
-        gl_FragColor = vec4(col, a * (0.90 - edge * 0.5));
+        col += vec3(1.0, 0.64, 0.34) * exp(-ctm * ctm * 6.0) * 0.055 * eShadow;
+        float edge = pow(max(clamp(1.0 - max(dot(N, V), 0.0), 0.0, 1.0), 0.0001), 3.0);
+        float cloudAlpha = a * (mix(0.24, 0.80, lit) - edge * 0.42);
+        gl_FragColor = vec4(col, clamp(cloudAlpha, 0.0, 1.0));
       }`
   });
 }
@@ -171,13 +251,16 @@ function createAtmosphereShell(radius, color, strength = 0.75, sun = PLANET_SUN)
         vec3 N = normalize(vNormalW);
         vec3 V = normalize(cameraPosition - vWorldPos);
         vec3 L = sunDirAt(uSun, vWorldPos);
-        float rim = pow(clamp(0.78 - dot(-N, V), 0.0, 1.0), 3.5);
+        float rim = pow(max(clamp(0.78 - dot(-N, V), 0.0, 1.0), 0.0001), 3.5);
         float ndl = dot(N, L);
         float sunLit = smoothstep(-0.3, 0.5, ndl);
         float tm = (ndl + 0.05) * 4.0;
         float term = exp(-tm * tm);
-        float fwd = pow(max(dot(-V, L), 0.0), 6.0);
-        vec3 col = mix(uColor, vec3(1.0, 0.5, 0.22), term * 0.55) * rim * uStrength * (0.14 + 0.86 * sunLit);
+        float fwd = pow(max(dot(-V, L), 0.0001), 6.0);
+        // Warm terminator tint only on warm/dusty worlds (Mars, Venus, gas giants); keep ice giants & blue limbs pure azure
+        float warmAtmo = smoothstep(0.68, 0.94, uColor.r);
+        vec3 termCol = mix(uColor * 1.08, vec3(1.0, 0.72, 0.42), warmAtmo * 0.42);
+        vec3 col = mix(uColor, termCol, term * 0.55) * rim * uStrength * (0.09 + 0.91 * sunLit);
         col += uColor * fwd * rim * 0.52 * uStrength;
         gl_FragColor = vec4(col, 1.0);
       }`
@@ -218,7 +301,7 @@ function makeRingMaterial(tex, planetRadius, sun = PLANET_SUN, opacity = 1) {
         float disc = b * b - c;
         float shadow = (disc > 0.0 && -b - sqrt(disc) > 0.0) ? 0.24 : 1.0;
         vec3 V = normalize(cameraPosition - vWorldPos);
-        float fwd = pow(max(dot(-V, L), 0.0), 4.0);
+        float fwd = pow(max(dot(-V, L), 0.0001), 4.0);
         vec3 col = t.rgb * (0.36 + 0.92 * shadow) * fine + t.rgb * fwd * 0.4 * shadow;
         gl_FragColor = vec4(col, t.a * uOpacity * fine);
       }`
@@ -226,10 +309,10 @@ function makeRingMaterial(tex, planetRadius, sun = PLANET_SUN, opacity = 1) {
 }
 
 // Solar corona: radial falloff + slowly rotating streamers (additive billboard).
-function makeCoronaSprite(radius, color = 0xffc860, strength = 1) {
+function makeCoronaSprite(radius, color = 0xffc860, strength = 1, coreFrac = 0.37) {
   const mat = new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false,
-    uniforms: { uTime: GLOBAL_TIME, uColor: { value: new THREE.Color(color) }, uStrength: { value: strength } },
+    uniforms: { uTime: GLOBAL_TIME, uColor: { value: new THREE.Color(color) }, uStrength: { value: strength }, uCore: { value: coreFrac } },
     vertexShader: `
       varying vec2 vUv;
       void main() {
@@ -240,21 +323,20 @@ function makeCoronaSprite(radius, color = 0xffc860, strength = 1) {
         gl_Position = projectionMatrix * mv;
       }`,
     fragmentShader: `
-      uniform float uTime; uniform vec3 uColor; uniform float uStrength;
+      uniform float uTime; uniform vec3 uColor; uniform float uStrength; uniform float uCore;
       varying vec2 vUv;
       float h1(float x){ return fract(sin(x) * 43758.5453); }
       float n1(float x){ float i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f); return mix(h1(i), h1(i + 1.0), f); }
       void main() {
         float r = length(vUv) * 2.0;
         float a = atan(vUv.y, vUv.x);
-        // Radiate outward from the Sun's physical limb (~0.38 on a 5.2x plane) and mask
-        // out the interior disc so additive corona glare never blows out the photosphere.
-        float core = 0.37;
+        // Radiate outward from the Sun's physical limb (uCore adapts cleanly to tightened corona scale)
+        float core = uCore;
         float k = max(r - core, 0.0);
-        float limbMask = smoothstep(0.26, 0.39, r);
+        float limbMask = smoothstep(max(core - 0.11, 0.0), core + 0.02, r);
         float streak = n1(a * 5.0 + uTime * 0.05) * 0.6 + n1(a * 13.0 - uTime * 0.08) * 0.4;
         float glow = (exp(-k * 9.5) * 0.72 + exp(-k * 3.2) * (0.16 + 0.38 * streak)) * limbMask;
-        glow *= smoothstep(1.0, 0.74, r);
+        glow *= smoothstep(1.0, max(0.74, core + 0.06), r);
         vec3 col = mix(uColor, vec3(1.0, 0.88, 0.68), exp(-k * 12.0)) * glow * uStrength;
         gl_FragColor = vec4(col, 1.0);
       }`

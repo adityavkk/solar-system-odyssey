@@ -599,7 +599,7 @@ function defaultSave() {
     discoveredSigs: {},   // D-Scan detected signatures: sigId -> timestamp
     scannedSigs: {},      // deep-scanned signatures: sigId -> timestamp
     tacticalOn: false,    // optional tactical overlay
-    overviewCollapsed: false,
+    overviewCollapsed: true,
     // v5 persistent progression & preferences
     camMode: 'chase',     // chase | cursor | cockpit | orbit
     clearVisor: false,    // toggleable translucent visor showing expressive EVA eyes
@@ -618,6 +618,11 @@ function defaultSave() {
     seismicDone: {},      // bodyId -> true
     visitedStars: {},     // starId -> true
     outposts: {},         // bodyId -> [{ kind, x, z, yaw }, ...]
+    outpostYieldAt: 0,    // last timestamp passive solar outpost yield was credited
+    firstLightDone: false,
+    journal: [],          // Cosmic Journal unified timeline entries
+    captions: true,       // live accessible captions for narration
+    reducedMotion: false, // calm shake/flash mode
     mission: null,        // active mission { id, n }
     missionsDone: [],
     eleven: { enabled: false, proxyUrl: 'http://localhost:3847/api/tts', voiceId: 'JBFqnCBsd6RMkjVDRZzb', modelId: 'eleven_flash_v2_5' }
@@ -640,6 +645,11 @@ function loadSave() {
         discoveredSigs: parsed.discoveredSigs || {},
         scannedSigs: parsed.scannedSigs || {},
         outposts: parsed.outposts || {},
+        outpostYieldAt: Number(parsed.outpostYieldAt) || 0,
+        firstLightDone: !!parsed.firstLightDone,
+        journal: Array.isArray(parsed.journal) ? parsed.journal : [],
+        captions: parsed.captions !== false,
+        reducedMotion: !!parsed.reducedMotion,
         touchMode: parsed.touchMode === 'on' ? 'stick' : (['auto', 'stick', 'arrows', 'off'].includes(parsed.touchMode) ? parsed.touchMode : 'auto'),
         scienceOverlay: false,
         exoVisited: parsed.exoVisited || {},

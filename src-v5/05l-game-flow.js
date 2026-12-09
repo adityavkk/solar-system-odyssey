@@ -74,8 +74,8 @@ function startVoyage(diff) {
   frameSpaceCameraOn(arr.center, CAM_DIST.world, 0.22);
   G.camReady = false;
 
-  // On very narrow viewports start Overview collapsed so space shines
-  if (window.innerWidth < 820) eveHud?.setCollapsed(true, false);
+  // Quiet Cockpit default: Overview starts collapsed on all viewports so space fills the screen!
+  eveHud?.setCollapsed(true, false);
 
   updateHudReadouts();
   renderNavigators();
@@ -83,10 +83,13 @@ function startVoyage(diff) {
   updateControlVisibility();
 
   audio.liftoff();
-  const how = pointer?.touchUI
-    ? 'Drag anywhere for 360° orbit camera · Tap <b>D-SCAN</b> for hidden signatures · Pick any world in Overview'
-    : '<b>Tap anywhere</b> to fly · Drag to look · <b>Q</b> Warp';
-  showBanner(how, 5.2);
+  const flStarted = typeof FirstLight !== 'undefined' && !SAVE.firstLightDone && FirstLight.start?.();
+  if (!flStarted) {
+    const how = pointer?.touchUI
+      ? 'Drag to look · Tap any world to fly · Open <b>MAP</b> or <b>MODES</b>'
+      : '<b>Drag</b> to look · <b>M</b> Orrery Map · <b>Tab</b> Overview · <b>?</b> Keys';
+    showBanner(how, 4.4);
+  }
 }
 
 // ============================================================================
@@ -105,6 +108,7 @@ function beginWarpTo(ref, { autoLand = false, autoOrbit = true } = {}) {
   if (G.starChartOpen) toggleStarChart(false);
   if (scope.state !== 'idle') { scope.cancel(); showViewfinder(false); }
   if (signatures.scanState) { signatures.cancelScan(); showViewfinder(false); }
+  const wasDirectLandable = ref.kind === 'world' && isWithinDirectLandRange(ref.id);
   clearAutopilot();
   orbitPilot.stop();
   ship.root.scale.setScalar(typeof SPACE_SHIP_SCALE !== 'undefined' ? SPACE_SHIP_SCALE : 0.40);
@@ -115,7 +119,7 @@ function beginWarpTo(ref, { autoLand = false, autoOrbit = true } = {}) {
   const res = warpDrive.begin(ref, G.pos, G.heading, world, signatures, { autoLand, autoOrbit });
   if (!res) return;
   if (res === 'short') {
-    if (autoLand && ref.kind === 'world') {
+    if (autoLand && ref.kind === 'world' && wasDirectLandable) {
       const base = findBaseByBody(ref.id);
       if (base) { warpDrive.cancel(); beginAtmosphericDescent(base); return; }
     }
@@ -166,7 +170,11 @@ function beginOrbit(ref) {
 function stopOrbit() {
   if (!orbitPilot.active) return;
   orbitPilot.stop();
+  G.speed = 0;
+  if (typeof V5Flight !== 'undefined' && V5Flight.vel3) V5Flight.vel3.set(0, 0, 0);
+  assists?.notifyAutoExit?.(4.5);
   show('autopilot-hud', false);
+  setText($('ap-label'), '');
   eveHud?.renderSelected(true);
 }
 
@@ -253,13 +261,31 @@ function landRangeFor(rec) {
   return Math.max(28, ringExt + r * 2.4 + 14);
 }
 
+function isWithinDirectLandRange(bodyId) {
+  const rec = world.bodies.get(bodyId);
+  if (!rec) return false;
+  // If orbiting a specific world, allow direct landing ONLY on that orbited world
+  // (e.g., orbiting Earth with Moon selected 365,000 km away MUST engage Warp Drive first!).
+  if (orbitPilot.active && orbitPilot.target?.kind === 'world') {
+    return orbitPilot.target.id === bodyId;
+  }
+  const d = G.pos.distanceTo(rec.worldPos) - (rec.radius || 0);
+  // Gate moons strictly on physical km distance so scene compression never lets an Earth-orbit
+  // ship start a lunar descent from 365,000 km away.
+  if (rec.parentId && typeof computeSpaceGapKm === 'function') {
+    const km = computeSpaceGapKm(G.pos, rec.worldPos, rec.radius || 0, rec);
+    const realR = (typeof REAL_BODY_RADIUS_KM !== 'undefined' && REAL_BODY_RADIUS_KM[bodyId]) || 1737;
+    if (km > Math.max(24000, realR * 14)) return false;
+  }
+  const maxLandD = landRangeFor(rec);
+  const base = findBaseByBody(bodyId);
+  return d < maxLandD || (!!base && G.pos.distanceTo(base.root.position) < Math.max(16, Math.min(28, maxLandD * 0.45)));
+}
+
 function triggerLandTarget(bodyId) {
   const base = findBaseByBody(bodyId);
   if (!base) return;
-  const rec = world.bodies.get(bodyId);
-  const d = rec ? G.pos.distanceTo(rec.worldPos) - rec.radius : Infinity;
-  const maxLandD = landRangeFor(rec);
-  if (d < maxLandD || G.pos.distanceTo(base.root.position) < Math.max(28, maxLandD * 0.45)) {
+  if (isWithinDirectLandRange(bodyId)) {
     beginAtmosphericDescent(base);
   } else {
     beginWarpTo({ kind: 'world', id: bodyId }, { autoLand: true, autoOrbit: false });
@@ -335,6 +361,7 @@ function warpToWorld(bodyId, autoLand = true) {
   astronaut.root.visible = false;
   selectTarget('world', bodyId, true);
   frameSpaceCameraOn(bodyCenter, camDistFor({ kind: 'world', id: bodyId }), bodyId === 'saturn' ? 0.30 : 0.22);
+  G.camIdleT = 0;
   G.camReady = false;
 
   audio.warp();
@@ -390,7 +417,15 @@ function beginAtmosphericDescent(base) {
   const quizActive = typeof V5Learning !== 'undefined' && V5Learning.startDescentQuiz(base, () => {
     if (G.phase === 'descent' && G.curBase === base) enterPlanetSurface(base);
   });
-  showBanner(`Entering <b>${meta.name}</b> atmosphere…`, quizActive ? 2.2 : DESCENT_TIME + 0.35);
+  const ATMO_WORLDS = new Set(['earth', 'mars', 'venus', 'titan', 'jupiter', 'saturn', 'uranus', 'neptune', 'pluto', 'triton', 'sun']);
+  const possessiveName = `${meta.name}’s`;
+  const dispPoss = /^The /i.test(possessiveName) ? 'the ' + possessiveName.slice(4) : possessiveName;
+  const descentMsg = base.bodyId === 'sun'
+    ? `Entering <b>the Sun’s</b> corona…`
+    : ATMO_WORLDS.has(base.bodyId)
+      ? `Entering <b>${dispPoss}</b> atmosphere…`
+      : `Descending toward <b>${dispPoss}</b> surface…`;
+  showBanner(descentMsg, quizActive ? 2.2 : DESCENT_TIME + 0.35);
 }
 
 function enterPlanetSurface(base) {
@@ -402,7 +437,9 @@ function enterPlanetSurface(base) {
   G.curBase = base;
   G.phase = 'surface';
   G.phaseT = 0;
-  composer.flash = Math.max(composer.flash, 0.55);
+  if (!(typeof ComfortUI !== 'undefined' && ComfortUI.isReducedMotion?.())) {
+    composer.flash = Math.max(composer.flash, 0.55);
+  }
 
   const fade = $('entry-flash');
   fade.classList.remove('go'); void fade.offsetWidth; fade.classList.add('go');
@@ -411,6 +448,7 @@ function enterPlanetSurface(base) {
   recordFriendMet(base.mission.word);
   persistSave();
   missionEvent('land', { bodyId: base.bodyId });
+  if (typeof FirstLight !== 'undefined') FirstLight.onSurfaceTouchdown?.(base.bodyId);
 
   renderSurfaceHud();
   updateControlVisibility();

@@ -150,7 +150,9 @@ class NarrationPlayer {
     fin?.(true); // settle the pending promise; its seq check discards it
     this.synth?.cancel();
     clearTimeout(this._fallback);
+    clearTimeout(this._mutedCapTimer);
     this.audio.duck(false);
+    window.ComfortUI?.clearCaption?.();
   }
 
   _urlFor(fullText) {
@@ -285,11 +287,19 @@ class NarrationPlayer {
     if (!fullText) { onend?.(); return; }
     this.lastSpoken = fullText;
     this.speakCount++;
-    if (this.muted) { onend?.(); return; }
+    if (this.muted) {
+      clearTimeout(this._mutedCapTimer);
+      window.ComfortUI?.showCaption?.(fullText);
+      const readMs = Math.max(1800, Math.min(9000, fullText.length * 52));
+      this._mutedCapTimer = setTimeout(() => window.ComfortUI?.clearCaption?.(), readMs);
+      onend?.();
+      return;
+    }
     const wasSpeaking = !!(this.synth && (this.synth.speaking || this.synth.pending));
     if (interrupt) this.stop();
     const seq = ++this._seq;
-    const finish = () => { if (seq === this._seq) { this.audio.duck(false); onend?.(); } };
+    window.ComfortUI?.showCaption?.(fullText);
+    const finish = () => { if (seq === this._seq) { this.audio.duck(false); window.ComfortUI?.clearCaption?.(); onend?.(); } };
 
     (async () => {
       if (await this._tryClip(fullText, seq)) return finish();

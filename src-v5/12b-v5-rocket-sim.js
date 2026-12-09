@@ -45,6 +45,10 @@ class SpaceportLaunchSim {
     this.tCount = 3.0;
     this.altKm = 0;
     this.velKms = 0;
+    this.vx = 0;           // horizontal orbital velocity (km/s)
+    this.vy = 0;           // vertical climb velocity (km/s)
+    this.vx0 = 0;          // Earth eastward rotational velocity at launchpad (km/s)
+    this._effThrottle = 1.0;
     this.pitchDeg = 0;     // 0 = vertical, 90 = horizontal east
     this.throttle = 1.0;
     this.autoGuide = true;
@@ -77,8 +81,9 @@ class SpaceportLaunchSim {
     // Playable Moon & Mars Hohmann Transfer Burn state (v6.0)
     this.tTarget = 'moon';   // 'moon' | 'mars'
     this.tPhase = 'burn';    // 'burn' | 'coast' | 'captured'
-    this.tDvFrac = 0;        // 0..1 fraction of target transfer delta-V
-    this.tTargetDv = 3.1;    // 3.1 km/s TLI (Moon) | 3.6 km/s TMI (Mars)
+    this.tDvFrac = 0;        // 0..1 fraction of exact vis-viva target transfer delta-V
+    this.tLeoAltKm = 190;    // Parking LEO altitude (km)
+    this.tTargetDv = 3.137;  // Exact vis-viva TLI (~3.14 km/s) | TMI (~3.62 km/s)
     this.tCoast = 0;         // 0..1 coasting progress along golden Hohmann arc
     this.tAutoBurn = false;
     this.tSpaceHeld = false;
@@ -245,7 +250,11 @@ class SpaceportLaunchSim {
     this.mode = 'pad';
     this.tCount = 3.0;
     this.altKm = 0;
-    this.velKms = (this.port.rotBoostKmh || 1400) / 3600;
+    this.vx0 = (this.port.rotBoostKmh || 1400) / 3600;
+    this.vx = this.vx0;
+    this.vy = 0;
+    this.velKms = this.vx0;
+    this._effThrottle = 1.0;
     this.pitchDeg = 0;
     this.throttle = 1.0;
     this.stageNum = 1;
@@ -279,7 +288,7 @@ class SpaceportLaunchSim {
   }
 
   _buildLaunchEnvironment() {
-    // Sky dome fading from sea-level azure -> cobalt stratosphere -> ink-black space
+    // Seamless continuous vertical Rayleigh sky dome: cyan-azure horizon -> royal cobalt -> starry velvet space black (0 -> 180 km, ZERO horizontal seam!)
     this.skyMat = new THREE.ShaderMaterial({
       side: THREE.BackSide, depthWrite: false,
       uniforms: { uSpace: { value: 0.0 } },
@@ -287,21 +296,36 @@ class SpaceportLaunchSim {
       fragmentShader: `
         uniform float uSpace; varying vec3 vDir;
         void main() {
-          float h = clamp(vDir.y * 0.5 + 0.5, 0.0, 1.0);
-          vec3 dayLow = vec3(0.58, 0.80, 0.98);
-          vec3 dayMid = vec3(0.16, 0.42, 0.78);
-          vec3 dayTop = vec3(0.03, 0.10, 0.28);
-          vec3 day = h < 0.52 ? mix(dayLow, dayMid, smoothstep(0.42, 0.56, h)) : mix(dayMid, dayTop, smoothstep(0.56, 0.92, h));
-          vec3 spc = mix(vec3(0.02, 0.08, 0.20), vec3(0.008, 0.012, 0.03), smoothstep(0.32, 0.65, h));
-          vec3 c = mix(day, spc, clamp(uSpace, 0.0, 1.0));
-          // Warm low sun glow
+          vec3 dir = normalize(vDir);
+          float y = clamp(dir.y, -1.0, 1.0);
+          float sp = clamp(uSpace, 0.0, 1.0);
+          // Continuous C1-smooth Rayleigh vertical gradient across the entire dome (zero branch step!)
+          float midK = smoothstep(-0.08, 0.44, y);
+          float zenK = smoothstep(0.12, 0.88, y);
+          float nadK = smoothstep(0.02, -0.45, y);
+          vec3 dayHoriz = vec3(0.60, 0.83, 0.99);
+          vec3 dayMid   = vec3(0.14, 0.39, 0.78);
+          vec3 dayZen   = vec3(0.024, 0.078, 0.23);
+          vec3 dayNadir = vec3(0.32, 0.56, 0.80);
+          vec3 day = mix(dayHoriz, dayMid, midK);
+          day = mix(day, dayZen, zenK * 0.88);
+          day = mix(day, dayNadir, nadK);
+          // High-altitude / orbital velvet space black with delicate luminous blue horizon limb
+          float limbOff = y + 0.07 * sp;
+          float limbGlow = exp(-(limbOff * limbOff) * 28.0) * (1.0 - sp * 0.45);
+          vec3 spcBase = mix(vec3(0.012, 0.026, 0.062), vec3(0.005, 0.009, 0.022), smoothstep(-0.25, 0.45, y));
+          vec3 spc = spcBase + vec3(0.09, 0.28, 0.58) * limbGlow;
+          // Zenith darkens to space ahead of the horizon as altitude climbs 0 -> 180 km
+          float altSpace = clamp(sp * (0.78 + 0.52 * smoothstep(-0.15, 0.68, y)), 0.0, 1.0);
+          vec3 c = mix(day, spc, smoothstep(0.0, 1.0, altSpace));
+          // Soft warm low solar forward scatter
           vec3 sunD = normalize(vec3(0.5, 0.45, 0.55));
-          float sg = pow(max(dot(vDir, sunD), 0.0), 14.0) * (1.0 - uSpace * 0.6);
-          c += vec3(1.0, 0.88, 0.65) * sg * 0.45;
+          float sg = pow(max(dot(dir, sunD), 0.0001), 14.0) * (1.0 - sp * 0.65);
+          c += vec3(1.0, 0.88, 0.65) * sg * 0.42;
           gl_FragColor = vec4(c, 1.0);
         }`
     });
-    this.stageGrp.add(new THREE.Mesh(new THREE.SphereGeometry(680, 28, 20), this.skyMat));
+    this.stageGrp.add(new THREE.Mesh(new THREE.SphereGeometry(680, 40, 28), this.skyMat));
 
     // Upper-atmosphere / space starfield (fades in above 25 km!)
     const rng = makeRng(4510);
@@ -344,7 +368,7 @@ class SpaceportLaunchSim {
           vec3 base = mix(ocean, green, smoothstep(0.54, 0.62, land));
           base = mix(base, vec3(0.95, 0.97, 1.0), cld * 0.65);
           float ndl = max(dot(vN, normalize(vec3(0.5, 0.72, 0.45))), 0.08);
-          float fres = pow(1.0 - max(dot(vN, vV), 0.0), 3.0);
+          float fres = pow(max(1.0 - max(dot(vN, vV), 0.0), 0.0001), 3.0);
           vec3 col = base * (0.28 + ndl * 0.92) + vec3(0.32, 0.72, 1.0) * fres * 1.35;
           gl_FragColor = vec4(col, 1.0);
         }`
@@ -413,27 +437,40 @@ class SpaceportLaunchSim {
   }
 
   _computeApPe() {
-    const ms = this.mission;
-    const tAlt = ms?.targetAlt || 190;
-    const tVel = ms?.targetVel || 7.8;
+    const RE = 6371.0;
+    const MU = 398600.44;
     if (this.mode === 'orbit') {
-      const ap = Math.round(Math.max(this.altKm, tAlt));
-      const pe = Math.round(Math.max(150, tAlt - 4));
-      return { ap, pe };
+      const r = RE + Math.max(120, this.altKm);
+      const vx = Number.isFinite(this.vx) && this.vx > 1 ? this.vx : this.velKms;
+      const vy = Number.isFinite(this.vy) ? this.vy : 0;
+      const specE = 0.5 * (vx * vx + vy * vy) - MU / r;
+      const hAng = r * Math.abs(vx);
+      if (specE < -1e-4) {
+        const a = -MU / (2 * specE);
+        const ecc = Math.sqrt(Math.max(0, 1 + (2 * specE * hAng * hAng) / (MU * MU)));
+        const ap = Math.round(Math.max(this.altKm, a * (1 + ecc) - RE));
+        const pe = Math.round(clamp(a * (1 - ecc) - RE, 150, ap));
+        return { ap, pe };
+      }
+      const a = Math.round(this.altKm);
+      return { ap: a, pe: Math.max(150, a - 1) };
     }
     if (this.mode !== 'ascent') return { ap: 0, pe: -6371 };
-    const velFrac = clamp(this.velKms / tVel, 0, 1.05);
+    const r = RE + Math.max(0, this.altKm);
     const pr = THREE.MathUtils.degToRad(this.pitchDeg);
-    const ap = Math.round(clamp(
-      this.altKm + Math.pow(velFrac, 1.35) * Math.max(0, tAlt - this.altKm * 0.72) * 0.68,
-      this.altKm,
-      tAlt + 18
-    ));
-    const circ = clamp(velFrac * 0.72 + (velFrac * Math.sin(pr)) * 0.42, 0, 1.04);
-    const pe = circ < 0.82
-      ? Math.round(lerp(-6371, 0, Math.pow(circ / 0.82, 1.55)))
-      : Math.round(lerp(0, Math.max(120, Math.min(ap - 2, tAlt - 4)), clamp((circ - 0.82) / 0.16, 0, 1)));
-    return { ap, pe };
+    const vx = Number.isFinite(this.vx) ? this.vx : this.velKms * Math.sin(pr);
+    const vy = Number.isFinite(this.vy) ? this.vy : this.velKms * Math.cos(pr);
+    const v2 = vx * vx + vy * vy;
+    const specE = 0.5 * v2 - MU / r;
+    const hAng = r * Math.abs(vx);
+    if (specE < -1e-4) {
+      const a = -MU / (2 * specE);
+      const ecc = Math.sqrt(Math.max(0, 1 + (2 * specE * hAng * hAng) / (MU * MU)));
+      const ap = Math.round(Math.max(this.altKm, a * (1 + ecc) - RE));
+      const pe = Math.round(clamp(a * (1 - ecc) - RE, -RE, ap));
+      return { ap, pe };
+    }
+    return { ap: Math.round(this.altKm), pe: Math.round(this.altKm) };
   }
 
   exit(silent = false) {
@@ -525,6 +562,10 @@ class SpaceportLaunchSim {
     this.altKm = 0;
     this.pitchDeg = 0;
     this.velKms = 0;
+    this.vx = 0;
+    this.vy = 0;
+    this.vx0 = 0;
+    this._effThrottle = 0;
     this.gLoad = 1.0;
     this.skyMat.uniforms.uSpace.value = 0.08;
     if (this.starsPts) this.starsPts.material.opacity = 0;
@@ -562,7 +603,7 @@ class SpaceportLaunchSim {
           vec3 N = normalize(vec3(-wx * 0.55 * calm, 1.0, -wz * 0.55 * calm));
           vec3 V = normalize(cameraPosition - vWPos);
           vec3 L = normalize(vec3(0.5, 0.45, 0.55));
-          float fres = pow(1.0 - max(dot(N, V), 0.0), 3.4);
+          float fres = pow(max(1.0 - max(dot(N, V), 0.0), 0.0001), 3.4);
           vec3 deepCol = vec3(0.03, 0.15, 0.30);
           vec3 crestCol = vec3(0.07, 0.30, 0.49);
           vec3 skyRefl = vec3(0.46, 0.72, 0.94);
@@ -574,7 +615,7 @@ class SpaceportLaunchSim {
           vec3 col = mix(base, skyRefl, clamp(fres * 0.72, 0.0, 0.78));
           // Shimmering warm solar specular glint across wave facets
           vec3 H = normalize(L + V);
-          float spec = pow(max(dot(N, H), 0.0), 68.0) * 1.15 + pow(max(dot(N, H), 0.0), 16.0) * 0.18;
+          float spec = pow(max(dot(N, H), 0.0001), 68.0) * 1.15 + pow(max(dot(N, H), 0.0001), 16.0) * 0.18;
           col += vec3(1.0, 0.93, 0.76) * spec * (1.0 - smoothstep(260.0, 560.0, dist) * 0.5);
           // Smooth atmospheric horizon haze matching daylight sky dome
           float haze = smoothstep(85.0, 480.0, dist);
@@ -677,8 +718,24 @@ class SpaceportLaunchSim {
   }
 
   _completeOrbit() {
+    const tAlt = this.mission?.targetAlt || 190;
+    const finalAlt = Math.max(180, this.altKm || tAlt);
+    const vOrb = Math.sqrt(398600.44 / (6371 + finalAlt));
+    this.altKm = finalAlt;
+    const nearCircular = this.autoGuide || (Math.abs(this.vy) < 0.04 && Math.abs(this.velKms - vOrb) / vOrb < 0.005);
+    if (nearCircular) {
+      // Precision vernier circularization cutoff: keeps |AP - PE| <= 2 km (e < 0.0002)
+      this.velKms = clamp(this.velKms, vOrb * 0.99993, vOrb * 1.00007);
+      this.vx = this.velKms;
+      this.vy = 0;
+      this.pitchDeg = clamp(this.pitchDeg, 88, 90);
+    } else {
+      this.velKms = Math.hypot(this.vx, this.vy);
+      this.pitchDeg = clamp(this.pitchDeg, 0, 90);
+    }
     this.mode = 'orbit';
     this.throttle = 0;
+    this._effThrottle = 0;
     this.gLoad = 0.0;
     if (!this.fairingGone) this.jettisonFairing(true);
     SAVE.launchedMissions = SAVE.launchedMissions || {};
@@ -694,8 +751,92 @@ class SpaceportLaunchSim {
     persistSave();
     updateHudReadouts();
     if (typeof orbitalStation !== 'undefined') orbitalStation?.syncProgress();
+    const { ap, pe } = this._computeApPe();
+    const orbitLabel = Math.abs(ap - pe) <= 10 ? 'Circular LEO' : 'Elliptical LEO';
+    if (typeof window !== 'undefined' && window.CosmicJournal && typeof window.CosmicJournal.record === 'function') {
+      window.CosmicJournal.record({
+        kind: 'rocket',
+        id: this.mission.id,
+        title: `${this.mission.rocket} · ${this.mission.mission}`,
+        subtitle: `${orbitLabel} ${Math.round(this.altKm)} km (${ap}/${pe} km) · ${this.velKms.toFixed(2)} km/s (${this.port.shortName})`
+      });
+    }
     audio?.triumph();
     this._renderHud();
+  }
+
+  // Exact Newtonian vis-viva orbital transfer solver (Moon TLI & patched-conic Mars TMI)
+  _computeTransferPhysics(dvOverride = null) {
+    const RE = 6371.0;
+    const MU = 398600.44;
+    const hp = this.tLeoAltKm || 190;
+    const rp = RE + hp;
+    const vCirc = Math.sqrt(MU / rp);
+    const vEsc = Math.sqrt((2 * MU) / rp);
+    const isMars = this.tTarget === 'mars';
+
+    const raMoon = RE + 384400.0;
+    const dvMoon = Math.sqrt((2 * MU * raMoon) / (rp * (rp + raMoon))) - vCirc;
+
+    const MU_SUN = 132712440018.0;
+    const rEarthKm = 149597870.7;
+    const rMarsKm = 1.524 * rEarthKm;
+    const vEarth = Math.sqrt(MU_SUN / rEarthKm);
+    const vHelioMars = Math.sqrt((2 * MU_SUN * rMarsKm) / (rEarthKm * (rEarthKm + rMarsKm)));
+    const vInfMars = vHelioMars - vEarth;
+    const dvMars = Math.sqrt(vEsc * vEsc + vInfMars * vInfMars) - vCirc;
+
+    const dvTarget = isMars ? dvMars : dvMoon;
+    const dv = dvOverride !== null ? dvOverride : (this.tDvFrac * dvTarget);
+    const v = vCirc + dv;
+    const eps = 0.5 * v * v - MU / rp;
+
+    let apogeeKm = hp;
+    let isEscape = false;
+    if (eps < -0.05) {
+      const a = -MU / (2 * eps);
+      apogeeKm = Math.max(hp, (2 * a - rp) - RE);
+    } else {
+      isEscape = true;
+      apogeeKm = Infinity;
+    }
+
+    let helioApAU = 1.0;
+    if (isMars && v > vEsc) {
+      const vInf = Math.sqrt(Math.max(0, v * v - vEsc * vEsc));
+      const vHelio = vEarth + vInf;
+      const epsSun = 0.5 * vHelio * vHelio - MU_SUN / rEarthKm;
+      if (epsSun < -1.0) {
+        const aSun = -MU_SUN / (2 * epsSun);
+        helioApAU = Math.max(1.0, (2 * aSun - rEarthKm) / rEarthKm);
+      } else {
+        helioApAU = Infinity;
+      }
+    }
+    return { hp, rp, vCirc, vEsc, dvTarget, dv, v, eps, apogeeKm, isEscape, helioApAU };
+  }
+
+  // Honest proportional apogee fraction (0 = LEO 190 km, 1 = Target Moon 384,400 km or Mars 1.524 AU)
+  // Shared between the 3D Hohmann arc and 2D SVG transfer orbit diagram so 67,600 km sits truthfully at ~17.6%!
+  _transferScaleFrac(phys = null) {
+    const p = phys || this._computeTransferPhysics();
+    const hp = p.hp || this.tLeoAltKm || 190;
+    if (this.tTarget === 'mars') {
+      if (!p.isEscape) {
+        return clamp((p.apogeeKm - hp) / Math.max(1, 384400 - hp), 0, 1) * 0.30;
+      }
+      return 0.30 + clamp((p.helioApAU - 1.0) / 0.524, 0, 1.05) * 0.70;
+    }
+    if (p.isEscape) return 1.04;
+    return clamp((p.apogeeKm - hp) / Math.max(1, 384400 - hp), 0, 1.04);
+  }
+
+  _isTransferMatched(phys = null) {
+    const p = phys || this._computeTransferPhysics();
+    if (this.tTarget === 'mars') {
+      return p.isEscape && isFinite(p.helioApAU) && p.helioApAU >= 1.48 && p.helioApAU <= 1.58;
+    }
+    return !p.isEscape && p.apogeeKm >= 355000 && p.apogeeKm <= 435000;
   }
 
   // --- Playable Moon & Mars Hohmann Transfer Burn (v6.0) -------------------
@@ -730,10 +871,12 @@ class SpaceportLaunchSim {
     st.id = 'v6-transfer-css';
     st.textContent = `
       .lh-t-wrap { display: flex; flex-direction: column; gap: 6px; min-width: min(360px, 100%); flex: 1 1 280px; }
+      .lh-t-diag { width: 100%; height: 58px; border-radius: 10px; background: rgba(4, 12, 26, 0.72); border: 1px solid rgba(110,231,255,0.24); overflow: hidden; }
+      .lh-t-diag svg { width: 100%; height: 100%; display: block; }
       .lh-t-lbl { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-family: var(--font-mono); font-size: 10.5px; color: #d8f2ff; }
       .lh-t-lbl b { color: #ffd166; }
       .lh-t-track { position: relative; height: 12px; border-radius: 99px; background: rgba(255,255,255,0.10); border: 1px solid rgba(110,231,255,0.34); overflow: hidden; }
-      .lh-t-sweet { position: absolute; top: 0; bottom: 0; left: 85%; width: 15%; background: rgba(74, 214, 154, 0.34); border-left: 2px solid #4ad69a; box-shadow: inset 0 0 8px rgba(74,214,154,0.45); pointer-events: none; }
+      .lh-t-sweet { position: absolute; top: 0; bottom: 0; left: 96%; width: 4%; background: rgba(74, 214, 154, 0.42); border-left: 2px solid #4ad69a; box-shadow: inset 0 0 8px rgba(74,214,154,0.55); pointer-events: none; }
       .lh-t-fill { position: relative; z-index: 1; display: block; height: 100%; width: 0%; border-radius: 99px; background: linear-gradient(90deg, #38bdf8, #5be4ff); transition: background 0.14s ease; }
       .lh-t-fill.sweet { background: linear-gradient(90deg, #4ad69a, #ffd166); box-shadow: 0 0 12px rgba(255,209,102,0.55); }
       .lh-t-fill.gold { background: linear-gradient(90deg, #f59e0b, #ffd166, #fff3b8); box-shadow: 0 0 12px rgba(255,209,102,0.55); }
@@ -756,6 +899,7 @@ class SpaceportLaunchSim {
       updateControlVisibility();
       show('launch-hud', true);
     }
+    const leoAlt = Math.round(clamp(this.altKm > 100 ? this.altKm : (this.mission?.targetAlt || 190), 160, 260));
     this._bindTransferKeys();
     this._injectTransferCss();
     this._clearScene();
@@ -763,9 +907,10 @@ class SpaceportLaunchSim {
     const dest = targetId || this._transferTargetForMission(this.mission);
     const isMars = dest === 'mars';
     this.tTarget = isMars ? 'mars' : 'moon';
+    this.tLeoAltKm = leoAlt;
     this.tPhase = 'burn';
     this.tDvFrac = 0.0;
-    this.tTargetDv = isMars ? 3.6 : 3.1;
+    this.tTargetDv = this._computeTransferPhysics(0).dvTarget;
     this.tCoast = 0.0;
     this.tAutoBurn = false;
     this.tSpaceHeld = false;
@@ -803,31 +948,53 @@ class SpaceportLaunchSim {
     this.starsPts = new THREE.Points(sg, new THREE.PointsMaterial({ color: 0xeaf4ff, size: 1.5, transparent: true, opacity: 0.94, depthWrite: false }));
     this.stageGrp.add(this.starsPts);
 
-    // Glowing Earth at origin (0, 0, 0)
+    // Glowing Earth at origin (0, 0, 0) — pure 3D spherical noise (ZERO polar UV pinch or seam!)
     const earthMat = new THREE.ShaderMaterial({
       uniforms: { uTime: GLOBAL_TIME },
       vertexShader: `varying vec3 vN; varying vec3 vV; varying vec3 vP; void main() { vP = normalize(position); vec4 wp = modelMatrix * vec4(position, 1.0); vN = normalize(mat3(modelMatrix) * normal); vV = normalize(cameraPosition - wp.xyz); gl_Position = projectionMatrix * viewMatrix * wp; }`,
       fragmentShader: `
         uniform float uTime; varying vec3 vN; varying vec3 vV; varying vec3 vP;
-        float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-        float noise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y); }
+        float hash3(vec3 p) {
+          p = fract(p * 0.3183099 + vec3(0.11, 0.17, 0.23));
+          p *= 17.0;
+          return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
+        }
+        float noise3(vec3 x) {
+          vec3 i = floor(x), f = fract(x);
+          f = f * f * (3.0 - 2.0 * f);
+          return mix(
+            mix(mix(hash3(i), hash3(i + vec3(1.0, 0.0, 0.0)), f.x),
+                mix(hash3(i + vec3(0.0, 1.0, 0.0)), hash3(i + vec3(1.0, 1.0, 0.0)), f.x), f.y),
+            mix(mix(hash3(i + vec3(0.0, 0.0, 1.0)), hash3(i + vec3(1.0, 0.0, 1.0)), f.x),
+                mix(hash3(i + vec3(0.0, 1.0, 1.0)), hash3(i + vec3(1.0, 1.0, 1.0)), f.x), f.y),
+            f.z
+          );
+        }
+        float fbm3(vec3 p) {
+          return noise3(p) * 0.56 + noise3(p * 2.18 + vec3(3.1, -1.7, 2.4)) * 0.29 + noise3(p * 4.45 + vec3(-2.3, 4.1, -1.9)) * 0.15;
+        }
         void main() {
-          vec2 uv = vec2(atan(vP.z, vP.x) * 2.2, vP.y * 4.4);
-          float land = noise(uv + vec2(1.2, 0.4)) * 0.65 + noise(uv * 2.3) * 0.35;
-          float cld = smoothstep(0.54, 0.78, noise(uv * 1.9 + vec2(uTime * 0.04, 1.3)));
-          vec3 ocean = vec3(0.05, 0.25, 0.60);
-          vec3 green = vec3(0.18, 0.48, 0.30);
-          vec3 base = mix(ocean, green, smoothstep(0.54, 0.62, land));
-          base = mix(base, vec3(0.95, 0.98, 1.0), cld * 0.62);
+          vec3 sp = normalize(vP);
+          float land = fbm3(sp * 2.55 + vec3(1.4, 0.6, -0.9));
+          float ang = uTime * 0.038;
+          float cs = cos(ang), sn = sin(ang);
+          vec3 cp = vec3(sp.x * cs - sp.z * sn, sp.y, sp.x * sn + sp.z * cs);
+          float cld = smoothstep(0.54, 0.76, fbm3(cp * 3.6 + vec3(4.2, -1.3, 2.7)));
+          float ice = smoothstep(0.83, 0.93, abs(sp.y) + (land - 0.5) * 0.14);
+          vec3 ocean = mix(vec3(0.03, 0.18, 0.48), vec3(0.06, 0.30, 0.66), smoothstep(0.32, 0.56, land));
+          vec3 green = mix(vec3(0.15, 0.45, 0.27), vec3(0.52, 0.48, 0.32), smoothstep(0.62, 0.80, land));
+          vec3 base = mix(ocean, green, smoothstep(0.53, 0.59, land));
+          base = mix(base, vec3(0.92, 0.96, 1.0), ice * 0.88);
+          base = mix(base, vec3(0.96, 0.98, 1.0), cld * 0.62);
           float ndl = max(dot(vN, normalize(vec3(0.55, 0.52, 0.64))), 0.10);
-          float fres = pow(clamp(1.0 - max(dot(vN, vV), 0.0), 0.0, 1.0), 3.0);
+          float fres = pow(max(1.0 - max(dot(vN, vV), 0.0), 0.0001), 3.0);
           vec3 col = base * (0.28 + ndl * 0.95) + vec3(0.32, 0.76, 1.0) * fres * 1.45;
           gl_FragColor = vec4(col, 1.0);
         }`
     });
-    const earth = new THREE.Mesh(new THREE.SphereGeometry(7.2, 42, 30), earthMat);
+    const earth = new THREE.Mesh(new THREE.SphereGeometry(7.2, 48, 36), earthMat);
     const earthLimb = new THREE.Mesh(
-      new THREE.SphereGeometry(7.68, 32, 24),
+      new THREE.SphereGeometry(7.68, 36, 28),
       new THREE.MeshBasicMaterial({ color: 0x5cc8ff, transparent: true, opacity: 0.26, side: THREE.BackSide, blending: THREE.AdditiveBlending, depthWrite: false })
     );
     earth.add(earthLimb);
@@ -849,7 +1016,7 @@ class SpaceportLaunchSim {
     tgtOrbitRing.rotation.x = Math.PI * 0.5;
     this.stageGrp.add(tgtOrbitRing);
 
-    // Target World: procedural cratered Moon OR dusty ochre Mars + luminous capture ring
+    // Target World: pinch-free 3D spherical shader for cratered Moon OR dusty ochre Mars + capture ring
     const tRad = isMars ? 4.1 : 3.4;
     const tgtGrp = new THREE.Group();
     const tgtMat = isMars
@@ -857,16 +1024,20 @@ class SpaceportLaunchSim {
           vertexShader: `varying vec3 vN; varying vec3 vV; varying vec3 vP; void main() { vP = normalize(position); vec4 wp = modelMatrix * vec4(position, 1.0); vN = normalize(mat3(modelMatrix) * normal); vV = normalize(cameraPosition - wp.xyz); gl_Position = projectionMatrix * viewMatrix * wp; }`,
           fragmentShader: `
             varying vec3 vN; varying vec3 vV; varying vec3 vP;
-            float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-            float noise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y); }
+            float hash3(vec3 p) { p = fract(p * 0.3183099 + vec3(0.11, 0.17, 0.23)); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+            float noise3(vec3 x) {
+              vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
+              return mix(mix(mix(hash3(i), hash3(i+vec3(1,0,0)), f.x), mix(hash3(i+vec3(0,1,0)), hash3(i+vec3(1,1,0)), f.x), f.y),
+                         mix(mix(hash3(i+vec3(0,0,1)), hash3(i+vec3(1,0,1)), f.x), mix(hash3(i+vec3(0,1,1)), hash3(i+vec3(1,1,1)), f.x), f.y), f.z);
+            }
             void main() {
-              vec2 uv = vec2(atan(vP.z, vP.x) * 2.6, vP.y * 4.8);
-              float n = noise(uv) * 0.65 + noise(uv * 2.7 + vec2(2.1, 0.9)) * 0.35;
+              vec3 sp = normalize(vP);
+              float n = noise3(sp * 3.1 + vec3(1.2, 0.4, 2.0)) * 0.62 + noise3(sp * 7.2 + vec3(-2.1, 0.9, 1.5)) * 0.38;
               vec3 base = mix(vec3(0.56, 0.22, 0.13), vec3(0.86, 0.44, 0.25), smoothstep(0.32, 0.72, n));
-              float cap = smoothstep(0.84, 0.94, abs(vP.y));
+              float cap = smoothstep(0.84, 0.94, abs(sp.y));
               base = mix(base, vec3(0.95, 0.92, 0.88), cap * 0.85);
               float ndl = max(dot(vN, normalize(vec3(0.55, 0.52, 0.64))), 0.12);
-              float fres = pow(clamp(1.0 - max(dot(vN, vV), 0.0), 0.0, 1.0), 3.0);
+              float fres = pow(max(1.0 - max(dot(vN, vV), 0.0), 0.0001), 3.0);
               vec3 col = base * (0.30 + ndl * 0.95) + vec3(1.0, 0.58, 0.36) * fres * 0.95;
               gl_FragColor = vec4(col, 1.0);
             }`
@@ -875,21 +1046,25 @@ class SpaceportLaunchSim {
           vertexShader: `varying vec3 vN; varying vec3 vV; varying vec3 vP; void main() { vP = normalize(position); vec4 wp = modelMatrix * vec4(position, 1.0); vN = normalize(mat3(modelMatrix) * normal); vV = normalize(cameraPosition - wp.xyz); gl_Position = projectionMatrix * viewMatrix * wp; }`,
           fragmentShader: `
             varying vec3 vN; varying vec3 vV; varying vec3 vP;
-            float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-            float noise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y); }
+            float hash3(vec3 p) { p = fract(p * 0.3183099 + vec3(0.11, 0.17, 0.23)); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+            float noise3(vec3 x) {
+              vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
+              return mix(mix(mix(hash3(i), hash3(i+vec3(1,0,0)), f.x), mix(hash3(i+vec3(0,1,0)), hash3(i+vec3(1,1,0)), f.x), f.y),
+                         mix(mix(hash3(i+vec3(0,0,1)), hash3(i+vec3(1,0,1)), f.x), mix(hash3(i+vec3(0,1,1)), hash3(i+vec3(1,1,1)), f.x), f.y), f.z);
+            }
             void main() {
-              vec2 uv = vec2(atan(vP.z, vP.x) * 3.0, vP.y * 5.2);
-              float maria = noise(uv * 0.9) * 0.65 + noise(uv * 2.4) * 0.35;
-              float cr = noise(uv * 6.5);
+              vec3 sp = normalize(vP);
+              float maria = noise3(sp * 2.6 + vec3(0.7, -1.2, 1.9)) * 0.65 + noise3(sp * 6.0) * 0.35;
+              float cr = noise3(sp * 14.0);
               vec3 base = mix(vec3(0.42, 0.44, 0.48), vec3(0.80, 0.82, 0.86), smoothstep(0.38, 0.66, maria));
               base *= 0.84 + 0.24 * cr;
               float ndl = max(dot(vN, normalize(vec3(0.55, 0.52, 0.64))), 0.14);
-              float fres = pow(clamp(1.0 - max(dot(vN, vV), 0.0), 0.0, 1.0), 2.8);
+              float fres = pow(max(1.0 - max(dot(vN, vV), 0.0), 0.0001), 2.8);
               vec3 col = base * (0.28 + ndl * 0.96) + vec3(0.76, 0.88, 1.0) * fres * 0.52;
               gl_FragColor = vec4(col, 1.0);
             }`
         });
-    const tgtMesh = new THREE.Mesh(new THREE.SphereGeometry(tRad, 36, 26), tgtMat);
+    const tgtMesh = new THREE.Mesh(new THREE.SphereGeometry(tRad, 40, 30), tgtMat);
     tgtGrp.add(tgtMesh);
     if (isMars) {
       const mAtmo = new THREE.Mesh(
@@ -997,6 +1172,16 @@ class SpaceportLaunchSim {
     SAVE.crystals = (SAVE.crystals || 0) + 25;
     persistSave();
     updateHudReadouts();
+    if (typeof window !== 'undefined' && window.CosmicJournal && typeof window.CosmicJournal.record === 'function') {
+      const isMars = this.tTarget === 'mars';
+      const lbl = isMars ? 'Trans-Mars Injection (TMI)' : 'Trans-Lunar Injection (TLI)';
+      window.CosmicJournal.record({
+        kind: 'rocket',
+        id: `${this.mission?.id || 'transfer'}_${this.tTarget}`,
+        title: `${lbl} → ${isMars ? 'Mars' : 'The Moon'}`,
+        subtitle: `Hohmann transfer capture · ${(this.tDvFrac * this.tTargetDv).toFixed(2)} km/s ΔV`
+      });
+    }
     this._tTgtPos.set(-this.tTargetR, 0, 0);
     this.fx.burst(this._tTgtPos, { count: 46, speed: 9.0, size: 1.05, life: 1.15, colors: [0xffd166, 0xfff3b8, 0x5be4ff] });
     audio?.triumph?.();
@@ -1017,7 +1202,8 @@ class SpaceportLaunchSim {
     this.tTargetObj.position.copy(this._tTgtPos);
     if (this.tTargetObj.children[0]) this.tTargetObj.children[0].rotation.y += dt * (isMars ? 0.22 : 0.10);
 
-    const inSweet = this.tDvFrac >= 0.85 && this.tDvFrac <= 1.0;
+    const phys = this._computeTransferPhysics();
+    const inSweet = this._isTransferMatched(phys);
     const isGoldArc = this.tPhase !== 'burn';
     if (this.tTargetRing) {
       const pulse = 0.72 + 0.28 * Math.sin(t * (inSweet || isGoldArc ? 6.5 : 3.0));
@@ -1026,8 +1212,9 @@ class SpaceportLaunchSim {
       this.tTargetRing.material.color.setHex((inSweet || isGoldArc) ? 0xffd166 : (isMars ? 0xff9466 : 0x5be4ff));
     }
 
-    // Live apoapsis expands smoothly from circular LEO -> target Moon/Mars orbit
-    const burnR = lerp(this.tLeoR, this.tTargetR * 1.01, clamp(this.tDvFrac / 0.94, 0, 1.05));
+    // Honest proportional apoapsis scaling from circular LEO -> target Moon/Mars orbit via vis-viva physics
+    const apProg = this._transferScaleFrac(phys);
+    const burnR = lerp(this.tLeoR, this.tTargetR, clamp(apProg, 0, 1.04));
     const rA = this.tPhase === 'burn' ? burnR : this.tTargetR;
 
     // Keplerian coast progress (fast near Earth periapsis -> graceful deceleration at apoapsis capture!)
@@ -1095,7 +1282,11 @@ class SpaceportLaunchSim {
     this.altKm = altKm;
     this.velKms = velKms;
     this.pitchDeg = pitchDeg;
+    const pr = THREE.MathUtils.degToRad(pitchDeg);
+    this.vx = velKms * Math.sin(pr);
+    this.vy = velKms * Math.cos(pr);
     this.throttle = 0.85;
+    this._effThrottle = 0.85;
     if (stage === 2 && this.stageNum === 1) this.separateStage(true);
     this._updateVisuals(0.016, performance.now() * 0.001);
   }
@@ -1126,8 +1317,8 @@ class SpaceportLaunchSim {
       if (keysDown.has('w') || keysDown.has('ArrowUp')) this.throttle = clamp(this.throttle + dt * 0.9, 0, 1);
       if (keysDown.has('s') || keysDown.has('ArrowDown')) this.throttle = clamp(this.throttle - dt * 0.9, 0, 1);
       if (!this.autoGuide) {
-        if (keysDown.has('d') || keysDown.has('ArrowRight')) this.pitchDeg = clamp(this.pitchDeg + dt * 28, 0, 88);
-        if (keysDown.has('a') || keysDown.has('ArrowLeft')) this.pitchDeg = clamp(this.pitchDeg - dt * 28, 0, 88);
+        if (keysDown.has('d') || keysDown.has('ArrowRight')) this.pitchDeg = clamp(this.pitchDeg + dt * 28, 0, 90);
+        if (keysDown.has('a') || keysDown.has('ArrowLeft')) this.pitchDeg = clamp(this.pitchDeg - dt * 28, 0, 90);
       }
     } else if (this.mode === 'booster') {
       if (keysDown.has('w') || keysDown.has('ArrowUp') || keysDown.has(' ')) this.throttle = clamp(this.throttle + dt * 2.4, 0, 1);
@@ -1158,38 +1349,118 @@ class SpaceportLaunchSim {
         this._renderHud();
       }
     } else if (this.mode === 'ascent') {
+      // True integrated 2D polar gravity-turn rocket ascent physics (thrust, drag, gravity, centrifugal & Coriolis)
       this.missionTime += dt;
       const ms = this.mission;
-      if (this.autoGuide) {
-        // Smooth realistic gravity turn profile (0° at pad -> 84° in LEO)
-        const targetPitch = clamp(Math.pow(this.altKm / (ms.targetAlt * 0.72), 0.72) * 86, 0, 86);
-        this.pitchDeg = damp(this.pitchDeg, targetPitch, 2.2, dt);
+      const RE = 6371.0;
+      const MU = 398600.44;
+      const G0 = 9.80665;
+      const targetAlt = ms.targetAlt || 190;
+      const s1Burn = Math.max(8, ms.s1Burn || 19);
+      const s2Burn = Math.max(8, ms.s2Burn || 15);
+      // Compress real ~155 s Stage-1 & ~345 s Stage-2 orbital burns into the playable mission durations
+      const timeScale = this.stageNum === 1 ? (155 / s1Burn) : (345 / s2Burn);
+
+      const r = RE + Math.max(0, this.altKm);
+      const gMs2 = G0 * Math.pow(RE / r, 2);
+      const gKms2 = gMs2 / 1000;
+      const vOrb = Math.sqrt(MU / r);
+
+      const hasFuel = this.stageNum === 1 ? this.fuel1 > 0 : this.fuel2 > 0;
+      // Realistic propellant depletion increases TWR as stage mass drops
+      const mFrac = this.stageNum === 1 ? (0.28 + 0.72 * this.fuel1) : (0.22 + 0.78 * this.fuel2);
+      const rawTwr = Math.min(this.stageNum === 1 ? 4.2 : 3.8, (this.stageNum === 1 ? 1.42 : 1.04) / mFrac);
+
+      // Authentic SECO automatic throttle taper as horizontal velocity converges onto circular LEO vis-viva
+      let effThrottle = hasFuel ? this.throttle : 0;
+      if (this.stageNum === 2 && hasFuel) {
+        const dvLeft = Math.max(0, vOrb - this.vx);
+        if (dvLeft < 0.28) {
+          effThrottle *= clamp(dvLeft / 0.28, 0.05, 1.0);
+        }
       }
-      const burnRate = this.stageNum === 1 ? (1 / Math.max(8, ms.s1Burn || 14)) : (1 / Math.max(8, ms.s2Burn || 14));
+      this._effThrottle = effThrottle;
+
+      const aThrustMs2 = effThrottle * rawTwr * G0;
+      const aThrustKms2 = aThrustMs2 / 1000;
+
+      // Smooth strictly monotonic gravity-turn guidance: vertical (0 deg) -> Stage-1 pitchover -> horizontal LEO (90 deg)
+      if (this.autoGuide) {
+        const gNet = Math.max(0, gKms2 - (this.vx * this.vx) / r);
+        if (this.stageNum === 1) {
+          const s1Cap = clamp(75.5 - (targetAlt - 180) * 0.16, 68, 76);
+          const tgt = this.altKm < 0.8
+            ? 0
+            : Math.pow(clamp((this.altKm - 0.8) / 66.0, 0, 1), 0.58) * s1Cap;
+          this.pitchDeg = clamp(damp(this.pitchDeg, Math.max(this.pitchDeg, tgt), 2.6, dt), this.pitchDeg, 88);
+        } else {
+          // Closed-loop Powered Explicit Guidance (PEG) with exact Tsiolkovsky time-to-go:
+          // monotonically advances pitch toward 90.0 deg horizontal (ZERO dip, ZERO nose-down > 90 deg!)
+          const dvLeft = Math.max(0.02, vOrb - this.vx);
+          const tGo = clamp((345 / 0.78) * mFrac * (1 - Math.exp(-0.22167 * dvLeft)), 3.0, 340);
+          const altErr = targetAlt - this.altKm;
+          const aRadPeg = (6 * altErr - 4 * this.vy * tGo) / (tGo * tGo);
+          const aVertNeed = gNet + clamp(aRadPeg, -gNet, 0.008);
+          const cosP = clamp(aVertNeed / Math.max(aThrustKms2, 0.002), 0.0, 0.52);
+          const pegPitch = THREE.MathUtils.radToDeg(Math.acos(cosP));
+          const tgt = clamp(Math.max(this.pitchDeg, pegPitch), this.pitchDeg, 90.0);
+          const maxSlew = (dvLeft < 1.5 ? 18.0 : 8.5) * dt;
+          const nextP = damp(this.pitchDeg, tgt, 3.2, dt);
+          this.pitchDeg = clamp(this.pitchDeg + clamp(nextP - this.pitchDeg, 0, maxSlew), this.pitchDeg, 90.0);
+        }
+      }
+
+      // Real exponential atmosphere density & aerodynamic drag: rho = 1.225 * exp(-altKm / 7.5)
+      const rho = 1.225 * Math.exp(-Math.max(0, this.altKm) / 7.5);
+      const vRelX = this.vx - this.vx0;
+      const vRelY = this.vy;
+      const vRelKms = Math.hypot(vRelX, vRelY);
+      const vRelMs = vRelKms * 1000;
+      const qPa = 0.5 * rho * vRelMs * vRelMs;
+      this.maxQPeak = Math.max(this.maxQPeak || 0, qPa / 1000);
+      const dragKms2 = (2.2e-5 * qPa) / 1000;
+      const dragX = vRelKms > 1e-4 ? dragKms2 * (vRelX / vRelKms) : 0;
+      const dragY = vRelKms > 1e-4 ? dragKms2 * (vRelY / vRelKms) : 0;
+
+      // Exact 2D polar equations of motion over curved spherical Earth
+      const pr = THREE.MathUtils.degToRad(this.pitchDeg);
+      const dT = dt * timeScale;
+      const ax = aThrustKms2 * Math.sin(pr) - dragX - (this.vx * this.vy) / r;
+      const ay = aThrustKms2 * Math.cos(pr) - dragY - gKms2 + (this.vx * this.vx) / r;
+
+      this.vx += ax * dT;
+      this.vy += ay * dT;
+      if (this.altKm <= 0 && this.vy < 0) this.vy = 0;
+      this.altKm = Math.max(0, this.altKm + this.vy * dT);
+      this.velKms = Math.hypot(this.vx, this.vy);
+      this.gLoad = clamp(aThrustMs2 / G0, 0.0, 5.4);
+
+      // Consume stage propellant proportional to effective throttle (MECO -> auto Stage Sep)
+      const burnRate = this.stageNum === 1 ? (1 / s1Burn) : (1 / s2Burn);
       if (this.stageNum === 1) {
-        this.fuel1 = Math.max(0, this.fuel1 - this.throttle * burnRate * dt);
+        this.fuel1 = Math.max(0, this.fuel1 - effThrottle * burnRate * dt);
         if (this.fuel1 <= 0.01 && this.autoGuide) this.separateStage();
       } else {
-        this.fuel2 = Math.max(0, this.fuel2 - this.throttle * burnRate * dt);
+        this.fuel2 = Math.max(0, this.fuel2 - effThrottle * burnRate * dt);
       }
-      const hasFuel = this.stageNum === 1 ? this.fuel1 > 0 : this.fuel2 > 0;
-      const thrust = hasFuel ? this.throttle * (this.stageNum === 1 ? 0.34 : 0.46) : 0;
-      const pr = THREE.MathUtils.degToRad(this.pitchDeg);
-      const drag = Math.exp(-this.altKm / 14) * this.velKms * this.velKms * 0.018;
-      this.velKms = Math.max(0.1, this.velKms + (thrust - drag * 0.4) * dt);
-      const vClimb = Math.max(0.15, Math.cos(pr) * this.velKms * 3.8 + (this.altKm < 12 ? 0.9 * thrust * 4 : 0));
-      this.altKm = Math.min(ms.targetAlt + 25, this.altKm + vClimb * dt);
-      this.gLoad = clamp(1.0 + thrust * 9.5 * (this.stageNum === 1 ? (1.5 - this.fuel1 * 0.5) : 1.4), 0, 6.2);
 
       // Max-Q dynamic pressure zone (~10–18 km)
       const qAlt = ms.maxQAlt || 14;
       const inMaxQ = Math.abs(this.altKm - qAlt) < 4.5;
       if (inMaxQ && this.throttle <= 0.75) this.maxQBonus = true;
       if (this.altKm >= (ms.fairingAlt || 85) && !this.fairingGone && this.autoGuide) this.jettisonFairing();
-      if (this.altKm >= ms.targetAlt && this.velKms >= (ms.targetVel || 7.6) * 0.88) this._completeOrbit();
-      // Guarantee smooth reachable orbit even if Stage 2 fuel reaches 0 high up
-      if (this.stageNum === 2 && this.fuel2 <= 0.01 && this.altKm >= ms.targetAlt * 0.65) {
-        this.altKm = ms.targetAlt; this.velKms = ms.targetVel || 7.8; this._completeOrbit();
+
+      // Authentic SECO cutoff right as apoapsis reaches target LEO & horizontal speed hits circular vis-viva!
+      const vOrbNow = Math.sqrt(MU / (RE + Math.max(0, this.altKm)));
+      if (this.stageNum === 2 && this.altKm >= targetAlt - 5.0 && this.vx >= vOrbNow * 0.99995 && Math.abs(this.vy) < 0.06) {
+        this._completeOrbit();
+      } else if (this.stageNum === 2 && this.fuel2 <= 0.005) {
+        const { pe } = this._computeApPe();
+        if (pe >= 120 || (this.altKm >= targetAlt * 0.72 && this.velKms >= vOrbNow * 0.92)) {
+          this.altKm = Math.max(this.altKm, targetAlt);
+          this.velKms = Math.sqrt(MU / (RE + this.altKm));
+          this._completeOrbit();
+        }
       }
     } else if (this.mode === 'booster') {
       const burn = this.bFuel > 0 ? this.throttle : 0;
@@ -1226,24 +1497,47 @@ class SpaceportLaunchSim {
     } else if (this.mode === 'transfer') {
       if (this.tPhase === 'burn') {
         const manualBurn = this.tSpaceHeld || this.tBtnHeld || keysDown.has('w') || keysDown.has('ArrowUp');
-        const burning = manualBurn || (this.tAutoBurn && this.tDvFrac < 0.94);
-        this.throttle = burning ? 1.0 : 0.0;
+        const burning = manualBurn || (this.tAutoBurn && this.tDvFrac < 1.0);
+        // Vernier fine-burn throttle taper above 92% of target vis-viva delta-V (like S-IVB / RL10 ullage verniers)
+        const vernier = this.tDvFrac > 0.92
+          ? clamp(1 - ((this.tDvFrac - 0.92) / 0.085) * 0.88, 0.12, 1.0)
+          : 1.0;
+        this.throttle = burning ? vernier : 0.0;
         if (burning) {
-          const rate = this.tDvFrac > 0.80 ? 0.135 : 0.205;
-          this.tDvFrac = clamp(this.tDvFrac + rate * dt, 0, 1.0);
+          const rate = 0.21 * vernier;
+          this.tDvFrac = clamp(this.tDvFrac + rate * dt, 0, 1.02);
+          const physNow = this._computeTransferPhysics();
+          const inSweetNow = this._isTransferMatched(physNow);
           if (Math.random() < 0.72) {
             this._tPos.set(this.tLeoR + (Math.random() - 0.5) * 0.4, (Math.random() - 0.5) * 0.4, 0.9);
             this._tAhead.set((Math.random() - 0.5) * 2.2, (Math.random() - 0.5) * 1.6, 8.5 + Math.random() * 4.5);
             this.fx.spawn(this._tPos, {
-              color: this.tDvFrac >= 0.85 ? 0xffd166 : 0x7ef0ff,
+              color: inSweetNow ? 0xffd166 : 0x7ef0ff,
               size: 0.7 + Math.random() * 0.65, life: 0.55, vel: this._tAhead
             });
           }
-          if ((this.tAutoBurn && this.tDvFrac >= 0.935) || this.tDvFrac >= 0.995) {
+          // Auto-MECO cleanly at exact target lunar (384,400 km) or Mars (1.524 AU) intercept when holding burn!
+          const hitExactCutoff = this.tTarget === 'mars'
+            ? ((physNow.isEscape && physNow.helioApAU >= 1.524) || this.tDvFrac >= 1.0)
+            : ((!physNow.isEscape && physNow.apogeeKm >= 384400) || physNow.isEscape || this.tDvFrac >= 1.0);
+          if (hitExactCutoff) {
+            this.tDvFrac = 1.0;
             this._lockTransferCoast();
           }
-        } else if (this.tWasBurning && this.tDvFrac >= 0.85 && this.tDvFrac <= 1.0) {
-          this._lockTransferCoast();
+        } else if (this.tWasBurning) {
+          const physRel = this._computeTransferPhysics();
+          if (this._isTransferMatched(physRel)) {
+            this._lockTransferCoast();
+          } else if (this.tDvFrac > 0.05) {
+            if (this.tTarget === 'mars') {
+              const curStr = !physRel.isEscape
+                ? `${Math.round(physRel.apogeeKm).toLocaleString()} km`
+                : `${(physRel.helioApAU * 149.6).toFixed(1)}M km`;
+              this._flashHint(`Sub-Mars Apogee (${curStr}) — Burn longer to reach 228M km (1.52 AU)!`, 3.0);
+            } else {
+              this._flashHint(`Sub-Lunar Apogee (${Math.round(physRel.apogeeKm).toLocaleString()} km) — Burn longer to reach 384,400 km!`, 3.0);
+            }
+          }
         }
         this.tWasBurning = burning;
       } else if (this.tPhase === 'coast') {
@@ -1365,9 +1659,9 @@ class SpaceportLaunchSim {
         b.halo.scale.set(sc, sc, 1);
       }
     } else if (!isBooster && this.rkt) {
-      const spaceK = clamp((this.altKm - 12) / 58, 0, 1);
+      const spaceK = Math.pow(clamp(this.altKm / 180, 0, 1), 0.74);
       if (this.skyMat) this.skyMat.uniforms.uSpace.value = spaceK;
-      if (this.starsPts) this.starsPts.material.opacity = clamp((spaceK - 0.18) * 1.35, 0, 0.95);
+      if (this.starsPts) this.starsPts.material.opacity = clamp((spaceK - 0.14) * 1.45, 0, 0.95);
 
       // Keep rocket near origin above 4 km while launchpad, clouds & Earth recede below!
       const risePad = clamp(this.altKm * 6.5, 0, 160);
@@ -1388,15 +1682,16 @@ class SpaceportLaunchSim {
         }
       }
       this.rkt.root.position.set(0, this.altKm < 0.01 ? 0.2 : 0.2 + Math.min(this.altKm * 2.5, 2.5), 0);
-      this.rkt.root.rotation.set(0, 0, -THREE.MathUtils.degToRad(this.pitchDeg));
+      this.rkt.root.rotation.set(0, 0, -THREE.MathUtils.degToRad(clamp(this.pitchDeg, 0, 96)));
 
-      // Live engine plumes + exhaust smoke (scales each engine bell's plume array!)
-      const firing = this.mode === 'ascent' && this.throttle > 0.02;
+      // Live engine plumes + exhaust smoke (scales each engine bell's plume array w/ SECO throttle taper!)
+      const effThr = this.mode === 'ascent' ? (this._effThrottle ?? this.throttle) : this.throttle;
+      const firing = this.mode === 'ascent' && effThr > 0.02;
       const flk = 0.88 + Math.sin(t * 58) * 0.12;
       const on1 = firing && this.stageNum === 1 && this.fuel1 > 0;
       const on2 = firing && this.stageNum === 2 && this.fuel2 > 0;
-      this._scaleFlames(this.rkt.flames1, on1, 0.88 + this.throttle * 0.42, (0.62 + this.throttle * 1.55) * flk);
-      this._scaleFlames(this.rkt.flames2, on2, 0.82 + this.throttle * 0.40, (0.60 + this.throttle * 1.65) * flk);
+      this._scaleFlames(this.rkt.flames1, on1, 0.88 + effThr * 0.42, (0.62 + effThr * 1.55) * flk);
+      this._scaleFlames(this.rkt.flames2, on2, 0.82 + effThr * 0.40, (0.60 + effThr * 1.65) * flk);
       if (firing && this.altKm < 28 && Math.random() < 0.85) {
         const col = this.altKm < 2 ? 0xf5f7fa : 0xffd28a;
         this.fx.spawn(new THREE.Vector3((Math.random() - 0.5) * 1.2, -0.8, (Math.random() - 0.5) * 1.2), {
@@ -1441,17 +1736,25 @@ class SpaceportLaunchSim {
     if (thr && document.activeElement !== thr) thr.value = String(this.throttle);
     if (isTransfer) {
       const isMars = this.tTarget === 'mars';
-      const dvNow = (this.tDvFrac * this.tTargetDv).toFixed(2);
-      const inSweet = this.tDvFrac >= 0.85 && this.tDvFrac <= 1.0;
-      const apDisp = isMars
-        ? (this.tDvFrac < 0.02 ? '190 km' : `${(lerp(0.2, 225, this.tDvFrac * this.tDvFrac)).toFixed(1)}M km`)
-        : `${Math.round(lerp(190, 384400, this.tDvFrac * this.tDvFrac)).toLocaleString()} km`;
+      const phys = this._computeTransferPhysics();
+      const dvNow = phys.dv.toFixed(2);
+      const inSweet = this._isTransferMatched(phys);
+      const inVernier = this.tPhase === 'burn' && this.tDvFrac > 0.92 && !inSweet;
+      let apDisp;
+      if (isMars) {
+        if (!phys.isEscape) apDisp = `${Math.round(phys.apogeeKm).toLocaleString()} km`;
+        else if (!isFinite(phys.helioApAU)) apDisp = 'Solar Escape';
+        else apDisp = `${(phys.helioApAU * 149.598).toFixed(1)}M km`;
+      } else {
+        apDisp = phys.isEscape ? 'Escape (>500k km)' : `${Math.round(phys.apogeeKm).toLocaleString()} km`;
+      }
       const stTxt = this.mode === 'transfer_done' ? 'CAPTURED'
         : this.tPhase === 'coast' ? `COAST ${Math.round(this.tCoast * 100)}%`
-        : inSweet ? '✓ MATCHED'
+        : inSweet ? '✓ INTERCEPT'
+        : inVernier && this.throttle > 0.02 ? 'VERNIER'
         : this.throttle > 0.02 ? 'BURNING' : 'READY';
       if (a) a.textContent = isMars ? 'Mars' : 'Moon';
-      if (v) v.textContent = `${dvNow} / ${this.tTargetDv.toFixed(1)} km/s`;
+      if (v) v.textContent = `${dvNow} / ${phys.dvTarget.toFixed(2)} km/s`;
       if (g) g.textContent = apDisp;
       if (p) p.textContent = stTxt;
       const fill = $('lh-t-fill');
@@ -1461,12 +1764,51 @@ class SpaceportLaunchSim {
         fill.classList.toggle('sweet', this.tPhase === 'burn' && inSweet);
         fill.classList.toggle('gold', this.tPhase !== 'burn');
       }
+      // Update 2D honest proportional transfer orbit SVG ellipse, apogee marker & coasting craft
+      const ell = $('lh-t-ell');
+      if (ell) {
+        const apFrac = this.tPhase === 'burn' ? clamp(this._transferScaleFrac(phys), 0, 1.03) : 1.0;
+        const xE = 34, yC = 22, rLeo = 8, xP = xE - rLeo, x0 = xE + rLeo, span = 282;
+        const xA = x0 + apFrac * span;
+        const cx = (xP + xA) * 0.5;
+        const rx = Math.max(rLeo, (xA - xP) * 0.5);
+        const ry = clamp(Math.sqrt(rLeo * Math.max(rLeo, xA - xE)), rLeo, 18.5);
+        const strokeCol = this.tPhase !== 'burn' ? '#ffd166' : inSweet ? '#4ad69a' : '#5be4ff';
+        ell.setAttribute('cx', cx.toFixed(1));
+        ell.setAttribute('rx', rx.toFixed(1));
+        ell.setAttribute('ry', ry.toFixed(1));
+        ell.setAttribute('stroke', strokeCol);
+        const apDot = $('lh-t-ap-dot');
+        if (apDot) {
+          apDot.setAttribute('cx', xA.toFixed(1));
+          apDot.setAttribute('fill', strokeCol);
+        }
+        const apTick = $('lh-t-ap-tick');
+        if (apTick) {
+          apTick.setAttribute('x1', xA.toFixed(1));
+          apTick.setAttribute('x2', xA.toFixed(1));
+          apTick.setAttribute('stroke', strokeCol);
+        }
+        const crDot = $('lh-t-craft-dot');
+        if (crDot) {
+          const theta = this.tPhase === 'burn' ? Math.PI : lerp(Math.PI, 0, this.tCoast);
+          const crX = cx + Math.cos(theta) * rx;
+          const crY = yC - Math.sin(theta) * ry;
+          crDot.setAttribute('cx', crX.toFixed(1));
+          crDot.setAttribute('cy', crY.toFixed(1));
+          crDot.setAttribute('fill', this.tPhase !== 'burn' ? '#fff3b8' : '#ffffff');
+        }
+      }
       const bLbl = $('lh-t-status');
       if (bLbl) {
         if (this.tPhase === 'burn') {
-          bLbl.textContent = inSweet
-            ? `✓ Sweet spot (${Math.round(this.tDvFrac * 100)}%) — Release SPACE to lock!`
-            : `Hold SPACE / BURN to match Transfer Arc → ${this.tTargetDv.toFixed(1)} km/s`;
+          if (inSweet) {
+            bLbl.textContent = `✓ ${isMars ? 'Mars' : 'Lunar'} Intercept (${apDisp}) — Release SPACE or hold for auto-MECO!`;
+          } else if (inVernier) {
+            bLbl.textContent = `Vernier fine-burn (${dvNow} / ${phys.dvTarget.toFixed(2)} km/s) → ${isMars ? '228M km' : '384,400 km'}`;
+          } else {
+            bLbl.textContent = `Hold SPACE / BURN to raise apogee → ${isMars ? '228M km (1.52 AU)' : '384,400 km'} (${phys.dvTarget.toFixed(2)} km/s)`;
+          }
         } else if (this.tPhase === 'coast') {
           bLbl.textContent = `✨ Hohmann Transfer Coasting → ${isMars ? 'Mars' : 'Lunar'} Capture (${Math.round(this.tCoast * 100)}%)`;
         } else {
@@ -1489,7 +1831,7 @@ class SpaceportLaunchSim {
     if (a) a.textContent = `${this.altKm.toFixed(1)} km`;
     if (v) v.textContent = `${this.velKms.toFixed(2)} km/s`;
     if (g) g.textContent = `${this.gLoad.toFixed(1)} g`;
-    if (p) p.textContent = `${Math.round(this.pitchDeg)}°`;
+    if (p) p.textContent = `${Math.round(clamp(this.pitchDeg, 0, 90))}°`;
     const appe = $('lh-appe');
     if (appe && (this.mode === 'ascent' || this.mode === 'orbit')) {
       const { ap, pe } = this._computeApPe();
@@ -1538,8 +1880,10 @@ class SpaceportLaunchSim {
     } else if (this.mode === 'countdown') {
       centerHtml = `<div class="lh-count" id="lh-count">T - 3.0s</div>`;
     } else if (this.mode === 'orbit') {
+      const { ap, pe } = this._computeApPe();
+      const orbitKind = Math.abs(ap - pe) <= 10 ? 'CIRCULAR LEO' : 'ELLIPTICAL LEO';
       centerHtml = `<div class="lh-win">
-        <div class="sc-eyebrow">ORBITAL INSERTION CONFIRMED · ${ms.targetAlt} KM</div>
+        <div class="sc-eyebrow">${orbitKind} CONFIRMED · AP ${ap} / PE ${pe} KM</div>
         <h3>${esc(ms.name)} Deployed! ${this.maxQBonus ? '· ★ Max-Q Bonus!' : ''}</h3>
         <div class="lh-win-btns">
           ${ms.boosterLand ? `<button type="button" class="ch-next-btn primary" id="lh-b-land">🛬 Land Falcon 9 Booster! (+25 ◆)</button>` : ''}
@@ -1591,13 +1935,54 @@ class SpaceportLaunchSim {
       <div class="lh-bot">
         <div class="lh-tel">
           <div><span>${isT ? 'TARGET' : isB ? 'ALTITUDE' : 'ALT'}</span><b id="lh-alt">${isT ? (this.tTarget === 'mars' ? 'Mars' : 'Moon') : isB ? '0 m' : '0.0 km'}</b></div>
-          <div><span>${isT ? 'DELTA-V' : isB ? 'SINK RATE' : 'VELOCITY'}</span><b id="lh-vel">${isT ? `0.00 / ${this.tTargetDv.toFixed(1)} km/s` : isB ? '0.0 m/s' : '0.00 km/s'}</b></div>
-          <div><span>${isT ? 'APOGEE' : isB ? 'PROP' : 'LOAD'}</span><b id="lh-g">${isT ? '190 km' : isB ? '100%' : '1.0 g'}</b></div>
+          <div><span>${isT ? 'DELTA-V' : isB ? 'SINK RATE' : 'VELOCITY'}</span><b id="lh-vel">${isT ? `0.00 / ${this.tTargetDv.toFixed(2)} km/s` : isB ? '0.0 m/s' : '0.00 km/s'}</b></div>
+          <div><span>${isT ? 'APOGEE' : isB ? 'PROP' : 'LOAD'}</span><b id="lh-g">${isT ? `${this.tLeoAltKm || 190} km` : isB ? '100%' : '1.0 g'}</b></div>
           <div><span>${isT ? 'STATUS' : isB ? 'LEGS' : 'PITCH'}</span><b id="lh-pitch">${isT ? 'READY' : isB ? '0%' : '0°'}</b></div>
           ${showApPe ? `<div><span>AP / PE</span><b id="lh-appe">0 / -6371 km</b></div>` : ''}
         </div>
         ${this.mode === 'transfer' ? `<div class="lh-t-wrap">
-          <div class="lh-t-lbl"><span id="lh-t-status">Hold SPACE / BURN to match Transfer Arc → ${this.tTargetDv.toFixed(1)} km/s</span><b>${this.tPhase === 'burn' ? '85–100% WINDOW' : 'HOHMANN TRANSFER'}</b></div>
+          <div class="lh-t-diag" aria-label="Proportional Transfer Orbit Scale">
+            ${this.tTarget === 'mars'
+              ? `<svg id="lh-t-svg" viewBox="0 0 360 58" preserveAspectRatio="xMidYMid meet">
+                  <line x1="42" y1="43" x2="324" y2="43" stroke="rgba(148,210,255,0.30)" stroke-width="1"/>
+                  <line x1="42" y1="39" x2="42" y2="46" stroke="#5be4ff" stroke-width="1"/>
+                  <line x1="126.6" y1="39" x2="126.6" y2="46" stroke="rgba(168,212,255,0.55)" stroke-width="1"/>
+                  <line x1="220.6" y1="39" x2="220.6" y2="46" stroke="rgba(168,212,255,0.45)" stroke-width="1"/>
+                  <line x1="324" y1="39" x2="324" y2="46" stroke="#ff9466" stroke-width="1.2"/>
+                  <circle cx="34" cy="22" r="8" fill="none" stroke="rgba(91,228,255,0.42)" stroke-width="1" stroke-dasharray="2 2"/>
+                  <circle cx="34" cy="22" r="4.5" fill="#2b82f6" stroke="#8ad8ff" stroke-width="0.8"/>
+                  <circle cx="324" cy="22" r="6.5" fill="none" stroke="rgba(255,209,102,0.50)" stroke-width="1" stroke-dasharray="2 2"/>
+                  <circle cx="324" cy="22" r="4" fill="#d95b38" stroke="#ffb088" stroke-width="0.8"/>
+                  <ellipse id="lh-t-ell" cx="34" cy="22" rx="8" ry="8" fill="none" stroke="#5be4ff" stroke-width="1.6" stroke-dasharray="3 2"/>
+                  <line id="lh-t-ap-tick" x1="42" y1="22" x2="42" y2="43" stroke="#5be4ff" stroke-width="1" stroke-opacity="0.55"/>
+                  <circle id="lh-t-ap-dot" cx="42" cy="22" r="2.6" fill="#5be4ff"/>
+                  <circle id="lh-t-craft-dot" cx="26" cy="22" r="2.4" fill="#ffffff"/>
+                  <text x="42" y="54" fill="#9fdcff" font-size="7.5" font-family="ui-monospace,monospace" text-anchor="middle">LEO ${this.tLeoAltKm || 190} km</text>
+                  <text x="126.6" y="54" fill="#9cbdd8" font-size="7.5" font-family="ui-monospace,monospace" text-anchor="middle">384k km</text>
+                  <text x="220.6" y="54" fill="#9cbdd8" font-size="7.5" font-family="ui-monospace,monospace" text-anchor="middle">1.25 AU</text>
+                  <text x="320" y="54" fill="#ffb899" font-size="7.5" font-family="ui-monospace,monospace" text-anchor="end">Mars 1.52 AU</text>
+                </svg>`
+              : `<svg id="lh-t-svg" viewBox="0 0 360 58" preserveAspectRatio="xMidYMid meet">
+                  <line x1="42" y1="43" x2="324" y2="43" stroke="rgba(148,210,255,0.30)" stroke-width="1"/>
+                  <line x1="42" y1="39" x2="42" y2="46" stroke="#5be4ff" stroke-width="1"/>
+                  <line x1="93.2" y1="39" x2="93.2" y2="46" stroke="rgba(168,212,255,0.55)" stroke-width="1"/>
+                  <line x1="188.6" y1="39" x2="188.6" y2="46" stroke="rgba(168,212,255,0.45)" stroke-width="1"/>
+                  <line x1="324" y1="39" x2="324" y2="46" stroke="#ffd166" stroke-width="1.2"/>
+                  <circle cx="34" cy="22" r="8" fill="none" stroke="rgba(91,228,255,0.42)" stroke-width="1" stroke-dasharray="2 2"/>
+                  <circle cx="34" cy="22" r="4.5" fill="#2b82f6" stroke="#8ad8ff" stroke-width="0.8"/>
+                  <circle cx="324" cy="22" r="6.5" fill="none" stroke="rgba(255,209,102,0.52)" stroke-width="1" stroke-dasharray="2 2"/>
+                  <circle cx="324" cy="22" r="3.6" fill="#cfd6df" stroke="#ffffff" stroke-width="0.7"/>
+                  <ellipse id="lh-t-ell" cx="34" cy="22" rx="8" ry="8" fill="none" stroke="#5be4ff" stroke-width="1.6" stroke-dasharray="3 2"/>
+                  <line id="lh-t-ap-tick" x1="42" y1="22" x2="42" y2="43" stroke="#5be4ff" stroke-width="1" stroke-opacity="0.55"/>
+                  <circle id="lh-t-ap-dot" cx="42" cy="22" r="2.6" fill="#5be4ff"/>
+                  <circle id="lh-t-craft-dot" cx="26" cy="22" r="2.4" fill="#ffffff"/>
+                  <text x="42" y="54" fill="#9fdcff" font-size="7.5" font-family="ui-monospace,monospace" text-anchor="middle">LEO ${this.tLeoAltKm || 190} km</text>
+                  <text x="95" y="54" fill="#9cbdd8" font-size="7.5" font-family="ui-monospace,monospace" text-anchor="middle">70,000 km</text>
+                  <text x="188.6" y="54" fill="#9cbdd8" font-size="7.5" font-family="ui-monospace,monospace" text-anchor="middle">200,000 km</text>
+                  <text x="328" y="54" fill="#ffe29a" font-size="7.5" font-family="ui-monospace,monospace" text-anchor="end">Moon 384,400 km</text>
+                </svg>`}
+          </div>
+          <div class="lh-t-lbl"><span id="lh-t-status">Hold SPACE / BURN to raise apogee → ${this.tTarget === 'mars' ? '228M km (1.52 AU)' : '384,400 km'} (${this.tTargetDv.toFixed(2)} km/s)</span><b>${this.tPhase === 'burn' ? (this.tTarget === 'mars' ? 'MARS INTERCEPT · 1.48–1.58 AU' : 'LUNAR INTERCEPT · 355–435k KM') : 'HOHMANN TRANSFER'}</b></div>
           <div class="lh-t-track">
             ${this.tPhase === 'burn' ? '<div class="lh-t-sweet"></div>' : ''}
             <i class="lh-t-fill ${this.tPhase !== 'burn' ? 'gold' : ''}" id="lh-t-fill"></i>

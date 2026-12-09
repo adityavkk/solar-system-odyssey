@@ -115,7 +115,147 @@ function makeTriviaOrbBadge() {
   return sp;
 }
 
+const GEO_SAMPLE_ICY = new Set([
+  'europa', 'enceladus', 'pluto', 'triton', 'ganymede', 'callisto',
+  'mimas', 'tethys', 'dione', 'rhea', 'iapetus', 'miranda', 'ariel', 'oberon',
+  'haumea', 'eris', 'charon', 'quaoar', 'makemake', 'gonggong', 'sedna', 'chariklo', 'comet'
+]);
+
+function surfaceSampleArchetype(bodyId, spec) {
+  if (spec?.mode === 'clouddeck') return 'clouddeck';
+  if (bodyId === 'titan') return 'hydrocarbon';
+  if (GEO_SAMPLE_ICY.has(bodyId)) return 'icy';
+  return 'rocky';
+}
+
+function makeSampleCanister(archetype) {
+  const accent = archetype === 'hydrocarbon' ? 0xffb84a : archetype === 'icy' ? 0x8ef2ff : 0x55e8ff;
+  const g = new THREE.Group();
+  const titaniumM = sciFiMat(0xe4edf7, { roughness: 0.14, metalness: 0.90, env: 1, rimColor: accent, rimStrength: 0.45 });
+  const capM = sciFiMat(0x28344a, { roughness: 0.36, metalness: 0.78, env: 0.7 });
+  const goldM = sciFiMat(0xffc94d, { roughness: 0.18, metalness: 0.88, env: 1 });
+  const ledM = new THREE.MeshBasicMaterial({ color: accent });
+  // Compact NASA-style cylindrical core-sample tube/canister + handle + telemetry collar
+  addPart(g, GEO.cyl, titaniumM, [0, 0, 0], { scale: [0.16, 0.56, 0.16] });
+  addPart(g, GEO.cyl, capM, [0, 0.29, 0], { scale: [0.18, 0.08, 0.18] });
+  addPart(g, GEO.cyl, capM, [0, -0.29, 0], { scale: [0.18, 0.08, 0.18] });
+  addPart(g, GEO.cyl, goldM, [0, 0.12, 0], { scale: [0.17, 0.07, 0.17] });
+  addPart(g, GEO.torusThin, ledM, [0, -0.02, 0], { scale: 0.19, rot: [Math.PI / 2, 0, 0] });
+  addPart(g, GEO.torusThin, titaniumM, [0, 0.37, 0], { scale: 0.09, rot: [0, 0, 0] });
+  addPart(g, GEO.sphereLo, ledM, [0, 0.45, 0], { scale: 0.045 });
+  return { group: g, accent };
+}
+
+function makeGeoSampleSite(archetype, spec, rng, scale = 1.0) {
+  const base = new THREE.Group();
+  let accent = 0x55e8ff;
+  let plume = null;
+
+  if (archetype === 'hydrocarbon') {
+    // Titan: Organic Tholin Nodule Cluster seated on pale water-ice gravel + warm amber ping
+    accent = 0xffb84a;
+    const tholinDark = sciFiMat(0x4f2c14, { roughness: 0.44, metalness: 0.14, rimColor: 0xffb84a, rimStrength: 0.32 });
+    const tholinWarm = sciFiMat(0x7c451e, { roughness: 0.38, metalness: 0.18, rimColor: 0xffd078, rimStrength: 0.36 });
+    const gravelM = sciFiMat(0xb6c8d4, { roughness: 0.52, metalness: 0.10 });
+    addPart(base, GEO.sphereLo, gravelM, [0, 0.04 * scale, 0], { scale: [0.92 * scale, 0.16 * scale, 0.86 * scale] });
+    for (let i = 0; i < 5; i++) {
+      const a = (i / 5) * Math.PI * 2 + rng() * 0.5;
+      const r = (i === 0 ? 0.08 : 0.34 + rng() * 0.22) * scale;
+      const ns = (i === 0 ? 0.34 : 0.18 + rng() * 0.14) * scale;
+      addPart(base, GEO.sphereLo, i % 2 === 0 ? tholinDark : tholinWarm, [Math.cos(a) * r, ns * 0.65, Math.sin(a) * r], {
+        scale: [ns * 1.15, ns * 0.85, ns * 1.05]
+      });
+    }
+  } else if (archetype === 'icy') {
+    // Icy Moons / Dwarfs: Glacial Ice-Core Crystalline Vent + subtle pale frost plume
+    accent = 0x88f0ff;
+    const iceBody = sciFiMat(0xcceeff, { roughness: 0.14, metalness: 0.12, env: 0.9, rimColor: 0xeafaff, rimStrength: 0.52 });
+    const iceCore = sciFiMat(0x78c8f0, { roughness: 0.10, metalness: 0.18, env: 1, rimColor: 0xffffff, rimStrength: 0.62 });
+    addPart(base, GEO.dodeca, iceBody, [0, 0.22 * scale, 0], { scale: [0.76 * scale, 0.44 * scale, 0.72 * scale], rot: [0.1, rng() * 6, 0.1] });
+    for (let i = 0; i < 3; i++) {
+      const a = (i / 3) * Math.PI * 2 + rng() * 0.6;
+      addPart(base, GEO.octa, iceCore, [Math.cos(a) * 0.32 * scale, 0.34 * scale, Math.sin(a) * 0.32 * scale], {
+        scale: [0.22 * scale, 0.46 * scale, 0.20 * scale], rot: [Math.cos(a) * 0.25, a, -Math.sin(a) * 0.25]
+      });
+    }
+    const plumeMat = new THREE.SpriteMaterial({
+      map: TEX_DOT, color: 0xe4f8ff, transparent: true, opacity: 0.42,
+      blending: THREE.AdditiveBlending, depthWrite: false
+    });
+    plume = new THREE.Sprite(plumeMat);
+    plume.position.set(0, 1.05 * scale, 0);
+    plume.scale.set(0.95 * scale, 1.65 * scale, 1);
+    base.add(plume);
+  } else if (archetype === 'clouddeck') {
+    // Gas Giants / Sun observation decks: compact metallic aerosol-sample tripod pod
+    accent = spec?.accent || 0x58e4ff;
+    const padM = sciFiMat(0x32405c, { roughness: 0.36, metalness: 0.72, env: 0.8 });
+    addPart(base, GEO.cyl, padM, [0, 0.10 * scale, 0], { scale: [0.68 * scale, 0.20 * scale, 0.68 * scale] });
+    addPart(base, GEO.torusThin, sciFiMat(0xdce6f4, { roughness: 0.24, metalness: 0.82 }), [0, 0.22 * scale, 0], { scale: 0.56 * scale, rot: [Math.PI / 2, 0, 0] });
+  } else {
+    // Rocky Worlds: Core-Sample Basalt/Mineral Outcrop + metallic bore collar
+    accent = 0x55e8ff;
+    const baseHex = spec?.rockCol || 0x6b4f3e;
+    const rockMain = sciFiMat(baseHex, { roughness: 0.84, metalness: 0.08 });
+    const rockDark = sciFiMat(0x3b2c26, { roughness: 0.86, metalness: 0.10 });
+    const collarM = sciFiMat(0xc8d8ea, { roughness: 0.24, metalness: 0.84, env: 0.8 });
+    addPart(base, GEO.dodeca, rockMain, [0, 0.24 * scale, 0], { scale: [0.82 * scale, 0.46 * scale, 0.76 * scale], rot: [0.15, rng() * 6, 0.12] });
+    addPart(base, GEO.dodeca, rockDark, [0.42 * scale, 0.16 * scale, -0.24 * scale], { scale: [0.46 * scale, 0.30 * scale, 0.40 * scale], rot: [0.2, 1.4, 0.1] });
+    addPart(base, GEO.dodeca, rockMain, [-0.38 * scale, 0.14 * scale, 0.28 * scale], { scale: [0.40 * scale, 0.24 * scale, 0.36 * scale], rot: [0.1, 2.7, 0.2] });
+    addPart(base, GEO.cyl, collarM, [0, 0.48 * scale, 0], { scale: [0.22 * scale, 0.10 * scale, 0.22 * scale] });
+  }
+
+  // Clean subtle holographic NASA-cyan / glacial / amber survey beacon ring
+  const ringM = new THREE.MeshBasicMaterial({
+    color: accent, transparent: true, opacity: 0.52,
+    blending: THREE.AdditiveBlending, depthWrite: false
+  });
+  const ring = new THREE.Mesh(GEO.torusThin, ringM);
+  ring.rotation.x = Math.PI / 2;
+  ring.position.y = 0.10;
+  ring.scale.setScalar(1.05 * scale);
+  base.add(ring);
+
+  return { base, ring, ringM, plume, accent };
+}
+
 Object.assign(PlanetSurfaceWorld.prototype, {
+  // Replace fantasy glowing crystal shards on realistic worlds with authentic
+  // world-archetype Geological Science Sample Nodes (preserving all collision radii,
+  // magnet pull, sample counters, crystal rewards & sound effects 100%).
+  _buildCollectibleSamples() {
+    this._sampleSites = [];
+    const rng = makeRng(this.bodyId.charCodeAt(0) * 53 + 19);
+    const archetype = surfaceSampleArchetype(this.bodyId, this.spec);
+    const deck = this.spec.mode === 'clouddeck';
+    for (let i = 0; i < 14; i++) {
+      let x, z;
+      if (deck) {
+        const f = this.spec.features[i % this.spec.features.length];
+        const u = 0.25 + (Math.floor(i / this.spec.features.length) / 5) * 0.75 + rng() * 0.05;
+        x = lerp(0, f.x, u); z = lerp(14, f.z, u);
+      } else {
+        const a = (i / 14) * Math.PI * 2;
+        const r = 16 + rng() * 30;
+        x = Math.cos(a) * r; z = Math.sin(a) * r - 10;
+      }
+      const gy = this.getHeight(x, z);
+      const site = makeGeoSampleSite(archetype, this.spec, rng, 0.92);
+      site.base.position.set(x, gy, z);
+      this.worldGroup.add(site.base);
+
+      const can = makeSampleCanister(archetype);
+      const y = gy + 0.92;
+      can.group.position.set(x, y, z);
+      can.group.scale.setScalar(1.15);
+      this.worldGroup.add(can.group);
+
+      const sampleRec = { mesh: can.group, baseY: y, taken: false, k: i };
+      this.samples.push(sampleRec);
+      this._sampleSites.push({ sample: sampleRec, ring: site.ring, ringM: site.ringM, plume: site.plume, k: i });
+    }
+  },
+
   _buildToys() {
     this.toys = [];
     this.triviaOrbs = [];
@@ -164,9 +304,10 @@ Object.assign(PlanetSurfaceWorld.prototype, {
       this.toys.push({ kind: 'vent', g, col, fis, x, z, baseY: y, lift: 9.5 * lift, r: 3.0 + (lift > 1 ? 1 : 0), rewarded: false });
     }
 
-    // 3 Stumble-Upon Glowing Golden-Cyan "?" Knowledge Orbs along sightlines to landmarks!
+    // 3 Stumble-Upon Field Discovery "?" Geological Survey Stations along sightlines to landmarks!
     const feats = this.spec.features || [];
-    const orbCrystalM = sciFiMat(0xffd85e, { roughness: 0.08, metalness: 0.35, emissive: 0x55e2ff, emissiveIntensity: 0.48, env: 1, rimColor: 0xffffff, rimStrength: 0.8 });
+    const archetype = surfaceSampleArchetype(this.bodyId, this.spec);
+    const orbRng = makeRng(this.bodyId.charCodeAt(0) * 89 + 41);
     for (let i = 0; i < Math.min(3, feats.length); i++) {
       const f = feats[i];
       const u = 0.44 + (i % 2) * 0.06;
@@ -175,27 +316,28 @@ Object.assign(PlanetSurfaceWorld.prototype, {
       const oy = this.getHeight(ox, oz);
       const og = new THREE.Group();
       og.position.set(ox, oy, oz);
-      const crystal = new THREE.Mesh(GEO.octa, orbCrystalM);
-      crystal.position.y = 1.45;
-      crystal.scale.set(0.46, 0.72, 0.46);
+      const site = makeGeoSampleSite(archetype, this.spec, orbRng, 1.18);
+      og.add(site.base);
+      const can = makeSampleCanister(archetype);
+      const crystal = can.group;
+      crystal.position.y = 1.28;
+      crystal.scale.setScalar(1.38);
       og.add(crystal);
       const badge = makeTriviaOrbBadge();
-      badge.position.y = 2.65;
+      badge.position.y = 2.55;
       og.add(badge);
-      const ringM = new THREE.MeshBasicMaterial({ color: 0x55f0ff, transparent: true, opacity: 0.65, blending: THREE.AdditiveBlending, depthWrite: false });
-      const ring = new THREE.Mesh(GEO.torusThin, ringM);
-      ring.rotation.x = Math.PI / 2;
-      ring.position.y = 0.16;
-      ring.scale.setScalar(1.25);
-      og.add(ring);
       this.worldGroup.add(og);
-      this.triviaOrbs.push({ g: og, crystal, badge, ring, ringM, x: ox, z: oz, baseY: oy, k: i * 1.9, collected: false });
+      this.triviaOrbs.push({
+        g: og, crystal, badge, ring: site.ring, ringM: site.ringM, plume: site.plume,
+        accent: site.accent, x: ox, z: oz, baseY: oy, k: i * 1.9, collected: false
+      });
     }
   },
 
   _exitToys() {
     this.toys = [];
     this.triviaOrbs = [];
+    this._sampleSites = [];
     this.updraft = 0;
     this.probe = null;
     if (this.rover) { this.rover.active = false; this.rover.model = null; }
@@ -236,20 +378,46 @@ Object.assign(PlanetSurfaceWorld.prototype, {
     }
     if (this.probe) this._updateProbe(dt, t, callbacks);
 
-    // Stumble-upon "?" Knowledge Orbs (walk or drive within 3.6m to collect & open quick trivia!)
+    // Animate geological sample site beacon rings & glacial frost plumes; dim ring cleanly once collected
+    for (const site of this._sampleSites || []) {
+      const taken = !!site.sample?.taken;
+      if (site.ring) {
+        site.ring.visible = !taken;
+        if (!taken) {
+          const pulse = 0.5 + 0.5 * Math.sin(t * 2.8 + site.k);
+          site.ring.scale.setScalar(0.96 + pulse * 0.14);
+          site.ringM.opacity = 0.34 + pulse * 0.24;
+        }
+      }
+      if (site.plume) {
+        site.plume.visible = !taken;
+        if (!taken) {
+          const drift = 0.5 + 0.5 * Math.sin(t * 2.1 + site.k);
+          site.plume.position.y = 0.92 + drift * 0.24;
+          site.plume.material.opacity = 0.24 + drift * 0.22;
+        }
+      }
+    }
+
+    // Stumble-upon "?" Geological Field Discovery stations (walk or drive within 3.6m to collect & open quick trivia!)
     const inDrone = !!this.drone?.active;
     for (const orb of this.triviaOrbs || []) {
       if (orb.collected) continue;
-      const bob = Math.sin(t * 2.6 + orb.k) * 0.22;
-      orb.crystal.rotation.y = t * 1.8 + orb.k;
-      orb.crystal.position.y = 1.45 + bob;
-      orb.badge.position.y = 2.68 + bob;
-      orb.ring.scale.setScalar(1.15 + Math.sin(t * 3.2 + orb.k) * 0.18);
-      orb.ringM.opacity = 0.45 + 0.3 * (0.5 + 0.5 * Math.sin(t * 3.2 + orb.k));
+      const bob = Math.sin(t * 2.4 + orb.k) * 0.14;
+      orb.crystal.rotation.y = t * 1.5 + orb.k;
+      orb.crystal.position.y = 1.28 + bob;
+      orb.badge.position.y = 2.55 + bob;
+      orb.ring.scale.setScalar(1.22 + Math.sin(t * 3.0 + orb.k) * 0.16);
+      orb.ringM.opacity = 0.42 + 0.26 * (0.5 + 0.5 * Math.sin(t * 3.0 + orb.k));
+      if (orb.plume) {
+        const drift = 0.5 + 0.5 * Math.sin(t * 2.2 + orb.k);
+        orb.plume.position.y = 1.15 + drift * 0.25;
+        orb.plume.material.opacity = 0.26 + drift * 0.22;
+      }
       if (!inDrone && Math.hypot(this.pos.x - orb.x, this.pos.z - orb.z) < 3.6) {
         orb.collected = true;
         orb.g.visible = false;
-        this.fx.burst(new THREE.Vector3(orb.x, orb.baseY + 1.5, orb.z), { count: 28, speed: 6.2, size: 0.42, life: 0.85, colors: [0xffd85e, 0x55e2ff, 0xffffff] });
+        this.fx.burst(new THREE.Vector3(orb.x, orb.baseY + 1.4, orb.z), { count: 28, speed: 6.2, size: 0.42, life: 0.85, colors: [orb.accent || 0x55e8ff, 0xffd85e, 0xffffff] });
         audio?.tone?.(880, { type: 'triangle', dur: 0.22, vol: 0.12, slide: 1320, echo: true });
         if (typeof window !== 'undefined' && typeof window.__openQuickTrivia === 'function') {
           window.__openQuickTrivia({ bodyId: this.bodyId, title: 'Field Discovery!', fact: '' });

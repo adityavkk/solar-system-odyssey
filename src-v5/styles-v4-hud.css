@@ -36,23 +36,35 @@
 .cap-seg.on.surge { fill: rgba(110, 231, 255, 0.9); }
 
 .ship-vel-btn {
-  position: relative; z-index: 2; margin-bottom: 6px;
-  background: transparent; border: none; padding: 2px 6px;
-  display: flex; flex-direction: column; align-items: center; gap: 0;
-  color: var(--ink);
+  position: relative; z-index: 2; margin-bottom: 3px;
+  max-width: 96px; width: 100%;
+  background: transparent; border: none; padding: 0 4px;
+  display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 1px;
+  color: var(--ink); text-align: center; box-sizing: border-box;
 }
 .ship-vel-btn:hover .sh-vel-line b { color: var(--cyan); }
 .sh-mode {
-  font-size: 8px; font-weight: 700; letter-spacing: 1.5px; color: var(--muted);
-  text-transform: uppercase;
+  font-size: 7.5px; font-weight: 700; letter-spacing: 1.1px; line-height: 1.05; color: var(--muted);
+  text-transform: uppercase; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .sh-mode.warp { color: var(--cyan); text-shadow: 0 0 8px rgba(110, 231, 255, 0.7); }
 .sh-mode.orbit { color: #9df0ff; }
 .sh-mode.boost { color: var(--gold); }
-.sh-vel-line { display: flex; align-items: baseline; gap: 3px; line-height: 1.05; }
-.sh-vel-line b { font-size: 20px; font-weight: 700; font-family: var(--font-mono); font-variant-numeric: tabular-nums; color: #f4f9ff; }
-.sh-vel-line em { font-size: 9.5px; font-style: normal; font-family: var(--font-mono); color: var(--muted); }
-.sh-cap-tag { font-size: 7px; letter-spacing: 1.6px; color: rgba(233, 180, 76, 0.58); margin-top: 2px; }
+.sh-vel-line {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 1px; max-width: 96px; width: 100%; line-height: 1.05; text-align: center;
+}
+.sh-vel-line b, #ship-vel-val {
+  max-width: 96px; font-size: clamp(13px, 1.5vw, 18px); line-height: 1.05;
+  font-weight: 700; font-family: var(--font-mono); font-variant-numeric: tabular-nums;
+  color: #f4f9ff; white-space: nowrap; text-align: center;
+}
+.sh-vel-line em, #ship-vel-unit {
+  display: block; max-width: 96px; font-size: 9.5px; line-height: 1.05; letter-spacing: 0.06em;
+  font-style: normal; font-family: var(--font-mono); color: var(--muted);
+  white-space: nowrap; text-align: center;
+}
+.sh-cap-tag { font-size: 6.5px; line-height: 1; letter-spacing: 1.4px; color: rgba(233, 180, 76, 0.58); margin-top: 1px; }
 
 /* Circular Active Module Slots flanking the semicircle */
 .mod-rack { display: flex; align-items: flex-end; gap: 6px; padding-bottom: 8px; }
@@ -120,6 +132,7 @@ body.touch-ui .mod-btn .ml { font-size: 8px; }
   opacity: 0.56; transition: opacity 0.15s;
 }
 .tb-item:hover, .tb-item.sel, .tb-item.ping { opacity: 1; }
+.tb-item.tac:has(.tb-name:not(:empty)) { opacity: 0.92; }
 .tb-box {
   position: relative; width: 10px; height: 10px;
   border: 1px solid var(--bc, #6ee7ff);
@@ -128,6 +141,7 @@ body.touch-ui .mod-btn .ml { font-size: 8px; }
 .tb-item.sig .tb-box { transform: rotate(45deg); width: 9px; height: 9px; }
 .tb-item.sel .tb-box {
   width: 22px; height: 22px; border-color: transparent;
+  filter: drop-shadow(0 0 2px rgba(0, 0, 0, 0.85));
 }
 /* Crisp EVE-style 4 corner reticle hairlines on the selected target */
 .tb-item.sel .tb-box::before,
@@ -150,12 +164,22 @@ body.touch-ui .mod-btn .ml { font-size: 8px; }
 .tb-tag {
   position: absolute; left: 26px; top: 50%; transform: translateY(-50%);
   white-space: nowrap; pointer-events: none;
-  display: flex; flex-direction: column; align-items: flex-start; gap: 0;
-  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.95), 0 0 2px #000;
+  display: flex; flex-direction: column; align-items: flex-start; gap: 1px;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.95);
 }
-.tb-name { font-size: 10px; font-weight: 600; letter-spacing: 0.8px; text-transform: uppercase; color: #e8f5ff; }
+.tb-item.sel .tb-tag { left: 30px; }
+.tb-tag:has(.tb-name:not(:empty), .tb-dist:not(:empty)) {
+  background: rgba(5, 11, 24, 0.72);
+  border: 1px solid rgba(130, 210, 255, 0.24);
+  padding: 2px 6px;
+  border-radius: 5px;
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.48);
+}
+.tb-name { font-size: 10px; font-weight: 600; letter-spacing: 0.8px; text-transform: uppercase; color: #f0f8ff; line-height: 1.2; }
 .tb-item.sig .tb-name { color: var(--bc, #ffe082); }
-.tb-dist { font-size: 9px; font-family: var(--font-mono); color: rgba(190, 218, 242, 0.8); }
+.tb-dist { font-size: 9px; font-family: var(--font-mono); color: rgba(206, 232, 255, 0.9); line-height: 1.15; }
 .tb-name:empty, .tb-dist:empty { display: none; }
 
 .tac-ring-lbl {
@@ -389,12 +413,15 @@ body.phase-roam #photo-card,
    ========================================================================== */
 @media (max-width: 1120px) {
   #eve-overview { width: 240px; max-height: calc(100dvh - 150px - var(--safe-t) - var(--safe-b)); }
-  #mission-tracker { width: 222px; }
+  #mission-tracker { width: auto; min-width: 222px; max-width: min(296px, calc(50vw - 170px)); }
   #surface-hud { width: 244px; }
   body.phase-surface #mission-tracker, #probe-hud, #discovery-card { width: 252px; }
-  #autopilot-hud, .banner, body.phase-roam .banner { max-width: min(440px, calc(100vw - 504px)); }
+  #autopilot-hud, .banner, body.phase-roam .banner { max-width: min(560px, calc(100vw - 440px)); }
   body.phase-surface .banner, #compass { max-width: min(420px, calc(100vw - 532px)); width: calc(100vw - 532px); }
   .ship-arc-wrap { width: 174px; height: 88px; }
+  .ship-vel-btn, .sh-vel-line { max-width: 86px; }
+  .sh-vel-line b, #ship-vel-val { font-size: clamp(12.5px, 1.45vw, 16px); }
+  .sh-vel-line em, #ship-vel-unit { font-size: 8.5px; letter-spacing: 0.04em; }
   .mod-btn { width: 44px; height: 44px; }
   #surface-controls .sc-hint { display: none; }
 }
@@ -405,8 +432,11 @@ body.phase-roam #photo-card,
   .mod-btn { width: 42px; height: 42px; }
   .mod-rack { gap: 4px; }
   .ship-arc-wrap { width: 152px; height: 78px; }
-  .sh-vel-line b { font-size: 17px; }
-  #autopilot-hud, .banner, body.phase-roam .banner { max-width: calc(100vw - 24px); top: calc(122px + var(--safe-t)); }
+  .ship-vel-btn, .sh-vel-line { max-width: 74px; }
+  .sh-vel-line b, #ship-vel-val { font-size: clamp(12px, 1.4vw, 14.5px); }
+  .sh-vel-line em, #ship-vel-unit { font-size: 7.5px; letter-spacing: 0.03em; }
+  #autopilot-hud { max-width: calc(100vw - 24px); top: calc(48px + var(--safe-t)); }
+  .banner, body.phase-roam .banner { max-width: calc(100vw - 24px); top: calc(92px + var(--safe-t)); }
   body.phase-roam #photo-card, #sig-card { width: min(280px, calc(100vw - 24px)); }
   body.phase-surface #mission-tracker { display: none; }
   #probe-hud { top: auto !important; bottom: calc(88px + var(--safe-b)); right: 50%; transform: translateX(50%); }
@@ -418,6 +448,31 @@ body.touch-ui.phase-roam #stick-hint { left: calc(16px + var(--safe-l)); bottom:
 body.touch-ui #surface-controls .c-btn { width: 58px; height: 58px; font-size: 11px; }
 body.touch-ui #surface-controls .c-btn.v3 { height: 54px; min-width: 64px; font-size: 11px; }
 body.touch-ui #surface-controls .c-btn.big { width: 66px; height: 66px; font-size: 12px; }
+body.touch-ui #eve-overview {
+  top: calc(56px + var(--safe-t));
+  bottom: calc(262px + var(--safe-b));
+  max-height: calc(100% - 318px);
+}
+body.touch-ui #btn-ov-open {
+  top: calc(56px + var(--safe-t));
+  min-height: 44px;
+  min-width: 44px;
+}
+body.touch-ui #btn-surf-panel {
+  min-height: 44px !important;
+  min-width: 56px !important;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+}
+body.touch-ui #surface-hud .sl-item,
+body.touch-ui #surface-hud.v52 .sl-item,
+body.touch-ui #surface-hud .sh-btn,
+body.touch-ui #surface-hud.v52 .sh-btn {
+  min-height: 44px !important;
+  box-sizing: border-box;
+}
 
 /* --- v4 surface: Resonance Lock prompt + Survey Route chip --------------- */
 .ctx-btn.scanning .kbd { display: inline-block; }
@@ -432,4 +487,50 @@ body.touch-ui #surface-controls .c-btn.big { width: 66px; height: 66px; font-siz
 .route-chip .rt-x {
   border: 1px solid var(--hairline); background: rgba(255, 255, 255, 0.05); color: var(--ink);
   border-radius: 3px; width: 22px; height: 22px; font-size: 11px; line-height: 1; padding: 0;
+}
+
+/* ==========================================================================
+   v7 Quiet Cockpit HUD Focus — Context-Driven Transitions & Cruise Calm
+   ========================================================================== */
+#hud, #eve-overview, #btn-ov-open, #ship-hud, #mission-tracker, #autopilot-hud,
+#land-prompt, #tactical-brackets, #target-pip {
+  transition: opacity 0.3s ease, transform 0.28s ease;
+}
+#ship-hud .mod-rack {
+  transition: opacity 0.28s ease, transform 0.28s ease;
+}
+
+/* Calm cruise: sleek speed arc + target chip; flanking dock softly recedes until hover or approach/orbit */
+body[data-hud="cruise"]:not(.touch-ui) #ship-hud .mod-rack {
+  opacity: 0.24;
+  transform: translateY(6px) scale(0.93);
+}
+body[data-hud="cruise"]:not(.touch-ui) #ship-hud:hover .mod-rack,
+body[data-hud="cruise"]:not(.touch-ui) #ship-hud:focus-within .mod-rack,
+body[data-hud="cruise"]:not(.touch-ui) #ship-hud .mod-rack:has(.on, .ready) {
+  opacity: 1;
+  transform: none;
+}
+body[data-hud="cruise"]:not(.touch-ui) #mission-tracker {
+  opacity: 0.72;
+}
+body[data-hud="cruise"]:not(.touch-ui) #mission-tracker:hover {
+  opacity: 1;
+}
+
+/* Approach & Orbit: reveal contextual dock actions cleanly */
+body[data-hud="approach"] #ship-hud .mod-rack,
+body[data-hud="orbit"] #ship-hud .mod-rack,
+body.touch-ui #ship-hud .mod-rack {
+  opacity: 1;
+  transform: none;
+}
+
+/* Eliminate duplicate stacked Land prompts when Ship HUD dock is visible */
+body.phase-roam:not([data-hud="cockpit"]) #land-prompt {
+  opacity: 0;
+  pointer-events: none;
+}
+body[data-hud="orbit"] #autopilot-hud #btn-ap-land {
+  display: none;
 }

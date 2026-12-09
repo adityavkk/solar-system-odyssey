@@ -147,6 +147,12 @@ class SpaceTriviaBeacons {
     if (typeof CockpitRide !== 'undefined' && CockpitRide.active) return false;
     if (typeof scope !== 'undefined' && scope.state !== 'idle') return false;
     if (typeof signatures !== 'undefined' && signatures.scanState) return false;
+    if (window.CameraDirector?.busy) return false;
+    if (typeof LivingCosmos !== 'undefined' && LivingCosmos?._eclipseWatch) return false;
+    if (typeof PowersOfTen !== 'undefined' && PowersOfTen?.active) return false;
+    if (typeof InterstellarJump !== 'undefined' && InterstellarJump?.active) return false;
+    if (typeof PhotoStudio !== 'undefined' && PhotoStudio?.active) return false;
+    if (typeof FirstLight !== 'undefined' && FirstLight?.active) return false;
     const sm = $('station-modal');
     if (sm && !sm.classList.contains('hidden')) return false;
     return true;
@@ -359,7 +365,8 @@ class SpaceTriviaBeacons {
       if (nearB && this.globalCooldown <= 0) {
         const meta = typeof getBodyMeta === 'function' ? getBodyMeta(nearB.nearWorldId) : null;
         const lbl = meta?.name ? `${meta.name} Signal` : 'Deep-Space Signal';
-        this._pillEl.textContent = `📡 ${lbl} (${Math.round(nearD)}u) · Tap for +5 ◆ Trivia`;
+        const distLbl = typeof fmtSpaceDist === 'function' ? fmtSpaceDist(nearD) : `${Math.round(nearD * 528).toLocaleString()} km`;
+        this._pillEl.textContent = `📡 ${lbl} (${distLbl}) · Tap for +5 ◆ Trivia`;
         this._pillEl.classList.remove('hidden');
       } else {
         this._pillEl.classList.add('hidden');

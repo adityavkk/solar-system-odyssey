@@ -36,19 +36,36 @@ class GravityAssists {
       this.items.push({ rec, rs, pivot, mat, edgeMat, cd: 0, glow: 0 });
     }
     this.hint = null; // planet whose arc is currently shown (for the HUD)
+    this.cooldownT = 0;
+    this.manualTime = 0;
   }
 
-  // ship: { pos, heading, speed, manual }
-  update(dt, t, ship, onAssist) {
+  // Call when disengaging orbit, warp, or autopilot to prevent free instant assists
+  notifyAutoExit(sec = 4.5) {
+    this.manualTime = 0;
+    this.cooldownT = Math.max(this.cooldownT, sec);
+  }
+
+  // shipState: { pos, heading, speed, manual }
+  update(dt, t, shipState, onAssist) {
     this.hint = null;
+    const isManual = !!(shipState && shipState.manual);
+    if (!isManual) {
+      this.manualTime = 0;
+      this.cooldownT = Math.max(this.cooldownT, 3.5);
+    } else {
+      this.manualTime += dt;
+      this.cooldownT = Math.max(0, this.cooldownT - dt);
+    }
+    const canAward = isManual && this.manualTime > 1.8 && this.cooldownT <= 0 && shipState.speed > 14;
     for (const it of this.items) {
       it.cd = Math.max(0, it.cd - dt);
       const c = it.rec.worldPos;
-      const dx = ship.pos.x - c.x, dz = ship.pos.z - c.z;
+      const dx = shipState.pos.x - c.x, dz = shipState.pos.z - c.z;
       const d = Math.hypot(dx, dz);
       const off = Math.abs(d - it.rs);
-      const nearPlane = Math.abs(ship.pos.y - c.y) < it.rs * 0.85;
-      const show = ship.manual && it.cd === 0 && nearPlane && off < ASSIST_SHOW;
+      const nearPlane = Math.abs(shipState.pos.y - c.y) < it.rs * 0.85;
+      const show = isManual && it.cd === 0 && nearPlane && off < ASSIST_SHOW;
       const inBand = show && off < ASSIST_BAND;
       const want = show ? clamp(1 - (off - ASSIST_BAND) / (ASSIST_SHOW - ASSIST_BAND), 0, 1) : 0;
       it.glow = damp(it.glow, want, 5, dt);
@@ -56,15 +73,16 @@ class GravityAssists {
       it.edgeMat.opacity = it.glow * 0.08 + (inBand ? 0.12 : 0);
       it.pivot.visible = it.glow > 0.01;
       if (it.pivot.visible) {
-        it.pivot.position.set(c.x, ship.pos.y - 0.3, c.z);
+        it.pivot.position.set(c.x, shipState.pos.y - 0.3, c.z);
         it.pivot.rotation.y = -Math.atan2(dz, dx); // arc always faces the ship
         if (!this.hint || off < this.hint.off) this.hint = { rec: it.rec, off };
       }
-      if (inBand && ship.speed > 12) {
-        // Only a tangential skim counts (a real assist bends a passing path).
-        const radial = (Math.sin(ship.heading) * dx + Math.cos(ship.heading) * dz) / Math.max(d, 0.001);
+      if (inBand && canAward) {
+        // Only a genuine manual tangential slingshot skim counts (never firing on orbit exit).
+        const radial = (Math.sin(shipState.heading) * dx + Math.cos(shipState.heading) * dz) / Math.max(d, 0.001);
         if (Math.abs(radial) < 0.55) {
           it.cd = ASSIST_COOLDOWN;
+          this.cooldownT = Math.max(this.cooldownT, 4.0);
           onAssist(it.rec);
         }
       }
@@ -74,6 +92,8 @@ class GravityAssists {
   hideAll() {
     for (const it of this.items) { it.glow = 0; it.pivot.visible = false; }
     this.hint = null;
+    this.manualTime = 0;
+    this.cooldownT = Math.max(this.cooldownT, 3.5);
   }
 }
 

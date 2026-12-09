@@ -184,7 +184,7 @@ Object.assign(PlanetSurfaceWorld.prototype, {
 
   _skyTimeBtnLabel() {
     const m = this.skyTimeMode || 'day';
-    return m === 'sunset' ? '🌇 Dusk' : m === 'night' ? '☾ Night' : '☀ Day';
+    return m === 'dawn' ? '🌅 Dawn' : (m === 'dusk' || m === 'sunset') ? '🌇 Dusk' : m === 'night' ? '☾ Night' : '☀ Day';
   },
 
   _syncSkyTimeBtn() {
@@ -208,7 +208,7 @@ Object.assign(PlanetSurfaceWorld.prototype, {
       `<button type="button" class="eva-tb ${this.toolMode === it.id ? 'on' : ''}" data-t="${it.id}"><i>${it.id}</i><span>${it.ic} ${it.nm}</span></button>`
     ).join('')
       + `<button type="button" class="eva-tb lab" id="btn-eva-lab" title="Hammer vs Feather & Sound Lab (B)"><span>⚗ Lab</span></button>`
-      + `<button type="button" class="eva-tb sky" id="btn-eva-sky" title="Cycle Day / Sunset / Night (T)"><span>${this._skyTimeBtnLabel()}</span></button>`;
+      + `<button type="button" class="eva-tb sky" id="btn-eva-sky" title="Cycle Dawn / Day / Dusk / Night (T)"><span>${this._skyTimeBtnLabel()}</span></button>`;
     el.classList.remove('hidden');
     el.querySelectorAll('.eva-tb[data-t]').forEach(b => b.addEventListener('click', e => {
       e.stopPropagation();
@@ -800,7 +800,7 @@ Object.assign(PlanetSurfaceWorld.prototype, {
   };
 })();
 
-// v6.0 Surface hotkeys: 5 (Outpost Builder), T (Day / Sunset / Night), Escape (close Outpost bar)
+// v6.0 Surface hotkeys: 5 (Outpost Builder toggle), Escape (close Outpost bar) — T sky-time cycle is handled in 05c-input-boot.js
 if (typeof window !== 'undefined' && !window.__v6SurfaceKeysBound) {
   window.__v6SurfaceKeysBound = true;
   window.addEventListener('keydown', e => {
@@ -813,9 +813,6 @@ if (typeof window !== 'undefined' && !window.__v6SurfaceKeysBound) {
       e.preventDefault();
       if (surface.toolMode === 5 && typeof SurfaceOutpost !== 'undefined' && SurfaceOutpost.barOpen) surface.setEvaTool?.(1);
       else surface.setEvaTool?.(5);
-    } else if (k === 't') {
-      e.preventDefault();
-      surface.cycleSkyTime?.();
     } else if (k === 'Escape' && typeof SurfaceOutpost !== 'undefined' && SurfaceOutpost.barOpen) {
       e.preventDefault();
       surface.setEvaTool?.(1);

@@ -211,7 +211,16 @@ window.addEventListener('keydown', e => {
     if (k === 'Enter' || k === 'Escape') { V5Learning.finishDescent(); e.preventDefault(); return; }
   }
   if (LB.open) { if (k === 'Escape' || k === 'Enter') { e.preventDefault(); closeLightbox(); } return; }
-  if (G.state === 'title' && k === 'Enter' && !(e.target instanceof HTMLButtonElement)) { openDiffPicker(); return; }
+  if (e.key === '?' && !e.repeat) {
+    e.preventDefault();
+    window.HUDFocus?.toggleKeyLegend?.();
+    return;
+  }
+  if (k === 'Escape' && window.ModalStack?.top?.() && window.ModalStack.handleEscape()) {
+    e.preventDefault();
+    return;
+  }
+  if (G.state === 'title' && k === 'Enter' && !(e.target instanceof HTMLButtonElement)) { startVoyage(G.diff || 'medium'); return; }
   if (G.state === 'diffpick') {
     if (k === 'Escape') goHome();
     return;
@@ -233,7 +242,12 @@ window.addEventListener('keydown', e => {
   if (G.challengeOpen) return;
   if (G.starChartOpen && (k === 'Escape' || k === 'm')) { e.preventDefault(); toggleStarChart(false); return; }
   if (k === 'm' && !e.repeat) { e.preventDefault(); toggleStarChart(); return; }
-  if (k === 'l' && !e.repeat) { e.preventDefault(); openCodex(); return; }
+  if (k === 'l' && !e.repeat) {
+    e.preventDefault();
+    if (typeof CosmicJournal !== 'undefined') CosmicJournal.toggle();
+    else openCodex();
+    return;
+  }
   if (launchSim.pickerOpen || !$('launch-picker')?.classList.contains('hidden')) {
     if (k === 'Escape') { e.preventDefault(); launchSim.closePicker(); }
     return;
@@ -242,7 +256,7 @@ window.addEventListener('keydown', e => {
     if (k === 'Escape') { e.preventDefault(); V5Learning?.stopGoldenAudio(); show('station-modal', false); }
     return;
   }
-  if (e.shiftKey && k === 'p' && !e.repeat) {
+  if (k === 'p' && !e.repeat) {
     e.preventDefault();
     if (typeof PhotoStudio !== 'undefined') PhotoStudio.toggle();
     return;
@@ -288,8 +302,13 @@ window.addEventListener('keydown', e => {
     else if (k === 'b') { e.preventDefault(); if (!e.repeat) surface.openPhysicsLab?.(); }
     else if (k === 'g') { e.preventDefault(); if (!e.repeat) galaxyExplorer.open('milkyway'); }
     else if (k === 'u') { e.preventDefault(); if (!e.repeat) openStargaze('free'); }
-    else if (k === 'v') { e.preventDefault(); if (!e.repeat) triggerRover(); }
-    else if (k === 'p') { e.preventDefault(); if (!e.repeat) triggerProbe(); }
+    else if (k === 'r' && !e.repeat) { e.preventDefault(); triggerRover(); }
+    else if (k === 'v' && !e.repeat) {
+      e.preventDefault();
+      // Consistent V = View: cycles surface camera zoom preset (close / wide / overhead)
+      surface.camDist = surface.camDist < 14 ? 22 : surface.camDist < 26 ? 32 : 10;
+      audio.tick();
+    }
     else if (k === 'e') {
       e.preventDefault();
       if (!e.repeat && (surface.toolMode === 2 || surface.toolMode === 3)) surface.useEvaTool?.();
@@ -337,7 +356,11 @@ window.addEventListener('keydown', e => {
     else if (k === 'e') { e.preventDefault(); triggerLandOrWarp(); }
     else if (k === 'r') { e.preventDefault(); toggleSpeedMode(); }
     else if (k === 't') { e.preventDefault(); triggerSignatureOrScope(); }
-    else if (k === 'Tab') { e.preventDefault(); lockOntoNextBase(); }
+    else if (k === 'Tab') {
+      e.preventDefault();
+      if (window.HUDFocus?.toggleOverview) window.HUDFocus.toggleOverview();
+      else lockOntoNextBase();
+    }
     else if (k === 'Escape') {
       if (warpDrive.active) cancelWarpDrive();
       else if (orbitPilot.active) stopOrbit();
@@ -364,7 +387,7 @@ function cycleHudDiff() {
   showBanner(`Explorer rank: <b>${DIFF_CONFIG[G.diff].label}</b>`, 2.0);
 }
 
-bindBtn('btn-play', openDiffPicker);
+bindBtn('btn-play', () => startVoyage(G.diff || 'medium'));
 bindBtn('btn-hangar', () => openHangar());
 bindBtn('btn-hud-gear', () => openHangar('gear'));
 bindBtn('btn-hud-codex', () => openCodex());
@@ -534,8 +557,38 @@ function spaceSunVisibility(p, d, maxDist) {
   }
   return 1;
 }
-let simTime = 0;
+const _flareToSun = new THREE.Vector3();
+const _flareCamFwd = new THREE.Vector3();
+function computeSunBlockedFactor(camPos) {
+  _flareToSun.copy(FLARE_SUN_POS).sub(camPos);
+  const sunDist = _flareToSun.length();
+  if (sunDist < 1) return 0;
+  _flareToSun.divideScalar(sunDist);
+  _flareCamFwd.set(0, 0, -1).applyQuaternion(camera.quaternion);
+  let blocked = 0;
+  for (const rec of world.bodies.values()) {
+    if (rec.id === 'sun' || !rec.worldPos) continue;
+    _flareOC.copy(rec.worldPos).sub(camPos);
+    const d = _flareOC.length();
+    if (d < 0.5) continue;
+    const r = (rec.radius || 1);
+    const angR = Math.atan2(r * 1.15, d);
+    // 1) Direct solar disc occlusion
+    const tc = _flareOC.dot(_flareToSun);
+    if (tc > 0 && tc < sunDist) {
+      const perp = Math.sqrt(Math.max(0, d * d - tc * tc));
+      if (perp < r * 1.12) return 1.0;
+    }
+    // 2) Large foreground planet filling viewport suppresses chromatic flare ghosts over its face
+    const fc = _flareOC.dot(_flareCamFwd);
+    if (fc > 0 && angR > 0.14) {
+      blocked = Math.max(blocked, clamp((angR - 0.14) / 0.18, 0, 0.92));
+    }
+  }
+  return blocked;
+}
 
+let simTime = 0;
 function tick() {
   requestAnimationFrame(tick);
   quality.frame(performance.now());
@@ -605,7 +658,9 @@ function tick() {
     if (world.sunCorona?.material?.uniforms?.uStrength) {
       world.sunCorona.material.uniforms.uStrength.value = lerp(0.32, 0.88, sunFar);
     }
-    const flareStr = warpDrive.stage === 'warp' ? 0.08 : lerp(0.10, 0.78, sunFar);
+    const p10Deep = typeof PowersOfTen !== 'undefined' && PowersOfTen.active && (PowersOfTen.level || 0) >= 7.2;
+    const flareStr = p10Deep ? 0.0 : (warpDrive.stage === 'warp' ? 0.08 : lerp(0.10, 0.78, sunFar));
+    composer.setSunBlocked?.(p10Deep ? 1.0 : computeSunBlockedFactor(camera.position));
     composer.updateFlare(camera, FLARE_SUN_POS, false, flareStr, spaceSunVisibility, dt);
     composer.render(scene, camera);
     updateOverlays(dt);
@@ -649,5 +704,13 @@ window.__cosmicGame = {
   SurfaceOutpost: typeof SurfaceOutpost !== 'undefined' ? SurfaceOutpost : null,
   PhotoStudio: typeof PhotoStudio !== 'undefined' ? PhotoStudio : null,
   hideDescentFX: typeof hideDescentFX === 'function' ? hideDescentFX : null,
-  triggerDescentFlare: typeof triggerDescentFlare === 'function' ? triggerDescentFlare : null
+  triggerDescentFlare: typeof triggerDescentFlare === 'function' ? triggerDescentFlare : null,
+  // v6.5 / v7 world-class systems
+  HUDFocus: typeof HUDFocus !== 'undefined' ? HUDFocus : null,
+  ModalStack: typeof ModalStack !== 'undefined' ? ModalStack : null,
+  CameraDirector: typeof CameraDirector !== 'undefined' ? CameraDirector : null,
+  FirstLight: typeof FirstLight !== 'undefined' ? FirstLight : null,
+  ComfortUI: typeof ComfortUI !== 'undefined' ? ComfortUI : null,
+  CosmicJournal: typeof CosmicJournal !== 'undefined' ? CosmicJournal : null,
+  ScaleUnits: typeof ScaleUnits !== 'undefined' ? ScaleUnits : null
 };

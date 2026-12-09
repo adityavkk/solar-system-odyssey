@@ -83,10 +83,20 @@ window.__speakTrivia = (txt, opts) => speech.speakQuestion(txt, opts);
 audio.setMuted(!!SAVE.muted);
 speech.muted = !!SAVE.muted;
 surface.onFeatureArrive = (f, info = {}) => {
+  const d = f?.def || f || {};
+  const bId = info.bodyId || surface.bodyId;
+  if (info.isNew !== false && d.name && typeof CosmicJournal !== 'undefined') {
+    CosmicJournal.record({
+      kind: 'discover',
+      id: `${bId}:${d.id || d.name}`,
+      title: d.name,
+      subtitle: `${getBodyMeta(bId)?.name || bId} · Surface Landmark`,
+      worldId: bId
+    });
+  }
   if (typeof window.__openFeatureDiscovery === 'function') {
-    const d = f?.def || f || {};
     window.__openFeatureDiscovery({
-      bodyId: info.bodyId || surface.bodyId,
+      bodyId: bId,
       name: d.name,
       fact: d.fact,
       isNew: info.isNew !== false,
@@ -116,6 +126,7 @@ let eveHud = null;
 
 const ship = new SpaceshipModel(SAVE.look);
 scene.add(ship.root);
+if (typeof CameraDirector !== 'undefined') CameraDirector.init(ship);
 
 const astronaut = new AstronautModel(SAVE.look);
 astronaut.root.visible = false;
@@ -296,6 +307,8 @@ function resumeRunFromOverlay() {
   G.codexReturnRun = false;
   hangar.close();
   codex.close();
+  if (typeof CosmicJournal !== 'undefined' && CosmicJournal.isOpen) CosmicJournal.close();
+  if (typeof FirstLight !== 'undefined') FirstLight.stop?.();
   G.state = 'run';
   show('hud', true);
   ship.root.scale.setScalar(typeof SPACE_SHIP_SCALE !== 'undefined' ? SPACE_SHIP_SCALE : 0.40);
@@ -362,7 +375,9 @@ function resetTransient() {
   if (typeof InterstellarJump !== 'undefined') InterstellarJump.cancel();
   if (typeof PhysicsSandbox !== 'undefined') PhysicsSandbox.hideAll();
   if (typeof SurfaceOutpost !== 'undefined') SurfaceOutpost.hideBar();
+  if (typeof CameraDirector !== 'undefined' && CameraDirector.busy) CameraDirector.release({ silent: true });
   if (typeof hideDescentFX === 'function') hideDescentFX();
+  window.ComfortUI?.clearCaption?.(true);
   hideBanner();
 }
 
@@ -444,6 +459,8 @@ function goHome() {
   show('probe-hud', false);
   hangar.close();
   codex.close();
+  if (typeof CosmicJournal !== 'undefined' && CosmicJournal.isOpen) CosmicJournal.close();
+  if (typeof FirstLight !== 'undefined') FirstLight.stop?.();
 
   placeHomeShowcase();
   updateHomeStats();
@@ -486,6 +503,8 @@ function openDiffPicker() {
   audio.startMusic();
   hangar.close();
   codex.close();
+  if (typeof CosmicJournal !== 'undefined' && CosmicJournal.isOpen) CosmicJournal.close();
+  if (typeof FirstLight !== 'undefined') FirstLight.stop?.();
   show('title', false);
   show('diffpick', true);
   document.querySelectorAll('#diff button').forEach(b => {
@@ -513,20 +532,25 @@ function openHangar(tab = null) {
 function openCodex(tab = null) {
   audio.unlock();
   audio.startMusic();
+  const wantClassic = tab === 'photos' || tab === 'sigs' || tab === 'classic';
+  if (!wantClassic && typeof CosmicJournal !== 'undefined' && typeof CosmicJournal.open === 'function') {
+    CosmicJournal.open();
+    return;
+  }
   G.codexReturnRun = G.state === 'run';
   G.hangarReturnRun = false;
   if (G.codexReturnRun) pauseRunForOverlay();
   show('title', false);
   G.state = 'codex';
-  codex.open(G.lastNewWords, typeof tab === 'string' ? tab : null);
+  codex.open(G.lastNewWords, wantClassic ? tab : 'classic');
   G.lastNewWords = [];
   updateHomeStats();
   syncBodyClasses();
 }
 
 // Space camera framing. The frigate sits crisp and close in the lower third while
-// the target world / probe fills the frame beside it (never hidden behind the hull).
-const CAM_FRAME_AZ = -0.46;
+// the target world / probe fills the frame beside it (never hidden behind the hull or clipped off-edge).
+const CAM_FRAME_AZ = -0.32;
 const CAM_DIST = { world: 5.4, sig: 4.8, giant: 6.4, sun: 7.4, warp: 5.6 };
 function camDistFor(ref) {
   if (!ref) return CAM_DIST.world;
@@ -535,9 +559,9 @@ function camDistFor(ref) {
   return clamp(4.8 + Math.sqrt(r) * 0.24, 5.0, 7.8);
 }
 
-// Close targets need a wider side angle or the hull hides them (~20 deg clear).
+// Close targets need a wider side angle or the hull hides them (~18 deg clear without clipping the globe).
 function camFrameAz(targetDist) {
-  return CAM_FRAME_AZ - 0.85 * clamp(1 - targetDist / 42, 0, 1);
+  return CAM_FRAME_AZ - 0.52 * clamp(1 - targetDist / 42, 0, 1);
 }
 
 function frameSpaceCameraOn(targetPos, dist = CAM_DIST.world, el = 0.22, azOff = null) {

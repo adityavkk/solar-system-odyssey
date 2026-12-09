@@ -82,6 +82,77 @@ class PlanetSurfaceWorld {
     return false;
   }
 
+  _isTitanSea(f) {
+    return !!(f && f.kind === 'lake' && this.bodyId === 'titan' && (f.methane || f.id === 'kraken'));
+  }
+
+  _lakeShapeMod(f, ang) {
+    if (f.cryobot) return 1.0;
+    if (this._isTitanSea(f)) {
+      return 0.94 + 0.05 * Math.sin(ang * 3 + 0.5) + 0.03 * Math.cos(ang * 5 - 1.1);
+    }
+    return 0.86 + 0.14 * Math.sin(ang * 3 + 0.5) + 0.08 * Math.cos(ang * 5 - 1.1);
+  }
+
+  _lakeMetrics(f) {
+    // Level coastal rim so Titan's Kraken Mare spans wall-to-wall with a cleanly submerged -2.2 basin!
+    const rimY = 0.25;
+    const basinDepth = 2.2;
+    const waterY = rimY - 0.35; // -0.10 -> 1.85 units above the carved sea floor (-1.95)
+    return {
+      rimY,
+      waterY,
+      floorY: rimY - basinDepth,
+      poolR: f.r * 1.06,
+      waterEdgeFrac: 0.93,
+      shoreClampFrac: 0.885
+    };
+  }
+
+  _featureArriveRadius(f) {
+    const def = f?.def || f;
+    const base = Math.max(9.5, (def?.ringR || 4.5) * 1.65);
+    if (this._isTitanSea(def)) {
+      // Strictly larger than shoreline radius so walking up to the pebble beach triggers Kraken Mare discovery cleanly
+      return Math.max(base, def.r * 1.15);
+    }
+    return base;
+  }
+
+  _clampLakeShorePos(x, z, extraMargin = 0) {
+    if (!this.spec || this.bodyId !== 'titan') {
+      return { x, z, nx: 0, nz: 1, clamped: false, wading: false, waterY: 0, feat: null };
+    }
+    for (const f of this.spec.features) {
+      if (!this._isTitanSea(f)) continue;
+      const dx = x - f.x, dz = z - f.z;
+      const d = Math.hypot(dx, dz);
+      const ang = d > 1e-4 ? Math.atan2(dz, dx) : Math.PI * 0.5;
+      const rMod = this._lakeShapeMod(f, ang);
+      const m = this._lakeMetrics(f);
+      const waterEdgeR = f.r * rMod * m.waterEdgeFrac;
+      const shoreClampR = f.r * rMod * m.shoreClampFrac + extraMargin;
+      if (d < shoreClampR) {
+        const ux = d > 1e-4 ? dx / d : 0;
+        const uz = d > 1e-4 ? dz / d : 1;
+        return {
+          x: f.x + ux * shoreClampR,
+          z: f.z + uz * shoreClampR,
+          nx: ux, nz: uz,
+          clamped: true,
+          wading: true,
+          waterY: m.waterY,
+          feat: f
+        };
+      }
+      if (d < waterEdgeR) {
+        const inv = 1 / Math.max(d, 1e-4);
+        return { x, z, nx: dx * inv, nz: dz * inv, clamped: false, wading: true, waterY: m.waterY, feat: f };
+      }
+    }
+    return { x, z, nx: 0, nz: 1, clamped: false, wading: false, waterY: 0, feat: null };
+  }
+
   // Analytical terrain height including anisotropic canyons, shield volcanoes,
   // lobate thrust-fault cliffs, alpine ridges, heart glaciers & terraced craters!
   getHeight(x, z) {
@@ -187,11 +258,27 @@ class PlanetSurfaceWorld {
       } else if (f.kind === 'lake') {
         // Recessed natural irregular shoreline basin (or circular bore-hole shelf on Europa)
         const ang = Math.atan2(dz, dx);
-        const rMod = f.cryobot ? 1.0 : (0.86 + 0.14 * Math.sin(ang * 3 + 0.5) + 0.08 * Math.cos(ang * 5 - 1.1));
+        const rMod = this._lakeShapeMod(f, ang);
         const lu = clamp(d / (f.r * rMod), 0, 1.5);
-        const shore = Math.exp(-Math.pow((lu - 1.04) * 4.5, 2)) * (f.cryobot ? 1.4 : 0.9);
-        const basin = lu < 1.0 ? f.h * Math.pow(Math.cos(lu * Math.PI * 0.5), 0.7) : 0;
-        h = lerp(h + shore, basin, lu < 0.95 ? clamp((0.95 - lu) * 2.4, 0, 0.92) : 0);
+        if (this._isTitanSea(f)) {
+          // Titan Kraken Mare: level coastal pebble rim + cleanly carved -2.2 submerged sea basin
+          const m = this._lakeMetrics(f);
+          const levelT = clamp((1.45 - lu) / 0.45, 0, 1);
+          const levelK = levelT * levelT * (3 - 2 * levelT);
+          const berm = Math.exp(-Math.pow((lu - 1.05) * 6.0, 2)) * 0.26;
+          const shoreH = lerp(h, m.rimY + berm, levelK);
+          if (lu < 1.0) {
+            const tIn = clamp((1.0 - lu) / 0.28, 0, 1);
+            const carve = tIn * tIn * (3 - 2 * tIn);
+            h = lerp(shoreH, m.floorY, carve);
+          } else {
+            h = shoreH;
+          }
+        } else {
+          const shore = Math.exp(-Math.pow((lu - 1.04) * 4.5, 2)) * (f.cryobot ? 1.4 : 0.9);
+          const basin = lu < 1.0 ? f.h * Math.pow(Math.cos(lu * Math.PI * 0.5), 0.7) : 0;
+          h = lerp(h + shore, basin, lu < 0.95 ? clamp((0.95 - lu) * 2.4, 0, 0.92) : 0);
+        }
       } else if (f.kind === 'craterpeak') {
         // Wide sharp-rimmed terraced crater with prominent central rebound mountain peak!
         const rim = Math.exp(-Math.pow((u - 0.92) * 4.6, 2)) * 3.4;
@@ -461,7 +548,9 @@ class PlanetSurfaceWorld {
 
   setWalkTarget(x, z, opts = null) {
     if (!this.active) return;
-    const cx = clamp(x, -116, 116), cz = clamp(z, -116, 116);
+    let cx = clamp(x, -116, 116), cz = clamp(z, -116, 116);
+    const shore = this._clampLakeShorePos(cx, cz, 0.8);
+    if (shore.clamped) { cx = shore.x; cz = shore.z; }
     const cy = this.getHeight(cx, cz);
     this.walkTarget = new THREE.Vector3(cx, cy, cz);
     this.walkTargetOpts = opts || null;
@@ -493,7 +582,7 @@ class PlanetSurfaceWorld {
   walkToFeature(featId) {
     const f = this.features.find(x => x.def.id === featId);
     if (!f) return;
-    const arriveR = Math.max(9.5, (f.def.ringR || 4.5) * 1.65);
+    const arriveR = this._featureArriveRadius(f);
     const d = Math.hypot(f.pos.x - this.pos.x, f.pos.z - this.pos.z);
     if (d <= arriveR) {
       if (!f.scanned) {
@@ -504,7 +593,16 @@ class PlanetSurfaceWorld {
       }
       return;
     }
-    this.setWalkTarget(f.pos.x, f.pos.z, { feature: f });
+    let tx = f.pos.x, tz = f.pos.z;
+    if (this._isTitanSea(f.def)) {
+      const ang = Math.atan2(this.pos.z - f.pos.z, this.pos.x - f.pos.x);
+      const rMod = this._lakeShapeMod(f.def, ang);
+      const m = this._lakeMetrics(f.def);
+      const shoreR = f.def.r * rMod * m.shoreClampFrac + 1.0;
+      tx = f.pos.x + Math.cos(ang) * shoreR;
+      tz = f.pos.z + Math.sin(ang) * shoreR;
+    }
+    this.setWalkTarget(tx, tz, { feature: f });
   }
 
   // Bearings for the HUD compass (radians relative to the camera, + = right).
@@ -552,6 +650,25 @@ class PlanetSurfaceWorld {
         }
       }
       this._updateRover(dt, t, rvInput, callbacks);
+      // Keep hover-rover cleanly on the Kraken Mare pebble beach (never driving across open liquid methane!)
+      const rvShore = this._clampLakeShorePos(this.pos.x, this.pos.z, 1.4);
+      if (rvShore.clamped && this.pos.y <= rvShore.waterY + 2.2) {
+        this.pos.x = rvShore.x;
+        this.pos.z = rvShore.z;
+        const gy = this.getHeight(this.pos.x, this.pos.z);
+        if (this.pos.y < gy) this.pos.y = gy;
+        const vn = this.rover.vel.x * rvShore.nx + this.rover.vel.z * rvShore.nz;
+        if (vn < 0) {
+          this.rover.vel.x -= vn * rvShore.nx;
+          this.rover.vel.z -= vn * rvShore.nz;
+          this.vel.copy(this.rover.vel);
+        }
+        if (this.rover.model) {
+          const hb = 0.55 + Math.sin(t * 6) * 0.05;
+          this.rover.model.root.position.set(this.pos.x, this.pos.y + hb, this.pos.z);
+          if (this.rover.model.shadow) this.rover.model.shadow.position.set(this.pos.x, gy + 0.06, this.pos.z);
+        }
+      }
       this._updateWorldCommon(dt, t, callbacks);
       return;
     }
@@ -587,6 +704,29 @@ class PlanetSurfaceWorld {
     // v5: 3x larger explorable terrain (matches full 320x320 sculpted world!)
     this.pos.x = clamp(this.pos.x + this.vel.x * dt, -118, 118);
     this.pos.z = clamp(this.pos.z + this.vel.z * dt, -118, 118);
+    // Titan Kraken Mare shoreline wade & stop constraint: admire the glassy sea from the shallow pebble edge!
+    const shoreRes = this._clampLakeShorePos(this.pos.x, this.pos.z, 0);
+    if (shoreRes.wading && this.pos.y <= shoreRes.waterY + 1.5) {
+      const drag = 1 - clamp(dt * 3.2, 0, 0.35);
+      this.vel.x *= drag;
+      this.vel.z *= drag;
+      if (planar > 1.2 && Math.random() < clamp(dt * 12, 0.12, 0.65)) {
+        const a = Math.random() * Math.PI * 2;
+        this.fx.spawn(new THREE.Vector3(this.pos.x + Math.cos(a) * 0.32, shoreRes.waterY + 0.06, this.pos.z + Math.sin(a) * 0.32), {
+          color: 0xd99242, size: 0.36, life: 0.45, normal: true, opacity: 0.48,
+          vel: new THREE.Vector3(Math.cos(a) * 1.1, 0.45, Math.sin(a) * 1.1), drag: 2.5
+        });
+      }
+    }
+    if (shoreRes.clamped && this.pos.y <= shoreRes.waterY + 1.6) {
+      this.pos.x = shoreRes.x;
+      this.pos.z = shoreRes.z;
+      const vn = this.vel.x * shoreRes.nx + this.vel.z * shoreRes.nz;
+      if (vn < 0) {
+        this.vel.x -= vn * shoreRes.nx;
+        this.vel.z -= vn * shoreRes.nz;
+      }
+    }
     const prevYaw = this.yaw;
     if (planar > 0.6) {
       const wantYaw = Math.atan2(this.vel.x, this.vel.z);
@@ -796,7 +936,7 @@ class PlanetSurfaceWorld {
 
     // 7. Proximity & Effortless Walk-Up Auto-Discovery!
     const inDrone = !!this.drone?.active;
-    let bestF = null, bestFD = SCAN_RANGE;
+    let bestF = null, bestFD = Infinity;
     for (const f of this.features) {
       if (f._arriveCooldown > 0) f._arriveCooldown = Math.max(0, f._arriveCooldown - dt);
       // Subtle, tasteful pulsing ground halo
@@ -804,8 +944,9 @@ class PlanetSurfaceWorld {
       if (f.ring) f.ring.scale.setScalar(baseR + Math.sin(t * 2.2) * (f.scanned ? 0.05 : 0.1));
       if (!inDrone) {
         const d = Math.hypot(this.pos.x - f.pos.x, this.pos.z - f.pos.z);
-        if (d < bestFD) { bestFD = d; bestF = f; }
-        const arriveR = Math.max(9.5, (f.def.ringR || 4.5) * 1.65);
+        const arriveR = this._featureArriveRadius(f);
+        const scanR = Math.max(SCAN_RANGE, arriveR);
+        if (d < scanR && d < bestFD) { bestFD = d; bestF = f; }
         if (!f.scanned && d <= arriveR && !(f._arriveCooldown > 0)) {
           f._arriveCooldown = 14;
           this._finishScan(f, callbacks?.onFeatureScanned || this.onFeatureScanned);

@@ -10,23 +10,39 @@
 
 // az: degrees right of straight ahead (the hero landmark is ahead, at -z);
 // el: degrees above the horizon.
+const AIRLESS_SURFACE_WORLDS = new Set([
+  'europa', 'moon', 'io', 'ganymede', 'callisto', 'mimas', 'enceladus',
+  'tethys', 'dione', 'rhea', 'iapetus', 'miranda', 'ariel', 'umbriel',
+  'titania', 'oberon', 'phobos', 'deimos', 'mercury', 'ceres', 'vesta',
+  'pallas', 'hygiea'
+]);
+const VACUUM_SUN_WORLDS = new Set([...AIRLESS_SURFACE_WORLDS, 'charon']);
+function _isAirlessSunWorld(bodyId, spec) {
+  if (VACUUM_SUN_WORLDS.has(bodyId)) return true;
+  return !!(spec && typeof spec.atmo === 'number' && spec.atmo < 0.08);
+}
+
 const SURFACE_VISTA = {
   mars: { az: 26, el: 28, sunCol: 0xfff5e4, glowCol: 0xffcfa3, glow: 0.75, size: 0.022, flare: 0.7,
     skyTop: 0x8c553b, skyMid: 0xc97b55, skyHoriz: 0xe6a57a, fogColor: 0xd99268, fogNear: 78, fogFar: 340, haze: 5 },
   venus: { az: -20, el: 34, sunCol: 0xffebc0, glowCol: 0xffd27a, glow: 1.1, size: 0.06, flare: 0.0, clouds: 1,
     skyTop: 0x855014, skyMid: 0xd98f2b, skyHoriz: 0xfad478, fogColor: 0xe3a642, fogNear: 55, fogFar: 260, haze: 3 },
-  ceres: { az: 35, el: 26, sunCol: 0xffffff, glowCol: 0xfff4e0, glow: 0.28, size: 0.012, flare: 0.9, fogNear: 120, fogFar: 390 },
-  moon: { az: -32, el: 26, sunCol: 0xffffff, glowCol: 0xfff8e8, glow: 0.25, size: 0.016, flare: 0.9, fogNear: 130, fogFar: 410 },
-  mercury: { az: 30, el: 28, sunCol: 0xffffff, glowCol: 0xffefc2, glow: 0.6, size: 0.05, flare: 1.1, fogNear: 130, fogFar: 410 },
+  ceres: { az: 35, el: 26, sunCol: 0xffffff, glowCol: 0xfff4e0, glow: 0.14, size: 0.012, flare: 0.85,
+    skyTop: 0x010308, skyMid: 0x02040b, skyHoriz: 0x040712, fogColor: 0x040712, fogNear: 120, fogFar: 390, haze: 18 },
+  moon: { az: -32, el: 26, sunCol: 0xfaf8f2, glowCol: 0xfff8e8, glow: 0.14, size: 0.016, flare: 0.85,
+    skyTop: 0x010308, skyMid: 0x02040b, skyHoriz: 0x040712, fogColor: 0x040712, fogNear: 130, fogFar: 410, haze: 18 },
+  mercury: { az: 30, el: 28, sunCol: 0xffffff, glowCol: 0xffefc2, glow: 0.42, size: 0.05, flare: 1.05,
+    skyTop: 0x010308, skyMid: 0x02040b, skyHoriz: 0x040712, fogColor: 0x040712, fogNear: 130, fogFar: 410, haze: 18 },
   earth: { az: 36, el: 38, sunCol: 0xfff9eb, glowCol: 0xcceeff, glow: 0.65, size: 0.022, flare: 0.6,
     skyTop: 0x2b7de9, skyMid: 0x5ea9f5, skyHoriz: 0xa9dcff, fogColor: 0x8ec9f5, fogNear: 110, fogFar: 380, haze: 4 },
   pluto: { az: 30, el: 24, sunCol: 0xfffaf0, glowCol: 0xb5d6ff, glow: 0.35, size: 0.008, flare: 0.65, fogNear: 100, fogFar: 360, haze: 6 },
   haumea: { az: -28, el: 25, sunCol: 0xffffff, glowCol: 0xe0f2ff, glow: 0.25, size: 0.007, flare: 0.6, fogNear: 120, fogFar: 390 },
   makemake: { az: 26, el: 25, sunCol: 0xfff6eb, glowCol: 0xffd4b0, glow: 0.25, size: 0.007, flare: 0.6, fogNear: 110, fogFar: 380 },
   eris: { az: 30, el: 24, sunCol: 0xffffff, glowCol: 0xe6f4ff, glow: 0.2, size: 0.006, flare: 0.5, fogNear: 120, fogFar: 390 },
-  europa: { az: -125, el: 26, sunCol: 0xffffff, glowCol: 0xe0f2ff, glow: 0.25, size: 0.01, flare: 0.75, fogNear: 120, fogFar: 390 },
-  titan: { az: 25, el: 30, sunCol: 0xffe4a8, glowCol: 0xffbe5c, glow: 0.95, size: 0.032, flare: 0.0,
-    skyTop: 0x784414, skyMid: 0xc97b28, skyHoriz: 0xf5be62, fogColor: 0xd9923b, fogNear: 60, fogFar: 270, haze: 3 },
+  europa: { az: -125, el: 26, sunCol: 0xffffff, glowCol: 0xe0f2ff, glow: 0.14, size: 0.01, flare: 0.72,
+    skyTop: 0x010308, skyMid: 0x02050d, skyHoriz: 0x040712, fogColor: 0x040712, fogNear: 120, fogFar: 390, haze: 18 },
+  titan: { az: 25, el: 30, sunCol: 0xffd088, glowCol: 0xe68832, glow: 0.72, size: 0.032, flare: 0.0,
+    skyTop: 0x3b1e08, skyMid: 0x7c4314, skyHoriz: 0xb86e28, fogColor: 0x8f521e, fogNear: 26, fogFar: 135, haze: 2.4 },
   jupiter: { az: 30, el: 26, sunCol: 0xfff4e0, glowCol: 0xffc478, glow: 0.8, size: 0.009, flare: 0.5,
     skyTop: 0x5c2b14, skyMid: 0xc46b39, skyHoriz: 0xf7cfa0, fogColor: 0xc97a49, fogNear: 80, fogFar: 320 },
   saturn: { az: -30, el: 25, sunCol: 0xfff7e6, glowCol: 0xffe8c0, glow: 0.5, size: 0.008, flare: 0.6, fogNear: 85, fogFar: 330 },
@@ -34,28 +50,44 @@ const SURFACE_VISTA = {
   neptune: { az: -30, el: 26, sunCol: 0xf7faff, glowCol: 0xb4cbff, glow: 0.4, size: 0.005, flare: 0.5, fogNear: 80, fogFar: 320 },
   sun: { az: 0, el: 70, sunCol: 0xfff0c4, glowCol: 0xffae45, glow: 1.2, size: 0.0, flare: 0.0, fogNear: 80, fogFar: 320 },
   comet: { az: 34, el: 25, sunCol: 0xffffff, glowCol: 0xd4f4ff, glow: 0.4, size: 0.02, flare: 0.9, fogNear: 120, fogFar: 390 },
-  io: { az: -44, el: 30, sunCol: 0xfff6e2, glowCol: 0xffc878, glow: 0.42, size: 0.011, flare: 0.75, fogNear: 115, fogFar: 390, haze: 7 },
-  enceladus: { az: -42, el: 28, sunCol: 0xf7fbff, glowCol: 0xcceeff, glow: 0.30, size: 0.008, flare: 0.7, fogNear: 120, fogFar: 400, haze: 8 },
+  io: { az: -44, el: 30, sunCol: 0xfff6e2, glowCol: 0xffc878, glow: 0.14, size: 0.011, flare: 0.72,
+    skyTop: 0x010308, skyMid: 0x02040b, skyHoriz: 0x040712, fogColor: 0x040712, fogNear: 120, fogFar: 390, haze: 18 },
+  enceladus: { az: -42, el: 28, sunCol: 0xf7fbff, glowCol: 0xcceeff, glow: 0.14, size: 0.008, flare: 0.68,
+    skyTop: 0x010308, skyMid: 0x02050d, skyHoriz: 0x040712, fogColor: 0x040712, fogNear: 120, fogFar: 400, haze: 18 },
   triton: { az: 38, el: 26, sunCol: 0xfff8f4, glowCol: 0xdcc8f0, glow: 0.32, size: 0.007, flare: 0.55, fogNear: 110, fogFar: 375, haze: 6.5 },
-  ganymede: { az: -46, el: 28, sunCol: 0xfffcf2, glowCol: 0xd8e8ff, glow: 0.28, size: 0.010, flare: 0.72, fogNear: 120, fogFar: 395, haze: 8.5 },
-  phobos: { az: -42, el: 30, sunCol: 0xfff8ec, glowCol: 0xffdfc0, glow: 0.30, size: 0.015, flare: 0.82, fogNear: 125, fogFar: 405, haze: 9 },
-  vesta: { az: 36, el: 29, sunCol: 0xfffbf0, glowCol: 0xfff0d4, glow: 0.28, size: 0.013, flare: 0.85, fogNear: 125, fogFar: 405, haze: 9 },
-  callisto: { az: -46, el: 28, sunCol: 0xfffaf0, glowCol: 0xd8e4f5, glow: 0.28, size: 0.009, flare: 0.72, fogNear: 120, fogFar: 400, haze: 8.5 },
-  mimas: { az: -44, el: 29, sunCol: 0xf8fbff, glowCol: 0xd4ecff, glow: 0.28, size: 0.008, flare: 0.70, fogNear: 125, fogFar: 405, haze: 8.5 },
-  iapetus: { az: -44, el: 28, sunCol: 0xfff9ee, glowCol: 0xe6dec8, glow: 0.28, size: 0.008, flare: 0.68, fogNear: 120, fogFar: 400, haze: 8 },
-  miranda: { az: -42, el: 28, sunCol: 0xf2fcff, glowCol: 0xb4f0ff, glow: 0.30, size: 0.006, flare: 0.60, fogNear: 125, fogFar: 405, haze: 8 },
+  ganymede: { az: -46, el: 28, sunCol: 0xfffcf2, glowCol: 0xd8e8ff, glow: 0.14, size: 0.010, flare: 0.70,
+    skyTop: 0x010308, skyMid: 0x02050d, skyHoriz: 0x040712, fogColor: 0x040712, fogNear: 120, fogFar: 395, haze: 18 },
+  phobos: { az: -42, el: 30, sunCol: 0xfff8ec, glowCol: 0xffdfc0, glow: 0.14, size: 0.015, flare: 0.78,
+    skyTop: 0x010308, skyMid: 0x02040b, skyHoriz: 0x040712, fogColor: 0x040712, fogNear: 125, fogFar: 405, haze: 18 },
+  vesta: { az: 36, el: 29, sunCol: 0xfffbf0, glowCol: 0xfff0d4, glow: 0.14, size: 0.013, flare: 0.80,
+    skyTop: 0x010308, skyMid: 0x02040b, skyHoriz: 0x040712, fogColor: 0x040712, fogNear: 125, fogFar: 405, haze: 18 },
+  callisto: { az: -46, el: 28, sunCol: 0xfffaf0, glowCol: 0xd8e4f5, glow: 0.14, size: 0.009, flare: 0.70,
+    skyTop: 0x010308, skyMid: 0x02040b, skyHoriz: 0x040712, fogColor: 0x040712, fogNear: 120, fogFar: 400, haze: 18 },
+  mimas: { az: -44, el: 29, sunCol: 0xf8fbff, glowCol: 0xd4ecff, glow: 0.14, size: 0.008, flare: 0.68,
+    skyTop: 0x010308, skyMid: 0x02050d, skyHoriz: 0x040712, fogColor: 0x040712, fogNear: 125, fogFar: 405, haze: 18 },
+  iapetus: { az: -44, el: 28, sunCol: 0xfff9ee, glowCol: 0xe6dec8, glow: 0.14, size: 0.008, flare: 0.66,
+    skyTop: 0x010308, skyMid: 0x02040b, skyHoriz: 0x040712, fogColor: 0x040712, fogNear: 120, fogFar: 400, haze: 18 },
+  miranda: { az: -42, el: 28, sunCol: 0xf2fcff, glowCol: 0xb4f0ff, glow: 0.14, size: 0.006, flare: 0.58,
+    skyTop: 0x010308, skyMid: 0x02050d, skyHoriz: 0x040712, fogColor: 0x040712, fogNear: 125, fogFar: 405, haze: 18 },
   charon: { az: -40, el: 26, sunCol: 0xfff8f2, glowCol: 0xdcc8c4, glow: 0.28, size: 0.006, flare: 0.55, fogNear: 120, fogFar: 395, haze: 7.5 },
   quaoar: { az: 34, el: 25, sunCol: 0xfff7f0, glowCol: 0xe8c8d4, glow: 0.26, size: 0.0055, flare: 0.55, fogNear: 120, fogFar: 395, haze: 7.5 },
   gonggong: { az: 30, el: 24, sunCol: 0xfff6f0, glowCol: 0xc8d8ff, glow: 0.24, size: 0.005, flare: 0.50, fogNear: 120, fogFar: 395, haze: 7 },
   sedna: { az: 28, el: 23, sunCol: 0xfff8f5, glowCol: 0xc2d4ff, glow: 0.24, size: 0.0045, flare: 0.45, fogNear: 120, fogFar: 395, haze: 6.5 },
-  deimos: { az: -42, el: 30, sunCol: 0xfff8ee, glowCol: 0xffdfc4, glow: 0.28, size: 0.015, flare: 0.80, fogNear: 125, fogFar: 405, haze: 9 },
-  pallas: { az: 36, el: 28, sunCol: 0xfffcf2, glowCol: 0xeef2ff, glow: 0.28, size: 0.012, flare: 0.84, fogNear: 125, fogFar: 405, haze: 8.8 },
-  tethys: { az: -44, el: 29, sunCol: 0xf6fbff, glowCol: 0xd0ecff, glow: 0.28, size: 0.008, flare: 0.70, fogNear: 125, fogFar: 405, haze: 8.5 },
-  dione: { az: -44, el: 28, sunCol: 0xf7fbff, glowCol: 0xd4eaff, glow: 0.28, size: 0.008, flare: 0.70, fogNear: 125, fogFar: 405, haze: 8.5 },
-  rhea: { az: -45, el: 28, sunCol: 0xf9fbff, glowCol: 0xd8e6f5, glow: 0.28, size: 0.008, flare: 0.68, fogNear: 125, fogFar: 405, haze: 8.5 },
+  deimos: { az: -42, el: 30, sunCol: 0xfff8ee, glowCol: 0xffdfc4, glow: 0.14, size: 0.015, flare: 0.78,
+    skyTop: 0x010308, skyMid: 0x02040b, skyHoriz: 0x040712, fogColor: 0x040712, fogNear: 125, fogFar: 405, haze: 18 },
+  pallas: { az: 36, el: 28, sunCol: 0xfffcf2, glowCol: 0xeef2ff, glow: 0.14, size: 0.012, flare: 0.80,
+    skyTop: 0x010308, skyMid: 0x02040b, skyHoriz: 0x040712, fogColor: 0x040712, fogNear: 125, fogFar: 405, haze: 18 },
+  tethys: { az: -44, el: 29, sunCol: 0xf6fbff, glowCol: 0xd0ecff, glow: 0.14, size: 0.008, flare: 0.68,
+    skyTop: 0x010308, skyMid: 0x02050d, skyHoriz: 0x040712, fogColor: 0x040712, fogNear: 125, fogFar: 405, haze: 18 },
+  dione: { az: -44, el: 28, sunCol: 0xf7fbff, glowCol: 0xd4eaff, glow: 0.14, size: 0.008, flare: 0.68,
+    skyTop: 0x010308, skyMid: 0x02050d, skyHoriz: 0x040712, fogColor: 0x040712, fogNear: 125, fogFar: 405, haze: 18 },
+  rhea: { az: -45, el: 28, sunCol: 0xf9fbff, glowCol: 0xd8e6f5, glow: 0.14, size: 0.008, flare: 0.66,
+    skyTop: 0x010308, skyMid: 0x02050d, skyHoriz: 0x040712, fogColor: 0x040712, fogNear: 125, fogFar: 405, haze: 18 },
   chariklo: { az: 34, el: 26, sunCol: 0xfffaf4, glowCol: 0xc8e4ff, glow: 0.26, size: 0.0065, flare: 0.62, fogNear: 120, fogFar: 400, haze: 8 },
-  ariel: { az: -42, el: 28, sunCol: 0xf4fcff, glowCol: 0xbaefff, glow: 0.30, size: 0.006, flare: 0.60, fogNear: 125, fogFar: 405, haze: 8 },
-  oberon: { az: -42, el: 27, sunCol: 0xfff8f4, glowCol: 0xdcccd8, glow: 0.28, size: 0.006, flare: 0.58, fogNear: 120, fogFar: 400, haze: 8 }
+  ariel: { az: -42, el: 28, sunCol: 0xf4fcff, glowCol: 0xbaefff, glow: 0.14, size: 0.006, flare: 0.58,
+    skyTop: 0x010308, skyMid: 0x02050d, skyHoriz: 0x040712, fogColor: 0x040712, fogNear: 125, fogFar: 405, haze: 18 },
+  oberon: { az: -42, el: 27, sunCol: 0xfff8f4, glowCol: 0xdcccd8, glow: 0.14, size: 0.006, flare: 0.56,
+    skyTop: 0x010308, skyMid: 0x02040b, skyHoriz: 0x040712, fogColor: 0x040712, fogNear: 120, fogFar: 400, haze: 18 }
 };
 
 const SKY_RING_TEX = {};
@@ -88,10 +120,24 @@ Object.assign(PlanetSurfaceWorld.prototype, {
   heightAt(x, z) { return this.getHeight(x, z); },
 
   _applyVista() {
+    if (typeof InterstellarJump !== 'undefined') InterstellarJump._hidePrompt?.();
     const v = SURFACE_VISTA[this.bodyId] || SURFACE_VISTA.moon;
     this.vista = Object.assign({}, v); // never mutate SURFACE_VISTA
     const o = {};
     for (const k of ['skyTop', 'skyMid', 'skyHoriz', 'fogColor', 'fogNear', 'fogFar']) if (v[k] !== undefined) o[k] = v[k];
+    if (AIRLESS_SURFACE_WORLDS.has(this.bodyId)) {
+      o.skyTop = 0x010308;
+      o.skyMid = (o.skyMid === 0x02050d) ? 0x02050d : 0x02040b;
+      o.skyHoriz = 0x040712;
+      o.fogColor = 0x040712;
+    }
+    const isVacuumSun = _isAirlessSunWorld(this.bodyId, this.spec);
+    if (isVacuumSun) {
+      // Crisp razor-sharp vacuum solar pinpoint: zero broad atmospheric fog halo or giant screen bloom flare!
+      this.vista.glow = this.bodyId === 'mercury' ? 0.08 : 0.02;
+      this.vista.flare = this.bodyId === 'mercury' ? 0.20 : 0.08;
+    }
+    this._isVacuumSun = isVacuumSun;
     this.spec = Object.assign({}, this.spec, o); // never mutate SURFACE_SPECS
     this.sunDir = vistaSunDir(this.vista);
     GLOBAL_LIGHT_DIR.value.copy(this.sunDir);
@@ -109,6 +155,19 @@ Object.assign(PlanetSurfaceWorld.prototype, {
     this._skyCurrent = null;
     this._skyTransition = null;
     this._skySyncedMats = null;
+    this._phobosMat = null;
+    this._deimosMat = null;
+    this._dayLightingApplied = false;
+    this._surfaceTags = [];
+    this._tagTmpW = new THREE.Vector3();
+    this._tagTmpView = new THREE.Vector3();
+    this._tagTmpNdc = new THREE.Vector3();
+    this._tagInvParent = new THREE.Matrix4();
+    if (this.scene) {
+      this.scene.onBeforeRender = (_r, _s, cam) => {
+        if (this.active && cam && cam.isPerspectiveCamera) this._clampSurfaceTags(cam);
+      };
+    }
     this._skyBase = {
       az: this.vista.az, el: this.vista.el,
       sunCol: this.vista.sunCol, glowCol: this.vista.glowCol,
@@ -119,7 +178,197 @@ Object.assign(PlanetSurfaceWorld.prototype, {
     };
   },
 
+  _tuneWorldAtmosphereLighting() {
+    const id = this.bodyId;
+    if (id === 'titan') {
+      // Moody dim burnt-amber twilight (~35% dimmer than Mars noon) under dense hydrocarbon haze
+      this.sunL.intensity = +(this.sunL.intensity * 0.65).toFixed(2);
+      this.hemi.intensity = +(this.hemi.intensity * 0.65).toFixed(2);
+      this.sunL.color.setHex(0xffc878);
+      this.hemi.color.setHex(0xa86428);
+      this.hemi.groundColor.setHex(0x4d3018);
+      GLOBAL_SKY_COL.value.setHex(0xa86428);
+      GLOBAL_GROUND_COL.value.setHex(0x4d3018);
+      this.scene.fog = new THREE.Fog(0x8f521e, 26, 135);
+      return;
+    }
+    if (AIRLESS_SURFACE_WORLDS.has(id)) {
+      // Keep sky dome & horizon jet-black space while lifting subtle starlight/planet-shine fill
+      // so shadowed lunar/airless rocks & astronaut remain crisp and legible.
+      if (id === 'moon') {
+        this.sunL.color.setHex(0xfaf8f2);
+        this.sunL.intensity = 2.55;
+        this.hemi.color.setHex(0x787c84);
+        this.hemi.groundColor.setHex(0x52565e);
+        this.hemi.intensity = 1.08;
+        GLOBAL_SKY_COL.value.setHex(0x787c84);
+        GLOBAL_GROUND_COL.value.setHex(0x52565e);
+      } else if (['mercury', 'ceres', 'vesta', 'pallas', 'phobos', 'deimos', 'hygiea'].includes(id)) {
+        this.hemi.color.setHex(0x747780);
+        this.hemi.intensity = 1.12;
+        GLOBAL_SKY_COL.value.setHex(0x747780);
+      } else {
+        // Icy airless moons (Europa, Io, Ganymede, Callisto, Enceladus, Miranda, etc.): subtle giant-planet bounce
+        this.hemi.color.setHex(0x7e92aa);
+        this.hemi.intensity = 1.18;
+        GLOBAL_SKY_COL.value.setHex(0x7e92aa);
+      }
+    }
+  },
+
+  _trackSurfaceTag(sp) {
+    if (!sp) return;
+    if (!this._surfaceTags) this._surfaceTags = [];
+    sp.frustumCulled = false;
+    this._surfaceTags.push({
+      sprite: sp,
+      basePos: sp.position.clone(),
+      shifted: false
+    });
+  },
+
+  _clampSurfaceTags(cam) {
+    const tags = this._surfaceTags;
+    if (!tags || !tags.length || !cam) return;
+    const W = (typeof window !== 'undefined' && window.innerWidth) || 1280;
+    const H = (typeof window !== 'undefined' && window.innerHeight) || 720;
+    if (W < 64 || H < 64) return;
+    const tanHalfFov = Math.tan(THREE.MathUtils.degToRad((cam.fov || 54) * 0.5));
+    const wp = this._tagTmpW || (this._tagTmpW = new THREE.Vector3());
+    const vp = this._tagTmpView || (this._tagTmpView = new THREE.Vector3());
+    const ndc = this._tagTmpNdc || (this._tagTmpNdc = new THREE.Vector3());
+    const invP = this._tagInvParent || (this._tagInvParent = new THREE.Matrix4());
+    let shRect = null;
+    if (typeof document !== 'undefined') {
+      const sh = document.getElementById('surface-hud');
+      if (sh && !sh.classList.contains('hidden')) {
+        const cs = typeof window !== 'undefined' && window.getComputedStyle ? window.getComputedStyle(sh) : null;
+        const vis = !cs || (cs.display !== 'none' && cs.visibility !== 'hidden' && parseFloat(cs.opacity || '1') > 0.05);
+        if (vis) {
+          const r = sh.getBoundingClientRect();
+          if (r.width > 10 && r.height > 10 && r.left < W * 0.45 && r.right < W * 0.65) {
+            shRect = r;
+          }
+        }
+      }
+    }
+
+    const visible = this._tagVisBuf || (this._tagVisBuf = []);
+    visible.length = 0;
+
+    for (let i = 0; i < tags.length; i++) {
+      const entry = tags[i];
+      const sp = entry.sprite;
+      if (!sp || !sp.visible || !sp.parent) continue;
+      // Anchor world position from the sprite's true unshifted basePos
+      wp.copy(entry.basePos).applyMatrix4(sp.parent.matrixWorld);
+      vp.copy(wp).applyMatrix4(cam.matrixWorldInverse);
+      const viewZ = -vp.z;
+      if (viewZ <= 0.8) {
+        if (entry.shifted) {
+          sp.position.copy(entry.basePos);
+          sp.updateMatrixWorld(true);
+          entry.shifted = false;
+        }
+        continue;
+      }
+      ndc.copy(wp).project(cam);
+      const sx = (ndc.x * 0.5 + 0.5) * W;
+      const sy = (-ndc.y * 0.5 + 0.5) * H;
+      const pxPerWorld = (H * 0.5) / (viewZ * tanHalfFov);
+      const halfPxW = 0.5 * sp.scale.x * pxPerWorld;
+      const halfPxH = 0.5 * sp.scale.y * pxPerWorld;
+      // Only clamp badges that overlap the viewport (never drag far off-screen landmarks onto the edge)
+      const overlapsViewport = ndc.z >= -1.0 && ndc.z <= 1.0 &&
+        (sx + halfPxW > 0) && (sx - halfPxW < W) &&
+        (sy + halfPxH > 0) && (sy - halfPxH < H);
+      if (!overlapsViewport) {
+        if (entry.shifted) {
+          sp.position.copy(entry.basePos);
+          sp.updateMatrixWorld(true);
+          entry.shifted = false;
+        }
+        continue;
+      }
+      const marginTop = Math.max(76, Math.min(H * 0.25, halfPxH + 14));
+      const marginBot = Math.max(72, Math.min(H * 0.25, halfPxH + 14));
+      const cy = clamp(sy, marginTop, H - marginBot);
+      const marginX = Math.max(92, Math.min(W * 0.42, halfPxW + 16));
+      const maxX = W - marginX;
+      let minX = marginX;
+      if (shRect && (sy < shRect.bottom + 24 || cy - halfPxH < shRect.bottom + 24) && (cy + halfPxH > shRect.top - 16)) {
+        minX = Math.max(minX, Math.min(maxX, shRect.right + halfPxW + 14));
+      }
+      const cx = clamp(sx, minX, maxX);
+      visible.push({
+        entry, sp, sx, sy, cx, cy,
+        halfW: halfPxW, halfH: halfPxH,
+        ndcZ: ndc.z, viewZ,
+        marginTop, marginBot, minX, maxX
+      });
+    }
+
+    // Multi-pass pairwise screen-space vertical repulsion: zero overlapping surface tags (landmarks, friend Challenges, Starship)!
+    if (visible.length > 1) {
+      const padX = 8, padY = 6;
+      for (let pass = 0; pass < 3; pass++) {
+        let moved = false;
+        for (let i = 0; i < visible.length; i++) {
+          const a = visible[i];
+          for (let j = i + 1; j < visible.length; j++) {
+            const b = visible[j];
+            if (Math.abs(a.cx - b.cx) >= a.halfW + b.halfW + padX) continue;
+            const dy = Math.abs(a.cy - b.cy);
+            const minSepY = a.halfH + b.halfH + padY;
+            if (dy >= minSepY) continue;
+            const overlap = minSepY - dy;
+            // Shift the higher (smaller cy) or background (larger viewZ) badge cleanly upward
+            const aMovesUp = (a.cy < b.cy - 2) || (Math.abs(a.cy - b.cy) <= 2 && a.viewZ >= b.viewZ);
+            const up = aMovesUp ? a : b;
+            const dn = aMovesUp ? b : a;
+            const shiftAmt = overlap + 6;
+            const wantUp = up.cy - shiftAmt;
+            if (wantUp >= up.marginTop) {
+              up.cy = wantUp;
+            } else {
+              const used = Math.max(0, up.cy - up.marginTop);
+              up.cy = up.marginTop;
+              dn.cy = clamp(dn.cy + (shiftAmt - used), dn.marginTop, H - dn.marginBot);
+            }
+            if (shRect) {
+              if ((up.cy - up.halfH < shRect.bottom + 24) && (up.cy + up.halfH > shRect.top - 16)) {
+                up.cx = clamp(up.cx, Math.max(up.minX, Math.min(up.maxX, shRect.right + up.halfW + 14)), up.maxX);
+              }
+              if ((dn.cy - dn.halfH < shRect.bottom + 24) && (dn.cy + dn.halfH > shRect.top - 16)) {
+                dn.cx = clamp(dn.cx, Math.max(dn.minX, Math.min(dn.maxX, shRect.right + dn.halfW + 14)), dn.maxX);
+              }
+            }
+            moved = true;
+          }
+        }
+        if (!moved) break;
+      }
+    }
+
+    for (let i = 0; i < visible.length; i++) {
+      const it = visible[i];
+      if (Math.abs(it.cx - it.sx) > 0.5 || Math.abs(it.cy - it.sy) > 0.5) {
+        ndc.set((it.cx / W) * 2 - 1, 1 - (it.cy / H) * 2, it.ndcZ);
+        wp.copy(ndc).unproject(cam);
+        invP.copy(it.sp.parent.matrixWorld).invert();
+        it.sp.position.copy(wp).applyMatrix4(invP);
+        it.sp.updateMatrixWorld(true);
+        it.entry.shifted = true;
+      } else if (it.entry.shifted) {
+        it.sp.position.copy(it.entry.basePos);
+        it.sp.updateMatrixWorld(true);
+        it.entry.shifted = false;
+      }
+    }
+  },
+
   _buildSkyDome() {
+    this._tuneWorldAtmosphereLighting();
     const v = this.vista;
     const mat = new THREE.ShaderMaterial({
       side: THREE.BackSide, depthWrite: false, depthTest: false, fog: false,
@@ -132,12 +381,14 @@ Object.assign(PlanetSurfaceWorld.prototype, {
         uGlowCol: { value: new THREE.Color(v.glowCol) },
         uGlow: { value: v.glow }, uSize: { value: v.size }, uHaze: { value: v.haze || 9 },
         uClouds: { value: v.clouds || 0 }, uFlash: { value: 0 },
-        uBlueSunset: { value: 0 }, uNight: { value: 0 }, uTime: GLOBAL_TIME
+        uBlueSunset: { value: 0 }, uNight: { value: 0 },
+        uAirless: { value: this._isVacuumSun ? 1.0 : 0.0 },
+        uTime: GLOBAL_TIME
       },
       vertexShader: `varying vec3 vD; void main(){ vD = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
       fragmentShader: `
         uniform vec3 uTop, uMid, uHoriz, uSunDir, uSunCol, uGlowCol;
-        uniform float uGlow, uSize, uHaze, uClouds, uFlash, uBlueSunset, uNight, uTime;
+        uniform float uGlow, uSize, uHaze, uClouds, uFlash, uBlueSunset, uNight, uAirless, uTime;
         varying vec3 vD;
         float h2(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
         float n2(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
@@ -150,14 +401,16 @@ Object.assign(PlanetSurfaceWorld.prototype, {
           col = mix(col, uTop, smoothstep(0.18, 0.85, yy));
           if (y < 0.0) col = uHoriz * mix(0.85, 0.55, smoothstep(0.0, -0.3, y));
           float ca = max(dot(d, uSunDir), 0.0);
+          float caSafe = max(ca, 0.0001);
           float sunAbove = smoothstep(-0.14, 0.04, uSunDir.y);
-          col += uGlowCol * (pow(ca, 6.0) * 0.35 + pow(ca, 48.0) * 0.9) * uGlow * sunAbove;
-          col = mix(col, uHoriz * 1.08 + uGlowCol * pow(ca, 3.0) * 0.25 * uGlow * sunAbove, exp(-abs(y) * uHaze) * 0.45);
+          float atmoK = 1.0 - uAirless;
+          col += uGlowCol * (pow(caSafe, 6.0) * 0.35 + pow(caSafe, 48.0) * 0.9) * uGlow * sunAbove * atmoK;
+          col = mix(col, uHoriz * 1.08 + uGlowCol * pow(caSafe, 3.0) * 0.25 * uGlow * sunAbove * atmoK, exp(-abs(y) * uHaze) * 0.45 * atmoK);
           if (uBlueSunset > 0.001) {
             // Authentic NASA Curiosity/Perseverance Mie-scattered Martian blue sunset
-            float mieWide = pow(ca, 4.5);
-            float mieMid = pow(ca, 16.0);
-            float mieCore = pow(ca, 64.0);
+            float mieWide = pow(caSafe, 4.5);
+            float mieMid = pow(caSafe, 16.0);
+            float mieCore = pow(caSafe, 64.0);
             float horizBand = smoothstep(-0.06, 0.05, y) * smoothstep(0.64, 0.04, yy);
             vec3 blueSlate = vec3(0.30, 0.56, 0.86);
             vec3 iceBlue = vec3(0.68, 0.91, 1.0);
@@ -174,8 +427,19 @@ Object.assign(PlanetSurfaceWorld.prototype, {
           }
           if (uSize > 0.0 && uSunDir.y > -0.06) {
             float discVis = smoothstep(-0.06, 0.03, uSunDir.y);
-            float disc = smoothstep(cos(uSize), cos(uSize * 0.8), ca) * discVis;
-            col = mix(col, uSunCol * 3.2, disc);
+            if (uAirless > 0.5) {
+              // Razor-sharp compact incandescent vacuum solar pinpoint (~0.28x halo scale, pow(1-r, 5.5) falloff, zero fog halo!)
+              float ang = acos(clamp(dot(d, uSunDir), -1.0, 1.0));
+              float discR = max(uSize * 0.62, 0.0040);
+              float haloR = discR * 3.8;
+              float rNorm = clamp(ang / max(haloR, 0.0001), 0.0, 1.0);
+              float tightHalo = pow(max(1.0 - rNorm, 0.0001), 5.5) * step(ang, haloR) * 0.78;
+              float sharpDisc = smoothstep(discR * 1.14, discR * 0.68, ang);
+              col += uSunCol * (sharpDisc * 1.95 + tightHalo) * discVis;
+            } else {
+              float disc = smoothstep(cos(uSize), cos(uSize * 0.8), ca) * discVis;
+              col = mix(col, uSunCol * 3.2, disc);
+            }
           }
           gl_FragColor = vec4(col, 1.0);
         }`
@@ -187,8 +451,9 @@ Object.assign(PlanetSurfaceWorld.prototype, {
     this.worldGroup.add(dome);
 
     if (this.bodyId !== 'sun') {
+      const isAirless = AIRLESS_SURFACE_WORLDS.has(this.bodyId);
       const rng = makeRng(this.bodyId.charCodeAt(0) * 91);
-      const n = 1100, pos = new Float32Array(n * 3);
+      const n = isAirless ? 1550 : 1100, pos = new Float32Array(n * 3);
       for (let i = 0; i < n; i++) {
         const th = rng() * Math.PI * 2, ph = Math.asin(rng()) * 0.98;
         pos[i * 3] = Math.cos(th) * Math.cos(ph) * 250;
@@ -199,9 +464,9 @@ Object.assign(PlanetSurfaceWorld.prototype, {
       g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
       const dayHidden = ['venus', 'titan', 'earth', 'mars'].includes(this.bodyId);
       const dimSky = ['jupiter', 'saturn', 'uranus', 'neptune'].includes(this.bodyId);
-      const dayOp = dayHidden ? 0.0 : dimSky ? 0.42 : 0.9;
+      const dayOp = isAirless ? 1.0 : dayHidden ? 0.0 : dimSky ? 0.42 : 0.9;
       this._dayStarOp = dayOp;
-      const pts = new THREE.Points(g, new THREE.PointsMaterial({ color: 0xebf4ff, size: 1.5, map: TEX_DOT, transparent: true, opacity: dayOp, depthWrite: false, fog: false }));
+      const pts = new THREE.Points(g, new THREE.PointsMaterial({ color: 0xf0f6ff, size: isAirless ? 1.75 : 1.5, map: TEX_DOT, transparent: true, opacity: dayOp, depthWrite: false, fog: false }));
       pts.renderOrder = -9;
       pts.visible = dayOp > 0.01;
       this.skyStars = pts;
@@ -565,13 +830,38 @@ Object.assign(PlanetSurfaceWorld.prototype, {
     } else if (p === 'charonBig') {
       this._skyPlanet('charon', at(-28, 14, 230), 28, { spin: 0.01 });
     } else if (p === 'saturnHaze') {
-      // Colossal ringed Saturn arching across Titan's amber sky: the rings
-      // sweep most of the view, softened by a thin veil of orange haze.
-      const tex = skyRingTex(false);
-      const R = 60;
-      const sat = this._skyPlanet('saturn', at(-3, 5.5, 300), R, { atmo: 0xf2d9a0, rings: { tex, inner: 1.5, outer: 2.6, tiltX: 0.5, tiltZ: -0.3 }, spin: 0.02, frontLit: true });
-      const haze = new THREE.Mesh(GEO.sphere, new THREE.MeshBasicMaterial({ color: 0xd08a30, transparent: true, opacity: 0.2, depthWrite: false, fog: false }));
-      haze.scale.setScalar(R * 2.8); sat.add(haze);
+      if (this.spec.skyBodyVisibility === 0 || this.spec.opaqueHaze) {
+        // Titan (F11): thick photochemical orange-amber methane haze completely hides
+        // Saturn and its rings from the surface — render backlit layered stratospheric haze bands instead!
+        const hazeBandMat = new THREE.ShaderMaterial({
+          side: THREE.BackSide, transparent: true, depthWrite: false, fog: false,
+          uniforms: { uTime: GLOBAL_TIME, uSunDir: { value: this.sunDir.clone() } },
+          vertexShader: `varying vec3 vD; void main(){ vD = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+          fragmentShader: `
+            uniform float uTime; uniform vec3 uSunDir; varying vec3 vD;
+            void main() {
+              vec3 d = normalize(vD);
+              float y = max(d.y, 0.0);
+              float az = atan(d.x, -d.z);
+              float band1 = exp(-pow((y - 0.14) / 0.11, 2.0)) * (0.72 + 0.28 * sin(az * 3.0 + uTime * 0.08));
+              float band2 = exp(-pow((y - 0.34) / 0.16, 2.0)) * (0.65 + 0.35 * cos(az * 2.0 - uTime * 0.06));
+              float sunScatter = pow(max(dot(d, normalize(uSunDir)), 0.0), 3.0);
+              vec3 amber = mix(vec3(0.54, 0.27, 0.08), vec3(0.84, 0.48, 0.16), clamp(band1 * 0.6 + sunScatter * 0.5, 0.0, 1.0));
+              float a = clamp((band1 * 0.34 + band2 * 0.22) * smoothstep(-0.04, 0.06, d.y), 0.0, 0.52);
+              gl_FragColor = vec4(amber, a);
+            }`
+        });
+        const hazeShell = new THREE.Mesh(new THREE.SphereGeometry(268, 32, 18), hazeBandMat);
+        hazeShell.renderOrder = -8;
+        this.worldGroup.add(hazeShell);
+        this._titanHazeMat = hazeBandMat;
+      } else {
+        const tex = skyRingTex(false);
+        const R = 60;
+        const sat = this._skyPlanet('saturn', at(-3, 5.5, 300), R, { atmo: 0xf2d9a0, rings: { tex, inner: 1.5, outer: 2.6, tiltX: 0.5, tiltZ: -0.3 }, spin: 0.02, frontLit: true });
+        const haze = new THREE.Mesh(GEO.sphere, new THREE.MeshBasicMaterial({ color: 0xd08a30, transparent: true, opacity: 0.2, depthWrite: false, fog: false }));
+        haze.scale.setScalar(R * 2.8); sat.add(haze);
+      }
     } else if (p === 'giantSun') {
       const c = makeCoronaSprite(130, 0xffd070, 1.1);
       c.position.copy(this.sunDir).multiplyScalar(240);
@@ -595,14 +885,82 @@ Object.assign(PlanetSurfaceWorld.prototype, {
     } else if (p === 'dysnomiaSky' || p === 'mk2Sky') {
       this._skyPlanet(p === 'mk2Sky' ? 'mk2' : 'dysnomia', at(-30, 15, 240), 12, { spin: 0.02 });
     } else if (p === 'martianMoons') {
-      const mk = (sc, col) => {
-        const m = new THREE.Mesh(GEO.dodeca, sciFiMat(col, { roughness: 0.9, metalness: 0.02, rimStrength: 0.1 }));
-        m.scale.set(sc * 1.3, sc * 0.9, sc);
+      // High-altitude orbital Martian moons: sculpted pale cratered lunar sheen + sunlit crescent
+      // with daytime Martian atmospheric sky-veil on the night side so Phobos unmistakably reads as
+      // a distant celestial moon in the upper sky (never a low dark angular pebble).
+      const mkSkyMoon = (sc, isPhobos) => {
+        const g = new THREE.SphereGeometry(1, isPhobos ? 28 : 16, isPhobos ? 20 : 12);
+        const P = g.attributes.position;
+        for (let i = 0; i < P.count; i++) {
+          const x = P.getX(i), y = P.getY(i), z = P.getZ(i);
+          const lump = 1.0 + 0.055 * Math.sin(x * 3.2 + y * 2.1) * Math.cos(z * 2.8)
+            + 0.032 * Math.cos(x * 5.4 - z * 4.3);
+          let stickney = 0;
+          if (isPhobos) {
+            const dx = x - 0.52, dy = y - 0.18, dz = z - 0.80;
+            const d2 = dx * dx + dy * dy + dz * dz;
+            if (d2 < 0.30) stickney = -0.14 * Math.pow(1.0 - d2 / 0.30, 1.6);
+          }
+          const k = lump + stickney;
+          P.setXYZ(i, x * k, y * k, z * k);
+        }
+        g.computeVertexNormals();
+        const mat = new THREE.ShaderMaterial({
+          transparent: true, depthWrite: true, fog: false,
+          uniforms: {
+            uSunDir: { value: this.sunDir.clone() },
+            uSkyVeil: { value: new THREE.Color(this.spec.skyMid) }
+          },
+          vertexShader: `varying vec3 vN; varying vec3 vW; varying vec3 vP;
+            void main(){
+              vP = position;
+              vec4 wp = modelMatrix * vec4(position, 1.0);
+              vW = wp.xyz;
+              vN = normalize(mat3(modelMatrix) * normal);
+              gl_Position = projectionMatrix * viewMatrix * wp;
+            }`,
+          fragmentShader: `uniform vec3 uSunDir, uSkyVeil; varying vec3 vN; varying vec3 vW; varying vec3 vP;
+            float h3(vec3 p){ return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
+            float n3(vec3 p){
+              vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+              return mix(
+                mix(mix(h3(i), h3(i + vec3(1,0,0)), f.x), mix(h3(i + vec3(0,1,0)), h3(i + vec3(1,1,0)), f.x), f.y),
+                mix(mix(h3(i + vec3(0,0,1)), h3(i + vec3(1,0,1)), f.x), mix(h3(i + vec3(0,1,1)), h3(i + vec3(1,1,1)), f.x), f.y),
+                f.z);
+            }
+            void main(){
+              vec3 N = normalize(vN);
+              vec3 V = normalize(cameraPosition - vW);
+              vec3 L = normalize(uSunDir);
+              float crater = n3(vP * 5.6) * 0.58 + n3(vP * 13.5) * 0.28 + n3(vP * 26.0) * 0.14;
+              float stick = smoothstep(0.55, 0.12, length(vP - vec3(0.52, 0.18, 0.80)));
+              vec3 lunarBase = mix(vec3(0.76, 0.71, 0.67), vec3(0.95, 0.91, 0.87), smoothstep(0.28, 0.78, crater));
+              lunarBase *= (1.0 - stick * 0.18);
+              float ndl = dot(N, L);
+              float lit = smoothstep(-0.14, 0.58, ndl);
+              float limb = pow(1.0 - max(dot(N, V), 0.0), 2.3) * smoothstep(-0.22, 0.35, ndl);
+              vec3 sunlit = lunarBase * (0.36 + 0.88 * lit) + vec3(1.0, 0.94, 0.86) * limb * 0.42;
+              // Daytime Martian sky veil softens the unlit hemisphere like Earth's daytime Moon
+              vec3 col = mix(mix(lunarBase * 0.32, uSkyVeil * 1.04, 0.78), sunlit, lit);
+              float alpha = mix(0.68, 0.98, smoothstep(0.0, 0.35, lit + limb * 0.5));
+              gl_FragColor = vec4(col, alpha);
+            }`
+        });
+        const m = new THREE.Mesh(g, mat);
+        m.scale.set(sc * (isPhobos ? 1.18 : 1.08), sc * (isPhobos ? 0.92 : 0.94), sc);
+        m.renderOrder = -7;
         this.worldGroup.add(m);
-        return m;
+        return { mesh: m, mat };
       };
-      this.phobos = { mesh: mk(8, 0x8a7a6e), t: 0.36 }; // starts left of Olympus Mons, crossing right
-      this.deimos = mk(2.2, 0xa89a8e); this.deimos.position.copy(at(-50, 40, 240));
+      const ph = mkSkyMoon(5.0, true);
+      this._phobosMat = ph.mat;
+      this.phobos = { mesh: ph.mesh, t: 0.36 };
+      const phA = -1.15 + 0.36 * 2.30;
+      ph.mesh.position.set(Math.sin(phA) * 190, 32 + Math.cos(phA) * 30, -242 + Math.abs(Math.sin(phA)) * 38);
+      const dm = mkSkyMoon(1.9, false);
+      this._deimosMat = dm.mat;
+      this.deimos = dm.mesh;
+      this.deimos.position.copy(at(-48, 36, 245));
     } else if (p === 'beltSky') {
       // Tilted Main Belt vista for 2 Pallas: distant tumbling silicate asteroids + faint dusty ecliptic twinkle + crisp inner Sun
       for (let i = 0; i < 10; i++) {
@@ -655,6 +1013,53 @@ Object.assign(PlanetSurfaceWorld.prototype, {
     }
     if (this.bodyId === 'neptune') this._skyPlanet('triton', at(34, 28, 240), 10);
     if (this.bodyId === 'uranus') this._skyPlanet('titania', at(-38, 24, 240), 8);
+    this._syncAtmoBadge?.(this.bodyId === 'titan' && (this.spec.skyBodyVisibility === 0 || this.spec.opaqueHaze));
+  },
+
+  _syncAtmoBadge(showBadge) {
+    if (typeof document === 'undefined') return;
+    if (showBadge && !document.getElementById('v7-atmo-badge-style')) {
+      const st = document.createElement('style');
+      st.id = 'v7-atmo-badge-style';
+      st.textContent = `
+        #v7-atmo-badge {
+          position: fixed;
+          top: calc(56px + var(--safe-t, 0px));
+          left: 50%;
+          transform: translateX(-50%);
+          z-index: 15;
+          padding: 5px 13px;
+          border-radius: 999px;
+          background: rgba(34, 18, 6, 0.78);
+          backdrop-filter: blur(8px);
+          -webkit-backdrop-filter: blur(8px);
+          border: 1px solid rgba(246, 178, 86, 0.52);
+          color: #ffebd0;
+          font-family: Fredoka, system-ui, sans-serif;
+          font-size: 11.5px;
+          font-weight: 500;
+          letter-spacing: 0.01em;
+          pointer-events: none;
+          box-shadow: 0 6px 20px rgba(0, 0, 0, 0.36);
+          white-space: nowrap;
+        }
+        #v7-atmo-badge.hidden { display: none !important; }
+      `;
+      document.head.appendChild(st);
+    }
+    let el = document.getElementById('v7-atmo-badge');
+    if (showBadge) {
+      if (!el) {
+        el = document.createElement('div');
+        el.id = 'v7-atmo-badge';
+        el.setAttribute('role', 'status');
+        document.body.appendChild(el);
+      }
+      el.textContent = '🌫 Dense golden-orange methane haze hides Saturn overhead';
+      el.classList.remove('hidden');
+    } else if (el) {
+      el.classList.add('hidden');
+    }
   },
 
   _buildAurora(alphaK = 0.9) {
@@ -749,8 +1154,8 @@ Object.assign(PlanetSurfaceWorld.prototype, {
           vec2 p = vUv * 2.0;
           float r = length(p);
           if (r > 1.0) discard;
-          float core = exp(-r * r * 620.0) * 2.6 + exp(-r * 16.0) * 0.95;
-          float halo = exp(-r * 4.8) * 0.34;
+          float core = exp(-r * r * 620.0) * 2.4 + exp(-r * 22.0) * 0.72;
+          float halo = pow(max(1.0 - r, 0.0001), 5.5) * 0.38;
           float spikeH = exp(-abs(p.y) * 58.0) * exp(-abs(p.x) * 4.2) * 0.85;
           float spikeV = exp(-abs(p.x) * 58.0) * exp(-abs(p.y) * 4.2) * 0.85;
           vec2 dp = vec2(p.x + p.y, p.x - p.y) * 0.7071;
@@ -933,8 +1338,8 @@ Object.assign(PlanetSurfaceWorld.prototype, {
   _captureDaySkyState() {
     if (this._daySnap) return this._daySnap;
     const b = this._skyBase || SURFACE_VISTA[this.bodyId] || SURFACE_VISTA.moon;
-    const isBrightDay = ['earth', 'mars', 'venus', 'titan'].includes(this.bodyId);
-    const dayHeadlamp = this.astronaut ? (this.astronaut._headlamp ?? 0.25) : 0.25;
+    const isBrightDay = ['earth', 'mars', 'venus'].includes(this.bodyId);
+    const dayHeadlamp = this.bodyId === 'titan' ? 0.68 : (this.astronaut ? (this.astronaut._headlamp ?? 0.25) : 0.25);
     this._daySnap = {
       sunDir: vistaSunDir(b),
       lightDir: vistaSunDir(b),
@@ -992,11 +1397,128 @@ Object.assign(PlanetSurfaceWorld.prototype, {
 
   _getSkyTimePreset(mode) {
     const day = this._captureDaySkyState();
-    if (mode === 'day') return this._cloneSkyState(day);
+    const m = mode === 'sunset' ? 'dusk' : mode;
+    if (m === 'day') return this._cloneSkyState(day);
     const id = this.bodyId;
     const b = this._skyBase || SURFACE_VISTA[id] || SURFACE_VISTA.moon;
 
-    if (mode === 'sunset') {
+    if (m === 'dawn') {
+      // Cool rose-gold morning horizon, crisp long shadows, soft morning mist!
+      if (id === 'mars') {
+        const sd = vistaDirFromAngles(-36, 7.2);
+        return {
+          sunDir: sd, lightDir: sd.clone(),
+          skyTop: new THREE.Color(0x3a2c44),
+          skyMid: new THREE.Color(0x9a6566),
+          skyHoriz: new THREE.Color(0xebaa8a),
+          fogColor: new THREE.Color(0xc98874),
+          sunCol: new THREE.Color(0xffe8d2),
+          glowCol: new THREE.Color(0xf6b89e),
+          sunLightCol: new THREE.Color(0xffd2b4),
+          hemiSky: new THREE.Color(0xb89cb8),
+          hemiGround: new THREE.Color(0x704234),
+          sunIntensity: 2.15, hemiIntensity: 1.52,
+          glow: 1.05, flare: 0.58, blueSunset: 0.22, night: 0.0,
+          starOp: 0.16, horizonShade: 0.88, brightDay: 0.72, headlamp: 0.28, auroraMul: 1.0
+        };
+      }
+      if (id === 'earth') {
+        const sd = vistaDirFromAngles(-38, 8.2);
+        return {
+          sunDir: sd, lightDir: sd.clone(),
+          skyTop: new THREE.Color(0x213b6e),
+          skyMid: new THREE.Color(0x88749c),
+          skyHoriz: new THREE.Color(0xf8be9c),
+          fogColor: new THREE.Color(0xdcb4a6),
+          sunCol: new THREE.Color(0xfff0cc),
+          glowCol: new THREE.Color(0xffc69a),
+          sunLightCol: new THREE.Color(0xffdfb8),
+          hemiSky: new THREE.Color(0xc8b2d4),
+          hemiGround: new THREE.Color(0x3f5e4d),
+          sunIntensity: 2.35, hemiIntensity: 1.62,
+          glow: 1.05, flare: 0.62, blueSunset: 0.0, night: 0.0,
+          starOp: 0.12, horizonShade: 0.90, brightDay: 0.78, headlamp: 0.20, auroraMul: 0.85
+        };
+      }
+      if (id === 'titan') {
+        const sd = vistaDirFromAngles(-32, 8.0);
+        return {
+          sunDir: sd, lightDir: sd.clone(),
+          skyTop: new THREE.Color(0x2c1406),
+          skyMid: new THREE.Color(0x6b3510),
+          skyHoriz: new THREE.Color(0xa65c20),
+          fogColor: new THREE.Color(0x7a4218),
+          sunCol: new THREE.Color(0xffc980),
+          glowCol: new THREE.Color(0xd97d2c),
+          sunLightCol: new THREE.Color(0xf5aa60),
+          hemiSky: new THREE.Color(0x9e5c26),
+          hemiGround: new THREE.Color(0x452814),
+          sunIntensity: 1.38, hemiIntensity: 1.05,
+          glow: 0.78, flare: 0.0, blueSunset: 0.0, night: 0.0,
+          starOp: 0.0, horizonShade: 0.78, brightDay: 0.0, headlamp: 0.78, auroraMul: 1.0
+        };
+      }
+      if (id === 'venus') {
+        const sd = vistaDirFromAngles(28, 8.5);
+        return {
+          sunDir: sd, lightDir: sd.clone(),
+          skyTop: new THREE.Color(0x593414),
+          skyMid: new THREE.Color(0xb86d28),
+          skyHoriz: new THREE.Color(0xf6be6c),
+          fogColor: new THREE.Color(0xd28b3c),
+          sunCol: new THREE.Color(0xffdf9e),
+          glowCol: new THREE.Color(0xffb862),
+          sunLightCol: new THREE.Color(0xffcb82),
+          hemiSky: new THREE.Color(0xe2a866),
+          hemiGround: new THREE.Color(0x5e3a20),
+          sunIntensity: 2.05, hemiIntensity: 1.50,
+          glow: 1.05, flare: 0.0, blueSunset: 0.0, night: 0.0,
+          starOp: 0.0, horizonShade: 0.86, brightDay: 0.68, headlamp: 0.32, auroraMul: 1.0
+        };
+      }
+      if (id === 'sun') {
+        const sd = vistaDirFromAngles(-16, 40);
+        return {
+          sunDir: sd, lightDir: sd.clone(),
+          skyTop: new THREE.Color(0x461606),
+          skyMid: new THREE.Color(0xb04210),
+          skyHoriz: new THREE.Color(0xf5a044),
+          fogColor: new THREE.Color(0xbf5a18),
+          sunCol: new THREE.Color(0xffe096),
+          glowCol: new THREE.Color(0xff9c3e),
+          sunLightCol: new THREE.Color(0xffc278),
+          hemiSky: new THREE.Color(0xffad62),
+          hemiGround: new THREE.Color(0x6e2d10),
+          sunIntensity: 2.2, hemiIntensity: 1.55,
+          glow: 1.25, flare: 0.0, blueSunset: 0.0, night: 0.0,
+          starOp: 0.0, horizonShade: 0.90, brightDay: 0.78, headlamp: 0.12, auroraMul: 1.0
+        };
+      }
+      // Airless moons, ice worlds & gas giants: crisp low-angle sunlight & long shadows
+      const az = clamp(-(b.az || 28) * 0.85, -42, 42);
+      const sd = vistaDirFromAngles(az, 7.6);
+      const isGiant = ['jupiter', 'saturn', 'uranus', 'neptune'].includes(id);
+      const isAirless = AIRLESS_SURFACE_WORLDS.has(id);
+      const isVacSun = _isAirlessSunWorld(id, this.spec);
+      return {
+        sunDir: sd, lightDir: sd.clone(),
+        skyTop: isAirless ? new THREE.Color(0x010308) : day.skyTop.clone().lerp(new THREE.Color(0x131d3b), 0.35),
+        skyMid: isAirless ? new THREE.Color(0x02040b) : day.skyMid.clone().lerp(new THREE.Color(0x6b5678), 0.32),
+        skyHoriz: isAirless ? new THREE.Color(0x040712) : day.skyHoriz.clone().lerp(new THREE.Color(0xf0baa2), isGiant ? 0.42 : 0.34),
+        fogColor: isAirless ? new THREE.Color(0x040712) : day.fogColor.clone().lerp(new THREE.Color(0x9b7a8a), 0.32),
+        sunCol: new THREE.Color(isAirless ? 0xfffaf0 : 0xfff1dc),
+        glowCol: new THREE.Color(isAirless ? 0xeef4ff : 0xf5c4a8),
+        sunLightCol: new THREE.Color(isAirless ? 0xfaf6ee : 0xffe4cc),
+        hemiSky: isAirless ? day.hemiSky.clone() : day.hemiSky.clone().lerp(new THREE.Color(0xcab6d4), 0.36),
+        hemiGround: day.hemiGround.clone().multiplyScalar(0.86),
+        sunIntensity: 2.15, hemiIntensity: isAirless ? 1.05 : 1.38,
+        glow: isVacSun ? (id === 'mercury' ? 0.08 : 0.02) : Math.max(b.glow || 0.3, 0.62), flare: isVacSun ? (id === 'mercury' ? 0.20 : 0.08) : Math.min(b.flare || 0.6, 0.72),
+        blueSunset: 0.0, night: 0.0,
+        starOp: isAirless ? 1.0 : isGiant ? 0.50 : 0.78, horizonShade: 0.86, brightDay: isAirless ? 0.0 : 0.46, headlamp: 0.48, auroraMul: 1.05
+      };
+    }
+
+    if (m === 'dusk') {
       if (id === 'mars') {
         const sd = vistaDirFromAngles(18, 5.2);
         return {
@@ -1037,18 +1559,18 @@ Object.assign(PlanetSurfaceWorld.prototype, {
         const sd = vistaDirFromAngles(18, 6.0);
         return {
           sunDir: sd, lightDir: sd.clone(),
-          skyTop: new THREE.Color(0x3b1708),
-          skyMid: new THREE.Color(0x913b10),
-          skyHoriz: new THREE.Color(0xe86f1e),
-          fogColor: new THREE.Color(0xa64a18),
-          sunCol: new THREE.Color(0xffc066),
-          glowCol: new THREE.Color(0xff7b24),
-          sunLightCol: new THREE.Color(0xff9c48),
-          hemiSky: new THREE.Color(0xd46d2c),
-          hemiGround: new THREE.Color(0x522a14),
-          sunIntensity: 1.85, hemiIntensity: 1.32,
-          glow: 1.25, flare: 0.0, blueSunset: 0.0, night: 0.0,
-          starOp: 0.14, horizonShade: 0.78, brightDay: 0.54, headlamp: 0.58, auroraMul: 1.0
+          skyTop: new THREE.Color(0x240e04),
+          skyMid: new THREE.Color(0x5c260a),
+          skyHoriz: new THREE.Color(0x994a16),
+          fogColor: new THREE.Color(0x6b3210),
+          sunCol: new THREE.Color(0xffb55c),
+          glowCol: new THREE.Color(0xd4621c),
+          sunLightCol: new THREE.Color(0xe6883c),
+          hemiSky: new THREE.Color(0x924a1e),
+          hemiGround: new THREE.Color(0x3a1e0e),
+          sunIntensity: 1.25, hemiIntensity: 0.92,
+          glow: 0.85, flare: 0.0, blueSunset: 0.0, night: 0.0,
+          starOp: 0.0, horizonShade: 0.72, brightDay: 0.0, headlamp: 0.88, auroraMul: 1.0
         };
       }
       if (id === 'venus') {
@@ -1091,21 +1613,23 @@ Object.assign(PlanetSurfaceWorld.prototype, {
       const az = clamp((b.az || 25) * 0.65, -34, 34);
       const sd = vistaDirFromAngles(az, 5.5);
       const isGiant = ['jupiter', 'saturn', 'uranus', 'neptune'].includes(id);
+      const isAirless = AIRLESS_SURFACE_WORLDS.has(id);
+      const isVacSun = _isAirlessSunWorld(id, this.spec);
       return {
         sunDir: sd, lightDir: sd.clone(),
-        skyTop: day.skyTop.clone().multiplyScalar(isGiant ? 0.42 : 0.65).lerp(new THREE.Color(0x0b1024), 0.45),
-        skyMid: day.skyMid.clone().multiplyScalar(isGiant ? 0.55 : 0.72).lerp(new THREE.Color(0x4b2b4a), 0.38),
-        skyHoriz: day.skyHoriz.clone().lerp(new THREE.Color(0xd97a54), isGiant ? 0.45 : 0.34),
-        fogColor: day.fogColor.clone().lerp(new THREE.Color(0x7c4648), 0.42),
-        sunCol: new THREE.Color(0xffe0b2),
-        glowCol: new THREE.Color(0xffab66),
-        sunLightCol: new THREE.Color(0xffd29e),
-        hemiSky: day.hemiSky.clone().lerp(new THREE.Color(0xc47e78), 0.42),
+        skyTop: isAirless ? new THREE.Color(0x010308) : day.skyTop.clone().multiplyScalar(isGiant ? 0.42 : 0.65).lerp(new THREE.Color(0x0b1024), 0.45),
+        skyMid: isAirless ? new THREE.Color(0x02040b) : day.skyMid.clone().multiplyScalar(isGiant ? 0.55 : 0.72).lerp(new THREE.Color(0x4b2b4a), 0.38),
+        skyHoriz: isAirless ? new THREE.Color(0x040712) : day.skyHoriz.clone().lerp(new THREE.Color(0xd97a54), isGiant ? 0.45 : 0.34),
+        fogColor: isAirless ? new THREE.Color(0x040712) : day.fogColor.clone().lerp(new THREE.Color(0x7c4648), 0.42),
+        sunCol: new THREE.Color(isAirless ? 0xfff8eb : 0xffe0b2),
+        glowCol: new THREE.Color(isAirless ? 0xe0eeff : 0xffab66),
+        sunLightCol: new THREE.Color(isAirless ? 0xf5efe6 : 0xffd29e),
+        hemiSky: isAirless ? day.hemiSky.clone().multiplyScalar(0.92) : day.hemiSky.clone().lerp(new THREE.Color(0xc47e78), 0.42),
         hemiGround: day.hemiGround.clone().multiplyScalar(0.76),
-        sunIntensity: 1.95, hemiIntensity: 1.15,
-        glow: Math.max(b.glow || 0.3, 0.72), flare: Math.min(b.flare || 0.6, 0.68),
+        sunIntensity: 1.95, hemiIntensity: isAirless ? 0.96 : 1.15,
+        glow: isVacSun ? (id === 'mercury' ? 0.08 : 0.02) : Math.max(b.glow || 0.3, 0.72), flare: isVacSun ? (id === 'mercury' ? 0.20 : 0.08) : Math.min(b.flare || 0.6, 0.68),
         blueSunset: 0.0, night: 0.0,
-        starOp: isGiant ? 0.64 : 0.92, horizonShade: 0.76, brightDay: 0.32, headlamp: 0.68, auroraMul: 1.1
+        starOp: isAirless ? 1.0 : isGiant ? 0.64 : 0.92, horizonShade: 0.76, brightDay: isAirless ? 0.0 : 0.32, headlamp: 0.68, auroraMul: 1.1
       };
     }
 
@@ -1127,13 +1651,14 @@ Object.assign(PlanetSurfaceWorld.prototype, {
       : hazyNight ? new THREE.Color(0x3a281e)
       : isMars ? new THREE.Color(0x36262c)
       : new THREE.Color(0x283552);
+    const isAirlessNight = AIRLESS_SURFACE_WORLDS.has(id);
     return {
       sunDir: isSun ? vistaDirFromAngles(0, 14) : sunSetDir,
       lightDir: isSun ? vistaDirFromAngles(0, 32) : moonKeyDir,
-      skyTop: new THREE.Color(isSun ? 0x1c0704 : hazyNight ? 0x160d0a : 0x030714),
-      skyMid: new THREE.Color(isSun ? 0x451208 : hazyNight ? 0x291810 : 0x08132b),
-      skyHoriz: new THREE.Color(isSun ? 0x7c2610 : hazyNight ? 0x422618 : 0x16274a),
-      fogColor: new THREE.Color(isSun ? 0x5c1c0e : hazyNight ? 0x321e14 : 0x122140),
+      skyTop: new THREE.Color(isSun ? 0x1c0704 : hazyNight ? 0x160d0a : isAirlessNight ? 0x010206 : 0x030714),
+      skyMid: new THREE.Color(isSun ? 0x451208 : hazyNight ? 0x291810 : isAirlessNight ? 0x02040a : 0x08132b),
+      skyHoriz: new THREE.Color(isSun ? 0x7c2610 : hazyNight ? 0x422618 : isAirlessNight ? 0x030610 : 0x16274a),
+      fogColor: new THREE.Color(isSun ? 0x5c1c0e : hazyNight ? 0x321e14 : isAirlessNight ? 0x030610 : 0x122140),
       sunCol: moonKeyCol.clone(),
       glowCol: new THREE.Color(isSun ? 0xff6a24 : 0x3c5f9e),
       sunLightCol: moonKeyCol,
@@ -1141,11 +1666,11 @@ Object.assign(PlanetSurfaceWorld.prototype, {
       hemiGround: hemiGndCol,
       sunIntensity: isSun ? 1.1 : 0.72,
       hemiIntensity: Math.max(0.84, 0.42), // strictly >= 0.42 so terrain never turns pitch-black
-      glow: isSun ? 0.65 : 0.14,
+      glow: isSun ? 0.65 : isAirlessNight ? 0.08 : 0.14,
       flare: 0.0,
       blueSunset: 0.0,
       night: 1.0,
-      starOp: isSun ? 0.0 : hazyNight ? 0.34 : 0.96,
+      starOp: (isSun || id === 'titan') ? 0.0 : isAirlessNight ? 1.0 : hazyNight ? 0.20 : 0.96,
       horizonShade: 0.40,
       brightDay: 0.18,
       headlamp: isSun ? 0.45 : 1.38,
@@ -1195,6 +1720,17 @@ Object.assign(PlanetSurfaceWorld.prototype, {
       if (u.uBlueSunset) u.uBlueSunset.value = s.blueSunset;
       if (u.uNight) u.uNight.value = s.night;
     }
+    if (this._titanHazeMat?.uniforms?.uSunDir) {
+      this._titanHazeMat.uniforms.uSunDir.value.copy(this.sunDir);
+    }
+    if (this._phobosMat?.uniforms) {
+      this._phobosMat.uniforms.uSunDir.value.copy(this.sunDir);
+      this._phobosMat.uniforms.uSkyVeil.value.copy(s.skyMid);
+    }
+    if (this._deimosMat?.uniforms) {
+      this._deimosMat.uniforms.uSunDir.value.copy(this.sunDir);
+      this._deimosMat.uniforms.uSkyVeil.value.copy(s.skyMid);
+    }
     if (this.horizonMat?.uniforms) {
       const hu = this.horizonMat.uniforms;
       hu.uFog.value.copy(s.skyHoriz);
@@ -1227,7 +1763,8 @@ Object.assign(PlanetSurfaceWorld.prototype, {
 
   setSkyTime(mode = 'day', opts = {}) {
     if (!this.active) return this.skyTimeMode || 'day';
-    const valid = (mode === 'day' || mode === 'sunset' || mode === 'night') ? mode : 'day';
+    const norm = mode === 'sunset' ? 'dusk' : mode;
+    const valid = (norm === 'dawn' || norm === 'day' || norm === 'dusk' || norm === 'night') ? norm : 'day';
     this.skyTimeMode = valid;
     const from = this._skyCurrent ? this._cloneSkyState(this._skyCurrent) : this._cloneSkyState(this._captureDaySkyState());
     const to = this._getSkyTimePreset(valid);
@@ -1238,27 +1775,44 @@ Object.assign(PlanetSurfaceWorld.prototype, {
     } else {
       this._skyTransition = { from, to, t: 0, dur: opts?.dur || 0.85 };
     }
+    // Smooth one-shot camera pan toward the low Sun on dusk/sunset so Mars's Blue Sunset frames immediately!
+    if (valid === 'dusk' && !opts?.noPan) {
+      this.turnTowardSun?.(to.sunDir, { instant: !!opts?.instant });
+    }
     this._syncSkyTimeBtn?.();
+    const skyBtn = typeof document !== 'undefined' ? document.getElementById('btn-eva-sky') : null;
+    if (skyBtn) {
+      const lbl = valid === 'dawn' ? '🌅 Dawn' : valid === 'dusk' ? '🌇 Dusk' : valid === 'night' ? '☾ Night' : '☀ Day';
+      skyBtn.innerHTML = `<span>${lbl}</span>`;
+      skyBtn.title = 'Cycle Dawn / Day / Dusk / Night (T)';
+    }
     return valid;
   },
 
   cycleSkyTime() {
     if (!this.active) return this.skyTimeMode || 'day';
-    const order = ['day', 'sunset', 'night'];
-    const cur = order.indexOf(this.skyTimeMode || 'day');
+    const order = ['dawn', 'day', 'dusk', 'night'];
+    const curMode = this.skyTimeMode === 'sunset' ? 'dusk' : (this.skyTimeMode || 'day');
+    const cur = order.indexOf(curMode);
     const next = order[(cur + 1) % order.length];
     this.setSkyTime(next);
     audio?.tick?.();
     if (typeof showBanner === 'function') {
-      const msg = next === 'sunset'
+      const msg = next === 'dawn'
         ? (this.bodyId === 'mars'
-          ? '🌇 <b>Martian Blue Sunset</b> · Fine red dust Mie-scatters blue light around the low Sun'
+          ? '🌅 <b>Martian Rose Dawn</b> · Crisp long morning shadows across basalt plains'
           : this.bodyId === 'titan'
-            ? '🌇 <b>Titan Amber Twilight</b> · Low Sun filtering through dense hydrocarbon haze'
-            : '🌇 <b>Golden Twilight</b> · Low-angle grazing sunlight &amp; long dramatic shadows')
-        : next === 'night'
-          ? '☾ <b>Starlit Night</b> · EVA twin headlamps active'
-          : '☀ <b>Planetary Daylight</b>';
+            ? '🌅 <b>Titan Amber Dawn</b> · Soft sunlight filtering through dense methane haze'
+            : '🌅 <b>Planetary Dawn</b> · Cool rose-gold horizon &amp; crisp morning mist')
+        : next === 'dusk'
+          ? (this.bodyId === 'mars'
+            ? '🌇 <b>Martian Blue Sunset</b> · Fine red dust Mie-scatters blue light around the low Sun'
+            : this.bodyId === 'titan'
+              ? '🌇 <b>Titan Amber Twilight</b> · Low Sun filtering through dense hydrocarbon haze'
+              : '🌇 <b>Golden Twilight</b> · Low-angle grazing sunlight &amp; long dramatic shadows')
+          : next === 'night'
+            ? '☾ <b>Starlit Night</b> · EVA twin headlamps active'
+            : '☀ <b>Planetary Daylight</b>';
       showBanner(msg, 2.4);
     }
     return next;
@@ -1317,12 +1871,17 @@ Object.assign(PlanetSurfaceWorld.prototype, {
     };
 
     if (w.kind === 'mars_dust') {
+      // Swirling Martian wind-driven dust + subtle localized dust-devil vortex eddies
       for (let i = 0; i < n; i++) {
         const ph = seeds[i * 2] * 6.283;
         const sp = seeds[i * 2 + 1];
-        const x = wrap(arr[i * 3] + (3.4 * sp + Math.sin(t * 0.55 + ph) * 1.1) * dt, cx);
-        let y = arr[i * 3 + 1] + Math.sin(t * 1.35 + ph) * 0.48 * dt;
-        const z = wrap(arr[i * 3 + 2] + (1.3 * sp + Math.cos(t * 0.45 + ph) * 0.6) * dt, cz);
+        const swirl = (i % 5 === 0) ? 1.0 : 0.35;
+        const ang = t * (1.8 + sp * 1.4) + ph;
+        const vx = 3.2 * sp + Math.cos(ang) * 1.9 * swirl;
+        const vz = 1.2 * sp + Math.sin(ang) * 1.9 * swirl;
+        const x = wrap(arr[i * 3] + vx * dt, cx);
+        let y = arr[i * 3 + 1] + (Math.sin(t * 1.45 + ph) * 0.52 + (i % 5 === 0 ? 0.55 * sp : 0)) * dt;
+        const z = wrap(arr[i * 3 + 2] + vz * dt, cz);
         if (y < baseY + 0.3) y = maxY - 0.5; else if (y > maxY) y = baseY + 0.6;
         arr[i * 3] = x; arr[i * 3 + 1] = y; arr[i * 3 + 2] = z;
       }
@@ -1369,13 +1928,23 @@ Object.assign(PlanetSurfaceWorld.prototype, {
 
   // Per-frame sky motion: Phobos transit, lightning, sky-time blend & alien weather.
   _updateSky(dt, t) {
+    if (!this._dayLightingApplied) {
+      this._dayLightingApplied = true;
+      if (this.bodyId === 'titan' && (this.skyTimeMode || 'day') === 'day') {
+        // Warm suit headlamps pop gently through Titan's dim amber twilight haze
+        this.astronaut?.setHeadlamp?.(0.68);
+        if (this._daySnap) this._daySnap.headlamp = 0.68;
+        if (this._skyCurrent) this._skyCurrent.headlamp = 0.68;
+      }
+    }
     if (this.phobos) {
-      // Phobos rises in the west and crosses the sky in under five hours: here every ~50 s.
+      // Phobos rises in the west and crosses high across Mars's upper sky every ~50 s.
       const ph = this.phobos;
       ph.t = (ph.t + dt / 50) % 1;
-      const a = -1.4 + ph.t * 2.8;
-      ph.mesh.position.set(Math.sin(a) * 200, 12 + Math.cos(a) * 32, -200 + Math.abs(Math.sin(a)) * 60);
-      ph.mesh.rotation.y += dt * 0.2;
+      const a = -1.15 + ph.t * 2.30;
+      ph.mesh.position.set(Math.sin(a) * 190, 32 + Math.cos(a) * 30, -242 + Math.abs(Math.sin(a)) * 38);
+      ph.mesh.rotation.y += dt * 0.16;
+      if (this._phobosMat?.uniforms?.uSunDir) this._phobosMat.uniforms.uSunDir.value.copy(this.sunDir);
     }
     if (this.lightningT !== undefined && this.skyMat) {
       this.lightningT -= dt;
@@ -1425,3 +1994,16 @@ Object.assign(PlanetSurfaceWorld.prototype, {
     geo.setAttribute('aShade', new THREE.BufferAttribute(shade, 1));
   }
 });
+
+// Cleanly dismiss atmospheric discovery badge & Titan haze uniform ref on surface exit
+const _origSurfaceExitV7 = PlanetSurfaceWorld.prototype.exit;
+PlanetSurfaceWorld.prototype.exit = function () {
+  this._titanHazeMat = null;
+  this._phobosMat = null;
+  this._deimosMat = null;
+  this._dayLightingApplied = false;
+  this._surfaceTags = [];
+  if (this.scene) this.scene.onBeforeRender = () => {};
+  this._syncAtmoBadge?.(false);
+  return _origSurfaceExitV7.call(this);
+};

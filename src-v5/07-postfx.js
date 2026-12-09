@@ -69,33 +69,47 @@ class CinematicComposer {
         uFlash: { value: 0 },
         uSun: { value: new THREE.Vector2(0.5, 0.5) },
         uFlare: { value: 0 },
+        uSunVis: { value: 0 },
+        uSunBlocked: { value: 0 },
+        uFlareBoost: { value: 0 },
         uAspect: { value: 1 }
       },
       vertexShader: baseVert,
       fragmentShader: `
         uniform sampler2D tScene; uniform sampler2D tBloom; uniform float uBloom; uniform float uWarp; uniform float uFlash;
-        uniform vec2 uSun; uniform float uFlare; uniform float uAspect;
+        uniform vec2 uSun; uniform float uFlare; uniform float uSunVis; uniform float uSunBlocked; uniform float uFlareBoost; uniform float uAspect;
         varying vec2 vUv;
         float ghost(vec2 uv, float k, float size) {
           vec2 g = 0.5 + (uSun - 0.5) * k;
           float d = length((uv - g) * vec2(uAspect, 1.0));
-          return smoothstep(size, size * 0.55, d) * (0.6 + 0.4 * smoothstep(size * 0.4, size, d));
+          float body = smoothstep(size, 0.0, d);
+          float ring = smoothstep(size, size * 0.72, d) * smoothstep(size * 0.48, size * 0.86, d);
+          return clamp(body * body * 0.55 + ring * 0.45, 0.0, 1.0);
         }
-        // Anamorphic streak, starburst, halo ring and chromatic ghosts along the
-        // sun-to-centre axis. uFlare is 0 when the sun is off-screen or occluded.
+        // Clean coated-glass optics: subtle anamorphic streak, diffraction starburst,
+        // and tightly capped warm/cyan ghost reflections gated by sun visibility & occlusion.
         vec3 lensFlare(vec2 uv) {
+          float clearSun = clamp(1.0 - uSunBlocked, 0.0, 1.0);
+          float vis = clamp(uSunVis, 0.0, 1.0);
+          float vis2 = pow(max(vis, 0.0001), 2.0) * step(0.0005, vis);
+          float boost = clamp(uFlareBoost, 0.0, 1.0);
           vec2 d = (uv - uSun) * vec2(uAspect, 1.0);
           float dist = length(d);
           float ang = atan(d.y, d.x);
-          vec3 c = vec3(0.55, 0.72, 1.0) * exp(-abs(d.y) * 120.0) * exp(-abs(d.x) * 2.2) * 0.55;
-          c += vec3(1.0, 0.88, 0.7) * exp(-dist * 10.0) * (0.55 + 0.25 * pow(abs(cos(ang * 3.0)), 24.0));
-          c += vec3(0.45, 0.75, 1.0) * smoothstep(0.018, 0.0, abs(dist - 0.3)) * 0.09;
-          c += vec3(0.3, 0.6, 1.0) * ghost(uv, -0.55, 0.05) * 0.22;
-          c += vec3(0.9, 0.5, 0.25) * ghost(uv, -0.2, 0.025) * 0.28;
-          c += vec3(0.4, 1.0, 0.6) * ghost(uv, 0.4, 0.035) * 0.16;
-          c += vec3(0.7, 0.45, 1.0) * ghost(uv, -1.05, 0.09) * 0.12;
-          c += vec3(1.0, 0.8, 0.4) * ghost(uv, 0.75, 0.018) * 0.3;
-          return c * uFlare;
+          float flareGain = clamp(uFlare + boost * 0.35 * vis, 0.0, 1.25);
+          vec3 primary = vec3(0.56, 0.78, 1.0) * exp(-abs(d.y) * 145.0) * exp(-abs(d.x) * 2.6) * mix(0.26, 0.58, boost);
+          primary += vec3(1.0, 0.90, 0.74) * exp(-dist * 11.5) * (0.42 + 0.22 * pow(max(abs(cos(ang * 3.0)), 0.0001), 26.0)) * mix(0.74, 1.15, boost);
+          primary += vec3(0.55, 0.80, 1.0) * smoothstep(0.014, 0.0, abs(dist - 0.28)) * mix(0.032, 0.088, boost);
+          // Tightly capped coated-glass ghost halos (<= 0.055 default, <= 0.14 when uFlareBoost > 0.5)
+          float ghostCap = mix(0.052, 0.138, smoothstep(0.45, 0.85, boost));
+          vec3 ghosts = vec3(0.0);
+          ghosts += vec3(0.58, 0.82, 1.00) * min(ghost(uv, -0.55, 0.048) * ghostCap * 0.88, ghostCap);
+          ghosts += vec3(1.00, 0.84, 0.62) * min(ghost(uv, -0.22, 0.025) * ghostCap * 0.96, ghostCap);
+          ghosts += vec3(0.68, 0.88, 1.00) * min(ghost(uv,  0.42, 0.030) * ghostCap * 0.68, ghostCap);
+          ghosts += vec3(0.95, 0.78, 0.58) * min(ghost(uv, -0.92, 0.068) * ghostCap * 0.58, ghostCap);
+          ghosts += vec3(1.00, 0.90, 0.74) * min(ghost(uv,  0.74, 0.018) * ghostCap * 0.82, ghostCap);
+          float ghostGain = clamp(uFlare * 1.28 + boost * 0.75, 0.0, 1.0);
+          return primary * flareGain * clearSun + ghosts * clearSun * vis2 * ghostGain;
         }
         vec3 aces(vec3 x) {
           const float a = 2.51, b = 0.03, c = 2.43, d = 0.59, e = 0.14;
@@ -123,12 +137,12 @@ class CinematicComposer {
             float rim = smoothstep(0.14, 0.52, r2) * uWarp;
             col += vec3(0.06, 0.22, 0.38) * rim * 0.55;
           }
-          if (uFlare > 0.002) col += lensFlare(vUv);
+          if ((uFlare > 0.002 || (uFlareBoost > 0.01 && uSunVis > 0.01)) && uSunBlocked < 0.999) col += lensFlare(vUv);
           col = aces(col * 1.38);
-          // Gentle shadow toe lift: reveals craters, shaded hulls & terrain while preserving deep-space black
+          // Gentle shadow toe lift: reveals craters, shaded hulls & terrain while preserving deep-space black & crisp terminators
           float luma = dot(col, vec3(0.2126, 0.7152, 0.0722));
-          float toe = smoothstep(0.012, 0.16, luma) * (1.0 - smoothstep(0.18, 0.62, luma));
-          col += col * toe * 0.24 + vec3(0.014, 0.016, 0.020) * toe;
+          float toe = smoothstep(0.014, 0.17, luma) * (1.0 - smoothstep(0.18, 0.62, luma));
+          col += col * toe * 0.16 + vec3(0.008, 0.010, 0.014) * toe;
           col = clamp(col, 0.0, 1.0);
           float vig = 1.0 - r2 * (0.14 + uWarp * 0.28);
           col *= clamp(vig, 0.76, 1.0);
@@ -139,11 +153,26 @@ class CinematicComposer {
     });
 
     this.flare = 0;
+    this.sunVis = 0;
+    this.sunBlocked = 0;
+    this.flareBoost = 0;
     this._fv = new THREE.Vector3();
     this._fd = new THREE.Vector3();
     this._ff = new THREE.Vector3();
     this.quadMesh = new THREE.Mesh(this.quadGeo, this.finalMat);
     this.quadScene.add(this.quadMesh);
+  }
+
+  setSunBlocked(v) {
+    const n = Math.max(0, Math.min(1, Number(v) || 0));
+    this.sunBlocked = n;
+    this.finalMat.uniforms.uSunBlocked.value = n;
+  }
+
+  setFlareBoost(v) {
+    const n = Math.max(0, Math.min(1, Number(v) || 0));
+    this.flareBoost = n;
+    this.finalMat.uniforms.uFlareBoost.value = n;
   }
 
   setQuality(tier) {
@@ -175,14 +204,19 @@ class CinematicComposer {
     if (isDir) d.copy(sun).normalize(); else d.copy(sun).sub(camera.position).normalize();
     camera.getWorldDirection(this._ff);
     let k = 0;
+    let vis = 0;
     if (strength > 0 && this._ff.dot(d) > 0.1) {
       const v = this._fv.copy(camera.position).addScaledVector(d, 10).project(camera);
       const edge = Math.max(Math.abs(v.x), Math.abs(v.y));
-      k = clamp((1.2 - edge) / 0.35, 0, 1) * strength;
-      if (k > 0 && occlude) k *= occlude(camera.position, d, isDir ? 400 : sun.distanceTo(camera.position));
+      const onScreen = clamp((1.2 - edge) / 0.35, 0, 1);
+      const occ = (onScreen > 0 && occlude) ? clamp(occlude(camera.position, d, isDir ? 400 : sun.distanceTo(camera.position)), 0, 1) : (onScreen > 0 ? 1 : 0);
+      vis = onScreen * occ;
+      k = vis * strength;
       this.finalMat.uniforms.uSun.value.set(v.x * 0.5 + 0.5, v.y * 0.5 + 0.5);
     }
-    this.flare = damp(this.flare, k, 9, dt);
+    // Faster decay on occlusion prevents lingering flare ghosts over planets
+    this.flare = damp(this.flare, k, k < this.flare ? 18 : 9, dt);
+    this.sunVis = damp(this.sunVis, vis, vis < this.sunVis ? 18 : 9, dt);
     const size = this.renderer.getDrawingBufferSize(this._fv);
     this.finalMat.uniforms.uAspect.value = size.x / Math.max(1, size.y);
   }
@@ -219,6 +253,9 @@ class CinematicComposer {
     this.finalMat.uniforms.uWarp.value = PLATFORM.reducedMotion ? 0 : this.warpIntensity;
     this.finalMat.uniforms.uFlash.value = this.flash;
     this.finalMat.uniforms.uFlare.value = this.flare;
+    this.finalMat.uniforms.uSunVis.value = this.sunVis;
+    this.finalMat.uniforms.uSunBlocked.value = Math.max(0, Math.min(1, Number(this.sunBlocked) || 0));
+    this.finalMat.uniforms.uFlareBoost.value = Math.max(0, Math.min(1, Number(this.flareBoost) || 0));
     r.setRenderTarget(null);
     r.render(this.quadScene, this.orthoCam);
   }

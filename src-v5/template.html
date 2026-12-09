@@ -8,7 +8,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
 <meta name="theme-color" content="#02040a" />
 <meta name="format-detection" content="telephone=no" />
-<title>Solar System Odyssey v5</title>
+<title>Solar System Odyssey v6</title>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23050a18'/%3E%3Cellipse cx='32' cy='32' rx='26' ry='10' fill='none' stroke='%236ee7ff' stroke-width='3' transform='rotate(-22 32 32)'/%3E%3Ccircle cx='32' cy='32' r='13' fill='%23f5c451'/%3E%3Ccircle cx='28' cy='27' r='4' fill='%23fff6d6' opacity='0.75'/%3E%3C/svg%3E" />
 <style>{{FONT_CSS}}
 {{CSS}}</style>
@@ -142,7 +142,7 @@
     <div class="ov-sel-acts">
       <button class="ov-act" id="sel-act-warp" title="Warp to target (Q / Enter)"><i>◈</i><span>Warp</span></button>
       <button class="ov-act" id="sel-act-orbit" title="Automated orbital flyby (C)"><i>↻</i><span>Orbit</span></button>
-      <button class="ov-act" id="sel-act-photo" title="Telescope Photo / Deep Scan (T)"><i>⌖</i><span>Photo</span></button>
+      <button class="ov-act" id="sel-act-photo" title="Space Telescope &amp; Deep Scanner (T)"><i>⌖</i><span>Scope</span></button>
       <button class="ov-act accent" id="sel-act-land" title="Land & explore surface (E)"><i>▾</i><span>Land</span></button>
     </div>
   </div>
@@ -207,9 +207,9 @@
       <svg viewBox="0 0 44 44"><circle class="mod-bg" cx="22" cy="22" r="20"/><circle class="mod-ring" cx="22" cy="22" r="20"/></svg>
       <span class="mi">◎</span><span class="ml">D-SCAN</span><span class="mk">X</span>
     </button>
-    <button class="mod-btn cyan" id="mod-scope" title="Space Telescope photo / Signature deep scan (T)">
+    <button class="mod-btn cyan" id="mod-scope" title="Space Telescope &amp; Deep Scanner (T)">
       <svg viewBox="0 0 44 44"><circle class="mod-bg" cx="22" cy="22" r="20"/><circle class="mod-ring" cx="22" cy="22" r="20"/></svg>
-      <span class="mi">⌖</span><span class="ml">PHOTO</span><span class="mk">T</span>
+      <span class="mi">⌖</span><span class="ml">SCOPE</span><span class="mk">T</span>
     </button>
     <button class="mod-btn gold" id="mod-land" title="Land on planet or scan signature (E)">
       <svg viewBox="0 0 44 44"><circle class="mod-bg" cx="22" cy="22" r="20"/><circle class="mod-ring" cx="22" cy="22" r="20"/></svg>
@@ -298,6 +298,7 @@
       </div>
       <button class="round-btn" id="btn-sc-close" aria-label="Close">✕</button>
     </div>
+    <div class="sc-deck hidden" id="sc-command-deck" aria-label="Star Chart Command Deck"></div>
     <div class="sc-body" id="starchart-body"></div>
   </div>
 </div>
@@ -333,7 +334,6 @@
     <div class="title-eyebrow">SOL SYSTEM · GALAXY EXPLORER</div>
     <h1><span class="c1">SOLAR SYSTEM</span> <span class="c2">ODYSSEY</span></h1>
     <p class="tag" id="tag">Explore 40 worlds, 32 deep-space sites &amp; 10 star systems.</p>
-    <div class="powers-row" id="powers-row"></div>
     <div class="home-row">
       <button id="btn-hangar" class="side-btn"><span class="si">⚙</span><span>Hangar</span></button>
       <button id="btn-play" class="big-btn">Play</button>
@@ -346,8 +346,8 @@
     </div>
     <details class="grownups">
       <summary>Settings &amp; Controls</summary>
-      <div class="set-label kb-only">Space: WASD / Arrows or click anywhere to fly · Space/F climb-dive · V camera · Y Cockpit Tour · G Galaxy &amp; Star Systems · N Rockets · Q Warp · E Land · M Map</div>
-      <div class="set-label kb-only">Surface: WASD or click ground to walk · Walk up to landmarks for facts &amp; spoken trivia · V Hover-Rover · Space jump · Shift jetpack</div>
+      <div class="set-label kb-only">Space: WASD fly · Q Warp · C Orbit · E Land · V Camera · T Scope · P Photo Studio · Z Powers of Ten · M Map · Tab Overview · ? Keys</div>
+      <div class="set-label kb-only">Surface: WASD walk · E Interact · T Sky Time · R Rover · P Photo Studio · Space Jump · Shift Jetpack · ? Keys</div>
       <div class="set-label touch-only">Touch: Use bottom-left Joystick or Arrow Pad · Tap anywhere to move or fly · Drag to look · Pinch to zoom</div>
       <div class="set-grid">
         <label>Touch pad
