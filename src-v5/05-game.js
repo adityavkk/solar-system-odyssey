@@ -26,9 +26,9 @@ const composer = new CinematicComposer(renderer);
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x050a18);
-scene.fog = new THREE.Fog(0x050a18, 1650, 3400);
+scene.fog = new THREE.Fog(0x050a18, 3600, 7200);
 
-const camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.25, 3600);
+const camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.25, 7600);
 
 const hemiLight = new THREE.HemisphereLight(0xd4e8ff, 0x2d4368, 1.48);
 scene.add(hemiLight);
@@ -103,7 +103,7 @@ const orbitPilot = new OrbitPilot();
 const tacticalOverlay = new TacticalOverlay(scene);
 const launchSim = new SpaceportLaunchSim();
 const orbitalStation = new OrbitalStation(world, scene);
-const constellationSky = new ConstellationSky(scene, 1080);
+const constellationSky = new ConstellationSky(scene, 2600);
 constellationSky.setVisible(SAVE.constellationsOn === true);
 const galaxyExplorer = new GalaxyExplorer();
 const solarExtras = new SolarExtras(world, scene);

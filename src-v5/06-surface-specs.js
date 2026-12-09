@@ -1,7 +1,7 @@
 // ============================================================================
 // 06-surface-specs.js — Full 3D Open-World Planetary Surface Exploration Specs
 // Walk, jump (with authentic relative gravity), jetpack, and discover real 3D
-// geological features & landmarks across ALL 18 Celestial Bodies!
+// geological features & landmarks across ALL 24 Celestial Bodies!
 // ============================================================================
 
 // Deterministic 2D value noise for sculpted planetary heightfields
@@ -99,7 +99,7 @@ function surfaceHeartEval(x, z, f) {
 }
 
 // ============================================================================
-// Bespoke Open-World Definitions for ALL 18 Celestial Bodies!
+// Bespoke Open-World Definitions for ALL 24 Celestial Bodies!
 // Each world defines: gravity (scaled playable physics), atmosphere sky colors,
 // terrain palette & style ('solid' or 'clouddeck'), skyProp (what looms overhead!),
 // weather particles, and 3 walkable real-world 3D geological features!
@@ -368,6 +368,96 @@ const SURFACE_SPECS = {
         fact: 'Tiny dust grains shed from Halley’s Comet linger along its orbit — whenever Earth passes through them, we get the Eta Aquariids and Orionids meteor showers!' },
       { id: 'rosetta_site', name: 'Comet Nucleus Anchoring Beacon', kind: 'lander', x: 30, z: -12, r: 10, h: 0, ringR: 4.5, col: 0x70f0ff, glow: 0x52ff9b,
         fact: 'A comet’s gravity is tens of thousands of times weaker than Earth’s — real comet landers like ESA’s Philae needed ice screws and harpoons just to stay anchored!' }
+    ]
+  },
+  io: {
+    mode: 'solid', gravity: 9.2, jumpVel: 10.0,
+    skyTop: 0x0b1024, skyMid: 0x1e223d, skyHoriz: 0x6b4f34, // Luminous dark-indigo starry sky w/ warm amber volcanic horizon glow
+    fogColor: 0x453528, fogNear: 95, fogFar: 360,
+    groundA: 0xd9b84a, groundB: 0xa67328, rockCol: 0x6e4722,
+    skyProp: 'jupiterSky', weather: 'embers',
+    features: [
+      { id: 'loki_patera', name: 'Loki Patera Lava Lake', kind: 'lake', x: 33, z: -12, r: 20, h: -2.3, methane: true, ringR: 4.8, col: 0x3b2416, glow: 0xff7c1f,
+        fact: 'Loki Patera is the largest active lava lake in the Solar System — a 200-km-wide volcanic depression filled with churning dark basalt crust and glowing molten orange magma rims!' },
+      { id: 'pele_plume', name: 'Pele Volcanic Caldera', kind: 'volcano', x: -4, z: -44, r: 26, h: 14.8, scarp: 0.78, calderaR: 0.30, lavaGlow: true, ringR: 4.8, col: 0x6b3a1a, glow: 0xff621a,
+        fact: 'Jupiter’s relentless tidal squeezing heats Io’s interior until volcanoes like Pele blast giant umbrella-shaped sulfur plumes 300 km straight into space!' },
+      { id: 'boosaule', name: 'Boösaule Montes', kind: 'ridge', x: -36, z: -16, r: 18, h: 16.5, len: 44, w: 12, dir: 0.44, pyriteFrost: true, ringR: 4.6, col: 0x8f6626, glow: 0xffe066,
+        fact: 'Rising over 17 km tall — nearly twice the height of Mount Everest — Boösaule Montes is a jagged non-volcanic mountain block thrust upward as Io’s crust compresses under constant resurfacing!' }
+    ]
+  },
+  enceladus: {
+    mode: 'solid', gravity: 4.5, jumpVel: 9.8,
+    skyTop: 0x081326, skyMid: 0x163156, skyHoriz: 0x4a7aa8, // Crisp starry sky & bright icy-blue horizon bounce
+    fogColor: 0x2c4e75, fogNear: 95, fogFar: 360,
+    groundA: 0xeaf4fc, groundB: 0xb8d4e8, rockCol: 0x9fc2db,
+    skyProp: 'saturnSky', weather: 'sparkle',
+    features: [
+      { id: 'baghdad_sulcus', name: 'Baghdad Sulcus Tiger Stripe', kind: 'canyon', x: 33, z: -12, cx: 45, cz: -14, r: 15, h: -12.0, len: 78, w: 11.5, dir: 0.16, curve: 4.8, ringR: 4.8, col: 0x4ba8db, glow: 0x62f0ff,
+        fact: 'Baghdad Sulcus is one of four parallel warm "tiger stripe" fractures slashing across Enceladus’s south pole — venting heat and salty ocean spray directly from below the ice shell!' },
+      { id: 'damascus_geyser', name: 'Damascus Sulcus Cryo-Geyser', kind: 'icedome', x: 0, z: -38, r: 15, h: 10.0, geyserVent: true, ringR: 4.6, col: 0xf4fbff, glow: 0x70f4ff,
+        fact: 'Supersonic jets of water ice and organic molecules erupt from Damascus Sulcus into space, coating Enceladus in dazzling 99%-reflective fresh snow and feeding Saturn’s entire E Ring!' },
+      { id: 'samarkand_cliff', name: 'Samarkand Ice Escarpment', kind: 'cliff', x: -35, z: -14, r: 16, h: 10.5, len: 46, w: 12, dir: -0.36, curve: 3.4, icePeaks: true, ringR: 4.5, col: 0xcde6f7, glow: 0x88e8ff,
+        fact: 'Samarkand Sulci sweeps across Enceladus in terraced 1-km-high water-ice fault scarps, dividing ancient cratered highlands from smooth, freshly resurfaced frozen plains!' }
+    ]
+  },
+  triton: {
+    mode: 'solid', gravity: 5.8, jumpVel: 9.8,
+    skyTop: 0x0c132e, skyMid: 0x242f59, skyHoriz: 0x827599, // Faint luminous bluish-pink nitrogen twilight horizon
+    fogColor: 0x4e4b69, fogNear: 90, fogFar: 340,
+    groundA: 0xd8c2c6, groundB: 0xa88f96, rockCol: 0x8a757e,
+    skyProp: 'neptuneSky', weather: 'sparkle',
+    features: [
+      { id: 'mahilani_geyser', name: 'Mahilani Nitrogen Geyser', kind: 'icedome', x: 0, z: -38, r: 15, h: 9.8, geyserVent: true, ringR: 4.6, col: 0xb09aa6, glow: 0x8ee2ff,
+        fact: 'Even at -235 °C, faint sunlight penetrates Triton’s clear nitrogen ice to boil pockets underneath — erupting dark carbon-dusted cryo-geysers 8 km high into winds that smear them into streaks!' },
+      { id: 'tuonela_lake', name: 'Tuonela Planitia Cryo-Basin', kind: 'lake', x: 34, z: -12, r: 20, h: -2.4, ringR: 4.8, col: 0x8fb2cf, glow: 0x8ad8ff,
+        fact: 'Tuonela Planitia is a vast sunken walled plain flooded long ago by smooth ammonia-water "cryo-lava" — proving Triton’s interior was intensely heated after Neptune captured it from the Kuiper Belt!' },
+      { id: 'bubembe_ridge', name: 'Bubembe Cantaloupe Terrain', kind: 'ridge', x: -35, z: -16, r: 17, h: 10.2, len: 44, w: 12, dir: 0.38, curve: 4.8, icePeaks: true, ringR: 4.5, col: 0xc9b1b8, glow: 0xf7b8d4,
+        fact: 'Nicknamed "cantaloupe terrain" for its dimpled melon-rind wrinkles, Bubembe Regio formed as rising warm ice blobs (diapirs) slowly overturned Triton’s ancient frozen crust!' }
+    ]
+  },
+  ganymede: {
+    mode: 'solid', gravity: 8.6, jumpVel: 10.0,
+    skyTop: 0x080f22, skyMid: 0x162442, skyHoriz: 0x3f5878, // Crisp starry sky with bright silver-blue horizon fill
+    fogColor: 0x293a54, fogNear: 95, fogFar: 360,
+    groundA: 0xb5aba0, groundB: 0x7d746b, rockCol: 0x8f857b,
+    skyProp: 'jupiterSky', weather: 'none',
+    features: [
+      { id: 'galileo_regio', name: 'Galileo Regio Furrow Basin', kind: 'craterpeak', x: 0, z: -42, r: 23, h: 10.0, multiRing: true, ejecta: true, ringR: 4.8, col: 0x857b72, glow: 0x8cd8ff,
+        fact: 'Larger than the planet Mercury, Ganymede preserves 4-billion-year-old dark clay-dusted crust in Galileo Regio — scarred by concentric multi-ring furrows from a colossal ancient impact!' },
+      { id: 'uruk_sulcus', name: 'Uruk Sulcus Grooved Ridge', kind: 'ridge', x: -36, z: -15, r: 17, h: 9.5, len: 48, w: 13, dir: 0.40, doubleRidge: true, ringR: 4.6, col: 0xdce4ec, glow: 0xa8e6ff,
+        fact: 'Bright belts of parallel tectonic grooves like Uruk Sulcus stretch thousands of kilometers across Ganymede where fresher, cleaner water ice fractured and faulted upward!' },
+      { id: 'ganymede_aurora', name: 'Ganymede Aurora Station', kind: 'beacon', x: 32, z: -12, r: 11, h: 2.0, ringR: 4.5, col: 0x8ce8ff, glow: 0x62ffba,
+        fact: 'Ganymede is the ONLY moon in the Solar System known to generate its own magnetic field — creating shimmering polar auroras whose subtle wobble helped Hubble confirm a deep salty ocean!' }
+    ]
+  },
+  phobos: {
+    mode: 'solid', gravity: 3.6, jumpVel: 10.2, // Ultra-low gravity for epic soaring leaps!
+    skyTop: 0x070a18, skyMid: 0x141a30, skyHoriz: 0x423d46, // Crisp starry sky lifted by warm Mars-shine
+    fogColor: 0x2a2730, fogNear: 100, fogFar: 370,
+    groundA: 0xa89b90, groundB: 0x7a6e64, rockCol: 0x8a7d72,
+    skyProp: 'marsSky', weather: 'none',
+    features: [
+      { id: 'stickney', name: 'Stickney Crater Basin', kind: 'craterpeak', x: -2, z: -42, r: 24, h: 9.2, ejecta: true, ringR: 4.8, col: 0xb0a398, glow: 0xffb870,
+        fact: 'At 9 km wide, colossal Stickney Crater covers nearly half the width of Phobos! The ancient impact came remarkably close to shattering Mars’s inner moon completely apart.' },
+      { id: 'phobos_monolith', name: 'Phobos Monolith', kind: 'cliff', x: -34, z: -14, r: 14, h: 11.5, len: 30, w: 10, dir: -0.32, curve: 1.4, ringR: 4.5, col: 0x9c8f84, glow: 0xffd084,
+        fact: 'Jutting ~85 meters high like a giant rectangular skyscraper near Stickney Crater, the Phobos Monolith is a massive ejecta boulder cast out during an ancient impact — a favorite future lander target!' },
+      { id: 'tidal_grooves', name: 'Tidal Stress Grooves', kind: 'canyon', x: 33, z: -10, cx: 44, cz: -12, r: 14, h: -6.5, len: 64, w: 9.8, dir: 0.20, curve: 4.6, ringR: 4.8, col: 0x7c7066, glow: 0x8ad8ff,
+        fact: 'Orbiting just 6,000 km above Mars, Phobos is slowly spiraling inward under Mars’s tidal gravity — stretching long shallow linear grooves across its surface (in ~50 million years it may form a ring!).' }
+    ]
+  },
+  vesta: {
+    mode: 'solid', gravity: 4.8, jumpVel: 9.8,
+    skyTop: 0x080d1e, skyMid: 0x17213a, skyHoriz: 0x40495e, // Crisp Asteroid Belt sky with lifted slate horizon fill
+    fogColor: 0x2a3142, fogNear: 100, fogFar: 370,
+    groundA: 0xc2bcae, groundB: 0x918a7c, rockCol: 0x9e978a,
+    skyProp: 'asteroidBeltSky', weather: 'none',
+    features: [
+      { id: 'rheasilvia', name: 'Rheasilvia Central Peak', kind: 'craterpeak', x: -2, z: -44, r: 25, h: 15.0, multiRing: true, ejecta: true, ringR: 4.8, col: 0xd4cec0, glow: 0xffe082,
+        fact: 'Inside Vesta’s 505-km-wide Rheasilvia south-pole basin towers a 22-km central rebound peak rivaling Mars’s Olympus Mons — blasted free rocks even fell to Earth as HED meteorites!' },
+      { id: 'divalia_fossae', name: 'Divalia Fossae Trough', kind: 'canyon', x: 34, z: -10, cx: 46, cz: -12, r: 15, h: -10.5, len: 68, w: 11.0, dir: 0.16, curve: 4.4, ringR: 4.8, col: 0x8e8678, glow: 0x70e4ff,
+        fact: 'Divalia Fossae is an immense equatorial graben trough 465 km long and wider than the Grand Canyon — cracked open across Vesta’s waist by the shockwave of the Rheasilvia impact!' },
+      { id: 'snowman_craters', name: 'Snowman Crater Trio', kind: 'saltcrater', x: -34, z: -14, r: 16, h: -3.2, ringR: 4.6, col: 0xe6e4da, glow: 0x8ee8ff,
+        fact: 'NASA’s Dawn orbiter photographed three neatly stacked northern craters — Marcia, Calpurnia, and Minucia — forming a cheerful "Snowman" lined with bright hydrated mineral streaks!' }
     ]
   }
 };

@@ -17,8 +17,14 @@ const WORLD_STRATA = {
   europa:  [['Radiation-Sintered Frost', '#eaf6ff', '0–0.5 m'], ['Reddish Hydrated Salts', '#a86f54', '0.5–8 m'], ['Brittle Water-Ice Shell', '#8ecae6', '8–28 m'], ['Warm Convecting Ice / Ocean', '#2a6f97', '28+ m']],
   titan:   [['Orange Tholin Organic Haze', '#c98838', '0–1 m'], ['Frozen Hydrocarbon Dunes', '#8a5524', '1–11 m'], ['Water-Ice "Bedrock" Cobbles', '#a8c6d8', '11–30 m'], ['High-Pressure Ice VI / Ocean', '#2b5876', '30+ m']],
   pluto:   [['Frozen Nitrogen (N₂) Snow', '#e6dcd3', '0–2 m'], ['Methane & CO Frost Sheet', '#c4a894', '2–14 m'], ['Red Tholin Stained Glacier', '#8e4a3b', '14–28 m'], ['Rock-Hard Water-Ice Crust', '#789cb5', '28+ m']],
-  ceres:   [['Carbon-Rich Clay Regolith', '#696c72', '0–1 m'], ['Bright Sodium Carbonate Salt', '#e6f2f5', '1–7 m'], ['Dirty Brine-Ice Matrix', '#6f8b9c', '7–25 m'], ['Hydrated Rocky Mantle', '#444850', '25+ m']],
-  comet:   [['Fluffy Dark Organic Dust', '#383d46', '0–0.6 m'], ['Porous Water-Ice Grains', '#a2d2f0', '0.6–8 m'], ['Dry Ice (CO₂ / CO) Pockets', '#d6f0ff', '8–20 m'], ['Primordial Solar Nebula Core', '#4f5a6b', '20+ m']]
+  ceres:     [['Carbon-Rich Clay Regolith', '#696c72', '0–1 m'], ['Bright Sodium Carbonate Salt', '#e6f2f5', '1–7 m'], ['Dirty Brine-Ice Matrix', '#6f8b9c', '7–25 m'], ['Hydrated Rocky Mantle', '#444850', '25+ m']],
+  comet:     [['Fluffy Dark Organic Dust', '#383d46', '0–0.6 m'], ['Porous Water-Ice Grains', '#a2d2f0', '0.6–8 m'], ['Dry Ice (CO₂ / CO) Pockets', '#d6f0ff', '8–20 m'], ['Primordial Solar Nebula Core', '#4f5a6b', '20+ m']],
+  io:        [['Yellow Sulfur & SO₂ Frost', '#e2c54a', '0–1.5 m'], ['Orange Pyroclastic Ash', '#d97a2b', '1.5–10 m'], ['Cooled Flood Basalt Crust', '#543c2c', '10–34 m'], ['Ultramafic Silicate Magma', '#ff5a1f', '34+ m']],
+  enceladus: [['Fresh Plume Snowfall', '#f4faff', '0–1 m'], ['Sintered Bright Water Ice', '#d2e9fa', '1–12 m'], ['Fractured Tiger-Stripe Ice', '#7ab8de', '12–35 m'], ['Warm Salty Global Ocean', '#0284c7', '35+ m']],
+  triton:    [['Pink Nitrogen (N₂) Frost', '#e0ccd2', '0–1.2 m'], ['Dark Carbon Geyser Soot', '#6e5c66', '1.2–6 m'], ['Methane & CO₂ Ice Sheet', '#b59ea8', '6–22 m'], ['Rock-Hard Water-Ice Crust', '#789cb5', '22+ m']],
+  ganymede:  [['Dusty Silicate-Ice Frost', '#b8afa4', '0–1.5 m'], ['Bright Grooved Sulcus Ice', '#dce6f0', '1.5–14 m'], ['Thick Water-Ice Lithosphere', '#8ab4d0', '14–40 m'], ['Deep Stacked Saltwater Ocean', '#0369a1', '40+ m']],
+  phobos:    [['Loose Carbonaceous Dust', '#9e9186', '0–2 m'], ['Porous Impact Breccia', '#7a6f66', '2–16 m'], ['Fractured Rubble-Pile Blocks', '#59514a', '16–45 m'], ['Deep Cavernous Void Matrix', '#38332f', '45+ m']],
+  vesta:     [['Howardite Impact Regolith', '#c4beb0', '0–1.5 m'], ['Eucrite Basaltic Lava Crust', '#948e80', '1.5–15 m'], ['Diogenite Deep Plutonic Rock', '#69645a', '15–38 m'], ['Olivine-Rich Protoplanet Mantle', '#4d5244', '38+ m']]
 };
 const DEFAULT_STRATA = [['Upper Cryo / Cloud Condensate', '#8bb6da', '0–4 m'], ['Ammonia / Methane Ice Layer', '#6089b0', '4–18 m'], ['Volatile Molecular Envelope', '#3a5d85', '18–45 m'], ['Deep High-Pressure Matrix', '#1d3252', '45+ m']];
 
@@ -30,8 +36,14 @@ const WORLD_INTERIORS = {
   europa:  [{ r: 100, c: '#d8f0ff', n: 'Ice Shell (~20 km)' }, { r: 87, c: '#0ea5e9', n: 'Global Salty Ocean' }, { r: 66, c: '#6b7280', n: 'Rocky Mantle' }, { r: 30, c: '#d97706', n: 'Metallic Core' }],
   jupiter: [{ r: 100, c: '#d9a878', n: 'H₂/He Cloud Layer' }, { r: 82, c: '#60a5fa', n: 'Liquid Molecular H₂' }, { r: 64, c: '#a78bfa', n: 'Metallic Hydrogen' }, { r: 22, c: '#fde68a', n: 'Fuzzy Rock-Ice Core' }],
   saturn:  [{ r: 100, c: '#e8d094', n: 'H₂/He Atmosphere' }, { r: 78, c: '#93c5fd', n: 'Liquid Hydrogen' }, { r: 52, c: '#818cf8', n: 'Metallic Hydrogen' }, { r: 26, c: '#fde68a', n: 'Diffuse Dense Core' }],
-  titan:   [{ r: 100, c: '#d4943e', n: 'Hydrocarbon Haze & Ice' }, { r: 85, c: '#0284c7', n: 'Subsurface Water Ocean' }, { r: 68, c: '#7dd3fc', n: 'High-Pressure Ice VI' }, { r: 52, c: '#57534e', n: 'Hydrated Rock Core' }],
-  sun:     [{ r: 100, c: '#fb923c', n: 'Convection Zone' }, { r: 70, c: '#facc15', n: 'Radiative Zone' }, { r: 28, c: '#ffffff', n: '15M°C Fusion Core' }]
+  titan:     [{ r: 100, c: '#d4943e', n: 'Hydrocarbon Haze & Ice' }, { r: 85, c: '#0284c7', n: 'Subsurface Water Ocean' }, { r: 68, c: '#7dd3fc', n: 'High-Pressure Ice VI' }, { r: 52, c: '#57534e', n: 'Hydrated Rock Core' }],
+  sun:       [{ r: 100, c: '#fb923c', n: 'Convection Zone' }, { r: 70, c: '#facc15', n: 'Radiative Zone' }, { r: 28, c: '#ffffff', n: '15M°C Fusion Core' }],
+  io:        [{ r: 100, c: '#d9b84a', n: 'Sulfur-Basalt Crust' }, { r: 88, c: '#ea580c', n: 'Molten Silicate Mantle' }, { r: 48, c: '#facc15', n: 'Dense Fe-FeS Core' }],
+  enceladus: [{ r: 100, c: '#eef7ff', n: 'Bright Ice Shell' }, { r: 86, c: '#0ea5e9', n: 'Global Liquid Ocean' }, { r: 68, c: '#64748b', n: 'Porous Rocky Core' }],
+  triton:    [{ r: 100, c: '#dec9cf', n: 'Nitrogen & Water Ice' }, { r: 84, c: '#38bdf8', n: 'Possible Ammonia Ocean' }, { r: 68, c: '#78716c', n: 'Dense Rock-Metal Core' }],
+  ganymede:  [{ r: 100, c: '#c4bcb2', n: 'Grooved Ice Crust' }, { r: 86, c: '#0ea5e9', n: 'Subsurface Salt Ocean' }, { r: 70, c: '#7dd3fc', n: 'High-Pressure Ice Layers' }, { r: 54, c: '#6b7280', n: 'Silicate Rock Mantle' }, { r: 28, c: '#f59e0b', n: 'Active Liquid Fe Core' }],
+  phobos:    [{ r: 100, c: '#9c8f84', n: 'Thick Regolith Blanket' }, { r: 82, c: '#665d55', n: 'Porous Rubble-Pile Rock' }, { r: 44, c: '#3f3a36', n: 'Cavernous Low-Density Core' }],
+  vesta:     [{ r: 100, c: '#c2bcae', n: 'HED Basaltic Crust' }, { r: 86, c: '#6b705c', n: 'Rocky Silicate Mantle' }, { r: 42, c: '#d97706', n: 'Differentiated Fe-Ni Core' }]
 };
 const DEFAULT_INTERIOR = [{ r: 100, c: '#94a3b8', n: 'Outer Ice/Rock Crust' }, { r: 76, c: '#38bdf8', n: 'Mantle / Volatile Ice' }, { r: 42, c: '#f59e0b', n: 'Rocky-Metallic Core' }];
 
@@ -46,7 +58,13 @@ const WORLD_ATMO_LAB = {
   europa:  { g: 1.31, drag: 0.00, sound: 'vacuum',  freq: 140,   vol: 0.0,  note: 'Near-vacuum icy surface — hammer and feather drop slowly in perfect lockstep!' },
   jupiter: { g: 24.8, drag: 1.40, sound: 'lowpass', freq: 2400,  vol: 0.20, note: 'Immense 2.5g hydrogen gravity snaps the hammer down fast; light H₂ raises pitch higher!' },
   saturn:  { g: 10.4, drag: 1.10, sound: 'lowpass', freq: 2600,  vol: 0.18, note: 'Hydrogen-rich clouds shift acoustics bright and airy while gravity feels almost Earth-like.' },
-  pluto:   { g: 0.62, drag: 0.00, sound: 'vacuum',  freq: 140,   vol: 0.0,  note: 'Ultra-tiny 0.06g gravity! Both objects drift downward gracefully together in near-vacuum.' }
+  pluto:     { g: 0.62,  drag: 0.00, sound: 'vacuum',  freq: 140,   vol: 0.0,  note: 'Ultra-tiny 0.06g gravity! Both objects drift downward gracefully together in near-vacuum.' },
+  io:        { g: 1.80,  drag: 0.00, sound: 'vacuum',  freq: 140,   vol: 0.0,  note: 'Slightly stronger than Lunar gravity (0.18g) with only whisper-thin volcanic SO₂ gas — silent, identical free-fall!' },
+  enceladus: { g: 0.11,  drag: 0.00, sound: 'vacuum',  freq: 140,   vol: 0.0,  note: 'Feather-light 0.011g gravity in vacuum! Only faint water-vapor geyser plumes rise overhead as both tie.' },
+  triton:    { g: 0.78,  drag: 0.00, sound: 'vacuum',  freq: 140,   vol: 0.0,  note: 'Tenuous nitrogen frost haze (14 µbar) gives virtually zero drag — hammer & feather drift down together in silence!' },
+  ganymede:  { g: 1.43,  drag: 0.00, sound: 'vacuum',  freq: 140,   vol: 0.0,  note: 'Gentle 0.15g gravity and trace oxygen exosphere — total silence and a perfect hammer-feather tie!' },
+  phobos:    { g: 0.006, drag: 0.00, sound: 'vacuum',  freq: 140,   vol: 0.0,  timeScale: 6, note: 'Extreme 0.0006g microgravity (6× timelapse drop)! A 5.2 m fall takes over 41 seconds in total vacuum.' },
+  vesta:     { g: 0.25,  drag: 0.00, sound: 'vacuum',  freq: 140,   vol: 0.0,  note: 'Airless asteroid-belt protoplanet at 0.025g! Both hammer and feather descend silently side-by-side.' }
 };
 
 Object.assign(PlanetSurfaceWorld.prototype, {
@@ -435,7 +453,7 @@ Object.assign(PlanetSurfaceWorld.prototype, {
     if (!card) return;
     card.innerHTML = `
       <div class="elc-h"><b>⚗ Physics &amp; Sound Lab · ${esc(meta.name)}</b><button type="button" class="elc-x" id="elc-close">✕</button></div>
-      <div class="elc-stats"><span>Gravity: <b>${cfg.g.toFixed(2)} m/s²</b></span><span>Air Drag: <b>${cfg.drag === 0 ? 'VACUUM' : cfg.drag.toFixed(2)}</b></span></div>
+      <div class="elc-stats"><span>Gravity: <b>${cfg.g < 0.05 ? cfg.g.toFixed(3) : cfg.g.toFixed(2)} m/s²</b></span><span>Air Drag: <b>${cfg.drag === 0 ? 'VACUUM' : cfg.drag.toFixed(2)}</b></span></div>
       <div class="elc-note">${cfg.note}</div>
       <div class="elc-btns">
         <button type="button" class="ap-btn land" id="btn-drop-hf">🔨🪶 Drop Hammer &amp; Feather</button>
@@ -627,7 +645,7 @@ Object.assign(PlanetSurfaceWorld.prototype, {
     }
     if (this.dropExp) {
       const ex = this.dropExp;
-      const sdt = Math.min(dt, 0.05);
+      const sdt = Math.min(dt, 0.05) * (ex.cfg.timeScale || 1);
       ex.t += sdt;
       const g = ex.cfg.g;
       const spin = 1 + Math.sin(t * 7) * 0.08;

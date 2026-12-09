@@ -56,8 +56,8 @@ function updateHomeStats() {
   if ($('stat-sigs')) $('stat-sigs').textContent = `${signatures?.scannedCount() || 0} / ${COSMIC_SIGNATURES.length} SIG`;
 
   $('tag').textContent = SAVE.name
-    ? `Captain ${SAVE.name}: command your frigate across 18 worlds, scan hidden cosmic signatures, and walk 54 3D landmarks.`
-    : 'Explore 18 worlds, fly to distant stars, and launch real rockets.';
+    ? `Captain ${SAVE.name}: explore ${WORLD_MISSIONS.length} worlds & ${COSMIC_SIGNATURES.length} deep-space discoveries.`
+    : `Explore ${WORLD_MISSIONS.length} worlds, ${COSMIC_SIGNATURES.length} deep-space sites & distant stars.`;
 
   const row = $('powers-row');
   if (row && !row.childElementCount) {

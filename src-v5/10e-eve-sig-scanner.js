@@ -9,7 +9,7 @@ class SignatureSystem {
     this.world = world;
     this.scene = scene;
     this.items = []; // { def, group, worldPos, discovered, scanned }
-    this.pulse = { active: false, t: 0, dur: 2.35, origin: new THREE.Vector3() };
+    this.pulse = { active: false, t: 0, dur: 2.75, origin: new THREE.Vector3() };
     this.cooldown = 0;
     this.scanState = null; // { item, t, dur }
     this._tmp = new THREE.Vector3();
@@ -64,7 +64,7 @@ class SignatureSystem {
           vec3 V = normalize(cameraPosition - vW);
           float fres = pow(1.0 - abs(dot(normalize(vN), V)), 2.8);
           float fade = (1.0 - smoothstep(0.45, 1.0, uProg)) * smoothstep(0.0, 0.06, uProg);
-          float bands = 0.65 + 0.35 * smoothstep(0.6, 1.0, abs(sin(vW.y * 0.9 - uProg * 30.0)));
+          float bands = 0.65 + 0.35 * smoothstep(0.6, 1.0, abs(sin(vW.y * 0.28 - uProg * 26.0)));
           float a = (fres * 0.85 + 0.05) * bands * fade;
           gl_FragColor = vec4(vec3(0.38, 0.86, 1.0) * a, a);
         }`
@@ -91,19 +91,39 @@ class SignatureSystem {
         r.material.uniforms.uAlpha.value = 0.28;
         model.userData.anim = t => { r.rotation.z = t * 0.4; };
       }
+      else if (def.id === 'hubble') { model = buildHubbleModel(); model.scale.multiplyScalar(1.12); }
+      else if (def.id === 'iss_gateway') { model = buildGatewayModel(); model.scale.multiplyScalar(1.08); }
+      else if (def.id === 'bennu') { model = buildBennuModel(); model.scale.multiplyScalar(1.08); }
+      else if (def.id === 'juno') { model = buildJunoModel(); model.scale.multiplyScalar(1.10); }
+      else if (def.id === 'cassini') { model = buildCassiniModel(); model.scale.multiplyScalar(1.16); }
+      else if (def.id === 'new_horizons') { model = buildNewHorizonsModel(); model.scale.multiplyScalar(1.16); }
+      else if (def.id === 'arrokoth') { model = buildArrokothModel(); model.scale.multiplyScalar(1.15); }
+      else if (def.id === 'oumuamua') { model = buildOumuamuaModel(); model.scale.multiplyScalar(1.15); }
       if (model) {
         model.userData.sigId = def.id;
         group.add(model);
       }
       this.scene.add(group);
 
+      const startAngles = {
+        parker: 0.55,
+        psyche: -0.92,
+        hubble: 1.92 + Math.PI, // opposite Earth's Orbital Station (initial 1.92)
+        iss_gateway: 1.1,
+        bennu: 0.22,
+        juno: 0.85,
+        cassini: 2.65,
+        new_horizons: 1.18,
+        arrokoth: -1.32,
+        oumuamua: 2.38
+      };
       const rec = {
         id: def.id,
         def,
         group,
         model,
         worldPos: new THREE.Vector3(),
-        angle: def.id === 'parker' ? 0.55 : def.id === 'psyche' ? -0.92 : 0,
+        angle: startAngles[def.id] !== undefined ? startAngles[def.id] : 0,
         justPinged: 0
       };
       this.items.push(rec);
@@ -122,7 +142,10 @@ class SignatureSystem {
 
     // Update signature positions anchored to authentic Solar System regions
     const earth = this.world.bodies.get('earth');
+    const moon = this.world.bodies.get('moon');
     const ceres = this.world.bodies.get('ceres');
+    const jupiter = this.world.bodies.get('jupiter');
+    const saturn = this.world.bodies.get('saturn');
     const enceladus = this.world.bodies.get('enceladus');
     const comet = this.world.bodies.get('comet');
 
@@ -138,6 +161,41 @@ class SignatureSystem {
         // Sunshield faces the Sun (0,0,0) while gold mirror faces deep space!
         it.group.lookAt(dir.clone().multiplyScalar(500));
         it.group.rotateX(Math.PI * 0.14);
+      } else if (a === 'earth_hubble' && earth) {
+        // Co-orbits 180° opposite Earth Orbital Station (dt * 0.16) at generous clearance
+        if (!freezeOrbits) it.angle += dt * 0.16;
+        const r = (earth.radius || 3.7) + 10.5;
+        const c = Math.cos(it.angle), s = Math.sin(it.angle);
+        it.worldPos.set(
+          earth.worldPos.x + c * r,
+          earth.worldPos.y + 4.2 + c * 1.1,
+          earth.worldPos.z + s * r
+        );
+        it.group.position.copy(it.worldPos);
+        // Aim glowing optical aperture outward & slightly upward into deep space
+        it.group.lookAt(it.worldPos.x + c * 12, it.worldPos.y + 5.5, it.worldPos.z + s * 12);
+      } else if (a === 'moon_gateway' && moon) {
+        // Inclined near-rectilinear lunar polar halo orbit (NRHO) clear of the Moon
+        if (!freezeOrbits) it.angle += dt * 0.19;
+        const r = (moon.radius || 1.15) + 4.8;
+        const c = Math.cos(it.angle), s = Math.sin(it.angle);
+        it.worldPos.set(
+          moon.worldPos.x + c * r,
+          moon.worldPos.y + s * r * 0.62 + 0.9,
+          moon.worldPos.z + s * r * 0.78
+        );
+        it.group.position.copy(it.worldPos);
+        // Orient forward I-HAB along halo tangent so xenon ion plumes trail cleanly aft
+        it.group.lookAt(
+          it.worldPos.x - s * r,
+          it.worldPos.y + c * r * 0.62,
+          it.worldPos.z + c * r * 0.78
+        );
+      } else if (a === 'inner_bennu') {
+        if (!freezeOrbits) it.angle += dt * 0.011;
+        const r = 81 * ORBIT_SCALE;
+        it.worldPos.set(Math.cos(it.angle) * r, Math.sin(it.angle * 2.0) * 3.6 + 2.4, Math.sin(it.angle) * r);
+        it.group.position.copy(it.worldPos);
       } else if (a === 'sun_corona') {
         if (!freezeOrbits) it.angle += dt * 0.08;
         const r = 25.5;
@@ -156,19 +214,62 @@ class SignatureSystem {
         const r = 121 * ORBIT_SCALE;
         it.worldPos.set(Math.cos(it.angle) * r, 2.6, Math.sin(it.angle) * r);
         it.group.position.copy(it.worldPos);
+      } else if (a === 'jupiter_juno' && jupiter) {
+        // High-inclination polar pass well above Jupiter's equatorial moons
+        if (!freezeOrbits) it.angle += dt * 0.11;
+        const r = (jupiter.radius || 8.6) + 10.5;
+        it.worldPos.set(
+          jupiter.worldPos.x + Math.cos(it.angle) * r,
+          jupiter.worldPos.y + 6.5 + Math.sin(it.angle) * 1.4,
+          jupiter.worldPos.z + Math.sin(it.angle) * r
+        );
+        it.group.position.copy(it.worldPos);
+        it.group.lookAt(0, 0, 0);
+        it.group.rotateX(Math.PI * 0.28);
+      } else if (a === 'saturn_cassini' && saturn) {
+        // Cleanly outside Saturn's outer ring & lifted above equatorial moon plane
+        if (!freezeOrbits) it.angle += dt * 0.085;
+        const ringOuter = (saturn.def && saturn.def.rings && saturn.def.rings.outer) || 16.5;
+        const r = Math.max(21.5, ringOuter + 5.0);
+        it.worldPos.set(
+          saturn.worldPos.x + Math.cos(it.angle) * r,
+          saturn.worldPos.y + 4.2,
+          saturn.worldPos.z + Math.sin(it.angle) * r
+        );
+        it.group.position.copy(it.worldPos);
+        it.group.rotation.set(0.24, it.angle + 0.85, -0.16);
       } else if (a === 'enceladus' && enceladus) {
         it.worldPos.copy(enceladus.worldPos);
         it.group.position.copy(it.worldPos);
+      } else if (a === 'kuiper_nh') {
+        if (!freezeOrbits) it.angle += dt * 0.0018;
+        const r = 312 * ORBIT_SCALE;
+        it.worldPos.set(Math.cos(it.angle) * r, 9.5, Math.sin(it.angle) * r);
+        it.group.position.copy(it.worldPos);
+        it.group.lookAt(0, 0, 0);
+        it.group.rotateX(Math.PI * 0.34);
+      } else if (a === 'kuiper_arrokoth') {
+        if (!freezeOrbits) it.angle += dt * 0.0014;
+        const r = 340 * ORBIT_SCALE;
+        it.worldPos.set(Math.cos(it.angle) * r, -6.5, Math.sin(it.angle) * r);
+        it.group.position.copy(it.worldPos);
+      } else if (a === 'outer_oumuamua') {
+        // Outbound interstellar visitor diving obliquely well above the ecliptic (y = +18)
+        const r = 446 * ORBIT_SCALE;
+        const ang = it.angle;
+        it.worldPos.set(Math.cos(ang) * r, 18, Math.sin(ang) * r);
+        it.group.position.copy(it.worldPos);
+        it.group.rotation.set(0.38, ang + 0.65, -0.44);
       } else if (a === 'outer_v1') {
-        // Outer heliosphere north-northeast trajectory
-        const r = 438 * ORBIT_SCALE;
+        // Outer heliosphere north-northeast trajectory dramatically beyond Sedna (418 * ORBIT_SCALE)
+        const r = 485 * ORBIT_SCALE;
         const ang = -0.48;
         it.worldPos.set(Math.cos(ang) * r, 22, Math.sin(ang) * r);
         it.group.position.copy(it.worldPos);
         it.group.lookAt(0, 0, 0); // High-gain dish pointed faithfully back toward Earth/Sun!
       } else if (a === 'outer_v2') {
-        // Outer heliosphere southern Grand Tour trajectory
-        const r = 424 * ORBIT_SCALE;
+        // Outer heliosphere southern Grand Tour trajectory beyond Sedna
+        const r = 460 * ORBIT_SCALE;
         const ang = -2.18;
         it.worldPos.set(Math.cos(ang) * r, -16, Math.sin(ang) * r);
         it.group.position.copy(it.worldPos);
@@ -180,11 +281,13 @@ class SignatureSystem {
       if (it.group.visible && it.model?.userData?.anim) it.model.userData.anim(t);
     }
 
-    // Expanding 3D holographic D-Scan radar wave
+    // Expanding 3D holographic D-Scan radar wave scaled for expanded ORBIT_SCALE = 3.4 system
     if (this.pulse.active) {
       this.pulse.t += dt;
       const u = clamp(this.pulse.t / this.pulse.dur, 0, 1);
-      const radius = 3.5 + Math.pow(u, 1.55) * 195;
+      const orbitScale = (typeof ORBIT_SCALE === 'number' && ORBIT_SCALE > 0) ? ORBIT_SCALE : 3.4;
+      const maxPulseR = Math.max(220, 145 * orbitScale);
+      const radius = 4.0 + Math.pow(u, 1.48) * maxPulseR;
       this.pulseGroup.position.copy(this.pulse.origin);
       this.pulseDisc.scale.setScalar(radius);
       this.pulseDome.scale.setScalar(radius);
@@ -214,12 +317,14 @@ class SignatureSystem {
       .map(it => ({ it, d: it.worldPos.distanceTo(shipPos) }))
       .sort((a, b) => a.d - b.d);
 
-    // Detect everything within short-mid D-Scan sweep (260 u) AND lock deep-space
-    // triangulation bearings on at least the closest 4 unresolved signatures so every
-    // pulse feels exhilarating and rewarding (2 pulses unlock the entire heliosphere!).
+    // Detect everything within expanded D-Scan sweep AND lock deep-space
+    // triangulation bearings on at least the closest 4 unresolved signatures so
+    // every pulse feels exhilarating and rewarding across the wider Solar System.
+    const orbitScale = (typeof ORBIT_SCALE === 'number' && ORBIT_SCALE > 0) ? ORBIT_SCALE : 3.4;
+    const sweepR = Math.max(265, 160 * orbitScale);
     let lockedCount = 0;
     for (const entry of unresolved) {
-      if (entry.d <= 265 || lockedCount < 4) {
+      if (entry.d <= sweepR || lockedCount < 4) {
         SAVE.discoveredSigs[entry.it.id] = Date.now();
         entry.it.justPinged = 4.5;
         newly.push(entry.it);

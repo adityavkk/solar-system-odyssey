@@ -296,7 +296,7 @@ class EveHud {
 
     const sigBadge = $('ov-sig-cnt');
     if (sigBadge) setText(sigBadge, `${discSigs.length}/${totalSigs}`);
-    setText($('ov-hdr-count'), `${countCompletedWorlds()}/18`);
+    setText($('ov-hdr-count'), `${countCompletedWorlds()}/${WORLD_MISSIONS.length}`);
 
     const selWorldId = this.selected?.kind === 'world' ? this.selected.id : 'earth';
     const key = [

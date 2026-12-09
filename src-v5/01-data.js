@@ -61,9 +61,26 @@ const SOLAR_BODIES = [
     landmark: 'Olympus Mons Volcano (22 km tall!)',
     fact: 'Mars is home to Olympus Mons — the tallest volcano in the Solar System, nearly three times higher than Mount Everest!',
     moons: [
-      { id: 'phobos', name: 'Phobos', kind: 'Martian Moon', dist: 5.2, radius: 0.55, orbitSpeed: 0.62, startAngle: 1.2, potato: true, color: 0x99877a, accent: 0x6e5f55 },
+      {
+        id: 'phobos', name: 'Phobos', icon: '🪨', kind: 'Martian Moon', category: 'moon',
+        dist: 5.4, radius: 0.65, orbitSpeed: 0.62, startAngle: 1.2, potato: true,
+        color: 0x99877a, accent: 0x6e5f55,
+        au: '1.52 AU (Orbits Mars)', diameter: '22.5 km avg', moonsCount: '0',
+        dayLen: '7.66 hours', yearLen: '7.66 hours', gravity: '0.0006g', temp: '-4 to -112 °C',
+        landmark: 'Stickney Crater & Groove Chains',
+        fact: 'Phobos zooms around Mars three times a day — faster than Mars itself spins — so it rises in the west and sets in the east!'
+      },
       { id: 'deimos', name: 'Deimos', kind: 'Martian Moon', dist: 7.1, radius: 0.4, orbitSpeed: 0.38, startAngle: 3.9, potato: true, color: 0xa89a8e, accent: 0x7c7066 }
     ]
+  },
+  {
+    id: 'vesta', name: '4 Vesta', icon: '🪨', kind: 'Giant Protoplanet (Main Asteroid Belt)', category: 'dwarf',
+    orbitR: 107, radius: 1.58, ellipsoid: [1.14, 0.90, 1.08], tilt: 29, rotSpeed: 0.92, orbitSpeed: 0.0165, startAngle: 1.9,
+    color: 0xbab3aa, accent: 0x7d766e,
+    au: '2.36 AU', diameter: '525 km', moonsCount: '0',
+    dayLen: '5.34 hours', yearLen: '3.63 Earth years', gravity: '0.025g', temp: '-85 °C',
+    landmark: 'Rheasilvia Peak & Divalia Canyons',
+    fact: '4 Vesta is a surviving rocky protoplanet with an iron core and Rheasilvia — a 505-km crater whose central mountain rises 22 km high, rivaling Olympus Mons!'
   },
   {
     id: 'ceres', name: 'Ceres', icon: '🪨', kind: 'Dwarf Planet (Main Asteroid Belt)', category: 'dwarf',
@@ -83,7 +100,14 @@ const SOLAR_BODIES = [
     landmark: 'The Great Red Spot Storm',
     fact: 'Jupiter is the largest planet and spins the fastest — a full day lasts under 10 hours! Its Great Red Spot is a storm wider than Earth.',
     moons: [
-      { id: 'io', name: 'Io', kind: 'Volcanic Moon', dist: 12.6, radius: 0.95, orbitSpeed: 0.52, startAngle: 0.4, color: 0xf0d658, accent: 0xd96b27 },
+      {
+        id: 'io', name: 'Io', icon: '🌋', kind: 'Volcanic Moon', category: 'moon',
+        dist: 12.6, radius: 0.95, orbitSpeed: 0.52, startAngle: 0.4, color: 0xf0d658, accent: 0xd96b27,
+        au: '5.20 AU (Orbits Jupiter)', diameter: '3,643 km', moonsCount: '0',
+        dayLen: '1.77 days', yearLen: '1.77 days', gravity: '0.183g', temp: '-143 °C (lava 1,600 °C)',
+        landmark: 'Loki Patera Lava Lake & Pele Plume',
+        fact: 'Io is the most volcanically active world in our Solar System, with over 400 active volcanoes blasting golden sulfur plumes hundreds of kilometers into space!'
+      },
       {
         id: 'europa', name: 'Europa', icon: '🧊', kind: 'Icy Ocean Moon', category: 'moon',
         dist: 15.8, radius: 1.1, orbitSpeed: 0.38, startAngle: 2.1, color: 0xdcebf5, accent: 0xa66f53,
@@ -92,7 +116,22 @@ const SOLAR_BODIES = [
         landmark: 'Cracked Ice Crust & Hidden Ocean',
         fact: 'Beneath Europa’s smooth cracked water-ice crust lies a global salty ocean with twice as much water as all of Earth’s oceans!'
       },
-      { id: 'ganymede', name: 'Ganymede', kind: 'Largest Moon', dist: 19.2, radius: 1.35, orbitSpeed: 0.27, startAngle: 4.3, color: 0xa69c92, accent: 0x7a7066 }
+      {
+        id: 'ganymede', name: 'Ganymede', icon: '🧲', kind: 'Largest Moon', category: 'moon',
+        dist: 19.2, radius: 1.35, orbitSpeed: 0.27, startAngle: 4.3, color: 0xa69c92, accent: 0x7a7066,
+        au: '5.20 AU (Orbits Jupiter)', diameter: '5,268 km', moonsCount: '0',
+        dayLen: '7.15 days', yearLen: '7.15 days', gravity: '0.146g', temp: '-163 °C',
+        landmark: 'Galileo Regio & Grooved Ice Bands',
+        fact: 'Ganymede is the largest moon in the Solar System — bigger than planet Mercury — and the only moon known to generate its own magnetic field and glowing auroras!'
+      },
+      {
+        id: 'callisto', name: 'Callisto', icon: '🌑', kind: 'Ancient Cratered Moon', category: 'moon',
+        dist: 23.2, radius: 1.25, orbitSpeed: 0.19, startAngle: 5.5, color: 0x6e6862, accent: 0x45403c,
+        au: '5.20 AU (Orbits Jupiter)', diameter: '4,821 km', moonsCount: '0',
+        dayLen: '16.7 days', yearLen: '16.7 days', gravity: '0.126g', temp: '-139 °C',
+        landmark: 'Valhalla Multi-Ring Impact Basin',
+        fact: 'Callisto wears the oldest, most heavily cratered surface in the Solar System — its ancient Valhalla impact basin ripples outward nearly 3,800 km wide!'
+      }
     ]
   },
   {
@@ -106,6 +145,22 @@ const SOLAR_BODIES = [
     fact: 'Saturn’s dazzling rings stretch over 280,000 km wide yet are thinner than a football field in most places!',
     moons: [
       {
+        id: 'mimas', name: 'Mimas', icon: '⚪', kind: 'Icy Cratered Moon', category: 'moon',
+        dist: 17.0, radius: 0.62, orbitSpeed: 0.54, startAngle: 2.3, color: 0xd0d6de, accent: 0x8f96a0,
+        au: '9.58 AU (Orbits Saturn)', diameter: '396 km', moonsCount: '0',
+        dayLen: '22.6 hours', yearLen: '22.6 hours', gravity: '0.006g', temp: '-200 °C',
+        landmark: 'Herschel Crater (130 km Wide)',
+        fact: 'Mimas sports the massive 130-km Herschel Crater — one-third as wide as the whole moon — and its gravity sweeps out the dark Cassini Division in Saturn’s rings!'
+      },
+      {
+        id: 'enceladus', name: 'Enceladus', icon: '❄️', kind: 'Icy Geyser Moon', category: 'moon',
+        dist: 18.2, radius: 0.75, orbitSpeed: 0.44, startAngle: 4.5, color: 0xf0f8ff, accent: 0x8cc9f0,
+        au: '9.58 AU (Orbits Saturn)', diameter: '504 km', moonsCount: '0',
+        dayLen: '1.37 days', yearLen: '1.37 days', gravity: '0.011g', temp: '-198 °C',
+        landmark: 'South Polar Tiger Stripes & Plumes',
+        fact: 'Bright snowy Enceladus reflects nearly 100% of sunlight and erupts towering salty water geysers from its warm underground ocean, feeding Saturn’s outer E Ring!'
+      },
+      {
         id: 'titan', name: 'Titan', icon: '🌫️', kind: 'Hazy Giant Moon', category: 'moon',
         dist: 20.5, radius: 1.32, orbitSpeed: 0.28, startAngle: 1.4, color: 0xe0a148, accent: 0xb87628,
         au: '9.58 AU (Orbits Saturn)', diameter: '5,150 km', moonsCount: '0',
@@ -113,7 +168,14 @@ const SOLAR_BODIES = [
         landmark: 'Kraken Mare Liquid Methane Sea',
         fact: 'Titan is the only moon with a thick golden atmosphere, complete with clouds, rain, rivers, and huge seas of liquid methane!'
       },
-      { id: 'enceladus', name: 'Enceladus', kind: 'Icy Geyser Moon', dist: 18.2, radius: 0.75, orbitSpeed: 0.44, startAngle: 4.5, color: 0xf0f8ff, accent: 0x8cc9f0 }
+      {
+        id: 'iapetus', name: 'Iapetus', icon: '🌗', kind: 'Two-Tone Icy Moon', category: 'moon',
+        dist: 24.5, radius: 0.88, orbitSpeed: 0.18, startAngle: 5.1, color: 0xd8dce0, accent: 0x3b2c26,
+        au: '9.58 AU (Orbits Saturn)', diameter: '1,469 km', moonsCount: '0',
+        dayLen: '79.3 days', yearLen: '79.3 days', gravity: '0.023g', temp: '-163 °C',
+        landmark: 'Equatorial Ridge & Two-Tone Hemispheres',
+        fact: 'Iapetus looks painted in two colors — one hemisphere is dark as soot while the other gleams like snow — with a 20-km-tall mountain ridge wrapping right around its equator!'
+      }
     ]
   },
   {
@@ -126,6 +188,14 @@ const SOLAR_BODIES = [
     landmark: '98° Sideways Vertical Rings',
     fact: 'Uranus rolls on its side at a 97.8° tilt! Because of this extreme tilt, its faint icy rings stand straight up and down.',
     moons: [
+      {
+        id: 'miranda', name: 'Miranda', icon: '🏔️', kind: 'Fractured Icy Moon', category: 'moon',
+        dist: 9.2, radius: 0.56, orbitSpeed: 0.48, startAngle: 3.8, color: 0xbac3ca, accent: 0x768089,
+        au: '19.2 AU (Orbits Uranus)', diameter: '472 km', moonsCount: '0',
+        dayLen: '1.41 days', yearLen: '1.41 days', gravity: '0.008g', temp: '-213 °C',
+        landmark: 'Verona Rupes (20-km Ice Cliff)',
+        fact: 'Miranda looks like a cosmic jigsaw puzzle of icy canyons and is home to Verona Rupes — a sheer 20-km-tall cliff, the highest known cliff in the Solar System!'
+      },
       { id: 'titania', name: 'Titania', kind: 'Uranian Moon', dist: 11.2, radius: 0.85, orbitSpeed: 0.34, startAngle: 0.9, color: 0xbec7cc, accent: 0x899299 }
     ]
   },
@@ -138,7 +208,14 @@ const SOLAR_BODIES = [
     landmark: 'Great Dark Spot & Diamond Rain',
     fact: 'Neptune has supersonic methane winds up to 2,100 km/h — and scientists think deep inside its atmosphere, extreme pressure makes diamonds rain down!',
     moons: [
-      { id: 'triton', name: 'Triton', kind: 'Retrograde Icy Moon', dist: 10.6, radius: 0.95, orbitSpeed: -0.35, startAngle: 2.7, color: 0xd9c7d4, accent: 0x998499 }
+      {
+        id: 'triton', name: 'Triton', icon: '🧊', kind: 'Retrograde Icy Moon', category: 'moon',
+        dist: 10.6, radius: 0.95, orbitSpeed: -0.35, startAngle: 2.7, color: 0xd9c7d4, accent: 0x998499,
+        au: '30.1 AU (Orbits Neptune)', diameter: '2,707 km', moonsCount: '0',
+        dayLen: '5.88 days (retrograde)', yearLen: '5.88 days', gravity: '0.079g', temp: '-235 °C',
+        landmark: 'Cantaloupe Terrain & Nitrogen Geysers',
+        fact: 'Triton orbits Neptune backwards and erupts dark geysers of nitrogen gas 8 km high — a strong clue that it was once a free-roaming Kuiper Belt dwarf planet!'
+      }
     ]
   },
   // ---- ALL 5 IAU DWARF PLANETS (Ceres above + Pluto, Haumea, Makemake, Eris below!) ----
@@ -191,15 +268,24 @@ const SOLAR_BODIES = [
     moons: [
       { id: 'dysnomia', name: 'Dysnomia', kind: 'Icy Moon of Eris', dist: 5.8, radius: 0.58, orbitSpeed: 0.36, startAngle: 2.6, color: 0x9aa4b5, accent: 0x6b7485 }
     ]
+  },
+  {
+    id: 'sedna', name: 'Sedna', icon: '🔴', kind: 'Inner Oort Cloud Dwarf Candidate', category: 'dwarf',
+    orbitR: 418, radius: 1.65, tilt: 12, rotSpeed: 0.42, orbitSpeed: 0.0014, startAngle: -0.95,
+    color: 0xb84632, accent: 0x6e2018,
+    au: '84.0 AU', diameter: '995 km', moonsCount: '0 known',
+    dayLen: '10.3 hours', yearLen: '11,400 Earth years', gravity: '0.03g', temp: '-261 °C',
+    landmark: 'Crimson Inner Oort Plains',
+    fact: 'Sedna is one of the reddest, most distant worlds ever found — its vast elongated orbit swings out to 937 AU and takes about 11,400 Earth years to circle the Sun once!'
   }
 ];
 
 
-// Spacious layout: v1 packed the orbits so tightly that worlds overlapped on
-// screen. Planet radii stay the same; orbits and moon clearances grow.
-const ORBIT_SCALE = 1.75;
-const MOON_SCALE = 1.35;
-const WORLD_EDGE = 495 * ORBIT_SCALE + 40; // outer heliosphere boundary (includes Voyager 1 & 2)
+// Vast v5.3 layout: orbits spread ~2x farther apart for true cosmic scale while
+// planet radii stay dramatic and every moon sits well outside planetary rings.
+const ORBIT_SCALE = 3.4;
+const MOON_SCALE = 2.15;
+const WORLD_EDGE = 540 * ORBIT_SCALE + 60; // outer heliosphere boundary (includes Sedna & Voyager 1 & 2)
 for (const def of SOLAR_BODIES) {
   def.orbitR = (def.orbitR || 0) * ORBIT_SCALE;
   for (const m of def.moons || []) m.dist *= MOON_SCALE;
@@ -643,10 +729,155 @@ const WORLD_MISSIONS = [
         { type: 'trivia', q: 'Which ESA spacecraft successfully landed the Philae probe onto a comet (67P) in 2014?', options: ['Rosetta', 'Voyager 1', 'New Horizons', 'Apollo 17'], ans: 0, explain: 'Rosetta orbited Comet 67P and deployed the historic Philae lander!' }
       ]
     }
+  },
+  // ---- 6 NEW v5.3 LANDABLE WORLDS (18 -> 24 total; appended strictly after comet!) ----
+  {
+    bodyId: 'vesta', word: 'vesta', friendName: 'Peak-Bot', species: 'craterbot',
+    baseName: 'Rheasilvia Summit Station', color: 0xc4bcb2,
+    miniGame: {
+      engine: 'climber', title: 'Rheasilvia 22-km Peak Ascent',
+      landmark: 'Rheasilvia Peak & Divalia Canyons',
+      desc: 'Press Space / Tap to hop your low-gravity rover across Divalia Canyon ridges and collect ancient basalt meteorites from Rheasilvia!',
+      goal: 7, sky: ['#05060e', '#171926', '#2e303d'], ground: '#8c867e', accent: '#ffd24a', itemEmoji: '🪨', obstacleEmoji: '⛰️', gravity: 0.24
+    },
+    challenges: {
+      easy: [
+        { type: 'trivia', q: 'Where in our Solar System does the giant rocky protoplanet 4 Vesta orbit?', options: ['Inside the Main Asteroid Belt between Mars and Jupiter', 'Closer than Mercury', 'Around Saturn', 'Beyond Eris'], ans: 0, explain: '4 Vesta is the second-most-massive body in the Main Asteroid Belt, right alongside Ceres!' },
+        { type: 'math', q: 'Rheasilvia’s central mountain on 4 Vesta rises about 22 km high. If your rover climbs 9 km today, how many km remain to reach the summit?', options: ['11 km', '13 km', '15 km', '18 km'], ans: 1, explain: '22 − 9 = 13 km left — Rheasilvia Peak rivals Olympus Mons on Mars!' }
+      ],
+      medium: [
+        { type: 'reading', passage: 'Unlike loose rubble-pile asteroids, 4 Vesta grew large enough in the early Solar System to melt inside and separate into a metallic iron-nickel core, rocky mantle, and basalt crust — just like Earth and Mars!', q: 'Why do planetary scientists call 4 Vesta a "protoplanet" instead of an ordinary asteroid?', options: ['It has blue liquid oceans', 'It separated into an iron core, rocky mantle, and crust like a baby planet', 'It has thick orange clouds', 'It orbits Jupiter'], ans: 1, explain: 'Vesta is an intact rocky building block left over from the era of planet formation!' },
+        { type: 'trivia', q: 'Which massive impact basin dominates Vesta’s south pole with a 22-km central peak?', options: ['Rheasilvia', 'Caloris Basin', 'Sea of Tranquility', 'Kraken Mare'], ans: 0, explain: 'Rheasilvia is 505 km wide — nearly as wide as Vesta itself!' }
+      ],
+      hard: [
+        { type: 'reading', passage: 'Billions of years ago, two colossal impacts blasted deep basins at Vesta’s south pole, flinging thousands of rocky fragments across the Asteroid Belt. Some of those fragments later fell to Earth as HED meteorites, giving scientists real hand-samples of Vesta!', q: 'How have scientists on Earth actually touched pieces of 4 Vesta without a sample-return mission?', options: ['Astronauts walked on Vesta in 1972', 'Ancient impacts knocked rocks off Vesta that landed on Earth as HED meteorites', 'Vesta brushes Earth’s atmosphere every year', 'Volcanoes on Mars threw them'], ans: 1, explain: 'NASA’s Dawn orbiter matched Vesta’s mineral spectrum directly to howardite-eucrite-diogenite (HED) meteorites!' },
+        { type: 'math', q: 'Ceres is 940 km wide and 4 Vesta is 525 km wide. How many kilometers wider is Ceres than Vesta?', options: ['315 km', '415 km', '425 km', '515 km'], ans: 1, explain: '940 − 525 = 415 km wider!' }
+      ]
+    }
+  },
+  {
+    bodyId: 'phobos', word: 'phobos', friendName: 'Stickney-Pup', species: 'roverpup',
+    baseName: 'Stickney Crater Micro-Dock', color: 0xa89588,
+    miniGame: {
+      engine: 'climber', title: 'Stickney Micro-Gravity Leap',
+      landmark: 'Stickney Crater & Groove Chains',
+      desc: 'In Phobos’s ultra-tiny gravity, tap / Space to glide over shadowed boulder ridges around Stickney Crater while huge rusty Mars looms overhead!',
+      goal: 7, sky: ['#05050d', '#180d12', '#381915'], ground: '#75665c', accent: '#ff9666', itemEmoji: '🛰️', obstacleEmoji: '🪨', gravity: 0.18
+    },
+    challenges: {
+      easy: [
+        { type: 'trivia', q: 'Which planet does the tiny potato-shaped moon Phobos orbit?', options: ['Venus', 'Mars', 'Uranus', 'Mercury'], ans: 1, explain: 'Phobos is the larger and closer of Mars’s two tiny moons, Phobos and Deimos!' },
+        { type: 'math', q: 'Speedy Phobos orbits Mars 3 times every Earth day! How many orbits does Phobos complete in 4 Earth days?', options: ['7 orbits', '9 orbits', '12 orbits', '15 orbits'], ans: 2, explain: '3 × 4 = 12 full orbits around Mars in just 4 Earth days!' }
+      ],
+      medium: [
+        { type: 'reading', passage: 'Phobos orbits only 6,000 km above Mars — closer to its planet than any other major moon in our Solar System! Because it finishes one orbit in just 7.7 hours, much faster than Mars’s 24.6-hour spin, an astronaut on Mars sees Phobos rise in the WEST and set in the EAST.', q: 'Why does Phobos rise in the west and set in the east from the surface of Mars?', options: ['Mars spins upside down', 'Phobos orbits Mars faster than Mars rotates on its axis', 'Phobos orbits backwards', 'Strong winds push it'], ans: 1, explain: 'Phobos laps Mars more than three times each Martian day!' },
+        { type: 'trivia', q: 'What is the name of the giant 9-km crater that covers a huge chunk of Phobos?', options: ['Stickney Crater', 'Occator Crater', 'Tycho Crater', 'Herschel Crater'], ans: 0, explain: 'Stickney Crater is named after Angeline Stickney, who encouraged Asaph Hall to keep searching for Mars’s moons in 1877!' }
+      ],
+      hard: [
+        { type: 'reading', passage: 'Mars’s gravity steadily tugs Phobos inward by about 1.8 meters every century. In roughly 30 to 50 million years, Phobos will spiral so close to Mars that tidal forces will either crash it into the planet or tear it apart into a dusty new Martian ring!', q: 'What dramatic long-term fate awaits Phobos in about 30 to 50 million years?', options: ['It will fly out past Neptune', 'Mars’s tidal gravity will pull it down or shred it into a ring', 'It will turn into a star', 'It will grow liquid oceans'], ans: 1, explain: 'Inside Mars’s Roche limit, tidal stretching breaks a fragile rubble moon into a ring of debris!' },
+        { type: 'math', q: 'Phobos orbits about 6,000 km from Mars, while our Moon orbits about 384,000 km from Earth. How many times farther away is our Moon? (Hint: 384 ÷ 6)', options: ['16 times', '32 times', '64 times', '128 times'], ans: 2, explain: '384 ÷ 6 = 64 times farther away!' }
+      ]
+    }
+  },
+  {
+    bodyId: 'io', word: 'io', friendName: 'Lava-Lion', species: 'starlion',
+    baseName: 'Loki Patera Thermal Rig', color: 0xf5d451,
+    miniGame: {
+      engine: 'buoyancy', title: 'Pele Sulfur Plume Glider',
+      landmark: 'Loki Patera Lava Lake & Pele Plume',
+      desc: 'Hold Space or Press/Hold to float your heat-shielded drone over Io’s glowing silicate lava lake! Catch golden sulfur crystals and dodge volcanic bombs!',
+      goal: 8, sky: ['#1f0d03', '#5c2508', '#c46c14'], volcanoColor: '#2b0b04', accent: '#ffe866', itemEmoji: '🟡', hazardEmoji: '🌋'
+    },
+    challenges: {
+      easy: [
+        { type: 'trivia', q: 'What extreme record does Jupiter’s golden-yellow moon Io hold?', options: ['Most volcanically active world in the Solar System', 'Biggest liquid water ocean', 'Thickest icy rings', 'Farthest moon from the Sun'], ans: 0, explain: 'Io erupts constantly with over 400 active volcanoes covering it in sulfur and fresh lava!' },
+        { type: 'math', q: 'Io has over 400 active volcanoes! If our probe maps 150 on the day side and 120 on the night side, how many volcanoes did it map in total?', options: ['250', '270', '290', '310'], ans: 1, explain: '150 + 120 = 270 volcanoes mapped!' }
+      ],
+      medium: [
+        { type: 'reading', passage: 'Unlike Earth’s volcanoes heated mainly by radioactive decay, Io is kept molten by a relentless gravitational tug-of-war! Caught between colossal Jupiter and sibling moons Europa and Ganymede, Io’s solid rock surface flexes up and down by as much as 100 meters every orbit!', q: 'What energy source melts Io’s interior rock to power its 400+ volcanoes?', options: ['Intense sunlight', 'Tidal flexing from Jupiter, Europa, and Ganymede', 'Burning coal underground', 'Comet impacts every week'], ans: 1, explain: 'Extreme tidal friction generates ferocious heat deep inside Io!' },
+        { type: 'trivia', q: 'What gives Io its wild yellow, orange, red, and white "pizza-like" surface colors?', options: ['Colorful sulfur compounds sprayed by volcanoes', 'Autumn forests', 'Rusty seawater', 'Colored icebergs'], ans: 0, explain: 'Different temperatures of erupted sulfur and sulfur dioxide frost paint Io in yellow, orange, and crimson!' }
+      ],
+      hard: [
+        { type: 'reading', passage: 'In 1979, navigation engineer Linda Morabito examined a Voyager 1 image of Io and spotted a faint glowing umbrella arching 270 km above Io’s limb — the very first active extraterrestrial volcano ever discovered! Today we know eruptions like Loki Patera form lava lakes 200 km wide.', q: 'Which spacecraft mission captured the first proof of active volcanoes on Io in 1979?', options: ['Voyager 1', 'Apollo 17', 'New Horizons', 'Dawn'], ans: 0, explain: 'Linda Morabito’s Voyager 1 discovery transformed planetary science overnight!' },
+        { type: 'math', q: 'Io, Europa, and Ganymede orbit in a 4:2:1 resonance: Io completes 4 orbits for every 1 orbit of Ganymede. How many orbits does Io finish during 7 Ganymede orbits?', options: ['14 orbits', '21 orbits', '28 orbits', '35 orbits'], ans: 2, explain: '4 × 7 = 28 orbits of Io!' }
+      ]
+    }
+  },
+  {
+    bodyId: 'ganymede', word: 'ganymede', friendName: 'Flux-Bot', species: 'gyrobot',
+    baseName: 'Galileo Regio Magneto-Lab', color: 0xb8aea2,
+    miniGame: {
+      engine: 'spintime', title: 'Ganymede Aurora Compass Lock',
+      landmark: 'Galileo Regio & Grooved Ice Bands',
+      desc: 'Tap / press Space when Ganymede’s glowing magnetic aurora band crosses the sensor gate to map its hidden global iron-core field!',
+      goal: 7, sky: ['#050a1c', '#142042', '#31446b'], accent: '#6effc8', coreColor: '#b5aba0', targetLabel: 'Aurora Flux Gate'
+    },
+    challenges: {
+      easy: [
+        { type: 'trivia', q: 'Which moon is the LARGEST moon in our entire Solar System?', options: ['Earth’s Moon', 'Titan', 'Ganymede', 'Europa'], ans: 2, explain: 'At 5,268 km wide, Jupiter’s moon Ganymede is even bigger than the planet Mercury!' },
+        { type: 'math', q: 'Your probe scans 6 bright grooved ice ridges in the morning and 8 dark ancient craters in Galileo Regio later. How many features did it scan in all?', options: ['10', '12', '14', '16'], ans: 2, explain: '6 + 8 = 14 geological features scanned!' }
+      ],
+      medium: [
+        { type: 'reading', passage: 'When NASA’s Galileo spacecraft flew past Ganymede in 1996, its magnetometer recorded a huge surprise: Ganymede generates its very own magnetic field — the ONLY moon in our entire Solar System known to do so! That mini-magnetosphere even produces shimmering auroras around Ganymede’s poles.', q: 'What unique feature makes Ganymede stand out from every other moon in the Solar System?', options: ['It generates its own internal magnetic field', 'It has the tallest volcano', 'It orbits closest to the Sun', 'It is shaped like an egg'], ans: 0, explain: 'A swirling liquid iron-rich core deep inside Ganymede powers its intrinsic magnetic field!' },
+        { type: 'trivia', q: 'How does Ganymede’s surface look from orbit?', options: ['Solid golden lava', 'A patchwork of dark ancient cratered regions and lighter grooved icy bands', 'Pure blue liquid water', 'Bright green plains'], ans: 1, explain: 'Dark heavily cratered regions like Galileo Regio sit beside younger bright tectonic grooves!' }
+      ],
+      hard: [
+        { type: 'reading', passage: 'Using the Hubble Space Telescope, astronomers watched Ganymede’s polar auroras rock back and forth less than expected under Jupiter’s mighty magnetic field. That damped wobble revealed an electrically conducting salty ocean buried roughly 150 km beneath Ganymede’s thick ice crust!', q: 'How did Hubble detect evidence of a deep salty ocean under Ganymede’s ice without drilling?', options: ['By measuring how a conductive salty ocean dampens the rocking of Ganymede’s auroras', 'By listening to waves crashing', 'By melting a hole with a laser', 'By seeing fish swim near the equator'], ans: 0, explain: 'ESA’s JUICE spacecraft is now en route to enter orbit around Ganymede and study that buried ocean up close!' },
+        { type: 'math', q: 'Ganymede is 5,268 km wide and planet Mercury is 4,879 km wide. How many kilometers wider is Ganymede than Mercury?', options: ['289 km', '389 km', '411 km', '489 km'], ans: 1, explain: '5,268 − 4,879 = 389 km wider — though rocky Mercury is more than twice as massive!' }
+      ]
+    }
+  },
+  {
+    bodyId: 'enceladus', word: 'enceladus', friendName: 'Plume-Owl', species: 'iceowl',
+    baseName: 'Tiger Stripe Geyser Buoy', color: 0xaef0ff,
+    miniGame: {
+      engine: 'slalom', title: 'South Polar Geyser Flythrough',
+      landmark: 'South Polar Tiger Stripes & Plumes',
+      desc: 'Steer Left/Right (A/D, Arrows, or Drag/Tap) straight through Enceladus’s sparkling south-polar water plumes to sample ocean droplets and dodge ice shards!',
+      goal: 8, sky: ['#041326', '#0e3559', '#6ac8e8'], accent: '#99f6ff', itemEmoji: '💧', hazardEmoji: '❄️'
+    },
+    challenges: {
+      easy: [
+        { type: 'trivia', q: 'What shoots out from the bright cyan "Tiger Stripe" cracks at Enceladus’s south pole?', options: ['Giant geysers of salty water ice and vapor', 'Streams of melted gold', 'Clouds of sand', 'Purple lightning'], ans: 0, explain: 'Over 100 geysers blast tiny water-ice crystals straight out of Enceladus’s hidden ocean into space!' },
+        { type: 'math', q: 'Enceladus has 4 famous Tiger Stripe canyons at its south pole. If each canyon erupts 5 active plumes, how many plumes is that in all?', options: ['9 plumes', '15 plumes', '20 plumes', '25 plumes'], ans: 2, explain: '4 × 5 = 20 sparkling icy plumes!' }
+      ],
+      medium: [
+        { type: 'reading', passage: 'Tiny Enceladus is only 504 km across, yet it reflects nearly 100% of the sunlight that hits it — brighter than freshly fallen snow! Every day its south-polar geysers coat the moon in fresh ice frost AND spray leftover crystals outward to build Saturn’s wispy blue E Ring.', q: 'Which of Saturn’s rings is constantly supplied with fresh ice crystals by Enceladus’s geysers?', options: ['The dark Cassini Division', 'The wispy outer E Ring', 'Jupiter’s halo ring', 'Haumea’s ring'], ans: 1, explain: 'Cassini proved Enceladus is the active snow-machine feeding Saturn’s huge outer E Ring!' },
+        { type: 'trivia', q: 'Which famous spacecraft flew straight through Enceladus’s icy plumes to taste its buried ocean?', options: ['Cassini', 'Viking 1', 'MESSENGER', 'Apollo 11'], ans: 0, explain: 'NASA/ESA’s Cassini orbiter dove right through the plumes and analyzed their chemistry!' }
+      ],
+      hard: [
+        { type: 'reading', passage: 'When Cassini sampled Enceladus’s plumes, its instruments detected water, salt, silica nanoparticles, complex organic molecules, molecular hydrogen, and phosphorus — strong signs of warm hydrothermal vents bubbling on the rocky seafloor far beneath the ice!', q: 'What exciting underwater feature on Enceladus’s seafloor does Cassini’s silica and hydrogen discovery suggest?', options: ['Coral reefs lit by sunlight', 'Warm hydrothermal vents where water reacts with hot rock', 'Sunken submarines', 'Frozen nitrogen glaciers'], ans: 1, explain: 'On Earth, deep-sea hydrothermal vents nourish thriving ecosystems without needing any sunlight!' },
+        { type: 'math', q: 'Enceladus erupts about 300 kg of water vapor into space every second. How many kilograms does it spray in 1 minute (60 seconds)?', options: ['1,800 kg', '6,000 kg', '18,000 kg', '36,000 kg'], ans: 2, explain: '300 × 60 = 18,000 kg of water sprayed into orbit every single minute!' }
+      ]
+    }
+  },
+  {
+    bodyId: 'triton', word: 'triton', friendName: 'Frost-Fox', species: 'spacefox',
+    baseName: 'Cantaloupe Ice Station', color: 0xe3cadb,
+    miniGame: {
+      engine: 'scanner', title: 'Triton Nitrogen Geyser Scanner',
+      landmark: 'Cantaloupe Terrain & Nitrogen Geysers',
+      desc: 'Click / Tap the dark nitrogen-ice geyser vents erupting across Triton’s pink cantaloupe plains before frosty winds blow the plumes away!',
+      goal: 8, sky: ['#030614', '#141733', '#332840'], surface: '#cfb6c2', spotColor: '#fff2f8', spotGlow: '#a8d8ff', label: 'Nitrogen Vent'
+    },
+    challenges: {
+      easy: [
+        { type: 'trivia', q: 'Which distant blue ice giant does the retrograde moon Triton orbit?', options: ['Mars', 'Saturn', 'Neptune', 'Jupiter'], ans: 2, explain: 'Triton is Neptune’s largest moon and the only giant moon in our Solar System that orbits backwards!' },
+        { type: 'math', q: 'Triton’s nitrogen geysers shoot dark plumes 8 km straight up. How tall would a plume TWICE as high reach?', options: ['12 km', '16 km', '18 km', '24 km'], ans: 1, explain: '8 × 2 = 16 km high!' }
+      ],
+      medium: [
+        { type: 'reading', passage: 'When Voyager 2 zipped past freezing -235 °C Triton in 1989, cameras revealed weird dimpled hills nicknamed "cantaloupe terrain" because they look just like melon skin — plus dark sooty streaks where faint sunlight warms subsurface nitrogen ice into erupting geysers!', q: 'Why did scientists nickname one of Triton’s strangest landscapes "cantaloupe terrain"?', options: ['Melons grow there', 'Its overlapping pits and ridges resemble the dimpled skin of a cantaloupe', 'It smells sweet', 'It is bright green inside'], ans: 1, explain: 'Slow overturning blobs of icy layers (diapirism) likely sculpted Triton’s dimpled melon-like crust!' },
+        { type: 'trivia', q: 'What does it mean that Triton has a "retrograde" orbit around Neptune?', options: ['It orbits in the opposite direction to Neptune’s spin', 'It stands completely still', 'It orbits in a square', 'It jumps between planets'], ans: 0, explain: 'Triton’s retrograde orbit is the strongest clue that Neptune captured it from the Kuiper Belt!' }
+      ],
+      hard: [
+        { type: 'reading', passage: 'Just like Phobos at Mars, Triton’s backwards orbit causes Neptune’s tidal gravity to slowly drain Triton’s orbital energy. Over the next ~3.6 billion years, Triton will spiral inward until tidal forces shatter it into a spectacular ring system around Neptune — possibly rivaling Saturn’s!', q: 'Why is Triton gradually spiraling closer to Neptune instead of drifting away like Earth’s Moon?', options: ['Solar wind blows it inward', 'Its retrograde orbit causes tidal drag to slow it down instead of pushing it out', 'Its nitrogen geysers aim backwards', 'Pluto pushes it inward'], ans: 1, explain: 'A moon orbiting opposite its planet’s rotation gets pulled slightly backward by tidal bulges, shrinking its orbit!' },
+        { type: 'math', q: 'Rounding Triton’s 5.88-day orbit to 6 Earth days, about how many full orbits does Triton complete around Neptune in 48 Earth days?', options: ['6 orbits', '8 orbits', '10 orbits', '12 orbits'], ans: 1, explain: '48 ÷ 6 = 8 retrograde orbits!' }
+      ]
+    }
   }
 ];
 
-// Keep COSMIC_FRIENDS alias for Codex / Portraits compatibility (maps all 18 iconic Solar System worlds!)
+// Keep COSMIC_FRIENDS alias for Codex / Portraits compatibility (maps all 24 iconic Solar System worlds!)
 const COSMIC_FRIENDS = WORLD_MISSIONS.map(m => {
   const b = SOLAR_BODIES.find(x => x.id === m.bodyId) ||
     SOLAR_BODIES.flatMap(x => x.moons || []).find(x => x.id === m.bodyId) ||

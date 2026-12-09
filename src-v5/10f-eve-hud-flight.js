@@ -219,27 +219,58 @@ Object.assign(EveHud.prototype, {
 });
 
 // --- Signature Telemetry Dossier Card (#sig-card) --------------------------
+const SIG_QUICK_TRIVIA = {
+  hubble: { q: 'Why does the Hubble Space Telescope take sharper photos than most ground telescopes?', choices: ['It orbits above Earth’s blurring atmosphere', 'It is closer to Mars', 'It uses X-ray vision only', 'It is wider than a stadium'], answer: 0, explain: 'Orbiting 535 km up puts Hubble above clouds and atmospheric turbulence!' },
+  iss_gateway: { q: 'Where will the Artemis Lunar Gateway space station orbit?', choices: ['Around the Moon', 'Inside Venus’s clouds', 'On Saturn’s rings', 'Between Mercury and the Sun'], answer: 0, explain: 'Lunar Gateway orbits the Moon in a halo orbit as a staging base for Artemis astronauts!' },
+  bennu: { q: 'What did NASA’s OSIRIS-REx spacecraft deliver back to Earth from asteroid Bennu in 2023?', choices: ['121 grams of ancient asteroid dust & rock', 'A piece of solid gold', 'Liquid ocean water', 'A frozen comet tail'], answer: 0, explain: 'OSIRIS-REx returned over 121 grams of carbon-rich rubble from 4.5-billion-year-old Bennu!' },
+  juno: { q: 'How does NASA’s Juno spacecraft generate power so far from the Sun at Jupiter?', choices: ['Three giant Y-shaped solar array wings', 'Wind turbines', 'Burning rocket fuel nonstop', 'Reflecting Earthlight'], answer: 0, explain: 'Juno’s three huge solar blades make it the farthest solar-powered planetary orbiter!' },
+  cassini: { q: 'How did the Cassini mission end at Saturn in September 2017?', choices: ['It dove into Saturn to protect icy moons', 'It landed back in Florida', 'It crashed into the Moon', 'It flew into the Sun'], answer: 0, explain: 'NASA plunged Cassini into Saturn so it could never accidentally contaminate Titan or Enceladus!' },
+  new_horizons: { q: 'Which famous icy dwarf planet did New Horizons fly past up close in July 2015?', choices: ['Pluto', 'Ceres', 'Mercury', 'Eris'], answer: 0, explain: 'New Horizons sped past Pluto in 2015, revealing its bright heart-shaped nitrogen glacier!' },
+  arrokoth: { q: 'What distinctive shape does the ancient Kuiper Belt object Arrokoth have?', choices: ['A reddish double-lobed snowman', 'A perfect metallic cube', 'A hollow golden ring', 'A flat pyramid'], answer: 0, explain: 'Arrokoth is a contact binary formed when two icy bodies gently fused 4.5 billion years ago!' },
+  oumuamua: { q: 'What made 1I/ʻOumuamua historic when discovered in 2017?', choices: ['First known object visiting from another star', 'Largest planet in our Solar System', 'Brightest moon of Mars', 'Closest asteroid to Earth’s surface'], answer: 0, explain: 'ʻOumuamua ("scout" in Hawaiian) raced through our Solar System on an unbound interstellar path!' },
+  jwst: { q: 'What kind of light is the James Webb Space Telescope built to observe?', choices: ['Infrared heat light', 'Sound waves', 'Gamma rays only', 'Submarine sonar'], answer: 0, explain: 'JWST captures stretched infrared light from the universe’s earliest galaxies and exoplanet air!' },
+  parker: { q: 'What keeps Parker Solar Probe’s instruments cool inside the Sun’s corona?', choices: ['An 11.4-cm carbon-composite heat shield', 'Giant blocks of ice', 'Rotating fans', 'A thick lead parachute'], answer: 0, explain: 'Its white ceramic-coated carbon heat shield faces 1,370 °C while keeping electronics near room temperature!' },
+  psyche: { q: 'Why are scientists so excited to visit asteroid 16 Psyche?', choices: ['It may be the exposed metal core of a protoplanet', 'It has sandy tropical beaches', 'It glows bright green', 'It orbits Earth every day'], answer: 0, explain: '16 Psyche is rich in iron and nickel, offering a rare window into planetary cores!' },
+  voyager1: { q: 'What famous message-in-a-bottle is bolted to the side of Voyager 1 and 2?', choices: ['The Golden Record with Earth’s sounds & music', 'A wooden sailboat', 'A map of the ocean floor only', 'A silver telescope'], answer: 0, explain: 'The Golden Record holds greetings in 55 languages, whale songs, music, and 116 photos of Earth!' },
+  voyager2: { q: 'Which planets did Voyager 2 uniquely visit on its Grand Tour?', choices: ['All four giant planets', 'Only Mercury and Venus', 'Only Mars and Pluto', 'The Sun and Earth'], answer: 0, explain: 'Voyager 2 is the only spacecraft ever to visit Jupiter, Saturn, Uranus, AND Neptune!' }
+};
+
 function showSignatureCard(item, isNew) {
   const d = item.def;
   const el = $('sig-card');
   if (!el) return;
+  const firstLore = (d.lore && d.lore[0]) ? `<p class="sg-body" style="opacity:.82;font-size:11.5px;margin-top:4px">${esc(d.lore[0])}</p>` : '';
   el.innerHTML = `
     <div class="sg-head">
       <span class="sg-code" style="color:#${d.color.toString(16).padStart(6, '0')}">${sigTypeGlyph(d)} ${esc(d.code)} · ${esc(d.sigClass)}</span>
-      <span class="sg-status">${isNew ? 'NEW DISCOVERY' : 'ARCHIVED'}</span>
+      <span class="sg-status">${isNew ? 'NEW' : 'LOGGED'}</span>
       <button class="dc-close" id="btn-sg-close" aria-label="Close">✕</button>
     </div>
     <div class="sg-title">${esc(d.name)}</div>
-    <div class="sg-sub">${esc(d.kind)} · ${esc(d.agency)} · ${esc(d.launched)}</div>
-    <div class="sg-tel"><span>TELEMETRY</span><b>${esc(d.telemetry)}</b></div>
-    <div class="sg-tel"><span>CARRIER</span><b>${esc(d.signalFreq)} · ${esc(d.au)}</b></div>
+    <div class="sg-sub">${esc(d.kind)} · ${esc(d.au)}</div>
     <p class="sg-body">${esc(d.summary)}</p>
-    <ul class="sg-lore">${d.lore.map(l => `<li>${esc(l)}</li>`).join('')}</ul>
-    ${isNew ? `<div class="dc-reward">+${d.rewardCrystals} Star Crystals · +${d.rewardStars} Star${d.rewardStars > 1 ? 's' : ''} · Added to Space Log</div>` : ''}
+    ${firstLore}
+    ${isNew ? `<div class="dc-reward">+${d.rewardCrystals} ◆ · +${d.rewardStars} ★</div>` : ''}
+    <div style="margin-top:8px;display:flex;gap:6px">
+      <button type="button" class="ap-btn land" id="btn-sg-trivia" style="flex:1">❓ Quick Trivia (+15 ◆)</button>
+    </div>
   `;
   $('btn-sg-close').onclick = e => { e.stopPropagation(); hideSignatureCard(); };
+  $('btn-sg-trivia').onclick = e => {
+    e.stopPropagation();
+    hideSignatureCard();
+    if (typeof window.__openQuickTrivia === 'function') {
+      window.__openQuickTrivia({
+        bodyId: d.linkedBody || 'earth',
+        worldName: d.shortName || d.name,
+        title: d.name,
+        fact: d.summary,
+        customQ: SIG_QUICK_TRIVIA[d.id] || null
+      });
+    }
+  };
   show('sig-card', true);
-  G.sigCardT = 13;
+  G.sigCardT = 15;
   layoutLeftStack();
 }
 

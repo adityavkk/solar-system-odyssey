@@ -73,22 +73,23 @@ Object.assign(SolarWorld.prototype, {
   },
 
   getCometPos(angle) {
-    // Eccentric tilted orbit sweeping from inner system to outer belt!
-    const x = (Math.cos(angle) * 145 - 65) * ORBIT_SCALE;
-    const z = Math.sin(angle) * 95 * ORBIT_SCALE;
-    const y = Math.sin(angle) * 2.5; // stays near the ecliptic so you can fly through its tails
+    // Eccentric orbit sweeping from near Venus (perihelion 54 * ORBIT_SCALE = 183.6 >> Sun r=14)
+    // out past Neptune (aphelion 262 * ORBIT_SCALE = 890.8) across the vast solar system!
+    const x = (Math.cos(angle) * 158 - 104) * ORBIT_SCALE;
+    const z = Math.sin(angle) * 108 * ORBIT_SCALE;
+    const y = Math.sin(angle) * 4.5; // stays near the ecliptic so you can fly through its tails
     return new THREE.Vector3(x, y, z);
   },
 
   updateCometPos(dt) {
     const rec = this.cometRec;
-    rec.angle += dt * 0.025;
+    rec.angle += dt * 0.018;
     const p = this.getCometPos(rec.angle);
     rec.group.position.copy(p);
     rec.worldPos.copy(p);
     // Point comet tail strictly AWAY from the Sun (0,0,0) — cosmically accurate!
-    const awayTarget = p.clone().add(p.clone().normalize().multiplyScalar(10));
-    this.cometTailPivot.lookAt(awayTarget);
+    const away = this._tmpV.copy(p).normalize().multiplyScalar(10).add(p);
+    this.cometTailPivot.lookAt(away);
   },
 
   // Render crisp Solar Orrery Mini-Map Radar in HUD (DPR-aware, keeps completed worlds,
@@ -101,10 +102,10 @@ Object.assign(SolarWorld.prototype, {
     const ctx = this._radarCtx || (this._radarCtx = canvas.getContext('2d'));
     const w = canvas.width, h = canvas.height;
     const cx = w / 2, cy = h / 2;
-    // Square-root radial projection: the outer system fits while the inner
-    // planets (now far more spread out) stay readable.
-    const R = 398 * ORBIT_SCALE, Rpx = w * 0.46;
-    const rr = r => Math.sqrt(Math.max(0, r) / R) * Rpx;
+    // Square-root radial projection: Sedna & outer Voyagers fit while the inner
+    // planets (spread ~2x wider in v5.3) stay crisp and readable.
+    const R = 475 * ORBIT_SCALE, Rpx = w * 0.46;
+    const rr = r => Math.min(Math.sqrt(Math.max(0, r) / R), 1.02) * Rpx;
     const P = (x, z) => { const r = Math.hypot(x, z); const k = r > 0.001 ? rr(r) / r : 0; return [cx + x * k, cy + z * k]; };
     const u = w / 160; // design units (v1 was authored at 160px)
 
@@ -120,6 +121,8 @@ Object.assign(SolarWorld.prototype, {
     }
     ctx.strokeStyle = 'rgba(195, 185, 165, 0.18)'; ctx.setLineDash([2 * u, 3 * u]);
     ctx.beginPath(); ctx.arc(cx, cy, rr(116 * ORBIT_SCALE), 0, Math.PI * 2); ctx.stroke();
+    ctx.strokeStyle = 'rgba(155, 198, 232, 0.13)';
+    ctx.beginPath(); ctx.arc(cx, cy, rr(355 * ORBIT_SCALE), 0, Math.PI * 2); ctx.stroke();
     ctx.setLineDash([]);
 
     for (const rec of this.bodies.values()) {

@@ -33,7 +33,13 @@ const SURFACE_VISTA = {
   uranus: { az: 32, el: 28, sunCol: 0xf5fdff, glowCol: 0xc4f6ff, glow: 0.4, size: 0.006, flare: 0.5, fogNear: 85, fogFar: 330 },
   neptune: { az: -30, el: 26, sunCol: 0xf7faff, glowCol: 0xb4cbff, glow: 0.4, size: 0.005, flare: 0.5, fogNear: 80, fogFar: 320 },
   sun: { az: 0, el: 70, sunCol: 0xfff0c4, glowCol: 0xffae45, glow: 1.2, size: 0.0, flare: 0.0, fogNear: 80, fogFar: 320 },
-  comet: { az: 34, el: 25, sunCol: 0xffffff, glowCol: 0xd4f4ff, glow: 0.4, size: 0.02, flare: 0.9, fogNear: 120, fogFar: 390 }
+  comet: { az: 34, el: 25, sunCol: 0xffffff, glowCol: 0xd4f4ff, glow: 0.4, size: 0.02, flare: 0.9, fogNear: 120, fogFar: 390 },
+  io: { az: -44, el: 30, sunCol: 0xfff6e2, glowCol: 0xffc878, glow: 0.42, size: 0.011, flare: 0.75, fogNear: 115, fogFar: 390, haze: 7 },
+  enceladus: { az: -42, el: 28, sunCol: 0xf7fbff, glowCol: 0xcceeff, glow: 0.30, size: 0.008, flare: 0.7, fogNear: 120, fogFar: 400, haze: 8 },
+  triton: { az: 38, el: 26, sunCol: 0xfff8f4, glowCol: 0xdcc8f0, glow: 0.32, size: 0.007, flare: 0.55, fogNear: 110, fogFar: 375, haze: 6.5 },
+  ganymede: { az: -46, el: 28, sunCol: 0xfffcf2, glowCol: 0xd8e8ff, glow: 0.28, size: 0.010, flare: 0.72, fogNear: 120, fogFar: 395, haze: 8.5 },
+  phobos: { az: -42, el: 30, sunCol: 0xfff8ec, glowCol: 0xffdfc0, glow: 0.30, size: 0.015, flare: 0.82, fogNear: 125, fogFar: 405, haze: 9 },
+  vesta: { az: 36, el: 29, sunCol: 0xfffbf0, glowCol: 0xfff0d4, glow: 0.28, size: 0.013, flare: 0.85, fogNear: 125, fogFar: 405, haze: 9 }
 };
 
 const SKY_RING_TEX = {};
@@ -137,7 +143,7 @@ Object.assign(PlanetSurfaceWorld.prototype, {
     const cNear = new THREE.Color(this.spec.rockCol).multiplyScalar(0.8);
     const cFar = new THREE.Color(this.spec.fogColor);
     const rng = makeRng(this.bodyId.charCodeAt(1) * 37);
-    const peakAmp = { mars: 34, moon: 22, mercury: 20, earth: 40, pluto: 30, europa: 14, titan: 18, venus: 26 }[this.bodyId] ?? 20;
+    const peakAmp = { mars: 34, moon: 22, mercury: 20, earth: 40, pluto: 30, europa: 14, titan: 18, venus: 26, io: 32, enceladus: 18, triton: 16, ganymede: 22, phobos: 24, vesta: 28 }[this.bodyId] ?? 20;
     for (let i = 0; i <= segs; i++) {
       const a = (i / segs) * Math.PI * 2;
       const n = fbm2(Math.cos(a) * 3 + 11, Math.sin(a) * 3 + 7, 5) * 0.5 + 0.5;
@@ -180,7 +186,7 @@ Object.assign(PlanetSurfaceWorld.prototype, {
   // frontLit: light the body mostly from behind the viewer (tilted toward the
   // real sun) so a hero sky body in front of a low sun reads as a bright
   // gibbous disc instead of a black silhouette.
-  _skyPlanet(id, pos, scale, { clouds = false, atmo = null, rings = null, spin = 0.05, frontLit = false } = {}) {
+  _skyPlanet(id, pos, scale, { clouds = false, atmo = null, rings = null, spin = 0.05, frontLit = false, rotY = 1.2 } = {}) {
     const g = new THREE.Group();
     g.position.copy(pos);
     let sun = this.skySun;
@@ -204,7 +210,7 @@ Object.assign(PlanetSurfaceWorld.prototype, {
       tilt.add(mesh, ring); // reparents the planet under the ring tilt
       g.add(tilt);
     }
-    mesh.rotation.y = 1.2;
+    mesh.rotation.y = rotY;
     this.skyAnims.push({ obj: mesh, spinY: spin });
     // No renderOrder on the Group: in three r170 it becomes groupOrder and
     // would draw the planet before the depth-less sky dome paints over it.
@@ -225,6 +231,40 @@ Object.assign(PlanetSurfaceWorld.prototype, {
       // Jupiter fills half of Europa's horizon
       this._skyPlanet('jupiter', at(14, 9, 300), 112, { atmo: 0xf0c08a, spin: 0.02 });
       this._skyPlanet('io', at(-40, 34, 240), 7, { spin: 0.05 });
+    } else if (p === 'jupiterSky') {
+      // Sunlit banded Jupiter looming over Io (closest Galilean moon) or Ganymede (further out)
+      if (this.bodyId === 'io') {
+        this._skyPlanet('jupiter', at(16, 11, 365), 128, { atmo: 0xf2c896, spin: 0.02, frontLit: true });
+        this._skyPlanet('europa', at(-38, 17, 260), 9, { atmo: 0xcfe6ff, spin: 0.03, frontLit: true });
+      } else {
+        this._skyPlanet('jupiter', at(18, 13, 350), 88, { atmo: 0xf0c08a, spin: 0.02, frontLit: true });
+        this._skyPlanet('io', at(-34, 16, 260), 6.5, { spin: 0.05, frontLit: true });
+        this._skyPlanet('europa', at(-20, 21, 265), 7.5, { atmo: 0xcfe6ff, spin: 0.03, frontLit: true });
+        if (this.bodyId === 'ganymede') this._buildAurora(0.32); // delicate intrinsic-magnetosphere aurora
+      }
+    } else if (p === 'saturnSky') {
+      // Crystal-clear ringed Saturn arching across Enceladus's airless starry sky (no haze veil)
+      const tex = skyRingTex(false);
+      this._skyPlanet('saturn', at(6, 11.5, 410), 68, {
+        atmo: 0xf5e2b4,
+        rings: { tex, inner: 1.48, outer: 2.55, tiltX: 0.34, tiltZ: -0.22 },
+        spin: 0.02,
+        frontLit: true
+      });
+      this._skyPlanet('titan', at(-42, 18, 260), 6.5, { atmo: 0xffb858, spin: 0.02, frontLit: true });
+    } else if (p === 'marsSky') {
+      // Huge sunlit warm-terracotta Mars disc with tilted white north polar ice cap looming over Phobos
+      const marsGrp = this._skyPlanet('mars', at(14, 9.5, 365), 86, { atmo: 0xf5ad7c, spin: 0.018, frontLit: true, rotY: -1.02 });
+      marsGrp.rotation.set(0.48, 0, -0.34);
+      const deimos = new THREE.Mesh(GEO.dodeca, sciFiMat(0xb0a396, { roughness: 0.88, metalness: 0.02, rimStrength: 0.15 }));
+      deimos.scale.set(2.0, 1.4, 1.6);
+      deimos.position.copy(at(-44, 18, 250));
+      this.worldGroup.add(deimos);
+      this.skyAnims.push({ obj: deimos, spinY: 0.08 });
+    } else if (p === 'neptuneSky') {
+      // Vivid cobalt-blue banded Neptune disc with pale cirrus streaks, Great Dark Spot & thin rim glow over Triton
+      const nepGrp = this._skyPlanet('neptune', at(-14, 12.5, 355), 74, { atmo: 0x70b4ff, spin: 0.022, frontLit: true, rotY: -2.57 });
+      nepGrp.rotation.set(-0.18, 0, 0.24);
     } else if (p === 'charonBig') {
       this._skyPlanet('charon', at(-28, 14, 230), 28, { spin: 0.01 });
     } else if (p === 'saturnHaze') {
@@ -297,13 +337,13 @@ Object.assign(PlanetSurfaceWorld.prototype, {
     if (this.bodyId === 'uranus') this._skyPlanet('titania', at(-38, 24, 240), 8);
   },
 
-  _buildAurora() {
+  _buildAurora(alphaK = 0.9) {
     const mat = new THREE.ShaderMaterial({
       transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false,
-      uniforms: { uTime: GLOBAL_TIME },
+      uniforms: { uTime: GLOBAL_TIME, uAlpha: { value: alphaK } },
       vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
       fragmentShader: `
-        uniform float uTime; varying vec2 vUv;
+        uniform float uTime, uAlpha; varying vec2 vUv;
         float h1(float x){ return fract(sin(x * 127.1) * 43758.5); }
         float n1(float x){ float i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f); return mix(h1(i), h1(i + 1.0), f); }
         void main() {
@@ -314,7 +354,7 @@ Object.assign(PlanetSurfaceWorld.prototype, {
           vec3 green = vec3(0.25, 1.4, 0.55), violet = vec3(0.7, 0.3, 1.2);
           vec3 col = mix(green, violet, smoothstep(0.35, 0.95, vUv.y));
           float a = base * rays * band * smoothstep(0.0, 0.08, vUv.x) * smoothstep(1.0, 0.92, vUv.x);
-          gl_FragColor = vec4(col * a * 0.9, a);
+          gl_FragColor = vec4(col * a * uAlpha, a);
         }`
     });
     for (let i = 0; i < 3; i++) {

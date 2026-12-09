@@ -33,7 +33,15 @@ const PLANET_PARAMS = {
   hiiaka: { style: 'ROCKY', a: 0xe8f2fa, b: 0xbccbd8, maria: 0.2, crater: 0.6, ice: 0.3 },
   namaka: { style: 'ROCKY', a: 0xd4e4f0, b: 0xa2b6c6, maria: 0.2, crater: 0.7 },
   dysnomia: { style: 'ROCKY', a: 0xb0b8c6, b: 0x808896, maria: 0.3, crater: 0.9 },
-  mk2: { style: 'ROCKY', a: 0x726a66, b: 0x4a4440, maria: 0.4, crater: 0.9 }
+  mk2: { style: 'ROCKY', a: 0x726a66, b: 0x4a4440, maria: 0.4, crater: 0.9 },
+  vesta: { style: 'ROCKY', a: 0xc4bdb4, b: 0x767068, maria: 0.35, crater: 1.45, spot: [-1.25, 0.4, 0.52], spotCol: 0x999289, atmo: 0xa8a49c, atmoStr: 0.03 },
+  phobos: { style: 'ROCKY', a: 0x968579, b: 0x5c4f46, maria: 0.45, crater: 1.5, spot: [0.15, -0.5, 0.48], spotCol: 0x4b4039, atmo: 0x887c72, atmoStr: 0.02 },
+  deimos: { style: 'ROCKY', a: 0xa89b8f, b: 0x72665c, maria: 0.3, crater: 0.85, atmo: 0x94897f, atmoStr: 0.02 },
+  callisto: { style: 'ROCKY', a: 0x6f6860, b: 0x3f3a35, maria: 0.55, crater: 1.6, spot: [0.26, -0.95, 0.34], spotCol: 0xb6afa4, ice: 0.12, atmo: 0x8c8a86, atmoStr: 0.03 },
+  mimas: { style: 'ROCKY', a: 0xd6dce4, b: 0x9da5b0, maria: 0.18, crater: 1.35, spot: [0.05, 0.3, 0.46], spotCol: 0x7c838e, ice: 0.25, atmo: 0xc2d0e0, atmoStr: 0.04 },
+  iapetus: { style: 'ROCKY', a: 0xe2e7ee, b: 0x2c201b, maria: 0.42, crater: 1.0, spot: [0.0, 0.0, 1.52], spotCol: 0x2e211b, ice: 0.3, atmo: 0xbac4cf, atmoStr: 0.04 },
+  miranda: { style: 'EUROPA', a: 0xc6cfd6, b: 0x737e88, spot: 1, atmo: 0xacc4d4, atmoStr: 0.05 },
+  sedna: { style: 'ROCKY', a: 0xc44c36, b: 0x6b1f16, maria: 0.55, crater: 0.65, ice: 0.18, atmo: 0xd96850, atmoStr: 0.08 }
 };
 
 function planetOctaves() {

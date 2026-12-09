@@ -22,7 +22,7 @@ function updateRoam(dt, t) {
     else { G.tapFlyActive = false; G.tapFlyPos = null; }
   }
 
-  const baseMaxSpd = G.speedMode === 'fast' ? 66 : 38;
+  const baseMaxSpd = G.speedMode === 'fast' ? 98 : 56;
   let maxSpd = G.boostT > 0 ? baseMaxSpd * gearTuning().boostMul : baseMaxSpd;
   let warpVisual = 0;
 
