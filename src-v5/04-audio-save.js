@@ -603,6 +603,7 @@ function defaultSave() {
     // v5 persistent progression & preferences
     camMode: 'chase',     // chase | cursor | cockpit | orbit
     clearVisor: false,    // toggleable translucent visor showing expressive EVA eyes
+    orbitsOn: true,       // subtle ecliptic planet & moon orbit lines ON by default
     constellationsOn: false,
     scienceOverlay: false,  // magnetic field overlays removed in v5.2
     exoVisited: {},         // visited exoplanets during star-system free-flight

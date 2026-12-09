@@ -23,8 +23,21 @@ function updateRoam(dt, t) {
     else { G.tapFlyActive = false; G.tapFlyPos = null; }
   }
 
-  const baseMaxSpd = G.speedMode === 'fast' ? 220 : 95;
-  let maxSpd = G.boostT > 0 ? baseMaxSpd * gearTuning().boostMul : baseMaxSpd;
+  // Proximity-aware smooth manual cruise envelope: silky & controllable near planets/moons/stations,
+  // opening gracefully in deep open space (interplanetary hops still use Warp Drive).
+  let nearSurfD = 9999;
+  for (const rec of world.bodies.values()) {
+    if (!rec.worldPos) continue;
+    const d = G.pos.distanceTo(rec.worldPos) - (rec.radius || 0);
+    if (d < nearSurfD) nearSurfD = d;
+  }
+  const _st = clamp((nearSurfD - 32) / 158, 0, 1);
+  const openSpaceT = _st * _st * (3 - 2 * _st);
+  const baseMaxSpd = G.speedMode === 'fast'
+    ? lerp(36, 78, openSpaceT)
+    : lerp(22, 44, openSpaceT);
+  const boostMul = G.boostT > 0 ? Math.min(1.52, gearTuning().boostMul) : 1.0;
+  let maxSpd = baseMaxSpd * boostMul;
   let warpVisual = 0;
 
   if (warpDrive.active) {
@@ -158,17 +171,17 @@ function updateRoam(dt, t) {
       let diff = wantYaw - G.heading;
       while (diff > Math.PI) diff -= Math.PI * 2;
       while (diff < -Math.PI) diff += Math.PI * 2;
-      G.heading += clamp(diff, -3.8 * dt, 3.8 * dt);
-      G.bank = damp(G.bank, clamp(-diff * 0.55, -0.46, 0.46), 6.5, dt);
-      const wantSpd = clamp(dist3 * 1.45, 9, maxSpd) * clamp(Math.cos(diff), 0.3, 1);
-      G.speed = damp(G.speed, wantSpd, 4.0, dt);
+      G.heading += clamp(diff, -2.5 * dt, 2.5 * dt);
+      G.bank = damp(G.bank, clamp(-diff * 0.45, -0.40, 0.40), 5.5, dt);
+      const wantSpd = clamp(dist3 * 0.68, 6.5, maxSpd) * clamp(Math.cos(diff), 0.32, 1);
+      G.speed = damp(G.speed, wantSpd, 2.4, dt);
       const fx_ = Math.sin(G.heading), fz = Math.cos(G.heading);
-      const vy = clamp(dy * 1.25, -36, 36);
+      const vy = clamp(dy * 0.85, -20, 20);
       G.pos.x += fx_ * G.speed * dt;
       G.pos.z += fz * G.speed * dt;
       G.pos.y = clamp(G.pos.y + vy * dt, -220, 220);
       G.alt = G.pos.y;
-      G.pitch = damp(G.pitch, clamp(-vy * 0.014, -0.36, 0.36), 5.0, dt);
+      G.pitch = damp(G.pitch, clamp(-vy * 0.015, -0.32, 0.32), 4.5, dt);
       if (typeof V5Flight !== 'undefined') {
         V5Flight.vel3.set(fx_ * G.speed, vy, fz * G.speed);
         V5Flight.climbRate = vy;
@@ -179,7 +192,7 @@ function updateRoam(dt, t) {
       show('autopilot-hud', true);
       show('btn-ap-land', false);
     }
-    G.fovTarget = 50 + clamp((G.speed - 48) * 0.09, 0, 14) + (G.boostT > 0 ? 7 : 0);
+    G.fovTarget = 50 + clamp((G.speed - 20) * 0.10, 0, 7.5) + (G.boostT > 0 ? 4.0 : 0);
   } else if (G.targetPos) {
     // Manual open-space click approach
     const dx = G.targetPos.x - G.pos.x, dz = G.targetPos.z - G.pos.z;
@@ -191,24 +204,24 @@ function updateRoam(dt, t) {
       let diff = wantYaw - G.heading;
       while (diff > Math.PI) diff -= Math.PI * 2;
       while (diff < -Math.PI) diff += Math.PI * 2;
-      G.heading += clamp(diff, -4.4 * dt, 4.4 * dt);
-      G.bank = damp(G.bank, clamp(-diff * 0.65, -0.52, 0.52), 7, dt);
-      const wantSpd = clamp(dist * 1.8, 12, maxSpd) * clamp(Math.cos(diff), 0.35, 1);
-      G.speed = damp(G.speed, wantSpd, 4.0, dt);
+      G.heading += clamp(diff, -2.8 * dt, 2.8 * dt);
+      G.bank = damp(G.bank, clamp(-diff * 0.50, -0.44, 0.44), 5.8, dt);
+      const wantSpd = clamp(dist * 0.78, 8, maxSpd) * clamp(Math.cos(diff), 0.35, 1);
+      G.speed = damp(G.speed, wantSpd, 2.5, dt);
       G.pos.x += Math.sin(G.heading) * G.speed * dt;
       G.pos.z += Math.cos(G.heading) * G.speed * dt;
       const targetAlt = G.highAlt ? 8.5 : 0.8;
       const prevAlt = G.alt;
-      G.alt = damp(G.alt, targetAlt, 3.2, dt);
+      G.alt = damp(G.alt, targetAlt, 3.0, dt);
       G.pos.y = G.alt;
-      G.pitch = clamp((prevAlt - G.alt) * 3.0, -0.32, 0.32);
+      G.pitch = clamp((prevAlt - G.alt) * 2.4, -0.28, 0.28);
 
       $('autopilot-hud')?.classList.remove('warp');
       setText($('ap-label'), `APPROACH WAYPOINT · ${fmtSpaceDist(dist)}`);
       show('autopilot-hud', true);
       show('btn-ap-land', false);
     }
-    G.fovTarget = 50 + clamp((G.speed - 48) * 0.09, 0, 14) + (G.boostT > 0 ? 7 : 0);
+    G.fovTarget = 50 + clamp((G.speed - 20) * 0.10, 0, 7.5) + (G.boostT > 0 ? 4.0 : 0);
   } else {
     // v5 True 3D Manual Free Flight (WASD / Arrows / Thumbstick / Cursor-Steer / Gamepad)
     show('autopilot-hud', false);
@@ -216,40 +229,46 @@ function updateRoam(dt, t) {
     const gp = typeof V5Flight !== 'undefined' ? V5Flight.gp : null;
     const keyClimb = (keysDown.has(' ') ? 1 : 0) - (keysDown.has('f') ? 1 : 0);
     const climbIn = clamp(keyClimb + (pointer.climbInput || 0) + (gp?.climb || 0) + (cs.active ? cs.pitch * 0.9 : 0), -1, 1);
-    const steer = clamp(-mv.x + (cs.active ? cs.yaw * 1.15 : 0), -1.35, 1.35);
+    const steer = clamp(-mv.x + (cs.active ? cs.yaw * 1.05 : 0), -1.2, 1.2);
     const strafeIn = (keysDown.has('.') ? 1 : 0) - (keysDown.has(',') ? 1 : 0);
-    const thrust = mv.y >= 0 ? mv.y : mv.y * 0.6;
+    const thrust = mv.y >= 0 ? mv.y : mv.y * 0.55;
     if ((gp?.boost || pointer.boostHeld) && G.boostCD <= 0) triggerBoost();
 
-    G.heading += steer * 2.45 * dt;
-    const bankTarget = clamp(-steer * 0.46 - strafeIn * 0.22, -0.62, 0.62);
+    // Smooth angular velocity eliminates digital keyboard tap jerk
+    G.yawVel = damp(G.yawVel || 0, steer * 1.65, 7.2, dt);
+    G.heading += G.yawVel * dt;
+    const bankTarget = clamp(-G.yawVel * 0.26 - strafeIn * 0.20, -0.52, 0.52);
     let desiredSpd = thrust * maxSpd;
     if (G.boostT > 0 && desiredSpd <= 0) desiredSpd = maxSpd;
-    if (cs.active && Math.abs(mv.y) < 0.05 && G.speed > 6) desiredSpd = G.speed * 0.995; // smooth cursor cruise hold
+    if (cs.active && Math.abs(mv.y) < 0.05 && G.speed > 5) desiredSpd = G.speed * 0.995; // smooth cursor cruise hold
 
     const fx_ = Math.sin(G.heading), fz = Math.cos(G.heading);
     const rx = Math.cos(G.heading), rz = -Math.sin(G.heading);
     const fa = typeof V5Flight === 'undefined' || V5Flight.flightAssist;
-    const climbGoal = climbIn * (G.boostT > 0 ? 38 : 24);
-    const wantVx = fx_ * desiredSpd + rx * strafeIn * 34;
-    const wantVz = fz * desiredSpd + rz * strafeIn * 34;
+    const climbGoal = climbIn * (G.boostT > 0 ? 22 : 14);
+    const wantVx = fx_ * desiredSpd + rx * strafeIn * 18;
+    const wantVz = fz * desiredSpd + rz * strafeIn * 18;
     if (typeof V5Flight !== 'undefined') {
       if (fa) {
-        V5Flight.vel3.x = damp(V5Flight.vel3.x, wantVx, 3.8, dt);
-        V5Flight.vel3.z = damp(V5Flight.vel3.z, wantVz, 3.8, dt);
-        V5Flight.vel3.y = damp(V5Flight.vel3.y, climbGoal, 3.6, dt);
+        // Gentle acceleration ramp (no abrupt lunge on tap) + crisp, comfortable braking
+        const curH = Math.hypot(V5Flight.vel3.x, V5Flight.vel3.z);
+        const wantH = Math.hypot(wantVx, wantVz);
+        const accelK = wantH > curH + 0.5 ? (G.boostT > 0 ? 2.8 : 2.05) : 3.2;
+        V5Flight.vel3.x = damp(V5Flight.vel3.x, wantVx, accelK, dt);
+        V5Flight.vel3.z = damp(V5Flight.vel3.z, wantVz, accelK, dt);
+        V5Flight.vel3.y = damp(V5Flight.vel3.y, climbGoal, 2.8, dt);
       } else {
         // Newtonian momentum drift: apply acceleration along ship axes with tiny deep-space damping
         if (Math.abs(thrust) > 0.02 || G.boostT > 0) {
-          const acc = (G.boostT > 0 ? 125 : 72) * (G.boostT > 0 && thrust <= 0 ? 1 : thrust);
+          const acc = (G.boostT > 0 ? 52 : 28) * (G.boostT > 0 && thrust <= 0 ? 1 : thrust);
           V5Flight.vel3.x += fx_ * acc * dt;
           V5Flight.vel3.z += fz * acc * dt;
         }
         if (Math.abs(strafeIn) > 0.02) {
-          V5Flight.vel3.x += rx * strafeIn * 48 * dt;
-          V5Flight.vel3.z += rz * strafeIn * 48 * dt;
+          V5Flight.vel3.x += rx * strafeIn * 22 * dt;
+          V5Flight.vel3.z += rz * strafeIn * 22 * dt;
         }
-        V5Flight.vel3.y += climbIn * 38 * dt;
+        V5Flight.vel3.y += climbIn * 18 * dt;
         const mag3 = V5Flight.vel3.length();
         const cap3 = maxSpd * 1.15;
         if (mag3 > cap3) V5Flight.vel3.multiplyScalar(cap3 / mag3);
@@ -261,17 +280,17 @@ function updateRoam(dt, t) {
       G.alt = G.pos.y;
       V5Flight.climbRate = V5Flight.vel3.y;
       G.speed = Math.hypot(V5Flight.vel3.x, V5Flight.vel3.z) * (V5Flight.vel3.x * fx_ + V5Flight.vel3.z * fz < -2 ? -1 : 1);
-      G.pitch = damp(G.pitch, clamp(-V5Flight.vel3.y * 0.016, -0.42, 0.42), 5.5, dt);
+      G.pitch = damp(G.pitch, clamp(-V5Flight.vel3.y * 0.020, -0.38, 0.38), 5.0, dt);
       V5Flight.emitRCS(dt, steer + strafeIn * 0.8, climbIn);
       const isMoving = manualInput || cs.active || Math.abs(climbIn) > 0.1 || Math.abs(strafeIn) > 0.1;
       V5Flight.applySpaceAutoChase(dt, isMoving, false);
     } else {
-      G.speed = damp(G.speed, desiredSpd, 3.8, dt);
+      G.speed = damp(G.speed, desiredSpd, 2.2, dt);
       G.pos.x += fx_ * G.speed * dt;
       G.pos.z += fz * G.speed * dt;
     }
-    G.bank = damp(G.bank, bankTarget, 6.5, dt);
-    G.fovTarget = 50 + clamp((Math.abs(G.speed) - 48) * 0.095, 0, 16) + (G.boostT > 0 ? 7.5 : 0);
+    G.bank = damp(G.bank, bankTarget, 5.8, dt);
+    G.fovTarget = 50 + clamp((Math.abs(G.speed) - 18) * 0.11, 0, 7.5) + (G.boostT > 0 ? 4.2 : 0);
   }
   // Keep 3D velocity synced while on autopilot / orbit / warp so exiting into drift feels seamless
   if (typeof V5Flight !== 'undefined' && (warpDrive.active || orbitPilot.active || G.targetPos)) {
@@ -519,19 +538,23 @@ function updateSpaceCamera(dt, t) {
     } else {
       const cosEl = Math.cos(G.camEl);
       const sinEl = Math.sin(G.camEl);
-      const boostPull = G.boostT > 0 ? 1.14 : 1.0;
+      // Bounded subtle dynamic pullback during thrust/boost/warp so ship NEVER flees from camera
+      const speedPull = (!warpDrive.active && !orbitPilot.active)
+        ? 1.0 + clamp(Math.abs(G.speed) / 85, 0, 0.13)
+        : 1.0;
+      const boostPull = G.boostT > 0 ? 1.08 : 1.0;
       const warpPull = warpDrive.stage === 'warp' ? 1.08 : 1.0;
-      const d = G.camDist * boostPull * warpPull;
+      const d = G.camDist * speedPull * boostPull * warpPull;
       camGoalPos.set(
         G.pos.x + Math.sin(G.camAz) * cosEl * d,
         G.pos.y + 0.24 + sinEl * d,
         G.pos.z + Math.cos(G.camAz) * cosEl * d
       );
       // Keep the frigate cleanly composed slightly below-center / clear of the bottom HUD arc
-      camGoalLook.set(G.pos.x, G.pos.y + 0.35 + d * 0.06, G.pos.z);
-      // Subtle forward look-ahead during manual chase flight so space feels responsive and open
+      camGoalLook.set(G.pos.x, G.pos.y + 0.30 + d * 0.055, G.pos.z);
+      // Subtle forward look-ahead during manual chase flight (kept gentle so hull stays well framed)
       if (typeof V5Flight !== 'undefined' && (V5Flight.camMode === 'chase' || V5Flight.camMode === 'cursor') && !orbitPilot.active && !warpDrive.active && !pointer.dragging) {
-        const fwdAmt = clamp(Math.abs(G.speed) * 0.032, 0, 2.8);
+        const fwdAmt = clamp(Math.abs(G.speed) * 0.018, 0, 1.25);
         camGoalLook.x += Math.sin(G.heading) * fwdAmt;
         camGoalLook.z += Math.cos(G.heading) * fwdAmt;
         // Gentle target-lock framing bias when a locked target is in the forward arc
@@ -542,9 +565,9 @@ function updateSpaceCamera(dt, t) {
           if (dist > 6 && dist < 420) {
             const dot = (toX * Math.sin(G.heading) + toZ * Math.cos(G.heading)) / dist;
             if (dot > 0.55) {
-              const w = (dot - 0.55) * 0.22;
-              camGoalLook.x = lerp(camGoalLook.x, G.pos.x + (toX / dist) * 14, w);
-              camGoalLook.z = lerp(camGoalLook.z, G.pos.z + (toZ / dist) * 14, w);
+              const w = (dot - 0.55) * 0.16;
+              camGoalLook.x = lerp(camGoalLook.x, G.pos.x + (toX / dist) * 10, w);
+              camGoalLook.z = lerp(camGoalLook.z, G.pos.z + (toZ / dist) * 10, w);
             }
           }
         }
@@ -564,10 +587,45 @@ function updateSpaceCamera(dt, t) {
     }
   }
 
+  // Ship-relative camera offset damping during spaceflight eliminates speed-proportional
+  // world-space lag (v / kp), keeping the spacecraft crisply locked at the intended distance!
+  const relAnchor = G.state === 'run'
+    ? (G.phase === 'descent' ? ship.root.position
+      : (G.phase === 'roam' && typeof orbitalStation !== 'undefined' && orbitalStation.inspectMode && !warpDrive.active)
+        ? orbitalStation.worldPos
+        : G.pos)
+    : null;
+  const relMode = relAnchor ? (G.phase + ':' + (relAnchor === orbitalStation?.worldPos ? 'st' : 'ship')) : 'world';
+
   if (!G.camReady) {
-    G.camPos.copy(camGoalPos); G.camLook.copy(camGoalLook); G.camReady = true;
+    G.camPos.copy(camGoalPos); G.camLook.copy(camGoalLook);
+    if (relAnchor) {
+      G.camRelPos.copy(camGoalPos).sub(relAnchor);
+      G.camRelLook.copy(camGoalLook).sub(relAnchor);
+    }
+    G.camRelMode = relMode;
+    G.camReady = true;
+  } else if (relAnchor) {
+    if (G.camRelMode !== relMode) {
+      G.camRelPos.copy(G.camPos).sub(relAnchor);
+      G.camRelLook.copy(G.camLook).sub(relAnchor);
+      G.camRelMode = relMode;
+    }
+    const gRx = camGoalPos.x - relAnchor.x, gRy = camGoalPos.y - relAnchor.y, gRz = camGoalPos.z - relAnchor.z;
+    const lRx = camGoalLook.x - relAnchor.x, lRy = camGoalLook.y - relAnchor.y, lRz = camGoalLook.z - relAnchor.z;
+    const kp = G.phase === 'descent' ? 7.5 : pointer.dragging ? 18 : 9.5;
+    const kl = pointer.dragging ? 18 : 11.5;
+    G.camRelPos.x = damp(G.camRelPos.x, gRx, kp, dt);
+    G.camRelPos.y = damp(G.camRelPos.y, gRy, kp, dt);
+    G.camRelPos.z = damp(G.camRelPos.z, gRz, kp, dt);
+    G.camRelLook.x = damp(G.camRelLook.x, lRx, kl, dt);
+    G.camRelLook.y = damp(G.camRelLook.y, lRy, kl, dt);
+    G.camRelLook.z = damp(G.camRelLook.z, lRz, kl, dt);
+    G.camPos.copy(relAnchor).add(G.camRelPos);
+    G.camLook.copy(relAnchor).add(G.camRelLook);
   } else {
-    const kp = G.phase === 'descent' ? 6 : pointer.dragging ? 16 : 6.2;
+    G.camRelMode = 'world';
+    const kp = pointer.dragging ? 16 : 6.2;
     G.camPos.x = damp(G.camPos.x, camGoalPos.x, kp, dt);
     G.camPos.y = damp(G.camPos.y, camGoalPos.y, kp, dt);
     G.camPos.z = damp(G.camPos.z, camGoalPos.z, kp, dt);

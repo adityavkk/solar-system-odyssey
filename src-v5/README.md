@@ -54,11 +54,11 @@ Requires Node.js (plus macOS `afconvert` for `--embed-audio` portable AAC bundli
 ```bash
 # Standard build (loads 1,647 Kokoro audio clips from narration-audio/ + NASA media from sky-media/)
 node src-v5/build.js
-# -> CosmicSpellExplorer-v5.html (4,286,826 B / 4.09 MB)
+# -> CosmicSpellExplorer-v5.html (4,297,566 B / 4.10 MB)
 
 # Fully standalone portable build (embeds all 1,647 AAC-compressed Kokoro clips + 18 NASA/ESA photos)
 node src-v5/build.js --embed-audio=16
-# -> CosmicSpellExplorer-v5-portable.html (43,071,673 B / 41.08 MB)
+# -> CosmicSpellExplorer-v5-portable.html (43,082,413 B / 41.09 MB)
 ```
 
 Save state uses `localStorage` key `sso.save.v5` and automatically migrates existing saves from `sso.save.v4`, `sso.save.v2b`, and `cse.save.v2`.

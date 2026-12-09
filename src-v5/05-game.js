@@ -193,13 +193,17 @@ const G = {
   // True 360° free-orbit spherical space camera (with subtle drag inertia)
   camPos: new THREE.Vector3(),
   camLook: new THREE.Vector3(),
+  camRelPos: new THREE.Vector3(),
+  camRelLook: new THREE.Vector3(),
+  camRelMode: '',
   camReady: false,
   camAz: 0,             // world-space azimuth around ship (unlimited 360°)
-  camEl: 0.24,          // elevation radians (-1.18 .. +1.18)
-  camDist: 7.4,         // distance from ship (2.8 .. 120)
+  camEl: 0.22,          // elevation radians (-1.18 .. +1.18)
+  camDist: 5.4,         // distance from ship (2.2 .. 120)
   camIdleT: 0,          // seconds since the pilot last dragged the camera
   camAzVel: 0,
   camElVel: 0,
+  yawVel: 0,
   camFollowSoft: false, // gently swings behind ship on warp enter if untouched
   shake: 0,
   fovTarget: 50
@@ -509,15 +513,15 @@ function openCodex(tab = null) {
   syncBodyClasses();
 }
 
-// Space camera framing. The frigate sits small in the lower third while the
-// target world / probe fills the frame beside it (never hidden behind the hull).
+// Space camera framing. The frigate sits crisp and close in the lower third while
+// the target world / probe fills the frame beside it (never hidden behind the hull).
 const CAM_FRAME_AZ = -0.46;
-const CAM_DIST = { world: 7.4, sig: 6.2, giant: 9.0, sun: 10.5, warp: 6.8 };
+const CAM_DIST = { world: 5.4, sig: 4.8, giant: 6.4, sun: 7.4, warp: 5.6 };
 function camDistFor(ref) {
   if (!ref) return CAM_DIST.world;
   if (ref.kind === 'sig') return CAM_DIST.sig;
   const r = world.bodies.get(ref.id)?.radius || 12;
-  return clamp(6.2 + Math.sqrt(r) * 0.38, 6.4, 11.2);
+  return clamp(4.8 + Math.sqrt(r) * 0.24, 5.0, 7.8);
 }
 
 // Close targets need a wider side angle or the hull hides them (~20 deg clear).

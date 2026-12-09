@@ -265,14 +265,14 @@ const V5Flight = {
     const waitT = this.camMode === 'cursor' ? 0.22 : (isManualMoving || tapFlying ? 0.45 : 0.85);
     if ((G.camIdleT || 0) < waitT) return;
 
-    // Turn lead-ahead: gently anticipate bank direction so you see into the curve!
-    const lead = clamp(-G.bank * 0.36, -0.22, 0.22);
+    // Turn lead-ahead: gently anticipate bank direction so you see into the curve without drifting the ship
+    const lead = clamp(-G.bank * 0.24, -0.16, 0.16);
     const goalAz = G.heading + Math.PI + lead;
     let da = goalAz - G.camAz;
     while (da > Math.PI) da -= Math.PI * 2;
     while (da < -Math.PI) da += Math.PI * 2;
-    const spdK = clamp(Math.abs(G.speed) / 24, 0.55, 1.35);
-    const k = (this.camMode === 'cursor' ? 6.2 : 4.6) * spdK;
+    const spdK = clamp(Math.abs(G.speed) / 22, 0.55, 1.25);
+    const k = (this.camMode === 'cursor' ? 5.8 : 4.2) * spdK;
     G.camAz += da * (1 - Math.exp(-k * dt));
 
     const goalEl = clamp(0.17 - this.climbRate * 0.008, -0.18, 0.44);

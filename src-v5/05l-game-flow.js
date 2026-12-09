@@ -133,7 +133,7 @@ function cancelWarpDrive() {
   if (!warpDrive.active) return;
   warpDrive.cancel();
   warpTunnel.root.visible = false;
-  G.speed = Math.min(G.speed, 38);
+  G.speed = Math.min(G.speed, 26);
   G.fovTarget = 50;
   show('autopilot-hud', false);
   audio.tick();

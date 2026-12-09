@@ -137,7 +137,7 @@ function applyLookInput(dt) {
   }
 
   if (zoom !== 1) {
-    G.camDist = clamp(G.camDist * zoom, 2.8, 120.0);
+    G.camDist = clamp(G.camDist * zoom, 2.2, 120.0);
   }
 }
 

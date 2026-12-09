@@ -43,7 +43,7 @@ Object.assign(EveHud.prototype, {
     if (outerArc) {
       const frac = warpDrive.active
         ? clamp(warpDrive.spoolFrac, 0, 1)
-        : clamp(Math.abs(G.speed) / (G.speedMode === 'fast' ? 220 : 95), 0, 1) * 0.72;
+        : clamp(Math.abs(G.speed) / (G.speedMode === 'fast' ? 78 : 44), 0, 1) * 0.72;
       outerArc.style.strokeDashoffset = String((264 * (1 - frac)).toFixed(1));
       outerArc.classList.toggle('warp', warpDrive.active);
     }

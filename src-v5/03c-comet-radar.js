@@ -114,14 +114,24 @@ Object.assign(SolarWorld.prototype, {
     ctx.beginPath(); ctx.arc(cx, cy, w * 0.48, 0, Math.PI * 2); ctx.fill();
     ctx.strokeStyle = 'rgba(112, 224, 255, 0.45)'; ctx.lineWidth = 2.5 * u; ctx.stroke();
 
-    ctx.strokeStyle = 'rgba(130, 175, 255, 0.16)'; ctx.lineWidth = 1 * u;
+    ctx.strokeStyle = 'rgba(130, 185, 255, 0.24)'; ctx.lineWidth = 1 * u;
     for (const def of SOLAR_BODIES) {
       if (def.orbitR <= 0) continue;
       ctx.beginPath(); ctx.arc(cx, cy, rr(def.orbitR), 0, Math.PI * 2); ctx.stroke();
     }
-    ctx.strokeStyle = 'rgba(195, 185, 165, 0.18)'; ctx.setLineDash([2 * u, 3 * u]);
-    ctx.beginPath(); ctx.arc(cx, cy, rr(128 * ORBIT_SCALE), 0, Math.PI * 2); ctx.stroke();
-    ctx.strokeStyle = 'rgba(155, 198, 232, 0.13)';
+    // Shaded + stippled Main Asteroid Belt band between Mars & Jupiter
+    const abIn = rr(106 * ORBIT_SCALE), abOut = rr(150 * ORBIT_SCALE);
+    ctx.strokeStyle = 'rgba(218, 196, 158, 0.18)';
+    ctx.lineWidth = Math.max(2 * u, abOut - abIn);
+    ctx.beginPath(); ctx.arc(cx, cy, (abIn + abOut) * 0.5, 0, Math.PI * 2); ctx.stroke();
+    ctx.strokeStyle = 'rgba(232, 212, 174, 0.42)';
+    ctx.lineWidth = 1.2 * u;
+    ctx.setLineDash([1.6 * u, 2.4 * u]);
+    ctx.beginPath(); ctx.arc(cx, cy, (abIn + abOut) * 0.5, 0, Math.PI * 2); ctx.stroke();
+    // Kuiper Belt dashed band
+    ctx.strokeStyle = 'rgba(155, 198, 232, 0.22)';
+    ctx.lineWidth = 1 * u;
+    ctx.setLineDash([2 * u, 3 * u]);
     ctx.beginPath(); ctx.arc(cx, cy, rr(445 * ORBIT_SCALE), 0, Math.PI * 2); ctx.stroke();
     ctx.setLineDash([]);
 

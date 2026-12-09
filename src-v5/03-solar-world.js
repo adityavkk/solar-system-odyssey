@@ -2,7 +2,7 @@
 // 03-solar-world.js — Spacious 3D Solar System, belts, comet, collectibles & radar
 // ============================================================================
 
-const ORBIT_TRACK_OPACITY = { quiet: 0.14, tactical: 0.44, moonQuiet: 0.09, moonTactical: 0.32 };
+const ORBIT_TRACK_OPACITY = { quiet: 0.34, tactical: 0.72, moonQuiet: 0.26, moonTactical: 0.58 };
 
 class SolarWorld {
   constructor(scene) {
@@ -11,6 +11,8 @@ class SolarWorld {
     this.moons = [];
     this.orbitRings = [];
     this.moonOrbitRings = [];
+    this.orbitsEnabled = typeof SAVE === 'undefined' || SAVE.orbitsOn !== false;
+    this._tacticalOrbits = false;
     this.crystals = [];
     this.debris = [];
     this.dynamicGroup = new THREE.Group();
@@ -131,9 +133,23 @@ class SolarWorld {
   }
 
   setOrbitVisibility(tactical) {
+    this._tacticalOrbits = !!tactical;
     const O = ORBIT_TRACK_OPACITY;
-    for (const tr of this.orbitRings) tr.material.uniforms.uOpacity.value = tactical ? O.tactical : O.quiet;
-    for (const tr of this.moonOrbitRings) tr.material.uniforms.uOpacity.value = tactical ? O.moonTactical : O.moonQuiet;
+    const show = this.orbitsEnabled || this._tacticalOrbits;
+    for (const tr of this.orbitRings) {
+      const mul = tr.userData.opMul || 1.0;
+      tr.visible = show;
+      tr.material.uniforms.uOpacity.value = show ? (this._tacticalOrbits ? O.tactical : O.quiet) * mul : 0;
+    }
+    for (const tr of this.moonOrbitRings) {
+      tr.visible = show;
+      tr.material.uniforms.uOpacity.value = show ? (this._tacticalOrbits ? O.moonTactical : O.moonQuiet) : 0;
+    }
+  }
+
+  setOrbitsEnabled(on) {
+    this.orbitsEnabled = !!on;
+    this.setOrbitVisibility(this._tacticalOrbits);
   }
 
   buildSolarSystem() {
@@ -141,9 +157,18 @@ class SolarWorld {
       const group = new THREE.Group();
       this.scene.add(group);
 
-      // Whisper-quiet hairline orbital track in ecliptic plane (brightened in Tactical Overlay)
+      // Subtle, crisp anti-aliased orbital track in ecliptic plane (ON by default; boosted in Tactical Overlay)
       if (def.orbitR > 0) {
-        const track = new THREE.Mesh(hairlineRingGeo(def.orbitR, 4, 256), hairlineMat(0x7fb4dc, ORBIT_TRACK_OPACITY.quiet));
+        const isMajor = def.category === 'planet';
+        const band = clamp(def.orbitR * 0.024, 18, 130);
+        const col = isMajor ? 0x8acaf8 : 0x7d9ec8;
+        const opMul = isMajor ? 1.0 : 0.72;
+        const track = new THREE.Mesh(
+          hairlineRingGeo(def.orbitR, band, 360),
+          hairlineMat(col, ORBIT_TRACK_OPACITY.quiet * opMul, 'ring', isMajor ? 1.4 : 1.15)
+        );
+        track.userData.opMul = opMul;
+        track.visible = this.orbitsEnabled;
         track.scale.setScalar(def.orbitR);
         track.rotation.x = -Math.PI / 2;
         this.scene.add(track);
@@ -226,8 +251,10 @@ class SolarWorld {
           const mGroup = new THREE.Group();
           group.add(mGroup);
 
-          // Whisper-thin moon orbit hairline
-          const moTrack = new THREE.Mesh(hairlineRingGeo(mdef.dist, 0.6, 96), hairlineMat(0x8bb6da, ORBIT_TRACK_OPACITY.moonQuiet, 'ring', 1.0));
+          // Crisp subtle moon orbit hairline (generous carrier band prevents grazing-angle dropout)
+          const moBand = clamp(mdef.dist * 0.06, 3.0, 22);
+          const moTrack = new THREE.Mesh(hairlineRingGeo(mdef.dist, moBand, 128), hairlineMat(0x90c8f0, ORBIT_TRACK_OPACITY.moonQuiet, 'ring', 1.2));
+          moTrack.visible = this.orbitsEnabled;
           moTrack.scale.setScalar(mdef.dist);
           moTrack.rotation.x = -Math.PI / 2;
           group.add(moTrack);
@@ -267,8 +294,8 @@ class SolarWorld {
     const dummy = new THREE.Object3D();
     const c = new THREE.Color();
 
-    // Realistic power-law size distribution so belt rocks are genuinely tiny compared to Ceres & planets!
-    const makeBelt = (count, rMin, rMax, ySpread, colArr, minS, maxS, sphericalBand = false) => {
+    // Realistic power-law size distribution so belt rocks are genuinely visible yet smaller than Hygiea/Vesta/Ceres!
+    const makeBelt = (count, rMin, rMax, ySpread, colArr, minS, maxS, sphericalBand = false, power = 2.35) => {
       const inst = new THREE.InstancedMesh(GEO.dodeca, beltMat, count);
       inst.frustumCulled = false;
       for (let i = 0; i < count; i++) {
@@ -278,8 +305,7 @@ class SolarWorld {
           ? Math.sin((rng() - 0.5) * Math.PI) * (ySpread * 0.5)
           : (rng() - 0.5) * ySpread;
         const rHoriz = sphericalBand ? Math.sqrt(Math.max(0, r * r - y * y)) : r;
-        // Steep power-law: most asteroids are small pebbles/boulders, only rare ones are medium!
-        const s = minS + Math.pow(rng(), 3.2) * (maxS - minS);
+        const s = minS + Math.pow(rng(), power) * (maxS - minS);
         const sx = s * (0.7 + rng() * 0.65), sy = s * (0.55 + rng() * 0.6), sz = s * (0.7 + rng() * 0.65);
         dummy.position.set(Math.cos(angle) * rHoriz, y, Math.sin(angle) * rHoriz);
         dummy.rotation.set(rng() * 6, rng() * 6, rng() * 6);
@@ -295,10 +321,96 @@ class SolarWorld {
       return { inst };
     };
 
-    // Main Asteroid Belt between Mars & Jupiter (rocks 0.15..0.52 — much smaller than Vesta/Ceres/Pallas!)
-    this.mainBelt = makeBelt(1300, 106 * ORBIT_SCALE, 150 * ORBIT_SCALE, 42, [0xa09990, 0xb8afa4, 0x868079, 0xc8beb2], 0.15, 0.52);
-    // Icy Kuiper Belt & Scattered Disc (objects 0.18..0.58 — smaller than dwarf planets!)
-    this.kuiperBelt = makeBelt(1300, 364 * ORBIT_SCALE, 540 * ORBIT_SCALE, 85, [0xaecbe0, 0xd8e8f4, 0x90aec6, 0xe2d6cf], 0.18, 0.58);
+    // Volumetric shimmering zodiacal dust & distant-asteroid band (gives the Asteroid & Kuiper Belts unmistakable presence!)
+    const makeDustBand = (rIn, rOut, colWarm, colCool, peakAlpha, kirkwood = false) => {
+      const geo = new THREE.RingGeometry(rIn, rOut, 256, 2);
+      const posAttr = geo.attributes.position;
+      const uvAttr = geo.attributes.uv;
+      for (let i = 0; i < posAttr.count; i++) {
+        const x = posAttr.getX(i), y = posAttr.getY(i);
+        const rad = Math.hypot(x, y);
+        const u = clamp((rad - rIn) / Math.max(1, rOut - rIn), 0, 1);
+        const ang = (Math.atan2(y, x) / (Math.PI * 2)) + 0.5;
+        uvAttr.setXY(i, u, ang);
+      }
+      const mat = new THREE.ShaderMaterial({
+        transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, fog: false,
+        uniforms: {
+          uTime: GLOBAL_TIME,
+          uWarm: { value: new THREE.Color(colWarm) },
+          uCool: { value: new THREE.Color(colCool) },
+          uAlpha: { value: peakAlpha },
+          uKirk: { value: kirkwood ? 1.0 : 0.0 }
+        },
+        vertexShader: `
+          varying vec2 vUv; varying vec3 vW;
+          void main() {
+            vUv = uv;
+            vec4 wp = modelMatrix * vec4(position, 1.0);
+            vW = wp.xyz;
+            gl_Position = projectionMatrix * viewMatrix * wp;
+          }`,
+        fragmentShader: `
+          uniform float uTime, uAlpha, uKirk; uniform vec3 uWarm, uCool;
+          varying vec2 vUv; varying vec3 vW;
+          float h2(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123); }
+          float n2(vec2 p){
+            vec2 i = floor(p), f = fract(p);
+            f = f * f * (3.0 - 2.0 * f);
+            return mix(mix(h2(i), h2(i + vec2(1.0, 0.0)), f.x), mix(h2(i + vec2(0.0, 1.0)), h2(i + vec2(1.0, 1.0)), f.x), f.y);
+          }
+          void main() {
+            float u = vUv.x;
+            float env = smoothstep(0.0, 0.16, u) * smoothstep(1.0, 0.82, u);
+            float dc = (u - 0.48) * 2.35;
+            float core = exp(-(dc * dc));
+            // Authentic Jupiter Kirkwood resonance gaps (3:1 & 5:2) in the Main Asteroid Belt
+            float g1 = (u - 0.30) * 30.0;
+            float g2 = (u - 0.62) * 32.0;
+            float gap = 1.0 - uKirk * (0.48 * exp(-(g1 * g1)) + 0.38 * exp(-(g2 * g2)));
+            float ang = vUv.y * 6.2831853;
+            vec2 flow = vec2(u * 14.0, ang * 9.0 + uTime * 0.015);
+            float wisps = 0.55 + 0.45 * n2(flow) * (0.7 + 0.3 * n2(flow * 2.4 + 4.1));
+            float camD = length(cameraPosition - vW);
+            // Smooth circular micro-motes (never flat square tiles!) that fade out up close where real 3D rocks shine
+            vec2 g1p = vec2(u * 120.0, vUv.y * 1800.0);
+            vec2 c1 = floor(g1p);
+            vec2 f1 = fract(g1p) - vec2(0.25 + 0.5 * h2(c1 + 1.3), 0.25 + 0.5 * h2(c1 + 9.7));
+            float d1 = dot(f1, f1);
+            float sp1 = exp(-d1 * 42.0) * step(0.84, h2(c1 + 3.7));
+            vec2 g2p = vec2(u * 72.0 + 7.3, vUv.y * 1050.0);
+            vec2 c2 = floor(g2p);
+            vec2 f2 = fract(g2p) - vec2(0.25 + 0.5 * h2(c2 + 5.1), 0.25 + 0.5 * h2(c2 + 2.9));
+            float d2 = dot(f2, f2);
+            float sp2 = exp(-d2 * 38.0) * step(0.88, h2(c2 + 11.4));
+            float farSpark = smoothstep(130.0, 380.0, camD);
+            float sparkle = (sp1 * 0.85 + sp2 * 0.55) * env * farSpark;
+            // Smooth volumetric dust sheen softens gracefully inside the belt so 3D tumbling rocks take center stage
+            float dustFade = mix(0.18, 1.0, smoothstep(55.0, 260.0, camD));
+            float a = (env * (0.28 + 0.72 * core) * wisps * gap * uAlpha * dustFade) + sparkle * uAlpha * 1.85;
+            if (a < 0.002) discard;
+            vec3 col = mix(uCool, uWarm, clamp(0.35 + 0.65 * wisps, 0.0, 1.0)) + vec3(0.95, 0.92, 0.84) * sparkle * 0.75;
+            gl_FragColor = vec4(col * a, clamp(a, 0.0, 0.58));
+          }`
+      });
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.rotation.x = -Math.PI / 2;
+      mesh.frustumCulled = false;
+      this.scene.add(mesh);
+      return mesh;
+    };
+
+    // Main Asteroid Belt between Mars (1023 u) & Jupiter (1892 u):
+    // 3,600 tumbling silicate/metallic asteroids (0.38..1.85 u — smaller than 10 Hygiea/Vesta/Ceres!)
+    // + a shimmering volumetric zodiacal dust band with Kirkwood resonance gaps.
+    const beltCols = [0xaba296, 0xc4b9ab, 0x8f877f, 0xd4c8b8, 0x9aa4b0];
+    this.mainBelt = makeBelt(2200, 106 * ORBIT_SCALE, 150 * ORBIT_SCALE, 46, beltCols, 0.38, 1.68, false, 2.25);
+    this.mainBeltCore = makeBelt(1400, 114 * ORBIT_SCALE, 141 * ORBIT_SCALE, 20, beltCols, 0.45, 1.85, false, 2.05);
+    this.mainBeltBand = makeDustBand(104 * ORBIT_SCALE, 152 * ORBIT_SCALE, 0xd8c3a2, 0x9fb0c8, 0.21, true);
+
+    // Icy Kuiper Belt & Scattered Disc beyond Neptune (2,200 icy objects + subtle frost dust band)
+    this.kuiperBelt = makeBelt(2200, 364 * ORBIT_SCALE, 540 * ORBIT_SCALE, 85, [0xaecbe0, 0xd8e8f4, 0x90aec6, 0xe2d6cf], 0.42, 1.75, false, 2.35);
+    this.kuiperBand = makeDustBand(362 * ORBIT_SCALE, 542 * ORBIT_SCALE, 0xa8cde8, 0x7ca2c8, 0.11, false);
 
     // L4 (+60°) & L5 (-60°) Trojan Asteroid Swarms sharing beltMat (zero leak)
     const makeTrojan = (count, orbitR, colArr, rSpread = 26, ySpread = 18, minS = 0.11, maxS = 0.40) => {
@@ -456,7 +568,10 @@ class SolarWorld {
 
     // Subtle rotation of Asteroid, Kuiper & Inner Oort Belts + Jupiter & Neptune L4/L5 Trojan swarms locked at ±60°
     this.mainBelt.inst.rotation.y += dt * 0.004 * orbitFreeze;
+    if (this.mainBeltCore) this.mainBeltCore.inst.rotation.y += dt * 0.0046 * orbitFreeze;
+    if (this.mainBeltBand) this.mainBeltBand.rotation.z -= dt * 0.0022 * orbitFreeze;
     this.kuiperBelt.inst.rotation.y += dt * 0.0018 * orbitFreeze;
+    if (this.kuiperBand) this.kuiperBand.rotation.z -= dt * 0.0009 * orbitFreeze;
     if (this.oortCloud) this.oortCloud.inst.rotation.y += dt * 0.00045 * orbitFreeze;
     const jupRec = this.bodies.get('jupiter');
     if (jupRec && this.trojanL4 && this.trojanL5) {

@@ -149,9 +149,17 @@ function renderNavigators() {
     eb.className = 'sc-era-bar';
     eb.innerHTML = `<span>ORBITAL ERA</span>` +
       SOLAR_ERAS.map(er => `<button type="button" class="era-chip ${solarExtras.era === er.id ? 'on' : ''}" data-era="${er.id}">${er.label}</button>`).join('') +
-      `<button type="button" class="era-chip ${constellationSky?.group?.visible ? 'on' : ''}" id="sc-tog-const" style="margin-left:auto">★ Constellations</button>`;
+      `<button type="button" class="era-chip ${world?.orbitsEnabled !== false ? 'on' : ''}" id="sc-tog-orbits" style="margin-left:auto">◎ Orbits</button>` +
+      `<button type="button" class="era-chip ${constellationSky?.group?.visible ? 'on' : ''}" id="sc-tog-const">★ Constellations</button>`;
     sc.appendChild(eb);
     eb.querySelectorAll('[data-era]').forEach(b => b.onclick = () => solarExtras.setEra(b.dataset.era));
+    eb.querySelector('#sc-tog-orbits').onclick = (ev) => {
+      const on = !(SAVE.orbitsOn !== false);
+      SAVE.orbitsOn = on; persistSave();
+      world?.setOrbitsEnabled?.(on);
+      ev.currentTarget.classList.toggle('on', on);
+      audio?.tick();
+    };
     eb.querySelector('#sc-tog-const').onclick = (ev) => {
       const on = !(SAVE.constellationsOn !== false);
       SAVE.constellationsOn = on; persistSave();
@@ -164,7 +172,8 @@ function renderNavigators() {
   }
   const sections = [
     { title: 'Star & 8 Major Planets', ids: ['sun', 'mercury', 'venus', 'earth', 'mars', 'jupiter', 'saturn', 'uranus', 'neptune'] },
-    { title: 'All 5 Official IAU Dwarf Planets', ids: ['ceres', 'pluto', 'haumea', 'makemake', 'eris'] },
+    { title: 'Main Asteroid Belt (Between Mars & Jupiter)', ids: ['vesta', 'ceres', 'pallas', 'hygiea'] },
+    { title: 'Kuiper Belt & Distant Dwarf Worlds', ids: ['pluto', 'haumea', 'makemake', 'eris'] },
     { title: 'Major Moons & Periodic Comet', ids: ['moon', 'europa', 'titan', 'comet'] }
   ];
 

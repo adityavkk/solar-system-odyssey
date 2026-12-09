@@ -466,7 +466,7 @@ class ParticleSystem {
 //   strip: geometry is a unit plane strip along +z, line runs down x = 0.
 // Opacity lives in uniforms.uOpacity.
 // ============================================================================
-function hairlineMat(color, opacity, mode = 'ring', px = 1.2) {
+function hairlineMat(color, opacity, mode = 'ring', px = 1.35) {
   const coord = mode === 'ring' ? 'length(vP) - 1.0' : 'vP.x';
   return new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, fog: false,
@@ -475,15 +475,20 @@ function hairlineMat(color, opacity, mode = 'ring', px = 1.2) {
     fragmentShader: `
       uniform vec3 uColor; uniform float uOpacity; varying vec2 vP;
       void main() {
+        if (uOpacity <= 0.002) discard;
         float d = ${coord};
         float w = max(fwidth(d), 1e-5);
-        float a = 1.0 - smoothstep(${(px * 0.5).toFixed(2)}, ${(px * 0.5 + 1.0).toFixed(2)}, abs(d) / w);
-        if (a <= 0.003) discard;
+        float distPx = abs(d) / w;
+        float core = 1.0 - smoothstep(${(px * 0.5).toFixed(2)}, ${(px * 0.5 + 1.05).toFixed(2)}, distPx);
+        float glow = exp(-distPx * 0.52) * 0.26;
+        float a = clamp(core + glow, 0.0, 1.0);
+        if (a <= 0.004) discard;
         gl_FragColor = vec4(uColor * a * uOpacity, a * uOpacity);
       }`
   });
 }
-// Band ring (inner..outer around radius 1) wide enough to hold a 1px line out to ~1400 units for big orbits.
-function hairlineRingGeo(radius, band, segs = 180) {
-  return new THREE.RingGeometry(1 - band / radius, 1 + band / radius, segs, 1);
+// Band ring (inner..outer around radius 1) wide enough to prevent grazing-angle subpixel dropout at any distance.
+function hairlineRingGeo(radius, band, segs = 256) {
+  const frac = Math.min(0.45, band / Math.max(1, radius));
+  return new THREE.RingGeometry(1 - frac, 1 + frac, segs, 1);
 }

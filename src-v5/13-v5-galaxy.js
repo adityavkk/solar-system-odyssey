@@ -2034,18 +2034,19 @@ class GalaxyExplorer {
       desiredClimb = climbIn;
     }
 
-    // Smooth starship steering & velocity physics
-    const turnRate = boost ? 2.0 : 2.35;
-    this._shipHeading -= desiredTurn * turnRate * dt;
-    const maxSpd = boost ? 48 : 24;
-    const targetSpd = desiredThrust >= 0 ? desiredThrust * maxSpd : desiredThrust * 12;
-    this._shipSpeed = damp(this._shipSpeed, targetSpd, desiredThrust !== 0 ? 4.2 : 3.2, dt);
+    // Smooth starship steering & velocity physics (ship-relative camera below prevents lag)
+    const turnRate = boost ? 1.55 : 1.85;
+    this._shipYawVel = damp(this._shipYawVel || 0, desiredTurn * turnRate, 7.0, dt);
+    this._shipHeading -= this._shipYawVel * dt;
+    const maxSpd = boost ? 32 : 16;
+    const targetSpd = desiredThrust >= 0 ? desiredThrust * maxSpd : desiredThrust * 9;
+    this._shipSpeed = damp(this._shipSpeed, targetSpd, desiredThrust !== 0 ? 2.4 : 3.2, dt);
 
     const fx = Math.sin(this._shipHeading), fz = Math.cos(this._shipHeading);
-    const vyTarget = desiredClimb * (boost ? 20 : 12.5);
-    this._shipVel.x = damp(this._shipVel.x, fx * this._shipSpeed, 5.5, dt);
-    this._shipVel.z = damp(this._shipVel.z, fz * this._shipSpeed, 5.5, dt);
-    this._shipVel.y = damp(this._shipVel.y, vyTarget, 5.0, dt);
+    const vyTarget = desiredClimb * (boost ? 14 : 9.5);
+    this._shipVel.x = damp(this._shipVel.x, fx * this._shipSpeed, 3.6, dt);
+    this._shipVel.z = damp(this._shipVel.z, fz * this._shipSpeed, 3.6, dt);
+    this._shipVel.y = damp(this._shipVel.y, vyTarget, 3.8, dt);
     this._shipPos.addScaledVector(this._shipVel, dt);
 
     // Safe central star collision push-out + warm star proximity glow
@@ -2207,23 +2208,27 @@ class GalaxyExplorer {
           this.flyCamEl = damp(this.flyCamEl, 0.24, 1.8, dt);
         }
       }
-      if (zoom !== 1) this.flyCamDist = clamp(this.flyCamDist * zoom, 2.2, 16);
+      if (zoom !== 1) this.flyCamDist = clamp(this.flyCamDist * zoom, 2.0, 14);
       const ce = Math.cos(this.flyCamEl);
-      const desiredCam = this._tmpV2.set(
-        this._shipPos.x + Math.sin(this.flyCamAz) * ce * this.flyCamDist,
-        this._shipPos.y + Math.sin(this.flyCamEl) * this.flyCamDist + 0.35,
-        this._shipPos.z + Math.cos(this.flyCamAz) * ce * this.flyCamDist
-      );
+      const pull = 1.0 + clamp(Math.abs(this._shipSpeed) / 48, 0, 0.14);
+      const fd = this.flyCamDist * pull;
+      const goalRx = Math.sin(this.flyCamAz) * ce * fd;
+      const goalRy = Math.sin(this.flyCamEl) * fd + 0.30;
+      const goalRz = Math.cos(this.flyCamAz) * ce * fd;
+      if (!this._flyCamRel) this._flyCamRel = new THREE.Vector3(goalRx, goalRy, goalRz);
       if (this._flySnap) {
-        camera.position.copy(desiredCam);
+        this._flyCamRel.set(goalRx, goalRy, goalRz);
         this._flySnap = false;
       } else {
-        camera.position.lerp(desiredCam, clamp(dt * 8.5, 0, 1));
+        this._flyCamRel.x = damp(this._flyCamRel.x, goalRx, 9.5, dt);
+        this._flyCamRel.y = damp(this._flyCamRel.y, goalRy, 9.5, dt);
+        this._flyCamRel.z = damp(this._flyCamRel.z, goalRz, 9.5, dt);
       }
+      camera.position.copy(this._shipPos).add(this._flyCamRel);
       const lookAtPt = this._tmpV3.set(
-        this._shipPos.x + fx * 1.4,
-        this._shipPos.y + 0.18,
-        this._shipPos.z + fz * 1.4
+        this._shipPos.x + fx * 1.1,
+        this._shipPos.y + 0.16,
+        this._shipPos.z + fz * 1.1
       );
       camera.lookAt(lookAtPt);
     }
