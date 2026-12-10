@@ -16,33 +16,55 @@ const GEO_PLUME = (() => {
   return markShared(g);
 })();
 const PLUME_MATS = new Map();
-function plumeMat(color) {
-  if (PLUME_MATS.has(color)) return PLUME_MATS.get(color);
+function plumeMat(color, perInstance = false) {
+  if (!perInstance && PLUME_MATS.has(color)) return PLUME_MATS.get(color);
   const m = new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
-    uniforms: { uColor: { value: new THREE.Color(color) }, uTime: GLOBAL_TIME },
+    uniforms: {
+      uColor: { value: new THREE.Color(color) },
+      uTime: GLOBAL_TIME,
+      uThrust: { value: 0.45 },
+      uBoost: { value: 0.0 }
+    },
     vertexShader: `
       varying vec3 vN; varying vec3 vW; varying float vZ;
       void main() {
-        vZ = -position.z;
+        vZ = clamp(-position.z, 0.0, 1.0);
         vec4 wp = modelMatrix * vec4(position, 1.0);
         vW = wp.xyz; vN = normalize(mat3(modelMatrix) * normal);
         gl_Position = projectionMatrix * viewMatrix * wp;
       }`,
     fragmentShader: `
-      uniform vec3 uColor; uniform float uTime;
+      uniform vec3 uColor; uniform float uTime; uniform float uThrust; uniform float uBoost;
       varying vec3 vN; varying vec3 vW; varying float vZ;
       void main() {
         vec3 V = normalize(cameraPosition - vW);
-        float core = pow(abs(dot(normalize(vN), V)), 1.8);
-        float along = pow(1.0 - clamp(vZ, 0.0, 1.0), 1.4);
-        float flick = 0.82 + 0.18 * sin(uTime * 47.0 + vZ * 19.0);
-        vec3 col = mix(uColor * 1.6, vec3(2.2, 2.2, 2.4), core * core * along) * core * along * flick;
-        gl_FragColor = vec4(col, core * along);
+        float ndv = abs(dot(normalize(vN), V));
+        float core = pow(clamp(ndv, 0.0, 1.0), 1.45);
+        float sheath = pow(clamp(ndv, 0.0, 1.0), 0.72);
+        float along = pow(max(1.0 - vZ, 0.0001), 1.25);
+        // Sculpted translucent plasma sheath + crisp, non-clipped Mach shock diamonds!
+        float flow = 0.80 + 0.20 * sin(vZ * 26.0 - uTime * 54.0);
+        // Standing Mach shock diamond nodes (4 crisp bright diamonds along plume axis)
+        float shockWave = pow(max(0.0, cos(vZ * 25.1327 - 0.6 - uTime * 8.5)), 7.0);
+        float shockEnv = smoothstep(0.06, 0.20, vZ) * smoothstep(0.90, 0.28, vZ);
+        float shock = shockWave * shockEnv * clamp(0.35 + uThrust * 0.72 + uBoost * 0.55, 0.0, 1.35);
+        float throat = exp(-vZ * 8.5) * (0.45 + 0.42 * uThrust + 0.28 * uBoost);
+        float energy = (0.42 + 0.52 * uThrust + 0.36 * uBoost);
+        vec3 outerTint = mix(uColor * 0.92, vec3(0.45, 0.82, 1.15), uBoost * 0.22);
+        vec3 diamondTint = mix(vec3(0.92, 1.12, 1.32), vec3(1.28, 1.18, 0.96), uBoost * 0.38);
+        // Keep base sheath deeply colored (< bloom threshold) so bright diamond nodes read sharply!
+        vec3 col = outerTint * sheath * along * flow * (0.58 * energy)
+                 + uColor * core * along * (0.36 + 0.26 * uThrust)
+                 + diamondTint * (throat * core * 0.85 + shock * core * core * 1.38);
+        float alpha = clamp((sheath * 0.48 + core * 0.52 + shock * 0.62) * along * (0.48 + 0.44 * uThrust), 0.0, 0.94);
+        gl_FragColor = vec4(col, alpha);
       }`
   });
-  markShared(m);
-  PLUME_MATS.set(color, m);
+  if (!perInstance) {
+    markShared(m);
+    PLUME_MATS.set(color, m);
+  }
   return m;
 }
 
@@ -146,8 +168,8 @@ class SpaceshipModel {
 
   build(look) {
     disposeChildren(this.shipBody);
-    this.flames = []; this.legs = []; this.rings = []; this.warpCoils = []; this.strobes = [];
-    this.dscanRing = null;
+    this.flames = []; this.nozzleHalos = []; this.nozzleLocals = []; this.legs = []; this.rings = []; this.warpCoils = []; this.strobes = [];
+    this.dscanRing = null; this.plumeMat = null; this._smoothThrust = 0.2; this._smoothBoost = 0;
     const L = resolveLook(look);
     const hullM = sciFiMat(L.hull.color, { roughness: 0.24, metalness: 0.36, rimColor: 0x9edbff, rimStrength: 0.34, env: 0.42 });
     const hullSoftM = sciFiMat(new THREE.Color(L.hull.color).multiplyScalar(0.84).getHex(), { roughness: 0.34, metalness: 0.48, rimStrength: 0.24, env: 0.32 });
@@ -314,12 +336,13 @@ class SpaceshipModel {
 
     // 5. Shrouded Twin Outboard + Center Core Ion Drive Assembly
     const afterburner = hasGear('afterburner');
-    const plM = plumeMat(glowCol);
+    const plM = plumeMat(glowCol, true);
+    this.plumeMat = plM;
     const ringM = holoRingMat(afterburner ? 0xf6c85f : glowCol);
     const engines = [
-      { x: -0.68, y: 0.52, z: -1.05, r: 0.21, len: 1.48, plume: 1.0 },
-      { x: 0.68, y: 0.52, z: -1.05, r: 0.21, len: 1.48, plume: 1.0 },
-      { x: 0, y: 0.52, z: -1.46, r: 0.17, len: 0.72, plume: 0.76 }
+      { x: -0.68, y: 0.52, z: -1.05, r: 0.21, len: 1.48, plume: 1.05, side: -1 },
+      { x: 0.68, y: 0.52, z: -1.05, r: 0.21, len: 1.48, plume: 1.05, side: 1 },
+      { x: 0, y: 0.52, z: -1.46, r: 0.17, len: 0.72, plume: 0.82, side: 0 }
     ];
     for (const eng of engines) {
       addPart(B, GEO.cyl, titaniumM, [eng.x, eng.y, eng.z], { scale: [eng.r, eng.len, eng.r], rot: [Math.PI / 2, 0, 0] });
@@ -337,10 +360,25 @@ class SpaceshipModel {
       const fg = new THREE.Group();
       fg.position.set(eng.x, eng.y, nozzleZ - 0.03);
       fg.userData.baseScale = eng.plume;
-      addPart(fg, GEO_PLUME, plM, [0, 0, 0], { scale: [eng.r * 0.98, eng.r * 0.98, 1.18] });
-      addPart(fg, GEO_PLUME, plM, [0, 0, 0], { scale: [eng.r * 0.46, eng.r * 0.46, 0.72] });
+      fg.userData.side = eng.side;
+      // Outer ionization sheath + bright core + crisp needle spike
+      addPart(fg, GEO_PLUME, plM, [0, 0, 0], { scale: [eng.r * 1.18, eng.r * 1.18, 1.42] });
+      addPart(fg, GEO_PLUME, plM, [0, 0, 0], { scale: [eng.r * 0.54, eng.r * 0.54, 0.92] });
       B.add(fg);
       this.flames.push(fg);
+
+      // Soft volumetric nozzle mouth glow halo (flares smoothly on ignition, thrust & boost!)
+      const halo = new THREE.Sprite(new THREE.SpriteMaterial({
+        map: TEX_DOT, color: glowCol, transparent: true, opacity: 0.45,
+        blending: THREE.AdditiveBlending, depthWrite: false
+      }));
+      halo.position.set(eng.x, eng.y, nozzleZ - 0.08);
+      halo.scale.setScalar(eng.r * 3.8);
+      halo.userData.baseR = eng.r;
+      halo.userData.side = eng.side;
+      B.add(halo);
+      this.nozzleHalos.push(halo);
+      this.nozzleLocals.push(new THREE.Vector3(eng.x, eng.y, nozzleZ - 0.14));
     }
 
     // 6. Visible Mounted Hangar Gear Modules
@@ -376,32 +414,75 @@ class SpaceshipModel {
     this.root.updateMatrixWorld(true);
     return out.set(0, 0.52, -1.92).applyMatrix4(this.shipBody.matrixWorld);
   }
-  update(t, { thrust = 0.2, bank = 0, pitch = 0, landed = false, boost = false, warp = 0, power = 1 } = {}) {
+  getEngineNozzleWorld(idx = 0, out = new THREE.Vector3(), skipUpdate = false) {
+    if (!skipUpdate) this.root.updateMatrixWorld(true);
+    const loc = (this.nozzleLocals && this.nozzleLocals[idx]) || null;
+    if (loc) return out.copy(loc).applyMatrix4(this.shipBody.matrixWorld);
+    return out.set(0, 0.52, -1.92).applyMatrix4(this.shipBody.matrixWorld);
+  }
+  update(t, { thrust = 0.2, activeThrust = 0, bank = 0, pitch = 0, yawVel = 0, landed = false, boost = false, warp = 0, power = 1, dt = 1 / 60 } = {}) {
+    const dtClamped = clamp(dt || (1 / 60), 0.001, 0.05);
+    const kLeg = 1 - Math.exp(-11.5 * dtClamped);
+    const kThr = 1 - Math.exp(-10.2 * dtClamped);
+    const kRot = 1 - Math.exp(-9.0 * dtClamped);
     const legTarget = landed ? 1 : 0.01;
     for (const leg of this.legs) {
-      leg.scale.y = lerp(leg.scale.y, legTarget, 0.18);
+      leg.scale.y = lerp(leg.scale.y, legTarget, kLeg);
       leg.visible = leg.scale.y > 0.05;
     }
-    this.shipBody.rotation.z = lerp(this.shipBody.rotation.z, bank, 0.12);
-    this.shipBody.rotation.x = lerp(this.shipBody.rotation.x, pitch, 0.12);
-    // Subtle micro-drift in zero-g; razor steady in warp
-    this.shipBody.position.y = landed ? 0.3 : Math.sin(t * 2.1) * (warp > 0.2 ? 0.02 : 0.06);
+    const driveGoal = landed ? 0 : clamp(Math.max(activeThrust * 1.08, thrust), 0.06, 1.35);
+    this._smoothThrust = lerp(this._smoothThrust ?? driveGoal, driveGoal, kThr);
+    this._smoothBoost = lerp(this._smoothBoost ?? 0, boost ? 1 : 0, kThr);
+    const thr = this._smoothThrust;
+    const bst = this._smoothBoost;
 
-    const flameLen = landed
+    // Subtle inertial pitch-up nose-lift when punching throttle + crisp banking response
+    const accelPitch = landed ? 0 : clamp(-activeThrust * 0.045 - bst * 0.04, -0.09, 0.04);
+    this.shipBody.rotation.z = lerp(this.shipBody.rotation.z, bank, kRot);
+    this.shipBody.rotation.x = lerp(this.shipBody.rotation.x, pitch + accelPitch, kRot);
+    // Subtle micro-drift in zero-g; taut subtle engine vibration on boost; razor steady in warp
+    const jitter = (!landed && bst > 0.08 && !PLATFORM?.reducedMotion) ? Math.sin(t * 92) * 0.011 * bst : 0;
+    this.shipBody.position.y = landed ? 0.3 : (Math.sin(t * 2.1) * (warp > 0.2 ? 0.015 : 0.05) + jitter);
+    this.shipBody.position.x = (!landed && bst > 0.08 && !PLATFORM?.reducedMotion) ? Math.cos(t * 78) * 0.008 * bst : 0;
+
+    if (this.plumeMat?.uniforms) {
+      this.plumeMat.uniforms.uThrust.value = clamp(thr + warp * 0.75, 0.05, 1.45);
+      this.plumeMat.uniforms.uBoost.value = clamp(bst + warp * 0.6, 0, 1.15);
+    }
+
+    const flick = 0.94 + Math.sin(t * 48) * 0.04 + Math.cos(t * 83) * 0.02;
+    const baseFlameLen = landed
       ? 0.001
-      : (0.42 + thrust * 1.25 + (boost ? 1.85 * power : 0) + warp * 3.4) * (0.93 + Math.sin(t * 42) * 0.07);
+      : (0.30 + thr * 1.46 + bst * 1.18 * power + warp * 3.1) * flick;
+    const turnDiff = clamp((yawVel || 0) * 0.16 - bank * 0.45, -0.28, 0.28);
+    const gimbalYaw = clamp(-bank * 0.28, -0.18, 0.18);
+    const gimbalPitch = clamp(-pitch * 0.22, -0.14, 0.14);
     for (const f of this.flames) {
       f.visible = !landed;
       const bs = f.userData.baseScale || 1;
-      const w = (boost ? 1.0 + 0.28 * power : 1) + warp * 0.45;
-      f.scale.set(w, w, flameLen * bs);
+      const side = f.userData.side || 0;
+      const diffMul = 1.0 + side * turnDiff;
+      const w = (0.82 + thr * 0.22 + bst * 0.24 * power + warp * 0.40) * (0.94 + side * turnDiff * 0.35);
+      f.scale.set(w, w, Math.max(0.18, baseFlameLen * bs * diffMul));
+      f.rotation.set(gimbalPitch, gimbalYaw, 0);
+    }
+    if (this.nozzleHalos) {
+      for (const h of this.nozzleHalos) {
+        h.visible = !landed;
+        const side = h.userData.side || 0;
+        const r = h.userData.baseR || 0.2;
+        const dm = 1.0 + side * turnDiff * 0.6;
+        const sc = r * (2.2 + thr * 2.3 + bst * 1.9 + warp * 2.4) * dm * (0.95 + Math.sin(t * 54 + side) * 0.05);
+        h.scale.setScalar(sc);
+        h.material.opacity = clamp((0.20 + thr * 0.32 + bst * 0.20 + warp * 0.24) * dm, 0, 0.72);
+      }
     }
 
-    const pulse = landed ? 0.22 : 0.52 + thrust * 0.28 + (boost ? 0.55 : 0) + warp * 1.1;
+    const pulse = landed ? 0.22 : 0.48 + thr * 0.42 + bst * 0.58 + warp * 1.1;
     for (const r of this.rings) {
       if (r.material.uniforms) r.material.uniforms.uAlpha.value = pulse;
     }
-    const coilAlpha = landed ? 0.18 : 0.42 + thrust * 0.18 + warp * 1.65 + (boost ? 0.45 : 0);
+    const coilAlpha = landed ? 0.18 : 0.40 + thr * 0.30 + warp * 1.65 + bst * 0.52;
     for (const c of this.warpCoils) {
       if (c.material.uniforms) c.material.uniforms.uAlpha.value = coilAlpha;
     }

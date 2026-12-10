@@ -48,10 +48,16 @@ function triggerSurfaceInteract() {
     const g = surface.scanPulse();
     if (g === 'miss') showBanner('Off-resonance · wait for the ring to cross the <b>green band</b>', 1.4);
     else if (g === 'perfect') showBanner('<b>PERFECT LOCK</b> +3 bonus crystals', 1.2);
+  } else if (surface.preferInteractableOverFeature?.()) {
+    surface.triggerPlanetInteractable?.(surface.nearInteractable);
   } else if (surface.nearFeature) {
     if (surface.beginScan(onLandmarkScanned)) {
       showBanner(`<b>Resonance scan</b> · ${pointer.touchUI ? 'Tap SCAN' : 'Press E'} as the ring crosses the green band (3 locks)`, 3.2);
     }
+  } else if (surface.nearInteractable) {
+    surface.triggerPlanetInteractable?.(surface.nearInteractable);
+  } else if (surface.nearStation) {
+    surface.triggerWorldStation?.();
   } else if (surface.nearBase) {
     openChallengeModal('quiz');
   } else if (surface.nearShip) {

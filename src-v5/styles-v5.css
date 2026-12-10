@@ -2600,3 +2600,18 @@ body.touch-ui #photo-card #btn-pc-trivia {
     text-align: center;
   }
 }
+
+/* v8.3 Polish: single-line desktop photo trivia button & keep toasts beneath Star Chart / iPad photo card */
+body.phase-roam:not(.touch-ui) #photo-card {
+  width: min(318px, calc(100vw - 24px));
+}
+#photo-card #btn-pc-trivia {
+  white-space: nowrap;
+  font-size: 11px;
+  padding: 6px 8px;
+}
+body:has(#starchart:not(.hidden)) #banner,
+body.touch-ui:has(#photo-card:not(.hidden)) #banner {
+  opacity: 0 !important;
+  pointer-events: none !important;
+}

@@ -199,6 +199,10 @@ function updateRun(dt, t) {
   if (typeof HUDFocus !== 'undefined') HUDFocus.update(G);
   if (typeof FirstLight !== 'undefined') FirstLight.update?.(dt, G);
 
+  if (G.phase !== 'roam' && typeof spaceSpeedField !== 'undefined' && spaceSpeedField?.mesh) {
+    spaceSpeedField.mesh.visible = false;
+  }
+  if (G.phase !== 'surface') audio.updateSurfaceAmbience?.(null, false);
   if (G.phase === 'launch') { document.body.classList.remove('drone-active'); audio.updateEngineHum({ active: false }); launchSim.update(dt, t, camera); return; }
   if (G.phase === 'stargaze') { document.body.classList.remove('drone-active'); audio.updateEngineHum({ active: false }); if (typeof StargazeMode !== 'undefined') StargazeMode.update(dt, t); return; }
   if (G.phase === 'galaxy') {
@@ -341,7 +345,7 @@ function updateSurfacePhase(dt, t) {
   document.body.classList.toggle('drone-active', !!surface.drone?.active);
   if (canMove) {
     if (keysDown.has('q')) surface.camYaw += 2.0 * dt;
-    if (keysDown.has('e') && !surface.nearFeature && !surface.nearBase && !surface.nearShip) surface.camYaw -= 2.0 * dt;
+    if (keysDown.has('e') && !surface.nearFeature && !surface.nearInteractable && !surface.nearStation && !surface.nearBase && !surface.nearShip) surface.camYaw -= 2.0 * dt;
   }
   const mv = readMove();
   const inMx = canMove ? mv.x : 0;
@@ -361,12 +365,14 @@ function updateSurfacePhase(dt, t) {
     jetpack: canMove && (keysDown.has('Shift') || G.surfJetHeld || gpBoost || !!pointer.boostHeld),
     climb: climbIn
   }, {
-    onSample: (taken, total) => {
+    onSample: (taken, total, specimen) => {
       audio.crystal(true);
       SAVE.crystals = (SAVE.crystals || 0) + 3;
       if (taken === total) {
         SAVE.crystals += 10;
-        showBanner(`All ${total} samples collected · <b>+10 bonus crystals</b>`, 3);
+        showBanner(`All ${total} geological specimens collected · <b>+10 bonus ◆</b>`, 3);
+      } else if (specimen && typeof specimen === 'string' && G.bannerTimer <= 0.4) {
+        showBanner(`Collected <b>${esc(specimen)}</b> (${taken}/${total}) · +3 ◆`, 2.0);
       }
       persistSave();
       updateHudReadouts();

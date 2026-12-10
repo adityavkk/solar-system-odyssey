@@ -310,7 +310,7 @@ class PlanetSurfaceWorld {
         h += peak * (0.85 + 0.15 * fbm2(x * 0.15, z * 0.15, 2));
       }
     }
-    return h;
+    return this._applyPlanetHeightOffset ? this._applyPlanetHeightOffset(x, z, h) : h;
   }
 
 
@@ -362,14 +362,20 @@ class PlanetSurfaceWorld {
     this._buildSkyDome();
     this._buildHorizon();
     this._buildSkyProps();
+    this._roverSuperCam = null;
+    this._biomeAnims = [];
+    this._airFovW = 0;
     if (this.spec.mode === 'clouddeck') this._buildCloudDeckWorld();
     else this._buildSolidTerrainWorld();
+    this._buildBiomeScenery?.();
 
     this._buildLandmarks();
     this._buildLandingZone(look);
     this._buildCollectibleSamples();
     this._buildWeather();
     this._buildToys();
+    this._buildPlanetModule?.();
+    audio?.updateSurfaceAmbience?.(this.bodyId, true);
 
     // Subtle headlamp on bright sunlit worlds; gently visible on dim outer/airless worlds
     const deepDimWorlds = ['pluto', 'haumea', 'makemake', 'eris', 'comet'];
@@ -418,11 +424,13 @@ class PlanetSurfaceWorld {
     this.cancelRoute();
     this.scanTarget = null;
     this.walkBeacon = null;
+    this._exitPlanetModule?.();
     this._exitToys();
     this._exitV5Tools?.();
     this.shoulderDrone = null;
     this.footprints = null;
     audio.jet(false);
+    audio?.updateSurfaceAmbience?.(this.bodyId, false);
     this.active = false;
     this.walkTarget = null;
     this.walkTargetOpts = null;
@@ -432,6 +440,10 @@ class PlanetSurfaceWorld {
     this.features = [];
     this.samples = [];
     this.skyAnims = [];
+    this._biomeAnims = [];
+    this._roverSuperCam = null;
+    this._airFovW = 0;
+    this.nearStation = false;
     this.seaMat = this.skyMat = this.phobos = null;
     this.lightningT = undefined;
     GLOBAL_SKY_COL.value.setHex(0x9ecbff);
@@ -968,19 +980,25 @@ class PlanetSurfaceWorld {
       this.weatherPts.position.set(this.pos.x * 0.6, 0, this.pos.z * 0.6);
     }
 
-    // 6. Samples (gentle magnet when close)
+    // 6. Samples (gentle magnet when close + proximity shimmer + named geological specimens!)
     for (const s of this.samples) {
       if (s.taken) continue;
-      s.mesh.rotation.y = t * 2 + s.k;
-      s.mesh.position.y = s.baseY + Math.sin(t * 3 + s.k) * 0.2;
       const d = s.mesh.position.distanceTo(this.pos);
+      const nearShimmer = d < 14 ? (1 + 0.14 * Math.sin(t * 6.5 + s.k)) : 1.0;
+      s.mesh.rotation.y = t * (d < 14 ? 3.2 : 2.0) + s.k;
+      s.mesh.position.y = s.baseY + Math.sin(t * 3 + s.k) * 0.2;
+      s.mesh.scale.setScalar(1.15 * nearShimmer);
       if (d < (this.magnetR || 4.2)) s.mesh.position.lerp(this.pos.clone().add(new THREE.Vector3(0, 1, 0)), clamp(dt * 6, 0, 1));
       if (d < 2.2) {
         s.taken = true;
         s.mesh.visible = false;
         this.samplesTaken++;
-        this.fx.burst(s.mesh.position, { count: 14, speed: 4, size: 0.35 });
+        const acc = s.accent || this.spec?.features?.[0]?.glow || 0x55e8ff;
+        this.fx.burst(s.mesh.position, { count: 20, speed: 5.0, size: 0.40, life: 0.75, colors: [acc, 0xffd24a, 0xffffff] });
         callbacks.onSample(this.samplesTaken, this.samples.length);
+        if (s.specimen && this.samplesTaken < this.samples.length && typeof showBanner === 'function') {
+          showBanner(`Collected <b>${s.specimen}</b> (${this.samplesTaken}/${this.samples.length}) · +3 ◆`, 2.2);
+        }
       }
     }
 
@@ -1008,7 +1026,9 @@ class PlanetSurfaceWorld {
     this.nearShip = !inDrone && Math.hypot(this.pos.x - this.shipPos.x, this.pos.z - this.shipPos.z) < 6.5;
 
     this._updateSky(dt, t);
+    this._updateBiomeScenery?.(dt, t);
     this._updateToys(dt, t, callbacks);
+    this._updatePlanetModule?.(dt, t, callbacks);
     this._updateRoute(dt, t, callbacks);
     this._updateV5Tools?.(dt, t, callbacks);
     this.fx.update(dt);
@@ -1029,16 +1049,31 @@ class PlanetSurfaceWorld {
   }
 
   _land(speed) {
-    const s = clamp((speed - 5) / 10, 0, 1);
+    const grav = this.spec?.gravity || 12;
+    const lowG = clamp((14 - grav) / 10, 0, 1);
+    const s = clamp((speed - 4.5) / 10, 0, 1);
     this.squash = 0.35 + s * 0.65;
-    if (!PLATFORM.reducedMotion) this.camShakeY = -0.35 - s * 0.5;
+    const reduced = !!(PLATFORM.reducedMotion || window.ComfortUI?.isReducedMotion?.());
+    if (!reduced) {
+      const gravSpring = lerp(1.0, 0.72, lowG);
+      this.camShakeY = (-0.34 - s * 0.56) * gravSpring;
+    }
     audio.landThud(s);
-    const n = Math.round(10 + s * 18);
+    const dustCol = this._dustColor();
+    const n = Math.round(12 + s * 20);
+    const dustLife = lerp(0.68, 1.18, lowG);
+    const ringSpd = (3.2 + s * 4.4) * lerp(1.0, 1.22, lowG);
     for (let i = 0; i < n; i++) {
       const a = (i / n) * Math.PI * 2;
-      this.fx.spawn(this.pos.clone().add(new THREE.Vector3(Math.cos(a) * 0.5, 0.15, Math.sin(a) * 0.5)), {
-        color: this._dustColor(), size: 0.5, life: 0.7, normal: true, opacity: 0.6, drag: 3,
-        vel: new THREE.Vector3(Math.cos(a) * (3 + s * 4), 0.6 + Math.random(), Math.sin(a) * (3 + s * 4))
+      this.fx.spawn(this.pos.clone().add(new THREE.Vector3(Math.cos(a) * 0.55, 0.14, Math.sin(a) * 0.55)), {
+        color: dustCol, size: 0.46 + s * 0.24, life: dustLife, normal: true, opacity: 0.58, drag: lerp(3.0, 1.7, lowG),
+        vel: new THREE.Vector3(Math.cos(a) * ringSpd, 0.65 + Math.random() * (0.9 + lowG * 0.9), Math.sin(a) * ringSpd)
+      });
+    }
+    if (s > 0.35) {
+      this.fx.burst(this.pos.clone().add(new THREE.Vector3(0, 0.22, 0)), {
+        count: Math.round(6 + s * 10), speed: 2.8 + s * 2.4, size: 0.36, life: dustLife * 0.75,
+        colors: [dustCol, this.spec?.features?.[0]?.glow || 0x8ef2ff], normal: true
       });
     }
   }

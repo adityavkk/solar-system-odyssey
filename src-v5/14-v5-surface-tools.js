@@ -112,7 +112,15 @@ const WORLD_ATMO_LAB = {
   rhea:      { g: 0.264, drag: 0.00, sound: 'vacuum',  freq: 140,   vol: 0.0,  note: 'Crisp 0.027g gravity with trace oxygen-CO₂ exosphere — hammer & feather drop identically in 6.28 s of silence!' },
   chariklo:  { g: 0.04,  drag: 0.00, sound: 'vacuum',  freq: 140,   vol: 0.0,  timeScale: 3.2, note: 'Tiny 0.004g Centaur gravity beneath twin rings (3.2× timelapse drop)! A real 5.2 m fall floats down in 16.12 s.' },
   ariel:     { g: 0.249, drag: 0.00, sound: 'vacuum',  freq: 140,   vol: 0.0,  note: 'Low 0.025g Uranian vacuum — zero air drag means hammer & feather hit the bright ice together in 6.46 s!' },
-  oberon:    { g: 0.354, drag: 0.00, sound: 'vacuum',  freq: 140,   vol: 0.0,  note: 'Gentle 0.036g vacuum on Uranus’s outermost major moon — total silence and a precise 5.42 s hammer-feather tie!' }
+  oberon:    { g: 0.354, drag: 0.00, sound: 'vacuum',  freq: 140,   vol: 0.0,  note: 'Gentle 0.036g vacuum on Uranus’s outermost major moon — total silence and a precise 5.42 s hammer-feather tie!' },
+  ceres:     { g: 0.28,  drag: 0.00, sound: 'vacuum',  freq: 140,   vol: 0.0,  note: 'Airless 0.029g Asteroid Belt dwarf planet — hammer & feather tie silently above Occator’s salt domes!' },
+  haumea:    { g: 0.40,  drag: 0.00, sound: 'vacuum',  freq: 140,   vol: 0.0,  note: 'Fast-spinning 0.041g icy egg! Zero air drag gives a dead-even vacuum tie beneath Haumea’s crisp ring.' },
+  makemake:  { g: 0.50,  drag: 0.00, sound: 'vacuum',  freq: 140,   vol: 0.0,  note: 'Frigid 0.051g Kuiper vacuum — methane frost stays frozen solid while hammer & feather tie silently!' },
+  eris:      { g: 0.82,  drag: 0.00, sound: 'vacuum',  freq: 140,   vol: 0.0,  note: 'Bright 0.084g Scattered Disc vacuum! Even at 68 AU, gravity pulls hammer & feather in exact lockstep.' },
+  comet:     { g: 0.001, drag: 0.00, sound: 'vacuum',  freq: 140,   vol: 0.0,  timeScale: 16, note: 'Micro-gravity comet nucleus (16× timelapse drop)! Zero atmosphere means silent slow-motion free-fall!' },
+  uranus:    { g: 8.69,  drag: 1.35, sound: 'lowpass', freq: 2100,  vol: 0.18, note: 'Chilly −224 °C hydrogen-helium-methane air! Gravity feels close to Earth while dense clouds gently billow the feather.' },
+  neptune:   { g: 11.15, drag: 1.55, sound: 'lowpass', freq: 1950,  vol: 0.20, note: '1.14g ice-giant pull snaps the hammer down fast while supersonic methane air slows the fluttering feather!' },
+  sun:       { g: 274.0, drag: 0.15, sound: 'lowpass', freq: 950,   vol: 0.22, timeScale: 0.18, note: '28× Earth gravity (slow-motion playback)! Inside the corona, magnetic plasma roars with deep acoustic waves.' }
 };
 
 Object.assign(PlanetSurfaceWorld.prototype, {

@@ -1203,7 +1203,10 @@ function updateSurfaceFrameHud() {
     const rs = surface.getRouteStatus();
     if (surface.scan) key = 'scan:' + surface.scan.f.def.id;
     else if (rs) key = 'route:' + rs.idx;
+    else if (surface.preferInteractableOverFeature?.()) key = 'act:' + surface.nearInteractable.id;
     else if (surface.nearFeature) key = 'feat:' + surface.nearFeature.def.id + ':' + (surface.nearFeature.scanned ? 1 : 0);
+    else if (surface.nearInteractable) key = 'act:' + surface.nearInteractable.id;
+    else if (surface.nearStation) key = 'station:' + (surface.bodyId || '');
     else if (surface.nearBase) key = 'base';
     else if (surface.nearShip) key = 'ship';
   }
@@ -1221,6 +1224,8 @@ function updateSurfaceFrameHud() {
       let label = '', cls = '';
       if (key.startsWith('scan:')) label = `Scan ${surface.scan.f.def.name}`;
       else if (key.startsWith('feat:')) label = `${surface.nearFeature.scanned ? 'View' : 'Discover'} ${surface.nearFeature.def.name}`;
+      else if (key.startsWith('act:')) { label = surface.nearInteractable?.label || 'Interact'; cls = 'accent'; }
+      else if (key.startsWith('station:')) { label = surface._worldStation?.cfg?.label || 'Run Experiment'; cls = 'accent'; }
       else if (key === 'base') { label = 'Trivia Quiz'; cls = 'accent'; }
       else label = 'Board Ship';
       promptEl.innerHTML = `<button class="ctx-btn v52 ${cls}" id="btn-ctx-act"><b class="kbd">${pointer.touchUI ? 'Tap' : 'E'}</b><span>${esc(label)}</span></button>`;

@@ -286,7 +286,7 @@ Object.assign(PlanetSurfaceWorld.prototype, {
       //   • Ship & Companion: compact 24–26 px pill height (never billboards up close, stays crisp at 40 m)
       const kind = sp.userData?.badgeKind || entry.kind || 'landmark';
       const aspect = sp.userData?.badgeAspect || entry.aspect || 4.0;
-      const targetPillPx = (kind === 'ship' || kind === 'friend')
+      const targetPillPx = (kind === 'ship' || kind === 'friend' || kind === 'station')
         ? lerp(26.0, 24.0, clamp((viewZ - 6) / 36, 0, 1))
         : lerp(30.0, 26.0, clamp((viewZ - 15) / 115, 0, 1));
       const targetSpritePx = targetPillPx * (72 / 60) * uiScale;
@@ -1163,7 +1163,7 @@ Object.assign(PlanetSurfaceWorld.prototype, {
       st.textContent = `
         #v7-atmo-badge {
           position: fixed;
-          top: calc(56px + var(--safe-t, 0px));
+          top: calc(86px + var(--safe-t, 0px));
           left: 50%;
           transform: translateX(-50%);
           z-index: 6;
@@ -1181,8 +1181,10 @@ Object.assign(PlanetSurfaceWorld.prototype, {
           pointer-events: none;
           box-shadow: 0 6px 20px rgba(0, 0, 0, 0.36);
           white-space: nowrap;
+          transition: opacity 0.22s ease;
         }
         #v7-atmo-badge.hidden { display: none !important; }
+        body:has(#banner:not(.hidden)) #v7-atmo-badge { opacity: 0; }
       `;
       document.head.appendChild(st);
     }

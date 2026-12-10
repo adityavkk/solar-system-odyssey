@@ -188,31 +188,68 @@ const V5Flight = {
     };
   },
 
-  // Subtle white cold-gas RCS maneuvering thruster puffs when banking/climbing
-  emitRCS(dt, steer, climb) {
+  // Crisp cold-gas RCS maneuvering thruster puffs (bow + aft counter-ports + nose retro-brake) + subtle hiss
+  emitRCS(dt, steer, climb, braking = false) {
     if (this.camMode === 'cockpit' || warpDrive.active) return;
-    const mag = Math.abs(steer) + Math.abs(climb);
-    if (mag < 0.25) return;
+    const mag = Math.abs(steer) + Math.abs(climb) + (braking ? 0.85 : 0);
+    if (mag < 0.22) return;
     this.rcsTimer -= dt;
     if (this.rcsTimer > 0) return;
-    this.rcsTimer = 0.065 / Math.max(0.4, quality.tier.particles);
+    this.rcsTimer = 0.055 / Math.max(0.4, quality.tier.particles);
     const ss = typeof SPACE_SHIP_SCALE !== 'undefined' ? SPACE_SHIP_SCALE : 0.40;
     const fx_ = Math.sin(G.heading), fz = Math.cos(G.heading);
     const rx = Math.cos(G.heading), rz = -Math.sin(G.heading);
-    const side = steer >= 0 ? -1 : 1;
-    const p = new THREE.Vector3(
-      G.pos.x + fx_ * 1.15 * ss + rx * side * 0.42 * ss,
-      G.pos.y + 0.55 * ss + (climb > 0.2 ? -0.18 : climb < -0.2 ? 0.18 : 0) * ss,
-      G.pos.z + fz * 1.15 * ss + rz * side * 0.42 * ss
-    );
-    fx.spawn(p, {
-      color: 0xe2f4ff,
-      size: 0.075,
-      life: 0.24,
-      opacity: 0.52,
-      drag: 3.4,
-      vel: new THREE.Vector3(rx * side * 3.8 * ss, -climb * 3.2 * ss, rz * side * 3.8 * ss)
-    });
+    if (Math.abs(steer) >= 0.20 || Math.abs(climb) >= 0.20) {
+      const side = steer >= 0 ? -1 : 1;
+      const bowP = new THREE.Vector3(
+        G.pos.x + fx_ * 1.25 * ss + rx * side * 0.46 * ss,
+        G.pos.y + 0.56 * ss + (climb > 0.2 ? -0.22 : climb < -0.2 ? 0.22 : 0) * ss,
+        G.pos.z + fz * 1.25 * ss + rz * side * 0.46 * ss
+      );
+      fx.spawn(bowP, {
+        color: 0xdff6ff,
+        size: 0.11,
+        life: 0.28,
+        opacity: 0.68,
+        drag: 3.2,
+        vel: new THREE.Vector3(rx * side * 4.8 * ss, -climb * 3.8 * ss, rz * side * 4.8 * ss)
+      });
+      // Counter-opposing aft port for authentic torque couple during yaw
+      if (Math.abs(steer) >= 0.35) {
+        const aftP = new THREE.Vector3(
+          G.pos.x - fx_ * 1.05 * ss - rx * side * 0.65 * ss,
+          G.pos.y + 0.52 * ss,
+          G.pos.z - fz * 1.05 * ss - rz * side * 0.65 * ss
+        );
+        fx.spawn(aftP, {
+          color: 0xdff6ff,
+          size: 0.095,
+          life: 0.24,
+          opacity: 0.58,
+          drag: 3.2,
+          vel: new THREE.Vector3(-rx * side * 4.2 * ss, 0, -rz * side * 4.2 * ss)
+        });
+      }
+    }
+    // Forward retro-braking cold-gas puffs from twin prow vents when holding S
+    if (braking) {
+      for (const s of [-1, 1]) {
+        const rp = new THREE.Vector3(
+          G.pos.x + fx_ * 1.85 * ss + rx * s * 0.28 * ss,
+          G.pos.y + 0.56 * ss,
+          G.pos.z + fz * 1.85 * ss + rz * s * 0.28 * ss
+        );
+        fx.spawn(rp, {
+          color: 0xe8f9ff,
+          size: 0.11,
+          life: 0.26,
+          opacity: 0.64,
+          drag: 3.0,
+          vel: new THREE.Vector3(fx_ * 4.6 * ss + rx * s * 0.8 * ss, 0, fz * 4.6 * ss + rz * s * 0.8 * ss)
+        });
+      }
+    }
+    audio?.rcsPuff?.(clamp(mag * 0.72, 0.25, 1.0));
   },
 
   // Update diegetic SVG Cockpit Bridge overlay & Cursor-Steer reticle
@@ -265,17 +302,17 @@ const V5Flight = {
     const waitT = this.camMode === 'cursor' ? 0.22 : (isManualMoving || tapFlying ? 0.45 : 0.85);
     if ((G.camIdleT || 0) < waitT) return;
 
-    // Turn lead-ahead: gently anticipate bank direction so you see into the curve without drifting the ship
-    const lead = clamp(-G.bank * 0.24, -0.16, 0.16);
+    // Turn lead-ahead: gently anticipate bank direction so you see into the curve with kinetic weight
+    const lead = clamp(-G.bank * 0.30, -0.22, 0.22);
     const goalAz = G.heading + Math.PI + lead;
     let da = goalAz - G.camAz;
     while (da > Math.PI) da -= Math.PI * 2;
     while (da < -Math.PI) da += Math.PI * 2;
-    const spdK = clamp(Math.abs(G.speed) / 22, 0.55, 1.25);
+    const spdK = clamp(Math.max(Math.abs(G.speed) / 4.5, isManualMoving ? 0.85 : 0.55), 0.55, 1.35);
     const k = (this.camMode === 'cursor' ? 5.8 : 4.2) * spdK;
     G.camAz += da * (1 - Math.exp(-k * dt));
 
-    const goalEl = clamp(0.17 - this.climbRate * 0.008, -0.18, 0.44);
-    G.camEl = damp(G.camEl, goalEl, 2.4, dt);
+    const goalEl = clamp(0.17 - this.climbRate * 0.011, -0.20, 0.46);
+    G.camEl = damp(G.camEl, goalEl, 2.8, dt);
   }
 };

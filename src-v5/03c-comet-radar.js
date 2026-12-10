@@ -205,36 +205,37 @@ function _makeHalleyNucleusMat() {
         float reg3 = n3(p * 32.0 + vec3(11.7, 3.4, 7.2));
         float grit = reg1 * 0.52 + reg2 * 0.32 + reg3 * 0.16;
 
-        // Exposed icy-blue cliff veins: crisp narrow fracture seams along crater scarps & waist cliffs
+        // Exposed icy-blue cliff veins: narrow fracture seams along crater scarps (strictly sun-lit!)
         float frac1 = 1.0 - abs(n3(p * 5.4 + vec3(2.1, 6.4, 1.3)) * 2.0 - 1.0);
         float frac2 = 1.0 - abs(n3(p * 11.2 + vec3(8.5, 1.9, 5.7)) * 2.0 - 1.0);
-        float veinCore = pow(clamp(frac1, 0.0, 1.0), 7.5) * 0.85 + pow(clamp(frac2, 0.0, 1.0), 8.5) * 0.55;
-        float scarpMask = clamp(vCrater * 1.15 + smoothstep(0.45, 0.92, abs(vLocalNorm.y)) * 0.25, 0.0, 1.0);
-        float veinMask = clamp(smoothstep(0.28, 0.72, veinCore) * (0.28 + 0.72 * scarpMask), 0.0, 1.0);
+        float veinCore = pow(clamp(frac1, 0.0, 1.0), 9.0) * 0.85 + pow(clamp(frac2, 0.0, 1.0), 10.0) * 0.55;
+        float scarpMask = clamp(vCrater * 1.05 + smoothstep(0.55, 0.94, abs(vLocalNorm.y)) * 0.18, 0.0, 1.0);
+        float veinMask = clamp(smoothstep(0.42, 0.82, veinCore) * (0.20 + 0.80 * scarpMask), 0.0, 1.0);
 
-        // Dark matte charcoal-grey carbonaceous crust with subtle dormant frost seams -> bright icy vents in 2061
-        vec3 charcoal = uColor * (0.64 + grit * 0.68) * (1.0 - vCrater * 0.16);
-        vec3 iceTint = mix(uIceColor, vec3(0.88, 0.97, 1.0), 0.38);
-        vec3 albedo = mix(charcoal, iceTint, veinMask * mix(0.18, 0.92, uActivity));
-
-        // Real solar illumination + soft starlight fill so dormant silhouette & craters stay razor-clear
+        // Authentic dark carbonaceous crust (~0.04 Giotto albedo) with narrow frost veins only on sunlit vents
         float ndl = dot(N, L);
         float diffuse = max(ndl, 0.0);
-        float wrap = max((ndl + 0.24) / 1.24, 0.0);
-        vec3 hemi = mix(vec3(0.08, 0.10, 0.14), vec3(0.22, 0.27, 0.36), N.y * 0.5 + 0.5);
+        float sunFace = smoothstep(-0.08, 0.42, ndl);
+        vec3 charcoal = uColor * (0.42 + grit * 0.48) * (1.0 - vCrater * 0.18);
+        vec3 iceTint = mix(vec3(0.58, 0.68, 0.78), vec3(0.84, 0.94, 1.0), uActivity);
+        vec3 albedo = mix(charcoal, iceTint, veinMask * mix(0.14, 0.52, uActivity) * (0.20 + 0.80 * sunFace));
+
+        // Real solar illumination + restrained dark-space rim so shadow side stays authentically dark rock
+        float wrap = max((ndl + 0.16) / 1.16, 0.0);
+        vec3 hemi = mix(vec3(0.035, 0.042, 0.056), vec3(0.11, 0.13, 0.17), N.y * 0.5 + 0.5);
         vec3 H = normalize(L + V);
         float ndh = max(dot(N, H), 0.0);
-        float rockSpec = pow(ndh, 12.0) * 0.05 * (1.0 - veinMask);
-        float iceSpec = pow(ndh, 56.0) * (0.14 + 0.62 * uActivity) * veinMask;
-        float fresnel = pow(clamp(1.0 - max(dot(N, V), 0.0), 0.0, 1.0), 3.0);
+        float rockSpec = pow(ndh, 14.0) * 0.04 * (1.0 - veinMask);
+        float iceSpec = pow(ndh, 64.0) * (0.08 + 0.48 * uActivity) * veinMask * sunFace;
+        float fresnel = pow(clamp(1.0 - max(dot(N, V), 0.0), 0.0, 1.0), 3.4);
 
-        // Subtle icy cliff vein sublimation glow (near-zero cold rock at 35 AU -> bright active vents in 2061)
-        vec3 veinGlow = uIceColor * veinMask * (0.012 + 0.66 * uActivity);
-        vec3 lit = albedo * (hemi + wrap * 1.18 + diffuse * 0.32)
-                 + vec3(0.85, 0.95, 1.0) * (rockSpec + iceSpec) * (0.25 + 0.75 * diffuse)
-                 + uRimColor * fresnel * (uRimStrength + 0.08)
+        // Active sublimation vents glow ONLY on sunlit active faces near perihelion (zero glow on dormant 35 AU night side!)
+        vec3 veinGlow = uIceColor * veinMask * (0.38 * uActivity) * sunFace;
+        vec3 lit = albedo * (hemi + wrap * 0.96 + diffuse * 0.34)
+                 + vec3(0.85, 0.95, 1.0) * (rockSpec + iceSpec) * (0.15 + 0.85 * diffuse)
+                 + uRimColor * fresnel * (uRimStrength * 0.55 + 0.045) * (0.25 + 0.75 * sunFace)
                  + veinGlow
-                 + uEmissive * (0.45 + 0.55 * veinMask);
+                 + uEmissive * (0.14 + 0.32 * veinMask) * sunFace;
         gl_FragColor = vec4(lit, 1.0);
       }`
   });

@@ -401,12 +401,13 @@ window.addEventListener('keydown', e => {
     else if (k === 'e') {
       e.preventDefault();
       if (!e.repeat && (surface.toolMode === 2 || surface.toolMode === 3)) surface.useEvaTool?.();
+      else if (!e.repeat && !surface.drone?.active && surface.preferInteractableOverFeature?.()) triggerSurfaceInteract();
       else if (!e.repeat && !surface.drone?.active && surface.nearFeature) {
         if (typeof window.__openFeatureDiscovery === 'function') window.__openFeatureDiscovery(surface.nearFeature);
         else if (typeof surface.beginScan === 'function') surface.beginScan(onLandmarkScanned);
         else triggerSurfaceInteract();
       }
-      else if (!e.repeat && !surface.drone?.active && (surface.nearBase || surface.nearShip)) triggerSurfaceInteract();
+      else if (!e.repeat && !surface.drone?.active && (surface.nearInteractable || surface.nearStation || surface.nearBase || surface.nearShip)) triggerSurfaceInteract();
       else keysDown.add('e');
     }
     return;

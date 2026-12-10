@@ -34,22 +34,42 @@ function triggerProbe() {
   showBanner('<b>Drop-Probe launched!</b> Streaming live telemetry', 2.4);
 }
 
-function onSurfaceToy(kind, info) {
-  const pay = { geyser: 4, vent: 4, devil: 5, probe: 12 }[kind];
+function onSurfaceToy(kind, info = {}) {
   if (kind === 'roverDist') { missionEvent('roverDist', { amount: info.meters }); return; }
-  if (pay) {
+  const defaultPay = { geyser: 4, vent: 4, devil: 5, probe: 12, plumeRing: 8, arcRing: 4, arcComplete: 12, worldStation: 8, stormRing: 6 }[kind];
+  const pay = typeof info.reward === 'number' ? info.reward : defaultPay;
+  if (pay > 0) {
     SAVE.crystals = (SAVE.crystals || 0) + pay;
     persistSave();
     updateHudReadouts();
-    audio.crystal(true);
+    if (typeof info.pitch === 'number') audio.tone(info.pitch, { type: 'sine', dur: 0.28, vol: 0.13, echo: true });
+    else audio.crystal(true);
   }
   if (kind === 'probeLayer') {
     audio.tone(620 + info.i * 160, { dur: 0.16, vol: 0.08, echo: true });
     showBanner(`<b>Layer ${info.i + 1}/3 breakthrough</b> · ${esc(info.name)}`, 2.2);
     return;
   }
-  const label = { geyser: 'Geyser ride!', vent: 'Thermal vent lift!', devil: 'Dust devil launch!', probe: `Probe reached ${Number(info.km).toLocaleString()} km before signal loss!` }[kind];
-  if (label) showBanner(`<b>${label}</b> +${pay} crystals`, 2.4);
+  if (info.banner) {
+    showBanner(info.banner + (pay > 0 ? ` · <b>+${pay} ◆</b>` : ''), info.dur || 2.8);
+    missionEvent(kind, { bodyId: info.bodyId });
+    return;
+  }
+  const label = info.label || {
+    geyser: 'Geyser ride!',
+    vent: 'Thermal vent lift!',
+    devil: 'Dust devil launch!',
+    probe: `Probe reached ${Number(info.km).toLocaleString()} km before signal loss!`,
+    plumeRing: info.name || 'Plume sample ring captured!',
+    arcRing: info.name || 'Low-G gravity ring!',
+    arcComplete: info.name || 'Gravity arc complete!',
+    worldStation: info.name || 'Field experiment activated!',
+    stormRing: info.name || 'Storm conduit captured!'
+  }[kind];
+  if (label) {
+    const tail = info.note ? ` · ${esc(info.note)}` : '';
+    showBanner(`<b>${esc(label)}</b>${tail}${pay > 0 ? ` · +${pay} ◆` : ''}`, info.dur || 2.6);
+  }
   missionEvent(kind, { bodyId: info.bodyId });
 }
 

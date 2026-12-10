@@ -234,3 +234,169 @@ function holoRingMat(color) {
       }`
   });
 }
+
+// --- 3D Parallax Space Velocity Dust & Speed-Streak Field (v8.3) -------------
+// One GPU InstancedMesh draw call of 260 slender luminous micrometeoroid streaks
+// wrapped seamlessly inside a 46x28x46 volume centered on the spacecraft.
+// Gives immediate visceral 3D sense of velocity, turning, climbing & boost
+// even at slow 1-3 u/s cislunar cruise where distant stars have zero parallax!
+class SpaceSpeedField {
+  constructor(parent, count = 260) {
+    this.count = count;
+    const baseGeo = new THREE.BoxGeometry(1, 1, 1);
+    const geo = baseGeo.clone();
+    baseGeo.dispose();
+    const seeds = new Float32Array(count * 4);
+    for (let i = 0; i < count; i++) {
+      seeds[i * 4] = Math.random();
+      seeds[i * 4 + 1] = Math.random();
+      seeds[i * 4 + 2] = Math.random();
+      seeds[i * 4 + 3] = 0.45 + Math.random() * 0.55;
+    }
+    geo.setAttribute('aSeed', new THREE.InstancedBufferAttribute(seeds, 4));
+    this.mat = new THREE.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      fog: false,
+      uniforms: {
+        uAnchor: { value: new THREE.Vector3() },
+        uScroll: { value: new THREE.Vector3() },
+        uVelDir: { value: new THREE.Vector3(0, 0, 1) },
+        uBox: { value: new THREE.Vector3(44, 26, 44) },
+        uStreakLen: { value: 0.14 },
+        uThick: { value: 0.028 },
+        uAlpha: { value: 0.0 },
+        uColor: { value: new THREE.Color(0xc8eeff) },
+        uAccent: { value: new THREE.Color(0x6ee7ff) },
+        uBoost: { value: 0.0 }
+      },
+      vertexShader: `
+        attribute vec4 aSeed;
+        uniform vec3 uAnchor;
+        uniform vec3 uScroll;
+        uniform vec3 uVelDir;
+        uniform vec3 uBox;
+        uniform float uStreakLen;
+        uniform float uThick;
+        varying float vAlong;
+        varying float vFade;
+        varying float vTint;
+        void main() {
+          // Seamless periodic wrap in local ship-centered volume (zero boundary popping)
+          vec3 raw = aSeed.xyz * uBox - uScroll;
+          vec3 rel = mod(raw, uBox) - uBox * 0.5;
+          vec3 centerW = uAnchor + rel;
+
+          // Edge fade at box boundaries + keep immediate hull/camera clear
+          vec3 edge = abs(rel) / (uBox * 0.5);
+          float boxFade = smoothstep(1.0, 0.62, max(edge.x, max(edge.y, edge.z)));
+          float dShip = length(rel);
+          float dCam = length(cameraPosition - centerW);
+          float nearFade = smoothstep(2.2, 5.2, dShip) * smoothstep(1.6, 4.2, dCam);
+          vFade = boxFade * nearFade * aSeed.w;
+          vAlong = position.z + 0.5;
+          vTint = fract(aSeed.w * 7.31);
+
+          // Align needle strictly along live 3D velocity vector
+          vec3 fwd = normalize(uVelDir);
+          vec3 upRef = abs(fwd.y) > 0.92 ? vec3(1.0, 0.0, 0.0) : vec3(0.0, 1.0, 0.0);
+          vec3 right = normalize(cross(upRef, fwd));
+          vec3 up = cross(fwd, right);
+
+          float len = uStreakLen * (0.65 + 0.70 * aSeed.w);
+          float th = uThick * (0.75 + 0.55 * aSeed.w);
+          vec3 localOff = right * (position.x * th) + up * (position.y * th) + fwd * (position.z * len);
+          vec3 wp = centerW + localOff;
+          gl_Position = projectionMatrix * viewMatrix * vec4(wp, 1.0);
+        }`,
+      fragmentShader: `
+        uniform vec3 uColor;
+        uniform vec3 uAccent;
+        uniform float uAlpha;
+        uniform float uBoost;
+        varying float vAlong;
+        varying float vFade;
+        varying float vTint;
+        void main() {
+          // Luminous pinpoint head tapering into a gossamer speed tail
+          float head = smoothstep(0.0, 0.78, vAlong) * smoothstep(1.0, 0.86, vAlong);
+          float tail = smoothstep(0.0, 0.92, vAlong);
+          float a = (head * 0.72 + tail * 0.35) * vFade * uAlpha;
+          if (a < 0.004) discard;
+          vec3 baseCol = mix(uColor, uAccent, clamp(vTint * 0.45 + uBoost * 0.55, 0.0, 1.0));
+          vec3 col = mix(baseCol, vec3(1.0), head * 0.42) * a * (1.25 + uBoost * 0.65);
+          gl_FragColor = vec4(col, a);
+        }`
+    });
+    this.mesh = new THREE.InstancedMesh(geo, this.mat, count);
+    this.mesh.frustumCulled = false;
+    this.mesh.renderOrder = 2;
+    const idMat = new THREE.Matrix4();
+    for (let i = 0; i < count; i++) this.mesh.setMatrixAt(i, idMat);
+    this.mesh.instanceMatrix.needsUpdate = true;
+    markShared(geo, this.mat);
+    parent.add(this.mesh);
+    this._velDir = new THREE.Vector3(0, 0, 1);
+    this._scroll = new THREE.Vector3();
+    this._smoothSpeed = 0;
+    this._smoothAlpha = 0;
+    this._smoothLen = 0.14;
+    this._smoothBoost = 0;
+  }
+
+  update(dt, { pos, vel, speedRatio = 0, thrust = 0, boost = false, visible = true, accentHex = 0x6ee7ff } = {}) {
+    if (!this.mesh) return;
+    this.mesh.visible = !!visible;
+    if (!visible || !pos) return;
+    const rm = typeof ComfortUI !== 'undefined' && ComfortUI.isReducedMotion?.();
+    const vx = vel ? vel.x : 0;
+    const vy = vel ? vel.y : 0;
+    const vz = vel ? vel.z : 0;
+    const vMag = Math.hypot(vx, vy, vz);
+    if (vMag > 0.02) {
+      const inv = 1 / vMag;
+      this._velDir.x = lerp(this._velDir.x, vx * inv, clamp(dt * 10, 0, 1));
+      this._velDir.y = lerp(this._velDir.y, vy * inv, clamp(dt * 10, 0, 1));
+      this._velDir.z = lerp(this._velDir.z, vz * inv, clamp(dt * 10, 0, 1));
+      if (this._velDir.lengthSq() > 1e-6) this._velDir.normalize();
+    }
+
+    // Visual parallax scroll speed: turns even 1-3 u/s cislunar cruise into crisp, unmistakable
+    // 3D motion parallax while staying ultra-delicate and serene in quiet orbit!
+    const normSpd = clamp(Math.max(speedRatio, thrust * 0.68), 0, 1.4);
+    const activeMove = thrust > 0.34 || boost || speedRatio > 0.34;
+    const visRate = vMag > 0.02
+      ? (rm ? clamp(vMag * 2.0, 1.5, 14) : (activeMove ? clamp(vMag * 6.2 + normSpd * 18.0 + (boost ? 20.0 : 0), 4.0, 56.0) : clamp(vMag * 2.2, 0.6, 5.0)))
+      : 0;
+    if (visRate > 0.01 && dt > 0) {
+      this._scroll.addScaledVector(this._velDir, visRate * dt);
+      // Keep scroll bounded inside double precision modulo range
+      this._scroll.x = ((this._scroll.x % 4400) + 4400) % 4400;
+      this._scroll.y = ((this._scroll.y % 2600) + 2600) % 2600;
+      this._scroll.z = ((this._scroll.z % 4400) + 4400) % 4400;
+    }
+
+    const goalLen = !activeMove
+      ? 0.07
+      : (rm
+        ? lerp(0.10, 0.42, clamp(normSpd, 0, 1))
+        : lerp(0.12, 2.05, clamp(normSpd * 0.85 + thrust * 0.25, 0, 1.15)) + (boost ? 1.85 : 0));
+    const goalAlpha = !activeMove
+      ? 0.14
+      : clamp((rm ? 0.14 : 0.20) + normSpd * (rm ? 0.18 : 0.40) + (boost ? 0.18 : 0), 0.12, rm ? 0.34 : 0.66);
+    this._smoothLen = damp(this._smoothLen, goalLen, 6.5, dt);
+    this._smoothAlpha = damp(this._smoothAlpha, goalAlpha, 5.5, dt);
+    this._smoothBoost = damp(this._smoothBoost, boost ? 1 : 0, 7.0, dt);
+
+    const u = this.mat.uniforms;
+    u.uAnchor.value.copy(pos);
+    u.uScroll.value.copy(this._scroll);
+    u.uVelDir.value.copy(this._velDir);
+    u.uStreakLen.value = this._smoothLen;
+    u.uThick.value = lerp(0.011, 0.021, clamp(normSpd * 0.55 + this._smoothBoost * 0.45, 0, 1));
+    u.uAlpha.value = this._smoothAlpha;
+    u.uBoost.value = this._smoothBoost;
+    u.uAccent.value.setHex(accentHex || 0x6ee7ff);
+  }
+}

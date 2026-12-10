@@ -34,6 +34,9 @@ class SpaceAudio {
     this._jet = null;
     this._scan = null;
     this._engine = null;
+    this._surfAmb = null;
+    this._lastRcsAt = 0;
+    this._lastThrustOnsetAt = 0;
 
     // iOS suspends / "interrupts" the context on backgrounding, calls, Control
     // Center. Suspend while hidden (battery), and try to resume when visible;
@@ -118,7 +121,7 @@ class SpaceAudio {
   setMuted(m) {
     this.muted = m;
     if (this.master && this.ctx) this.master.gain.setTargetAtTime(m ? 0 : 0.72, this.ctx.currentTime, 0.05);
-    if (m) { this.jet(false); this.scanSweep(null); this.stopEngineHum(); }
+    if (m) { this.jet(false); this.scanSweep(null); this.stopEngineHum(); this.stopSurfaceAmbience(); }
   }
 
   // Lower the music & ship engine whir gently while a narrator speaks.
@@ -493,9 +496,54 @@ class SpaceAudio {
     nG.gain.value = 0.0001;
     nSrc.connect(nFlt); nFlt.connect(nFlt2); nFlt2.connect(nG); nG.connect(out);
 
-    subOsc.start(); whirA.start(); whirB.start(); lfo.start(); fifthOsc.start(); nSrc.start();
-    this._engine = { out, subOsc, subG, whirA, whirB, whirFlt, whirG, lfo, lfoG, fifthOsc, fifthG, nSrc, nFlt, nFlt2, nG, prevSpd: 0, state: 'idle' };
+    // 5. Subtle spatial slipstream / ion-wake whoosh (bandpass velvet noise rising gently with motion & turns)
+    const slipSrc = ctx.createBufferSource();
+    slipSrc.buffer = this.warmNoiseBuf;
+    slipSrc.loop = true;
+    const slipFlt = ctx.createBiquadFilter();
+    slipFlt.type = 'bandpass';
+    slipFlt.frequency.value = 260;
+    slipFlt.Q.value = 1.05;
+    const slipG = ctx.createGain();
+    slipG.gain.value = 0.0001;
+    slipSrc.connect(slipFlt); slipFlt.connect(slipG); slipG.connect(out);
+
+    subOsc.start(); whirA.start(); whirB.start(); lfo.start(); fifthOsc.start(); nSrc.start(); slipSrc.start();
+    this._engine = { out, subOsc, subG, whirA, whirB, whirFlt, whirG, lfo, lfoG, fifthOsc, fifthG, nSrc, nFlt, nFlt2, nG, slipSrc, slipFlt, slipG, prevSpd: 0, state: 'idle' };
     return this._engine;
+  }
+
+  // Subtle tactile thruster ignition swell when engaging forward thrust from standstill/orbit
+  thrustOnset(strength = 1.0) {
+    if (!this.running || this.muted) return;
+    const nowMs = performance.now();
+    if (nowMs - (this._lastThrustOnsetAt || 0) < 620) return;
+    this._lastThrustOnsetAt = nowMs;
+    const k = Math.max(0.3, Math.min(1.2, strength || 1));
+    this.tone(58, { type: 'sine', dur: 0.34, vol: 0.068 * k, slide: 86, attack: 0.03, lp: 240, dest: this.engineBus });
+    this.tone(116, { type: 'triangle', dur: 0.28, vol: 0.024 * k, slide: 168, attack: 0.04, lp: 420, dest: this.engineBus });
+    this.noise({ dur: 0.24, vol: 0.028 * k, freq: 380, type: 'bandpass', q: 1.2 });
+  }
+
+  // Crisp, whisper-soft cold-gas RCS maneuvering micro-puff during yaw/bank/climb/retro-brake
+  rcsPuff(strength = 0.65) {
+    if (!this.running || this.muted || !this.noiseBuf) return;
+    const nowMs = performance.now();
+    if (nowMs - (this._lastRcsAt || 0) < 175) return;
+    this._lastRcsAt = nowMs;
+    const k = Math.max(0.2, Math.min(1.0, strength || 0.65));
+    const t0 = this.ctx.currentTime;
+    const src = this.ctx.createBufferSource();
+    src.buffer = this.noiseBuf;
+    src.playbackRate.value = 0.9 + Math.random() * 0.25;
+    const flt = this.ctx.createBiquadFilter();
+    flt.type = 'bandpass'; flt.frequency.value = 1480 + Math.random() * 340; flt.Q.value = 1.7;
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.linearRampToValueAtTime(0.024 * k, t0 + 0.012);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.085);
+    src.connect(flt); flt.connect(g); g.connect(this.engineBus || this.master);
+    src.start(t0); src.stop(t0 + 0.11);
   }
 
   updateEngineHum({ active = false, speedRatio = 0, thrust = 0, boost = false, turn = 0, inCockpit = false, warp = 0, soft = false } = {}) {
@@ -517,39 +565,47 @@ class SpaceAudio {
     const accel = Math.max(0, Math.min(1, (spd - (e.prevSpd || 0)) * 12));
     e.prevSpd = spd;
 
-    const move = Math.min(1.2, Math.max(spd * 0.92, thr * 0.72) + bst * 0.25);
+    const move = Math.min(1.25, Math.max(spd * 0.94, thr * 0.85) + bst * 0.28);
     const scale = (soft ? 0.52 : 1.0) * (1 - wp * 0.65);
 
-    // Nearly silent when parked in orbit; rises smoothly into a warm velvet glide in flight
-    const masterLevel = (0.04 + Math.pow(Math.min(1, move), 1.15) * 0.72 + bst * 0.14) * scale;
-    e.out.gain.setTargetAtTime(masterLevel, now, 0.20);
+    // Nearly silent when parked in orbit; rises smoothly into a tactile, velvety glide in flight
+    const masterLevel = (0.045 + Math.pow(Math.min(1, move), 1.08) * 0.82 + bst * 0.16) * scale;
+    e.out.gain.setTargetAtTime(masterLevel, now, 0.16);
 
     // 1. Deep warm warp-core purr: A1 (55 Hz) -> D2 (73.42 Hz) -> E2 (82.4 Hz boost)
-    const baseFreq = 55 + Math.min(1, spd) * 18.42 + bst * 9.0 + wp * 12;
-    e.subOsc.frequency.setTargetAtTime(baseFreq, now, 0.24);
-    e.subG.gain.setTargetAtTime(0.012 + Math.min(1, move) * 0.042 + (inCockpit ? 0.012 : 0), now, 0.22);
+    const baseFreq = 55 + Math.min(1, spd * 0.72 + thr * 0.35) * 19.5 + bst * 9.5 + wp * 12;
+    e.subOsc.frequency.setTargetAtTime(baseFreq, now, 0.18);
+    e.subG.gain.setTargetAtTime(0.014 + Math.min(1, move) * 0.048 + thr * 0.016 + (inCockpit ? 0.014 : 0), now, 0.18);
 
     // 2. Silky detuned octave harmonic glide (110 Hz -> 146.83 Hz, strictly pure sine)
     const whirFreq = baseFreq * 2;
-    e.whirA.frequency.setTargetAtTime(whirFreq, now, 0.24);
-    e.whirB.frequency.setTargetAtTime(whirFreq, now, 0.24);
-    const cut = (inCockpit ? 240 : 320) + Math.min(1, spd) * 140 + bst * 90;
-    e.whirFlt.frequency.setTargetAtTime(cut, now, 0.20);
-    const whirLevel = Math.max(0.0001, (move - 0.04) * 0.022 + bst * 0.008);
-    e.whirG.gain.setTargetAtTime(whirLevel, now, 0.22);
-    e.lfo.frequency.setTargetAtTime(0.65 + Math.min(1, spd) * 0.55 + bst * 0.35, now, 0.30);
-    e.lfoG.gain.setTargetAtTime(whirLevel * 0.14, now, 0.25);
+    e.whirA.frequency.setTargetAtTime(whirFreq, now, 0.18);
+    e.whirB.frequency.setTargetAtTime(whirFreq, now, 0.18);
+    const cut = (inCockpit ? 260 : 350) + Math.min(1, spd + thr * 0.3) * 185 + bst * 115;
+    e.whirFlt.frequency.setTargetAtTime(cut, now, 0.16);
+    const whirLevel = Math.max(0.0001, (move - 0.03) * 0.026 + thr * 0.010 + bst * 0.010);
+    e.whirG.gain.setTargetAtTime(whirLevel, now, 0.18);
+    e.lfo.frequency.setTargetAtTime(0.65 + Math.min(1, spd + thr * 0.3) * 0.65 + bst * 0.45, now, 0.25);
+    e.lfoG.gain.setTargetAtTime(whirLevel * 0.14, now, 0.22);
 
     // 3. Soft shimmering fifth overtone through cosmic echo (only while gliding smoothly)
-    e.fifthOsc.frequency.setTargetAtTime(baseFreq * 3, now, 0.26);
-    e.fifthG.gain.setTargetAtTime(Math.max(0.0001, (move - 0.14) * 0.009 + bst * 0.006), now, 0.28);
+    e.fifthOsc.frequency.setTargetAtTime(baseFreq * 3, now, 0.22);
+    e.fifthG.gain.setTargetAtTime(Math.max(0.0001, (move - 0.12) * 0.011 + bst * 0.008), now, 0.24);
 
-    // 4. Gentle low-pass sub-velvet breath ONLY during thrust surge, boost, or smooth banking
-    const breathCut = (inCockpit ? 115 : 140) + bst * 85 + accel * 65 + trn * 45;
-    e.nFlt.frequency.setTargetAtTime(breathCut, now, 0.16);
-    e.nFlt2.frequency.setTargetAtTime(breathCut * 1.25, now, 0.16);
-    const breathLevel = Math.max(0.0001, thr * spd * 0.007 + bst * 0.016 + accel * 0.012 + trn * spd * 0.008);
-    e.nG.gain.setTargetAtTime(breathLevel, now, 0.16);
+    // 4. Gentle low-pass sub-velvet breath during thrust surge, boost, or smooth banking
+    const breathCut = (inCockpit ? 125 : 155) + thr * 75 + bst * 95 + accel * 70 + trn * 50;
+    e.nFlt.frequency.setTargetAtTime(breathCut, now, 0.14);
+    e.nFlt2.frequency.setTargetAtTime(breathCut * 1.25, now, 0.14);
+    const breathLevel = Math.max(0.0001, thr * (0.011 + spd * 0.010) + bst * 0.020 + accel * 0.014 + trn * spd * 0.010);
+    e.nG.gain.setTargetAtTime(breathLevel, now, 0.14);
+
+    // 5. Delicate spatial slipstream whoosh rising with velocity, banking & afterburner
+    if (e.slipFlt && e.slipG) {
+      const slipCut = (inCockpit ? 220 : 280) + Math.min(1.2, spd + thr * 0.4) * 380 + trn * 180 + bst * 260;
+      e.slipFlt.frequency.setTargetAtTime(slipCut, now, 0.16);
+      const slipLvl = Math.max(0.0001, (thr * 0.011 + spd * 0.009 + trn * 0.008 + bst * 0.016) * (inCockpit ? 0.65 : 1.0));
+      e.slipG.gain.setTargetAtTime(slipLvl, now, 0.16);
+    }
     e.state = move > 0.12 ? (bst ? 'boost' : 'fly') : 'idle';
   }
 
@@ -563,6 +619,65 @@ class SpaceAudio {
       const stopAt = now + 0.35;
       e.subOsc.stop(stopAt); e.whirA.stop(stopAt); e.whirB.stop(stopAt);
       e.lfo.stop(stopAt); e.fifthOsc.stop(stopAt); e.nSrc.stop(stopAt);
+      e.slipSrc?.stop(stopAt);
+    } catch {}
+  }
+
+  // Subtle biome-matched planetary surface ambient audio bed (auto-ducked during speech)
+  updateSurfaceAmbience(worldId, active = false) {
+    if (!active || !this.running || this.muted) {
+      if (this._surfAmb && this.ctx) {
+        this._surfAmb.out.gain.setTargetAtTime(0.0001, this.ctx.currentTime, 0.28);
+      }
+      return;
+    }
+    if (!this._surfAmb && this.ctx && this.engineBus) {
+      const ctx = this.ctx;
+      if (!this.warmNoiseBuf) this._ensureEngine();
+      const out = ctx.createGain();
+      out.gain.value = 0.0001;
+      out.connect(this.engineBus);
+      const src = ctx.createBufferSource();
+      src.buffer = this.warmNoiseBuf || this.noiseBuf;
+      src.loop = true;
+      const flt = ctx.createBiquadFilter();
+      flt.type = 'bandpass'; flt.frequency.value = 260; flt.Q.value = 0.9;
+      const lfo = ctx.createOscillator();
+      lfo.type = 'sine'; lfo.frequency.value = 0.14;
+      const lfoG = ctx.createGain();
+      lfoG.gain.value = 55;
+      lfo.connect(lfoG); lfoG.connect(flt.frequency);
+      src.connect(flt); flt.connect(out);
+      src.start(); lfo.start();
+      this._surfAmb = { out, src, flt, lfo, lfoG };
+    }
+    const a = this._surfAmb;
+    if (!a) return;
+    const now = this.ctx.currentTime;
+    // Airless vacuum worlds (Moon, Mercury, Ceres, asteroids, airless moons, Kuiper/Oort bodies) are TRUE silence!
+    let freq = 180, q = 0.8, vol = 0.0001, lfoHz = 0.11, lfoDepth = 20;
+    if (worldId === 'mars') { freq = 270; q = 1.2; vol = 0.022; lfoHz = 0.16; lfoDepth = 80; }
+    else if (worldId === 'titan') { freq = 195; q = 0.7; vol = 0.024; lfoHz = 0.13; lfoDepth = 45; }
+    else if (worldId === 'earth') { freq = 420; q = 0.8; vol = 0.017; lfoHz = 0.18; lfoDepth = 95; }
+    else if (['venus', 'jupiter', 'saturn', 'uranus', 'neptune'].includes(worldId)) { freq = 220; q = 0.65; vol = 0.026; lfoHz = 0.22; lfoDepth = 70; }
+    else if (worldId === 'io' || worldId === 'sun') { freq = 110; q = 0.6; vol = 0.024; lfoHz = 0.19; lfoDepth = 30; }
+    else if (['pluto', 'triton'].includes(worldId)) { freq = 310; q = 1.3; vol = 0.009; lfoHz = 0.10; lfoDepth = 35; }
+    a.flt.frequency.setTargetAtTime(freq, now, 0.35);
+    a.flt.Q.setTargetAtTime(q, now, 0.35);
+    a.lfo.frequency.setTargetAtTime(lfoHz, now, 0.35);
+    a.lfoG.gain.setTargetAtTime(lfoDepth, now, 0.35);
+    a.out.gain.setTargetAtTime(vol, now, 0.35);
+  }
+
+  stopSurfaceAmbience() {
+    if (!this._surfAmb || !this.ctx) return;
+    const a = this._surfAmb;
+    this._surfAmb = null;
+    const now = this.ctx.currentTime;
+    try {
+      a.out.gain.setTargetAtTime(0.0001, now, 0.10);
+      a.src.stop(now + 0.3);
+      a.lfo.stop(now + 0.3);
     } catch {}
   }
 }

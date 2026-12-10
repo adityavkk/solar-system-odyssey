@@ -7,6 +7,126 @@
 // ============================================================================
 const GEO_DECK_KEEL = markShared(new THREE.CylinderGeometry(1, 0.12, 1, 24, 1));
 
+// Shared multi-scale biome scenery geometries (registered shared -> zero GPU leaks across landings)
+function _mkLatheShared(pts, segs = 10) {
+  const g = new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(r, y)), segs);
+  g.computeVertexNormals();
+  return markShared(g);
+}
+const GEO_YARDANG = markShared(new THREE.CylinderGeometry(0.18, 0.72, 1.0, 5));
+const GEO_MESA = _mkLatheShared([[1.24, 0], [1.06, 0.26], [0.96, 0.56], [0.84, 0.62], [0.76, 0.90], [0.001, 0.92]], 10);
+const GEO_HEX_COL = markShared(new THREE.CylinderGeometry(0.46, 0.50, 1.0, 6));
+const GEO_ICE_BLADE = markShared(new THREE.ConeGeometry(0.38, 1.0, 4));
+const GEO_HOODOO = _mkLatheShared([[0.58, 0], [0.30, 0.34], [0.23, 0.66], [0.56, 0.82], [0.44, 0.96], [0.001, 1.0]], 8);
+const GEO_CRATER_MOUND = _mkLatheShared([[1.40, 0], [1.02, 0.24], [0.84, 0.28], [0.54, 0.0]], 14);
+const GEO_PINE = _mkLatheShared([[0.13, 0], [0.11, 0.17], [0.56, 0.17], [0.23, 0.44], [0.44, 0.44], [0.17, 0.72], [0.28, 0.72], [0.001, 1.0]], 9);
+const GEO_TUFT = _mkLatheShared([[0.10, 0], [0.48, 0.40], [0.34, 0.56], [0.18, 0.30], [0.001, 0.62]], 7);
+const GEO_FLUX_ARCH = markShared(new THREE.TorusGeometry(1, 0.085, 8, 28, Math.PI));
+const GEO_GULL = (() => {
+  const g = new THREE.BufferGeometry();
+  const v = new Float32Array([
+    0, 0.04, 0.28,  -0.75, 0.20, -0.10,  0, 0.0, -0.22,
+    0, 0.04, 0.28,   0, 0.0, -0.22,      0.75, 0.20, -0.10,
+    -0.75, 0.20, -0.10,  -1.15, 0.02, -0.26,  -0.25, 0.05, -0.16,
+    0.75, 0.20, -0.10,   0.25, 0.05, -0.16,   1.15, 0.02, -0.26
+  ]);
+  g.setAttribute('position', new THREE.BufferAttribute(v, 3));
+  g.computeVertexNormals();
+  return markShared(g);
+})();
+
+const BIOME_CRATERED_AIRLESS = new Set(['moon', 'mercury', 'callisto', 'rhea', 'mimas', 'oberon', 'vesta', 'pallas', 'phobos', 'deimos', 'ceres', 'hygiea']);
+const BIOME_VOLCANIC = new Set(['io', 'venus']);
+const BIOME_ICY_OCEAN = new Set(['europa', 'enceladus', 'ganymede', 'triton', 'tethys', 'dione', 'miranda', 'ariel', 'iapetus', 'charon']);
+const BIOME_KUIPER = new Set(['pluto', 'haumea', 'quaoar', 'makemake', 'eris', 'gonggong', 'sedna', 'chariklo', 'orcus', 'planet_nine', 'comet']);
+
+// Pulsing emissive shader for instanced lava fissures, sub-ice crevasses & magnetic flux arches
+function _makeInstancedGlowMat(colA, colB, fogCfg, speed = 2.2, opacity = 0.92) {
+  return new THREE.ShaderMaterial({
+    transparent: opacity < 0.99,
+    depthWrite: opacity >= 0.99,
+    uniforms: {
+      uTime: GLOBAL_TIME,
+      uColA: { value: new THREE.Color(colA) },
+      uColB: { value: new THREE.Color(colB) },
+      uSpeed: { value: speed },
+      uOpacity: { value: opacity },
+      uFogColor: { value: new THREE.Color(fogCfg ? fogCfg.color : 0x040712) },
+      uFog: { value: new THREE.Vector2(fogCfg ? fogCfg.near : 80, fogCfg ? fogCfg.far : 340) }
+    },
+    vertexShader: `
+      varying vec3 vW; varying vec3 vC;
+      void main() {
+        mat4 im = instanceMatrix;
+        vec4 wp = modelMatrix * im * vec4(position, 1.0);
+        vW = wp.xyz;
+        #ifdef USE_INSTANCING_COLOR
+          vC = instanceColor;
+        #else
+          vC = vec3(1.0);
+        #endif
+        gl_Position = projectionMatrix * viewMatrix * wp;
+      }`,
+    fragmentShader: `
+      uniform float uTime, uSpeed, uOpacity;
+      uniform vec3 uColA, uColB, uFogColor;
+      uniform vec2 uFog;
+      varying vec3 vW; varying vec3 vC;
+      void main() {
+        float pulse = 0.5 + 0.5 * sin(uTime * uSpeed + vW.x * 0.24 + vW.z * 0.19);
+        float ripple = 0.5 + 0.5 * cos(uTime * (uSpeed * 1.45) - vW.x * 0.42 + vW.z * 0.37);
+        vec3 col = mix(uColA, uColB, pulse * 0.65 + ripple * 0.35) * vC * (0.85 + 0.45 * pulse);
+        float fogF = smoothstep(uFog.x, uFog.y, length(cameraPosition - vW));
+        gl_FragColor = vec4(mix(col, uFogColor, fogF), uOpacity);
+      }`
+  });
+}
+
+// Translucent specular-rimmed ice penitentes / cryo-crystal instanced shader
+function _makeInstancedIceBladeMat(tintHex, fogCfg) {
+  return new THREE.ShaderMaterial({
+    transparent: true,
+    uniforms: {
+      uLightDir: GLOBAL_LIGHT_DIR,
+      uSkyCol: GLOBAL_SKY_COL,
+      uGroundCol: GLOBAL_GROUND_COL,
+      uTint: { value: new THREE.Color(tintHex) },
+      uFogColor: { value: new THREE.Color(fogCfg ? fogCfg.color : 0x040712) },
+      uFog: { value: new THREE.Vector2(fogCfg ? fogCfg.near : 90, fogCfg ? fogCfg.far : 360) }
+    },
+    vertexShader: `
+      varying vec3 vN; varying vec3 vW; varying vec3 vC;
+      void main() {
+        mat4 im = instanceMatrix;
+        vec4 wp = modelMatrix * im * vec4(position, 1.0);
+        vW = wp.xyz;
+        vN = normalize(mat3(modelMatrix) * mat3(im) * normal);
+        #ifdef USE_INSTANCING_COLOR
+          vC = instanceColor;
+        #else
+          vC = vec3(1.0);
+        #endif
+        gl_Position = projectionMatrix * viewMatrix * wp;
+      }`,
+    fragmentShader: `
+      uniform vec3 uLightDir, uSkyCol, uGroundCol, uTint, uFogColor;
+      uniform vec2 uFog;
+      varying vec3 vN; varying vec3 vW; varying vec3 vC;
+      void main() {
+        vec3 N = normalize(vN);
+        vec3 V = normalize(cameraPosition - vW);
+        vec3 L = normalize(uLightDir);
+        float ndl = max((dot(N, L) + 0.32) / 1.32, 0.0);
+        float fres = pow(clamp(1.0 - max(dot(N, V), 0.0), 0.0, 1.0), 2.4);
+        float spec = pow(max(dot(N, normalize(L + V)), 0.0001), 72.0);
+        vec3 hemi = mix(max(uGroundCol, vec3(0.14, 0.22, 0.30)), max(uSkyCol, vec3(0.42, 0.62, 0.78)), N.y * 0.5 + 0.5) * 0.62 + vec3(0.14, 0.20, 0.26);
+        vec3 col = (uTint * vC) * (hemi + ndl * 0.96) + vec3(0.84, 0.97, 1.0) * (fres * 0.58 + spec * 1.15);
+        float fogF = smoothstep(uFog.x, uFog.y, length(cameraPosition - vW));
+        gl_FragColor = vec4(mix(col, uFogColor, fogF), mix(0.76, 0.95, fres));
+      }`
+  });
+}
+
 // Auto-sized sleek world-space landmark/pad badge pill with crisp high-contrast typography
 // and stored badgeAspect/badgeKind so _clampSurfaceTags maintains readable screen size at any distance.
 function makeSurfaceBadgeSprite(text, bg = 'rgba(7,13,28,0.84)', accent = '#55d8ff', worldH = 0.86, kind = 'landmark') {
@@ -1116,11 +1236,30 @@ Object.assign(PlanetSurfaceWorld.prototype, {
             addPart(rv, GEO.torusThin, steelM, [sx + Math.sign(sx) * 0.14, 0.42, sz], { scale: 0.26, rot: [0, Math.PI / 2, 0] });
           }
         }
-        // High Remote Sensing Mast + SuperCam eye
+        // High Remote Sensing Mast + SuperCam eye + animated LIBS rock-zapping laser
         addPart(rv, GEO.cyl, steelM, [0.22, 2.0, 0.72], { scale: [0.09, 1.15, 0.09] });
         addPart(rv, GEO.box, bodyWhite, [0.22, 2.62, 0.75], { scale: [0.68, 0.34, 0.44] });
         addPart(rv, GEO.cyl, darkM, [0.22, 2.62, 0.98], { scale: [0.11, 0.08, 0.11], rot: [Math.PI / 2, 0, 0] });
         addPart(rv, GEO.sphere, glowM, [0.22, 2.62, 1.02], { scale: 0.075 });
+        const targetRock = addPart(rv, GEO.dodeca, sciFiMat(0x523428, { roughness: 0.85, metalness: 0.08 }), [0.75, 0.34, 4.45], { scale: [0.62, 0.42, 0.55], rot: [0.2, 0.8, 0.1] });
+        const beamOrigin = new THREE.Vector3(0.22, 2.62, 1.04);
+        const beamEnd = new THREE.Vector3(0.75, 0.48, 4.35);
+        const beamDir = beamEnd.clone().sub(beamOrigin);
+        const beamLen = beamDir.length();
+        const beamMat = new THREE.MeshBasicMaterial({ color: 0x55f8ff, transparent: true, opacity: 0.0, blending: THREE.AdditiveBlending, depthWrite: false });
+        const beamMesh = new THREE.Mesh(GEO.cyl, beamMat);
+        beamMesh.position.copy(beamOrigin).lerp(beamEnd, 0.5);
+        beamMesh.scale.set(0.026, beamLen, 0.026);
+        beamMesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), beamDir.normalize());
+        beamMesh.visible = false;
+        rv.add(beamMesh);
+        const sparkMat = new THREE.SpriteMaterial({ map: TEX_DOT, color: 0xffd86b, transparent: true, opacity: 0.0, blending: THREE.AdditiveBlending, depthWrite: false });
+        const sparkSp = new THREE.Sprite(sparkMat);
+        sparkSp.position.copy(beamEnd);
+        sparkSp.scale.setScalar(0.95);
+        sparkSp.visible = false;
+        rv.add(sparkSp);
+        this._roverSuperCam = { beam: beamMesh, beamMat, spark: sparkSp, sparkMat, rock: targetRock, phase: 0 };
         // Angled aft finned MMRTG nuclear power pack
         const rtg = new THREE.Group();
         rtg.position.set(0, 1.38, -1.36); rtg.rotation.x = -0.45;
@@ -1571,6 +1710,984 @@ Object.assign(PlanetSurfaceWorld.prototype, {
       m.position.set(x, y, z); m.scale.set(1.5, 1.4, 1.5);
       this.worldGroup.add(m);
       this.samples.push({ mesh: m, baseY: y, taken: false, k: i });
+    }
+  },
+
+  // ==========================================================================
+  // Biome-Specific Procedural Multi-Scale Scenery & Geological Storytelling
+  // Dresses ALL 40 worlds with authentic planetary geology using InstancedMesh
+  // (<= 6 draw calls per world, zero GPU leaks, landing zone & Titan sea clear!)
+  // ==========================================================================
+  _isSceneryBlocked(x, z, minLandingR = 9.5) {
+    if (Math.hypot(x, z - 13) < minLandingR) return true;
+    if (Math.hypot(x - this.shipPos.x, z - this.shipPos.z) < 5.8) return true;
+    if (Math.hypot(x - this.basePos.x, z - this.basePos.z) < 5.8) return true;
+    // Keep interactive World Science Station clearing unobstructed
+    if (Math.hypot(x - 7.2, z - 4.2) < 4.5 || Math.hypot(x + 7.8, z - 3.8) < 4.5) return true;
+    for (const f of this.spec.features || []) {
+      if (f.kind === 'lake') {
+        const dx = x - f.x, dz = z - f.z;
+        const d = Math.hypot(dx, dz);
+        const rMod = this._lakeShapeMod ? this._lakeShapeMod(f, Math.atan2(dz, dx)) : 1.0;
+        const pad = this._isTitanSea?.(f) ? 1.06 : 1.02;
+        if (d < f.r * rMod * pad) return true;
+      } else if (f.kind === 'canyon') {
+        const ev = surfaceCanyonEval(x, z, f);
+        if (ev && ev.u < 1.08 && ev.endMask > 0.08) return true;
+      } else if (f.kind === 'rover' || f.kind === 'lander' || f.kind === 'beacon' || f.kind === 'vortex' || f.kind === 'coronalloop') {
+        if (Math.hypot(x - f.x, z - f.z) < 6.5) return true;
+      }
+    }
+    return false;
+  },
+
+  _buildBiomeScenery() {
+    this._biomeAnims = [];
+    const id = this.bodyId;
+    const spec = this.spec;
+    if (!spec) return;
+    const rng = makeRng(id.charCodeAt(0) * 257 + (id.charCodeAt(1) || 11) * 97 + id.length * 31);
+    const fogCfg = { color: spec.fogColor, near: spec.fogNear, far: spec.fogFar };
+    const dummy = new THREE.Object3D();
+    const col = new THREE.Color();
+    const touch = !!PLATFORM.touchPrimary;
+
+    // --- 1. CLOUD DECKS & SUN (jupiter, saturn, uranus, neptune, sun) -------
+    if (spec.mode === 'clouddeck') {
+      const steelM = sciFiMat(0xd6e4f7, { roughness: 0.22, metalness: 0.78, env: 1 });
+      const darkM = sciFiMat(0x232d47, { roughness: 0.38, metalness: 0.72 });
+      const acc = spec.accent || 0x55e2ff;
+      const glowM = new THREE.MeshBasicMaterial({ color: acc, transparent: true, opacity: 0.88 });
+
+      // Collector tower positions along hub & outer platform rims (strictly clear of walk/bridge axes)
+      const decks = [[0, 14, 15.2], ...spec.features.map(f => [f.x, f.z, 10.4])];
+      const towerPts = [];
+      for (let di = 0; di < decks.length; di++) {
+        const [cx, cz, r] = decks[di];
+        const nPts = di === 0 ? 4 : 2;
+        for (let k = 0; k < nPts; k++) {
+          const a = (k / nPts) * Math.PI * 2 + 0.65 + di * 0.4;
+          towerPts.push([cx + Math.cos(a) * r, cz + Math.sin(a) * r, di === 0 ? 1.15 : 0.92]);
+        }
+      }
+      // Draw call 1 & 2: Atmospheric intake collector towers + glowing intake rings
+      const towerMat = rockInstancedMat(0xc8d8ee, { fog: fogCfg });
+      const towerInst = new THREE.InstancedMesh(GEO.cyl, towerMat, towerPts.length);
+      const ringInst = new THREE.InstancedMesh(GEO.torusThin, glowM, towerPts.length);
+      towerPts.forEach(([tx, tz, sc], i) => {
+        dummy.position.set(tx, 1.55 * sc, tz);
+        dummy.rotation.set(0, i * 0.8, 0);
+        dummy.scale.set(0.32 * sc, 3.1 * sc, 0.32 * sc);
+        dummy.updateMatrix();
+        towerInst.setMatrixAt(i, dummy.matrix);
+
+        dummy.position.set(tx, 2.75 * sc, tz);
+        dummy.rotation.set(Math.PI / 2, 0, 0);
+        dummy.scale.setScalar(0.56 * sc);
+        dummy.updateMatrix();
+        ringInst.setMatrixAt(i, dummy.matrix);
+      });
+      towerInst.instanceMatrix.needsUpdate = true;
+      ringInst.instanceMatrix.needsUpdate = true;
+      this.worldGroup.add(towerInst, ringInst);
+
+      // Spinning anemometer wind-vanes on hub rim + platform overlooks (3 assemblies)
+      const vanePts = [[-13.5, 19.5], [13.5, 19.5], [spec.features[0]?.x || 0, (spec.features[0]?.z || -36) + 9.8]];
+      const spinRate = id === 'neptune' ? 7.5 : id === 'saturn' ? 6.2 : id === 'uranus' ? 4.8 : id === 'jupiter' ? 5.2 : 3.6;
+      for (const [vx, vz] of vanePts) {
+        const mast = new THREE.Group();
+        mast.position.set(vx, 0, vz);
+        addPart(mast, GEO.cyl, darkM, [0, 1.5, 0], { scale: [0.09, 3.0, 0.09] });
+        const rotor = new THREE.Group();
+        rotor.position.y = 3.05;
+        for (let c = 0; c < 3; c++) {
+          const a = (c / 3) * Math.PI * 2;
+          addPart(rotor, GEO.box, steelM, [Math.cos(a) * 0.42, 0, Math.sin(a) * 0.42], { scale: [0.82, 0.05, 0.05], rot: [0, -a, 0] });
+          addPart(rotor, GEO.sphereLo, glowM, [Math.cos(a) * 0.82, 0, Math.sin(a) * 0.82], { scale: 0.14 });
+        }
+        mast.add(rotor);
+        this.worldGroup.add(mast);
+        this._biomeAnims.push({ kind: 'spinY', obj: rotor, speed: spinRate });
+      }
+
+      // World-unique deck architecture:
+      if (id === 'jupiter' || id === 'saturn') {
+        // Tall crackling lightning-rod spires around platform rims
+        const spirePts = towerPts.slice(0, 6);
+        const rodMat = rockInstancedMat(0x2d3a58, { fog: fogCfg });
+        const rodInst = new THREE.InstancedMesh(GEO.cone, rodMat, spirePts.length);
+        const tipMat = _makeInstancedGlowMat(0x7cf4ff, 0xffffff, fogCfg, 9.0, 0.95);
+        const tipInst = new THREE.InstancedMesh(GEO.octa, tipMat, spirePts.length);
+        spirePts.forEach(([tx, tz, sc], i) => {
+          dummy.position.set(tx, 4.4 * sc, tz);
+          dummy.rotation.set(0, 0, 0);
+          dummy.scale.set(0.14 * sc, 2.8 * sc, 0.14 * sc);
+          dummy.updateMatrix();
+          rodInst.setMatrixAt(i, dummy.matrix);
+          dummy.position.set(tx, 5.95 * sc, tz);
+          dummy.scale.setScalar(0.24 * sc);
+          dummy.updateMatrix();
+          tipInst.setMatrixAt(i, dummy.matrix);
+          tipInst.setColorAt(i, col.setHex(id === 'jupiter' ? 0x9cf4ff : 0xffe49c));
+        });
+        rodInst.instanceMatrix.needsUpdate = true;
+        tipInst.instanceMatrix.needsUpdate = true;
+        tipInst.instanceColor.needsUpdate = true;
+        this.worldGroup.add(rodInst, tipInst);
+      } else if (id === 'uranus' || id === 'neptune') {
+        // Shimmering falling diamond-rain crystal glints tumbling around the sky decks!
+        const nDia = touch ? 48 : 76;
+        const diaMat = _makeInstancedIceBladeMat(id === 'neptune' ? 0xd8f8ff : 0xbcf6ff, fogCfg);
+        const diaInst = new THREE.InstancedMesh(GEO.octa, diaMat, nDia);
+        const diaData = [];
+        for (let i = 0; i < nDia; i++) {
+          const x = (rng() - 0.5) * 90;
+          const z = (rng() - 0.5) * 90 - 8;
+          const y = rng() * 24 - 4;
+          const s = 0.14 + rng() * 0.22;
+          const spd = 3.2 + rng() * 3.8;
+          diaData.push({ x, y, z, s, spd, spin: 1.8 + rng() * 2.5, ph: rng() * 6.28 });
+          dummy.position.set(x, y, z);
+          dummy.scale.set(s * 0.72, s * 1.25, s * 0.72);
+          dummy.updateMatrix();
+          diaInst.setMatrixAt(i, dummy.matrix);
+          diaInst.setColorAt(i, col.setRGB(0.85 + rng() * 0.15, 0.94 + rng() * 0.06, 1.0));
+        }
+        diaInst.instanceMatrix.needsUpdate = true;
+        diaInst.instanceColor.needsUpdate = true;
+        diaInst.frustumCulled = false;
+        this.worldGroup.add(diaInst);
+        this._biomeAnims.push({ kind: 'diamondRain', inst: diaInst, data: diaData, dummy });
+      } else if (id === 'sun') {
+        // Glowing golden magnetic flux collector arches framing the hub-to-deck catwalk bridges!
+        const archList = [];
+        for (const f of spec.features) {
+          const from = new THREE.Vector3(0, 0, 14), to = new THREE.Vector3(f.x, 0, f.z);
+          const dir = to.clone().sub(from).normalize();
+          const ang = Math.atan2(dir.x, dir.z);
+          for (const u of [0.36, 0.64]) {
+            const p = from.clone().lerp(to, u);
+            archList.push([p.x, p.z, ang]);
+          }
+        }
+        const archMat = _makeInstancedGlowMat(0xff9224, 0xfff08a, fogCfg, 3.2, 0.88);
+        const archInst = new THREE.InstancedMesh(GEO_FLUX_ARCH, archMat, archList.length);
+        archList.forEach(([ax, az, ang], i) => {
+          dummy.position.set(ax, 0.1, az);
+          dummy.rotation.set(0, ang, 0);
+          dummy.scale.set(3.2, 3.6, 3.2);
+          dummy.updateMatrix();
+          archInst.setMatrixAt(i, dummy.matrix);
+          archInst.setColorAt(i, col.setHex(0xffd25a));
+        });
+        archInst.instanceMatrix.needsUpdate = true;
+        archInst.instanceColor.needsUpdate = true;
+        this.worldGroup.add(archInst);
+      }
+      return;
+    }
+
+    // --- 2. MARTIAN DESERT (mars) -------------------------------------------
+    if (id === 'mars') {
+      // 1) Wind-carved stratified ochre-dust yardang rock fins aligned to prevailing Martian wind
+      const nYard = touch ? 55 : 85;
+      const yardMat = rockInstancedMat(0x9b6b50, { fog: fogCfg });
+      const yardInst = new THREE.InstancedMesh(GEO_YARDANG, yardMat, nYard);
+      const windAng = 0.42;
+      for (let i = 0; i < nYard; i++) {
+        const x = (rng() - 0.5) * 205, z = (rng() - 0.5) * 205;
+        if (this._isSceneryBlocked(x, z)) dummy.scale.setScalar(0.001);
+        else {
+          const y = this.getHeight(x, z);
+          const s = 0.75 + Math.pow(rng(), 1.8) * 1.9;
+          dummy.position.set(x, y + s * 0.42, z);
+          dummy.rotation.set((rng() - 0.5) * 0.14, windAng + (rng() - 0.5) * 0.25, (rng() - 0.5) * 0.12);
+          dummy.scale.set(s * 0.65, s * (0.85 + rng() * 0.55), s * (1.8 + rng() * 1.1));
+        }
+        dummy.updateMatrix();
+        yardInst.setMatrixAt(i, dummy.matrix);
+        const sh = 0.85 + rng() * 0.28;
+        yardInst.setColorAt(i, col.setRGB(Math.min(1.15, sh * 1.08), sh * 0.92, sh * 0.82));
+      }
+      yardInst.instanceMatrix.needsUpdate = true;
+      yardInst.instanceColor.needsUpdate = true;
+      yardInst.computeBoundingSphere();
+      this.worldGroup.add(yardInst);
+
+      // 2) Flat-topped sedimentary mini-mesas dotting the mid-distance plains
+      const nMesa = touch ? 22 : 34;
+      const mesaMat = rockInstancedMat(0x8a5b44, { fog: fogCfg });
+      const mesaInst = new THREE.InstancedMesh(GEO_MESA, mesaMat, nMesa);
+      for (let i = 0; i < nMesa; i++) {
+        const a = rng() * Math.PI * 2;
+        const r = 28 + rng() * 78;
+        const x = Math.cos(a) * r, z = Math.sin(a) * r - 10;
+        if (this._isSceneryBlocked(x, z, 16)) dummy.scale.setScalar(0.001);
+        else {
+          const y = this.getHeight(x, z);
+          const s = 1.6 + rng() * 2.6;
+          dummy.position.set(x, y - 0.15, z);
+          dummy.rotation.set(0, rng() * Math.PI * 2, 0);
+          dummy.scale.set(s * (1.1 + rng() * 0.5), s * (0.68 + rng() * 0.45), s * (0.95 + rng() * 0.45));
+        }
+        dummy.updateMatrix();
+        mesaInst.setMatrixAt(i, dummy.matrix);
+        const sh = 0.84 + rng() * 0.26;
+        mesaInst.setColorAt(i, col.setRGB(sh * 1.05, sh * 0.92, sh * 0.84));
+      }
+      mesaInst.instanceMatrix.needsUpdate = true;
+      mesaInst.instanceColor.needsUpdate = true;
+      mesaInst.computeBoundingSphere();
+      this.worldGroup.add(mesaInst);
+
+      // 3) Ancient Jezero riverbed rounded cobbles & dark vesicular basalt clusters
+      const nCob = touch ? 90 : 140;
+      const cobMat = rockInstancedMat(0x694234, { fog: fogCfg });
+      const cobInst = new THREE.InstancedMesh(GEO.sphereLo, cobMat, nCob);
+      for (let i = 0; i < nCob; i++) {
+        const nearJezero = i < nCob * 0.55;
+        const x = nearJezero ? (-32 + (rng() - 0.5) * 34) : ((rng() - 0.5) * 150);
+        const z = nearJezero ? (-12 + (rng() - 0.5) * 34) : ((rng() - 0.5) * 150);
+        if (this._isSceneryBlocked(x, z)) dummy.scale.setScalar(0.001);
+        else {
+          const y = this.getHeight(x, z);
+          const s = 0.14 + Math.pow(rng(), 2.2) * 0.38;
+          dummy.position.set(x, y + s * 0.18, z);
+          dummy.rotation.set(rng() * 3, rng() * 6, rng() * 3);
+          dummy.scale.set(s * 1.25, s * 0.52, s * 1.05);
+        }
+        dummy.updateMatrix();
+        cobInst.setMatrixAt(i, dummy.matrix);
+        const sh = 0.72 + rng() * 0.40;
+        cobInst.setColorAt(i, col.setRGB(sh * 1.04, sh * 0.94, sh * 0.88));
+      }
+      cobInst.instanceMatrix.needsUpdate = true;
+      cobInst.instanceColor.needsUpdate = true;
+      cobInst.computeBoundingSphere();
+      this.worldGroup.add(cobInst);
+      return;
+    }
+
+    // --- 3. VOLCANIC INFERNO (io, venus) ------------------------------------
+    if (BIOME_VOLCANIC.has(id)) {
+      const isIo = id === 'io';
+      // 1) Clustered dark hexagonal basalt columns (Giant's Causeway style!)
+      const nClusters = touch ? 16 : 24;
+      const perCluster = 5;
+      const nCol = nClusters * perCluster;
+      const colMat = rockInstancedMat(isIo ? 0x3b2c20 : 0x453022, { fog: fogCfg });
+      const colInst = new THREE.InstancedMesh(GEO_HEX_COL, colMat, nCol);
+      let idx = 0;
+      for (let cl = 0; cl < nClusters; cl++) {
+        const cx = (rng() - 0.5) * 190, cz = (rng() - 0.5) * 190;
+        const ok = !this._isSceneryBlocked(cx, cz, 12);
+        for (let j = 0; j < perCluster; j++, idx++) {
+          if (!ok) { dummy.scale.setScalar(0.001); dummy.updateMatrix(); colInst.setMatrixAt(idx, dummy.matrix); colInst.setColorAt(idx, col.setScalar(1)); continue; }
+          const a = (j / perCluster) * Math.PI * 2 + rng() * 0.3;
+          const r = j === 0 ? 0 : (0.65 + rng() * 0.75);
+          const bx = cx + Math.cos(a) * r, bz = cz + Math.sin(a) * r;
+          const y = this.getHeight(bx, bz);
+          const h = (j === 0 ? 2.4 : 1.1 + rng() * 1.7) * (0.8 + rng() * 0.65);
+          const w = 0.55 + rng() * 0.45;
+          dummy.position.set(bx, y + h * 0.44, bz);
+          dummy.rotation.set((rng() - 0.5) * 0.08, rng() * Math.PI, (rng() - 0.5) * 0.08);
+          dummy.scale.set(w, h, w);
+          dummy.updateMatrix();
+          colInst.setMatrixAt(idx, dummy.matrix);
+          const sh = 0.76 + rng() * 0.36;
+          colInst.setColorAt(idx, col.setRGB(sh * 1.05, sh * 0.96, sh * 0.88));
+        }
+      }
+      colInst.instanceMatrix.needsUpdate = true;
+      colInst.instanceColor.needsUpdate = true;
+      colInst.computeBoundingSphere();
+      this.worldGroup.add(colInst);
+
+      // 2) Sulfur fumarole mounds (Io) / tilted volcanic basalt crust plates (Venus)
+      const nSec = touch ? 46 : 70;
+      const secMat = rockInstancedMat(isIo ? 0xe6be32 : 0x613d26, { fog: fogCfg });
+      const secInst = new THREE.InstancedMesh(isIo ? GEO_CRATER_MOUND : GEO.box, secMat, nSec);
+      for (let i = 0; i < nSec; i++) {
+        const x = (rng() - 0.5) * 195, z = (rng() - 0.5) * 195;
+        if (this._isSceneryBlocked(x, z)) dummy.scale.setScalar(0.001);
+        else {
+          const y = this.getHeight(x, z);
+          const s = isIo ? (0.9 + rng() * 1.5) : (1.1 + rng() * 2.1);
+          dummy.position.set(x, y + (isIo ? 0.02 : 0.14), z);
+          dummy.rotation.set(isIo ? 0 : (rng() - 0.5) * 0.25, rng() * Math.PI * 2, isIo ? 0 : (rng() - 0.5) * 0.25);
+          dummy.scale.set(s, isIo ? s * (1.0 + rng() * 1.1) : s * 0.22, s * (isIo ? 1.0 : 0.75 + rng() * 0.5));
+        }
+        dummy.updateMatrix();
+        secInst.setMatrixAt(i, dummy.matrix);
+        const sh = 0.86 + rng() * 0.26;
+        secInst.setColorAt(i, isIo ? col.setRGB(sh * 1.08, sh * (0.85 + rng() * 0.2), sh * 0.35) : col.setRGB(sh, sh * 0.9, sh * 0.8));
+      }
+      secInst.instanceMatrix.needsUpdate = true;
+      secInst.instanceColor.needsUpdate = true;
+      secInst.computeBoundingSphere();
+      this.worldGroup.add(secInst);
+
+      // 3) Glowing lava fissure ribbons pulsing warmly along the ground!
+      const nFis = touch ? 28 : 42;
+      const fisMat = _makeInstancedGlowMat(0xff4a0a, 0xffd24c, fogCfg, 2.4, 0.92);
+      const fisInst = new THREE.InstancedMesh(GEO.box, fisMat, nFis);
+      const emberPos = [];
+      for (let i = 0; i < nFis; i++) {
+        const x = (rng() - 0.5) * 165, z = (rng() - 0.5) * 165;
+        if (this._isSceneryBlocked(x, z, 11)) dummy.scale.setScalar(0.001);
+        else {
+          const y = this.getHeight(x, z);
+          const len = 3.2 + rng() * 6.5;
+          dummy.position.set(x, y + 0.08, z);
+          dummy.rotation.set(0, rng() * Math.PI * 2, 0);
+          dummy.scale.set(0.28 + rng() * 0.24, 0.08, len);
+          emberPos.push([x, y + 0.3, z]);
+        }
+        dummy.updateMatrix();
+        fisInst.setMatrixAt(i, dummy.matrix);
+        fisInst.setColorAt(i, col.setRGB(1.0, 0.72 + rng() * 0.28, 0.4 + rng() * 0.25));
+      }
+      fisInst.instanceMatrix.needsUpdate = true;
+      fisInst.instanceColor.needsUpdate = true;
+      fisInst.computeBoundingSphere();
+      this.worldGroup.add(fisInst);
+
+      // 4) Rising thermal ember glints above the glowing fissures (1 Points call!)
+      if (emberPos.length) {
+        const nE = Math.min(120, emberPos.length * 3);
+        const eArr = new Float32Array(nE * 3);
+        const eBase = [];
+        for (let i = 0; i < nE; i++) {
+          const p = emberPos[i % emberPos.length];
+          const ox = p[0] + (rng() - 0.5) * 2.4;
+          const oz = p[2] + (rng() - 0.5) * 2.4;
+          const oy = p[1] + rng() * 6.5;
+          eArr[i * 3] = ox; eArr[i * 3 + 1] = oy; eArr[i * 3 + 2] = oz;
+          eBase.push({ x: ox, y0: p[1], z: oz, spd: 1.2 + rng() * 1.8, h: 5.5 + rng() * 4.5, ph: rng() * 6.28 });
+        }
+        const eGeo = new THREE.BufferGeometry();
+        const eAttr = new THREE.Float32BufferAttribute(eArr, 3);
+        eGeo.setAttribute('position', eAttr);
+        const ePts = new THREE.Points(eGeo, new THREE.PointsMaterial({
+          color: isIo ? 0xffb838 : 0xff7e30, size: 0.52, map: TEX_DOT,
+          transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false
+        }));
+        ePts.frustumCulled = false;
+        this.worldGroup.add(ePts);
+        this._biomeAnims.push({ kind: 'embers', attr: eAttr, data: eBase });
+      }
+      // Venus bonus: tall atmospheric lightning-rod spires drawing cloud-to-ground static glints!
+      if (!isIo) {
+        const spireCoords = [[22, -4], [-22, -4], [14, -24], [-18, -24], [38, -20], [-28, 6]];
+        const vRodMat = rockInstancedMat(0x3a322e, { fog: fogCfg });
+        const vRodInst = new THREE.InstancedMesh(GEO.cone, vRodMat, spireCoords.length);
+        const vTipMat = _makeInstancedGlowMat(0xffe078, 0xffffff, fogCfg, 8.5, 0.94);
+        const vTipInst = new THREE.InstancedMesh(GEO.octa, vTipMat, spireCoords.length);
+        spireCoords.forEach(([sx, sz], i) => {
+          const sy = this.getHeight(sx, sz);
+          dummy.position.set(sx, sy + 2.4, sz);
+          dummy.rotation.set(0, 0, 0);
+          dummy.scale.set(0.22, 4.8, 0.22);
+          dummy.updateMatrix();
+          vRodInst.setMatrixAt(i, dummy.matrix);
+          dummy.position.set(sx, sy + 4.95, sz);
+          dummy.scale.setScalar(0.32);
+          dummy.updateMatrix();
+          vTipInst.setMatrixAt(i, dummy.matrix);
+          vTipInst.setColorAt(i, col.setHex(0xffe896));
+        });
+        vRodInst.instanceMatrix.needsUpdate = true;
+        vTipInst.instanceMatrix.needsUpdate = true;
+        vTipInst.instanceColor.needsUpdate = true;
+        this.worldGroup.add(vRodInst, vTipInst);
+      }
+      return;
+    }
+
+    // --- 4. ICY OCEAN MOONS (europa, enceladus, ganymede, triton, tethys, dione, miranda, ariel, iapetus, charon) ---
+    if (BIOME_ICY_OCEAN.has(id)) {
+      const bladeTint = id === 'triton' ? 0xe8d0e4 : id === 'charon' ? 0xd4d2dc : id === 'iapetus' ? 0xd4dde8 : 0xbcf2ff;
+      // 1) Jagged translucent cyan-white ice penitentes (blades/spires) catching rim specular light
+      const nBlade = touch ? 75 : 120;
+      const bladeMat = _makeInstancedIceBladeMat(bladeTint, fogCfg);
+      const bladeInst = new THREE.InstancedMesh(GEO_ICE_BLADE, bladeMat, nBlade);
+      for (let i = 0; i < nBlade; i++) {
+        const x = (rng() - 0.5) * 195, z = (rng() - 0.5) * 195;
+        if (this._isSceneryBlocked(x, z)) dummy.scale.setScalar(0.001);
+        else {
+          const y = this.getHeight(x, z);
+          const s = 0.65 + Math.pow(rng(), 1.9) * 2.2;
+          dummy.position.set(x, y + s * 0.58, z);
+          dummy.rotation.set(0.18 + (rng() - 0.5) * 0.28, rng() * Math.PI * 2, (rng() - 0.5) * 0.28);
+          dummy.scale.set(s * 0.38, s * (1.45 + rng() * 0.85), s * (0.85 + rng() * 0.55));
+        }
+        dummy.updateMatrix();
+        bladeInst.setMatrixAt(i, dummy.matrix);
+        const sh = 0.84 + rng() * 0.22;
+        bladeInst.setColorAt(i, col.setRGB(sh * 0.92, sh * 0.98, Math.min(1.1, sh * 1.05)));
+      }
+      bladeInst.instanceMatrix.needsUpdate = true;
+      bladeInst.instanceColor.needsUpdate = true;
+      bladeInst.computeBoundingSphere();
+      this.worldGroup.add(bladeInst);
+
+      // 2) Fractured pressure-ridge ice blocks (skip duplicate on Europa which already has Conamara chaos plates)
+      if (id !== 'europa') {
+        const nBlk = touch ? 55 : 85;
+        const blkMat = rockInstancedMat(spec.groundA || 0xcce6f8, { fog: fogCfg });
+        const blkInst = new THREE.InstancedMesh(GEO.box, blkMat, nBlk);
+        for (let i = 0; i < nBlk; i++) {
+          const x = (rng() - 0.5) * 200, z = (rng() - 0.5) * 200;
+          if (this._isSceneryBlocked(x, z)) dummy.scale.setScalar(0.001);
+          else {
+            const y = this.getHeight(x, z);
+            const s = 0.75 + Math.pow(rng(), 2.0) * 2.1;
+            dummy.position.set(x, y + s * 0.14, z);
+            dummy.rotation.set((rng() - 0.5) * 0.42, rng() * Math.PI * 2, (rng() - 0.5) * 0.42);
+            dummy.scale.set(s * (1.2 + rng() * 0.65), s * (0.28 + rng() * 0.22), s * (0.85 + rng() * 0.6));
+          }
+          dummy.updateMatrix();
+          blkInst.setMatrixAt(i, dummy.matrix);
+          const sh = 0.84 + rng() * 0.22;
+          blkInst.setColorAt(i, col.setRGB(sh * 0.94, sh * 0.99, Math.min(1.08, sh * 1.05)));
+        }
+        blkInst.instanceMatrix.needsUpdate = true;
+        blkInst.instanceColor.needsUpdate = true;
+        blkInst.computeBoundingSphere();
+        this.worldGroup.add(blkInst);
+      }
+
+      // 3) Sparkling cryo-frost crystal clusters
+      const nCry = touch ? 48 : 76;
+      const cryMat = _makeInstancedIceBladeMat(0xdcf8ff, fogCfg);
+      const cryInst = new THREE.InstancedMesh(GEO_SHARD, cryMat, nCry);
+      for (let i = 0; i < nCry; i++) {
+        const x = (rng() - 0.5) * 185, z = (rng() - 0.5) * 185;
+        if (this._isSceneryBlocked(x, z)) dummy.scale.setScalar(0.001);
+        else {
+          const y = this.getHeight(x, z);
+          const s = 0.55 + rng() * 1.15;
+          dummy.position.set(x, y + s * 0.36, z);
+          dummy.rotation.set((rng() - 0.5) * 0.5, rng() * Math.PI * 2, (rng() - 0.5) * 0.5);
+          dummy.scale.set(s * 1.1, s * 1.35, s * 1.1);
+        }
+        dummy.updateMatrix();
+        cryInst.setMatrixAt(i, dummy.matrix);
+        cryInst.setColorAt(i, col.setRGB(0.84 + rng() * 0.16, 0.94 + rng() * 0.06, 1.0));
+      }
+      cryInst.instanceMatrix.needsUpdate = true;
+      cryInst.instanceColor.needsUpdate = true;
+      cryInst.computeBoundingSphere();
+      this.worldGroup.add(cryInst);
+
+      // 4) Subtle glowing blue sub-ice crevasse strips pulsing gently
+      const nCrev = touch ? 22 : 34;
+      const crevMat = _makeInstancedGlowMat(0x1f82c9, 0x7ef4ff, fogCfg, 1.4, 0.72);
+      const crevInst = new THREE.InstancedMesh(GEO.box, crevMat, nCrev);
+      for (let i = 0; i < nCrev; i++) {
+        const x = (rng() - 0.5) * 170, z = (rng() - 0.5) * 170;
+        if (this._isSceneryBlocked(x, z, 11)) dummy.scale.setScalar(0.001);
+        else {
+          const y = this.getHeight(x, z);
+          dummy.position.set(x, y + 0.06, z);
+          dummy.rotation.set(0, rng() * Math.PI * 2, 0);
+          dummy.scale.set(0.22 + rng() * 0.18, 0.06, 3.8 + rng() * 6.5);
+        }
+        dummy.updateMatrix();
+        crevInst.setMatrixAt(i, dummy.matrix);
+        crevInst.setColorAt(i, col.setRGB(0.75 + rng() * 0.25, 0.92 + rng() * 0.08, 1.0));
+      }
+      crevInst.instanceMatrix.needsUpdate = true;
+      crevInst.instanceColor.needsUpdate = true;
+      crevInst.computeBoundingSphere();
+      this.worldGroup.add(crevInst);
+      return;
+    }
+
+    // --- 5. HYDROCARBON WORLD (titan — strictly outside Kraken Mare!) -------
+    if (id === 'titan') {
+      // 1) Warm ribbed organic tholin dune crests sweeping across dry highlands (strictly outside Kraken Mare!)
+      const nDune = touch ? 36 : 56;
+      const duneMat = rockInstancedMat(0x8c5526, { fog: fogCfg });
+      const duneInst = new THREE.InstancedMesh(GEO_YARDANG, duneMat, nDune);
+      for (let i = 0; i < nDune; i++) {
+        const x = (rng() - 0.5) * 195, z = (rng() - 0.5) * 195;
+        // Extra safety check: stay clear of Kraken Mare + front-center sightline from spawn to sea
+        const inFrontSight = Math.abs(x) < 16 && z < 16 && z > -16;
+        if (inFrontSight || this._isSceneryBlocked(x, z, 12)) dummy.scale.setScalar(0.001);
+        else {
+          const y = this.getHeight(x, z);
+          const s = 1.4 + rng() * 2.2;
+          dummy.position.set(x, y + s * 0.22, z);
+          dummy.rotation.set(0, 1.25 + (rng() - 0.5) * 0.22, 0);
+          dummy.scale.set(s * 0.85, s * 0.42, s * (2.6 + rng() * 1.4));
+        }
+        dummy.updateMatrix();
+        duneInst.setMatrixAt(i, dummy.matrix);
+        const sh = 0.82 + rng() * 0.26;
+        duneInst.setColorAt(i, col.setRGB(sh * 1.06, sh * 0.92, sh * 0.78));
+      }
+      duneInst.instanceMatrix.needsUpdate = true;
+      duneInst.instanceColor.needsUpdate = true;
+      duneInst.computeBoundingSphere();
+      this.worldGroup.add(duneInst);
+
+      // 2) Dry highland rounded water-ice river cobble bars (strictly outside Kraken Mare!)
+      const nBar = touch ? 70 : 110;
+      const barMat = rockInstancedMat(0x9ca4aa, { fog: fogCfg });
+      const barInst = new THREE.InstancedMesh(GEO.sphereLo, barMat, nBar);
+      for (let i = 0; i < nBar; i++) {
+        const a = rng() * Math.PI * 2;
+        const r = 24 + rng() * 55;
+        const x = Math.cos(a) * r, z = Math.sin(a) * r - 12;
+        if (this._isSceneryBlocked(x, z, 11)) dummy.scale.setScalar(0.001);
+        else {
+          const y = this.getHeight(x, z);
+          const s = 0.14 + Math.pow(rng(), 2.1) * 0.34;
+          dummy.position.set(x, y + s * 0.18, z);
+          dummy.rotation.set((rng() - 0.5) * 0.3, rng() * 6, (rng() - 0.5) * 0.3);
+          dummy.scale.set(s * 1.28, s * 0.48, s * 1.05);
+        }
+        dummy.updateMatrix();
+        barInst.setMatrixAt(i, dummy.matrix);
+        const sh = 0.84 + rng() * 0.24;
+        barInst.setColorAt(i, col.setRGB(sh * 1.02, sh * 0.99, sh * 0.96));
+      }
+      barInst.instanceMatrix.needsUpdate = true;
+      barInst.instanceColor.needsUpdate = true;
+      barInst.computeBoundingSphere();
+      this.worldGroup.add(barInst);
+
+      // 3) Soft drifting amber shoreline mist particles ringing Kraken Mare's dry outer beach rim!
+      const kraken = spec.features.find(f => this._isTitanSea?.(f));
+      if (kraken) {
+        const nMist = 64;
+        const mArr = new Float32Array(nMist * 3);
+        const mData = [];
+        for (let i = 0; i < nMist; i++) {
+          const a = (i / nMist) * Math.PI * 2 + rng() * 0.12;
+          const rMod = this._lakeShapeMod(kraken, a);
+          const rr = kraken.r * rMod * (1.03 + rng() * 0.16);
+          const mx = kraken.x + Math.cos(a) * rr;
+          const mz = kraken.z + Math.sin(a) * rr;
+          const my = this.getHeight(mx, mz) + 0.55 + rng() * 1.4;
+          mArr[i * 3] = mx; mArr[i * 3 + 1] = my; mArr[i * 3 + 2] = mz;
+          mData.push({ x: mx, y0: my, z: mz, ph: rng() * 6.28 });
+        }
+        const mGeo = new THREE.BufferGeometry();
+        const mAttr = new THREE.Float32BufferAttribute(mArr, 3);
+        mGeo.setAttribute('position', mAttr);
+        const mPts = new THREE.Points(mGeo, new THREE.PointsMaterial({
+          color: 0xe8a85c, size: 2.6, map: TEX_DOT, transparent: true, opacity: 0.24, depthWrite: false
+        }));
+        mPts.frustumCulled = false;
+        this.worldGroup.add(mPts);
+        this._biomeAnims.push({ kind: 'mist', attr: mAttr, data: mData });
+      }
+      return;
+    }
+
+    // --- 6. LIVING EARTH (earth) --------------------------------------------
+    if (id === 'earth') {
+      // 1) Coastal evergreens & alpine pines along hills and ridges (clear of landing zone & ocean bay!)
+      const nPine = touch ? 72 : 115;
+      const pineMat = rockInstancedMat(0x2d6844, { fog: fogCfg });
+      const pineInst = new THREE.InstancedMesh(GEO_PINE, pineMat, nPine);
+      for (let i = 0; i < nPine; i++) {
+        const x = (rng() - 0.5) * 205, z = (rng() - 0.5) * 205;
+        const y = this.getHeight(x, z);
+        if (y < 0.2 || y > 11.5 || this._isSceneryBlocked(x, z, 12.5)) dummy.scale.setScalar(0.001);
+        else {
+          const s = 2.4 + rng() * 3.4;
+          dummy.position.set(x, y - 0.1, z);
+          dummy.rotation.set((rng() - 0.5) * 0.06, rng() * Math.PI * 2, (rng() - 0.5) * 0.06);
+          dummy.scale.set(s * (0.78 + rng() * 0.35), s, s * (0.78 + rng() * 0.35));
+        }
+        dummy.updateMatrix();
+        pineInst.setMatrixAt(i, dummy.matrix);
+        const gShade = 0.72 + rng() * 0.42;
+        pineInst.setColorAt(i, col.setRGB(gShade * 0.78, gShade * 1.06, gShade * 0.84));
+      }
+      pineInst.instanceMatrix.needsUpdate = true;
+      pineInst.instanceColor.needsUpdate = true;
+      pineInst.computeBoundingSphere();
+      this.worldGroup.add(pineInst);
+
+      // 2) Mossy coastal rocks
+      const nMoss = touch ? 48 : 72;
+      const mossMat = rockInstancedMat(0x5a7360, { fog: fogCfg });
+      const mossInst = new THREE.InstancedMesh(GEO.dodeca, mossMat, nMoss);
+      for (let i = 0; i < nMoss; i++) {
+        const x = (rng() - 0.5) * 190, z = (rng() - 0.5) * 190;
+        if (this._isSceneryBlocked(x, z, 10.5)) dummy.scale.setScalar(0.001);
+        else {
+          const y = this.getHeight(x, z);
+          const s = 0.42 + Math.pow(rng(), 2.0) * 1.25;
+          dummy.position.set(x, y + s * 0.18, z);
+          dummy.rotation.set(rng() * 3, rng() * 6, rng() * 3);
+          dummy.scale.set(s * 1.3, s * 0.65, s * 1.05);
+        }
+        dummy.updateMatrix();
+        mossInst.setMatrixAt(i, dummy.matrix);
+        const sh = 0.82 + rng() * 0.32;
+        mossInst.setColorAt(i, col.setRGB(sh * 0.90, sh * 1.08, sh * 0.92));
+      }
+      mossInst.instanceMatrix.needsUpdate = true;
+      mossInst.instanceColor.needsUpdate = true;
+      mossInst.computeBoundingSphere();
+      this.worldGroup.add(mossInst);
+
+      // 3) Wildflowers & coastal grass tufts
+      const nTuft = touch ? 110 : 170;
+      const tuftMat = rockInstancedMat(0x7cb858, { fog: fogCfg });
+      const tuftInst = new THREE.InstancedMesh(GEO_TUFT, tuftMat, nTuft);
+      const flowerCols = [0x76b852, 0x62a84a, 0xffe46b, 0xff9ec4, 0xa8e0ff, 0xf8fafc];
+      for (let i = 0; i < nTuft; i++) {
+        const x = (rng() - 0.5) * 160, z = (rng() - 0.5) * 160;
+        const y = this.getHeight(x, z);
+        if (y < 0.05 || y > 7.5 || this._isSceneryBlocked(x, z, 8.5)) dummy.scale.setScalar(0.001);
+        else {
+          const s = 0.45 + rng() * 0.55;
+          dummy.position.set(x, y - 0.04, z);
+          dummy.rotation.set(0, rng() * Math.PI * 2, 0);
+          dummy.scale.set(s * 1.15, s, s * 1.15);
+        }
+        dummy.updateMatrix();
+        tuftInst.setMatrixAt(i, dummy.matrix);
+        tuftInst.setColorAt(i, col.setHex(flowerCols[i % flowerCols.length]));
+      }
+      tuftInst.instanceMatrix.needsUpdate = true;
+      tuftInst.instanceColor.needsUpdate = true;
+      tuftInst.computeBoundingSphere();
+      this.worldGroup.add(tuftInst);
+
+      // 4) Wheeling coastal gulls soaring high above the bay & pines (1 InstancedMesh draw call!)
+      const nGulls = 9;
+      const gullMat = rockInstancedMat(0xf4f8ff, { fog: fogCfg });
+      gullMat.side = THREE.DoubleSide;
+      const gullInst = new THREE.InstancedMesh(GEO_GULL, gullMat, nGulls);
+      const gullData = [];
+      for (let i = 0; i < nGulls; i++) {
+        gullData.push({
+          cx: 18 + (rng() - 0.5) * 34,
+          cz: -14 + (rng() - 0.5) * 34,
+          r: 14 + rng() * 16,
+          h: 14 + rng() * 10,
+          spd: (0.28 + rng() * 0.18) * (i % 2 ? 1 : -1),
+          ph: rng() * Math.PI * 2,
+          sc: 0.72 + rng() * 0.35
+        });
+      }
+      gullInst.frustumCulled = false;
+      this.worldGroup.add(gullInst);
+      this._biomeAnims.push({ kind: 'gulls', inst: gullInst, data: gullData, dummy });
+      return;
+    }
+
+    // --- 7. KUIPER / CENTAUR / OORT / COMET (pluto, haumea, quaoar, makemake, eris, gonggong, sedna, chariklo, comet) ---
+    if (BIOME_KUIPER.has(id)) {
+      // 1) Frosted tholin hoodoo spires
+      const nHoo = touch ? 42 : 66;
+      const hooMat = rockInstancedMat(spec.groundA || 0xb88e7c, { fog: fogCfg });
+      const hooInst = new THREE.InstancedMesh(GEO_HOODOO, hooMat, nHoo);
+      for (let i = 0; i < nHoo; i++) {
+        const x = (rng() - 0.5) * 195, z = (rng() - 0.5) * 195;
+        if (this._isSceneryBlocked(x, z)) dummy.scale.setScalar(0.001);
+        else {
+          const y = this.getHeight(x, z);
+          const s = 0.85 + Math.pow(rng(), 1.9) * 2.2;
+          dummy.position.set(x, y - 0.08, z);
+          dummy.rotation.set((rng() - 0.5) * 0.12, rng() * Math.PI * 2, (rng() - 0.5) * 0.12);
+          dummy.scale.set(s * (0.75 + rng() * 0.38), s * (1.2 + rng() * 0.85), s * (0.75 + rng() * 0.38));
+        }
+        dummy.updateMatrix();
+        hooInst.setMatrixAt(i, dummy.matrix);
+        const sh = 0.84 + rng() * 0.28;
+        hooInst.setColorAt(i, col.setRGB(sh * 1.04, sh * 0.96, sh * 0.98));
+      }
+      hooInst.instanceMatrix.needsUpdate = true;
+      hooInst.instanceColor.needsUpdate = true;
+      hooInst.computeBoundingSphere();
+      this.worldGroup.add(hooInst);
+
+      // 2) Sparkling ring-ice / nitrogen-ice polygonal crust ridges
+      const nPoly = touch ? 55 : 85;
+      const polyMat = rockInstancedMat(spec.rockCol || 0xcce0f5, { fog: fogCfg });
+      const polyInst = new THREE.InstancedMesh(GEO.box, polyMat, nPoly);
+      for (let i = 0; i < nPoly; i++) {
+        const x = (rng() - 0.5) * 190, z = (rng() - 0.5) * 190;
+        if (this._isSceneryBlocked(x, z)) dummy.scale.setScalar(0.001);
+        else {
+          const y = this.getHeight(x, z);
+          const a = (Math.floor(rng() * 6) / 6) * Math.PI; // hexagonal polygonal alignment!
+          dummy.position.set(x, y + 0.14, z);
+          dummy.rotation.set(0, a, 0);
+          dummy.scale.set(0.45 + rng() * 0.35, 0.28 + rng() * 0.25, 3.2 + rng() * 4.2);
+        }
+        dummy.updateMatrix();
+        polyInst.setMatrixAt(i, dummy.matrix);
+        const sh = 0.88 + rng() * 0.22;
+        polyInst.setColorAt(i, col.setRGB(sh * 0.96, sh * 0.99, Math.min(1.1, sh * 1.05)));
+      }
+      polyInst.instanceMatrix.needsUpdate = true;
+      polyInst.instanceColor.needsUpdate = true;
+      polyInst.computeBoundingSphere();
+      this.worldGroup.add(polyInst);
+
+      // 3) Cryogenic frost crystal patches
+      const nCry = touch ? 48 : 74;
+      const cryMat = _makeInstancedIceBladeMat(id === 'makemake' || id === 'sedna' || id === 'gonggong' ? 0xffd2c4 : 0xcff4ff, fogCfg);
+      const cryInst = new THREE.InstancedMesh(GEO_SHARD, cryMat, nCry);
+      const ventPts = [];
+      for (let i = 0; i < nCry; i++) {
+        const x = (rng() - 0.5) * 180, z = (rng() - 0.5) * 180;
+        if (this._isSceneryBlocked(x, z)) dummy.scale.setScalar(0.001);
+        else {
+          const y = this.getHeight(x, z);
+          const s = 0.5 + rng() * 1.1;
+          dummy.position.set(x, y + s * 0.36, z);
+          dummy.rotation.set((rng() - 0.5) * 0.5, rng() * Math.PI * 2, (rng() - 0.5) * 0.5);
+          dummy.scale.set(s * 1.05, s * 1.35, s * 1.05);
+          if (ventPts.length < 24 && rng() < 0.35) ventPts.push([x, y + 0.3, z]);
+        }
+        dummy.updateMatrix();
+        cryInst.setMatrixAt(i, dummy.matrix);
+        cryInst.setColorAt(i, col.setRGB(0.88 + rng() * 0.12, 0.94 + rng() * 0.06, 1.0));
+      }
+      cryInst.instanceMatrix.needsUpdate = true;
+      cryInst.instanceColor.needsUpdate = true;
+      cryInst.computeBoundingSphere();
+      this.worldGroup.add(cryInst);
+
+      // 4) Soft glowing sublimation vent wisps
+      if (ventPts.length) {
+        const nV = Math.min(90, ventPts.length * 4);
+        const vArr = new Float32Array(nV * 3);
+        const vBase = [];
+        for (let i = 0; i < nV; i++) {
+          const p = ventPts[i % ventPts.length];
+          const ox = p[0] + (rng() - 0.5) * 1.4, oz = p[2] + (rng() - 0.5) * 1.4;
+          const oy = p[1] + rng() * 5.0;
+          vArr[i * 3] = ox; vArr[i * 3 + 1] = oy; vArr[i * 3 + 2] = oz;
+          vBase.push({ x: ox, y0: p[1], z: oz, spd: 0.9 + rng() * 1.2, h: 4.5 + rng() * 3.8, ph: rng() * 6.28 });
+        }
+        const vGeo = new THREE.BufferGeometry();
+        const vAttr = new THREE.Float32BufferAttribute(vArr, 3);
+        vGeo.setAttribute('position', vAttr);
+        const vPts = new THREE.Points(vGeo, new THREE.PointsMaterial({
+          color: 0x9cf2ff, size: 0.62, map: TEX_DOT,
+          transparent: true, opacity: 0.58, blending: THREE.AdditiveBlending, depthWrite: false
+        }));
+        vPts.frustumCulled = false;
+        this.worldGroup.add(vPts);
+        this._biomeAnims.push({ kind: 'embers', attr: vAttr, data: vBase });
+      }
+      return;
+    }
+
+    // --- 8. LUNAR / CRATERED AIRLESS (moon, mercury, callisto, rhea, mimas, oberon, vesta, pallas, phobos, deimos, ceres) ---
+    // 1) Micro-crater ejecta ring mounds scattered organically across the regolith
+    const nRing = touch ? 28 : 44;
+    const ringMat = rockInstancedMat(spec.groundA || 0xa0a5ae, { fog: fogCfg });
+    const ringInst = new THREE.InstancedMesh(GEO_CRATER_MOUND, ringMat, nRing);
+    for (let i = 0; i < nRing; i++) {
+      const x = (rng() - 0.5) * 195, z = (rng() - 0.5) * 195;
+      if (this._isSceneryBlocked(x, z, 11)) dummy.scale.setScalar(0.001);
+      else {
+        const y = this.getHeight(x, z);
+        const s = 1.6 + Math.pow(rng(), 1.8) * 3.4;
+        dummy.position.set(x, y - 0.05, z);
+        dummy.rotation.set(0, rng() * Math.PI * 2, 0);
+        dummy.scale.set(s, s * (0.48 + rng() * 0.35), s);
+      }
+      dummy.updateMatrix();
+      ringInst.setMatrixAt(i, dummy.matrix);
+      const sh = 0.84 + rng() * 0.24;
+      ringInst.setColorAt(i, col.setScalar(sh));
+    }
+    ringInst.instanceMatrix.needsUpdate = true;
+    ringInst.instanceColor.needsUpdate = true;
+    ringInst.computeBoundingSphere();
+    this.worldGroup.add(ringInst);
+
+    // 2) Stratified ejecta boulder arcs radiating outward from crater features
+    const nArc = touch ? 64 : 96;
+    const arcMat = rockInstancedMat(spec.rockCol || 0x7b8089, { fog: fogCfg });
+    const arcInst = new THREE.InstancedMesh(GEO.dodeca, arcMat, nArc);
+    const feat0 = spec.features[0] || { x: 0, z: -40, r: 20 };
+    for (let i = 0; i < nArc; i++) {
+      const rayIdx = i % 6;
+      const baseAng = (rayIdx / 6) * Math.PI * 2 + 0.35;
+      const spread = (rng() - 0.5) * 0.18;
+      const rr = (feat0.r || 20) * (0.88 + rng() * 1.65);
+      const x = feat0.x + Math.cos(baseAng + spread) * rr;
+      const z = feat0.z + Math.sin(baseAng + spread) * rr;
+      if (this._isSceneryBlocked(x, z)) dummy.scale.setScalar(0.001);
+      else {
+        const y = this.getHeight(x, z);
+        const s = 0.25 + Math.pow(rng(), 2.4) * 1.15;
+        dummy.position.set(x, y + s * 0.22, z);
+        dummy.rotation.set(rng() * 6, rng() * 6, rng() * 6);
+        dummy.scale.set(s * (1.2 + rng() * 0.4), s * (0.55 + rng() * 0.3), s);
+      }
+      dummy.updateMatrix();
+      arcInst.setMatrixAt(i, dummy.matrix);
+      arcInst.setColorAt(i, col.setScalar(0.84 + rng() * 0.34));
+    }
+    arcInst.instanceMatrix.needsUpdate = true;
+    arcInst.instanceColor.needsUpdate = true;
+    arcInst.computeBoundingSphere();
+    this.worldGroup.add(arcInst);
+
+    // 3) Glistening crystalline impact-glass / breccia fragments catching vacuum sunlight
+    const nGlass = touch ? 42 : 66;
+    const glassTint = id === 'ceres' ? 0xe8fbff : id === 'mercury' ? 0xffe6b8 : 0xd0e2f4;
+    const glassMat = _makeInstancedIceBladeMat(glassTint, fogCfg);
+    const glassInst = new THREE.InstancedMesh(GEO_SHARD, glassMat, nGlass);
+    for (let i = 0; i < nGlass; i++) {
+      const x = (rng() - 0.5) * 175, z = (rng() - 0.5) * 175;
+      if (this._isSceneryBlocked(x, z)) dummy.scale.setScalar(0.001);
+      else {
+        const y = this.getHeight(x, z);
+        const s = 0.24 + rng() * 0.52;
+        dummy.position.set(x, y + s * 0.24, z);
+        dummy.rotation.set((rng() - 0.5) * 0.8, rng() * Math.PI * 2, (rng() - 0.5) * 0.8);
+        dummy.scale.set(s * 0.9, s * 0.85, s * 0.9);
+      }
+      dummy.updateMatrix();
+      glassInst.setMatrixAt(i, dummy.matrix);
+      glassInst.setColorAt(i, col.setRGB(0.86 + rng() * 0.14, 0.90 + rng() * 0.10, 0.96 + rng() * 0.04));
+    }
+    glassInst.instanceMatrix.needsUpdate = true;
+    glassInst.instanceColor.needsUpdate = true;
+    glassInst.computeBoundingSphere();
+    this.worldGroup.add(glassInst);
+
+    // 4) THE MOON SPECIAL: Visible Apollo Lunar Roving Vehicle tire tracks + gleaming ALSEP Solar Science Station!
+    if (id === 'moon') {
+      // Twin curved Apollo rover tire tracks running from Sea of Tranquility toward the lunar plain (1 InstancedMesh!)
+      const segs = 34;
+      const trackMat = new THREE.MeshBasicMaterial({ color: 0x3b404a, transparent: true, opacity: 0.62, depthWrite: false });
+      const trackInst = new THREE.InstancedMesh(GEO.box, trackMat, segs * 2);
+      let ti = 0;
+      for (let s = 0; s < segs; s++) {
+        const u = s / (segs - 1);
+        const cx = lerp(-21, -5, u) + Math.sin(u * Math.PI) * 3.8;
+        const cz = lerp(-17, 5, u);
+        const nx = lerp(-21, -5, Math.min(1, u + 0.03)) + Math.sin(Math.min(1, u + 0.03) * Math.PI) * 3.8 - cx;
+        const nz = lerp(-17, 5, Math.min(1, u + 0.03)) - cz;
+        const ang = Math.atan2(nx, nz);
+        const px = Math.cos(ang), pz = -Math.sin(ang);
+        for (const side of [-0.72, 0.72]) {
+          const tx = cx + px * side, tz = cz + pz * side;
+          const ty = this.getHeight(tx, tz);
+          dummy.position.set(tx, ty + 0.04, tz);
+          dummy.rotation.set(0, ang, 0);
+          dummy.scale.set(0.24, 0.03, 0.68);
+          dummy.updateMatrix();
+          trackInst.setMatrixAt(ti++, dummy.matrix);
+        }
+      }
+      trackInst.instanceMatrix.needsUpdate = true;
+      trackInst.computeBoundingSphere();
+      this.worldGroup.add(trackInst);
+
+      // Deployed gleaming ALSEP Solar Science Station near Sea of Tranquility (-15.5, -12.5)
+      const ax = -15.5, az = -12.5, ay = this.getHeight(ax, az);
+      const alsep = new THREE.Group();
+      alsep.position.set(ax, ay, az);
+      const goldM = sciFiMat(0xffc947, { roughness: 0.16, metalness: 0.92, env: 1, rimColor: 0xffeaa0, rimStrength: 0.5 });
+      const panelM = sciFiMat(0x1f4287, { roughness: 0.16, metalness: 0.85, emissive: 0x163880, emissiveIntensity: 0.25, env: 1 });
+      const steelM = sciFiMat(0xdce6f5, { roughness: 0.24, metalness: 0.78, env: 1 });
+      const ledM = new THREE.MeshBasicMaterial({ color: 0x52ff9b });
+      addPart(alsep, GEO.box, goldM, [0, 0.36, 0], { scale: [0.95, 0.52, 0.82] });
+      addPart(alsep, GEO.cyl, steelM, [0, 1.35, 0], { scale: [0.05, 1.65, 0.05] });
+      addPart(alsep, GEO.sphere, steelM, [0, 2.22, 0], { scale: [0.46, 0.10, 0.46], rot: [0.42, 0.3, 0] });
+      addPart(alsep, GEO.sphereLo, ledM, [0, 2.34, 0], { scale: 0.08 });
+      for (const sx of [-1.25, 1.25]) {
+        addPart(alsep, GEO.box, goldM, [sx * 0.62, 0.44, 0], { scale: [0.65, 0.04, 0.06] });
+        addPart(alsep, GEO.box, panelM, [sx, 0.56, 0], { scale: [1.15, 0.05, 0.68], rot: [0.32, 0, 0] });
+      }
+      // Passive seismic mortar box connected by ribbon cable
+      addPart(alsep, GEO.box, steelM, [1.4, 0.04, 1.2], { scale: [0.06, 0.02, 2.1], rot: [0, 0.65, 0] });
+      addPart(alsep, GEO.cyl, goldM, [2.1, 0.22, 1.9], { scale: [0.32, 0.38, 0.32] });
+      this.worldGroup.add(alsep);
+    }
+  },
+
+  _updateBiomeScenery(dt, t) {
+    // Periodic animated SuperCam laser pulses on the Perseverance Rover on Mars!
+    if (this._roverSuperCam) {
+      const sc = this._roverSuperCam;
+      sc.phase = (t * 0.42) % 1;
+      const firing = sc.phase > 0.72 && sc.phase < 0.88;
+      if (firing) {
+        const u = (sc.phase - 0.72) / 0.16;
+        const flick = (0.65 + 0.35 * Math.sin(t * 75)) * Math.sin(u * Math.PI);
+        sc.beam.visible = true;
+        sc.beamMat.opacity = clamp(flick * 0.92, 0, 1);
+        sc.spark.visible = true;
+        sc.sparkMat.opacity = clamp(flick, 0, 1);
+        sc.spark.scale.setScalar(0.65 + flick * 0.75);
+      } else {
+        sc.beam.visible = false;
+        sc.spark.visible = false;
+      }
+    }
+
+    for (const an of this._biomeAnims || []) {
+      if (an.kind === 'spinY') {
+        an.obj.rotation.y += an.speed * dt;
+      } else if (an.kind === 'diamondRain') {
+        const d = an.dummy;
+        for (let i = 0; i < an.data.length; i++) {
+          const it = an.data[i];
+          it.y -= it.spd * dt;
+          if (it.y < -9) it.y = 19 + (i % 5);
+          d.position.set(it.x + Math.sin(t * 0.8 + it.ph) * 0.4, it.y, it.z);
+          d.rotation.set(t * it.spin, t * it.spin * 0.7 + it.ph, 0);
+          d.scale.set(it.s * 0.72, it.s * 1.25, it.s * 0.72);
+          d.updateMatrix();
+          an.inst.setMatrixAt(i, d.matrix);
+        }
+        an.inst.instanceMatrix.needsUpdate = true;
+      } else if (an.kind === 'embers') {
+        const arr = an.attr.array;
+        for (let i = 0; i < an.data.length; i++) {
+          const it = an.data[i];
+          let y = arr[i * 3 + 1] + it.spd * dt;
+          if (y > it.y0 + it.h) y = it.y0;
+          arr[i * 3] = it.x + Math.sin(t * 1.4 + it.ph) * 0.42;
+          arr[i * 3 + 1] = y;
+          arr[i * 3 + 2] = it.z + Math.cos(t * 1.2 + it.ph) * 0.42;
+        }
+        an.attr.needsUpdate = true;
+      } else if (an.kind === 'mist') {
+        const arr = an.attr.array;
+        for (let i = 0; i < an.data.length; i++) {
+          const it = an.data[i];
+          arr[i * 3] = it.x + Math.sin(t * 0.45 + it.ph) * 0.9;
+          arr[i * 3 + 1] = it.y0 + Math.sin(t * 0.7 + it.ph) * 0.35;
+          arr[i * 3 + 2] = it.z + Math.cos(t * 0.4 + it.ph) * 0.9;
+        }
+        an.attr.needsUpdate = true;
+      } else if (an.kind === 'gulls') {
+        const d = an.dummy;
+        for (let i = 0; i < an.data.length; i++) {
+          const g = an.data[i];
+          const a = t * g.spd + g.ph;
+          const gx = g.cx + Math.cos(a) * g.r;
+          const gz = g.cz + Math.sin(a) * g.r;
+          const gy = g.h + Math.sin(t * 1.2 + g.ph) * 1.4;
+          const dirA = a + (g.spd > 0 ? Math.PI / 2 : -Math.PI / 2);
+          d.position.set(gx, gy, gz);
+          d.rotation.set(0, -dirA + Math.PI / 2, Math.sin(t * 6.5 + g.ph) * 0.24);
+          d.scale.set(g.sc, g.sc * (0.75 + 0.35 * Math.sin(t * 6.5 + g.ph)), g.sc);
+          d.updateMatrix();
+          an.inst.setMatrixAt(i, d.matrix);
+        }
+        an.inst.instanceMatrix.needsUpdate = true;
+      }
     }
   },
 

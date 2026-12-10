@@ -360,7 +360,19 @@ Object.assign(EveHud.prototype, {
       velUnit = fmt.unit;
     } else if (orbitPilot.active && orbitPilot.target) {
       const boostMul = G.boostT > 0 ? 1.32 : 1.0;
-      trueSpeedKms = computeOrbitSpeedKmS(orbitPilot.target, G.pos, world, signatures, boostMul);
+      const orbKms = computeOrbitSpeedKmS(orbitPilot.target, G.pos, world, signatures, boostMul);
+      if ((this._captureEaseT || 0) > 0 && (this._captureFromKms || 0) > orbKms * 1.08) {
+        const dur = this._captureEaseDur || 0.90;
+        this._captureEaseT = Math.max(0, this._captureEaseT - dt);
+        const u = clamp(1 - this._captureEaseT / dur, 0, 1);
+        const e = u * u * (3 - 2 * u);
+        const logFrom = Math.log(Math.max(0.05, this._captureFromKms));
+        const logTo = Math.log(Math.max(0.05, orbKms));
+        trueSpeedKms = Math.exp(logFrom * (1 - e) + logTo * e);
+      } else {
+        this._captureEaseT = 0;
+        trueSpeedKms = orbKms;
+      }
       const fmt = typeof fmtTrueSpeed === 'function'
         ? fmtTrueSpeed(trueSpeedKms)
         : { val: trueSpeedKms < 10 ? trueSpeedKms.toFixed(1) : Math.round(trueSpeedKms).toLocaleString(), unit: 'km/s' };
@@ -369,7 +381,7 @@ Object.assign(EveHud.prototype, {
       this._prevShipPos.copy(G.pos);
       this._hasPrevShipPos = true;
       this._wasOrbiting = true;
-      this._lastOrbitKmS = trueSpeedKms;
+      this._lastOrbitKmS = orbKms;
       if (orbitPilot.target.kind === 'world') {
         this._lastOrbitBodyId = orbitPilot.target.id;
       } else if (orbitPilot.target.kind === 'sig') {
@@ -384,6 +396,7 @@ Object.assign(EveHud.prototype, {
       this._emaSpeedKms = trueSpeedKms;
       this._lastSpeedFrameT = curFrameT;
     } else {
+      this._captureEaseT = 0;
       if (this._wasOrbiting) {
         this._wasOrbiting = false;
         // Carry prior orbital speed seamlessly into manual W thrust (NEVER reset to 0 or jump 78x);
@@ -523,7 +536,7 @@ Object.assign(EveHud.prototype, {
                     const sc = kc * kc * (3 - 2 * kc);
                     instKms = localKms * (1 - sc) + farKms * sc;
                   }
-                } else if (nearMoon && this._lastOrbitBodyId !== nearMoon.parentId) {
+                } else if (nearMoon && (this._lastOrbitBodyId !== nearMoon.parentId || this.selected?.id === nearMoon.id)) {
                   const rMoonKm = (typeof REAL_BODY_RADIUS_KM !== 'undefined' && REAL_BODY_RADIUS_KM[nearMoon.id]) || 1737.4;
                   const moonKmPerU = rMoonKm / Math.max(0.2, nearMoon.radius || 1);
                   const mInner = typeof _moonCloseInnerUnits === 'function'
@@ -567,9 +580,9 @@ Object.assign(EveHud.prototype, {
               }
             }
             const zeroFloor = 1e-5;
-            if (instKms < zeroFloor && Math.abs(G.speed || 0) < 0.05) {
-              this._emaSpeedKms *= Math.exp(-stepDt * 8);
-              if (this._emaSpeedKms < zeroFloor) this._emaSpeedKms = 0;
+            if (instKms < zeroFloor && Math.abs(G.speed || 0) < 0.08) {
+              this._emaSpeedKms *= Math.exp(-stepDt * 24);
+              if (this._emaSpeedKms < 0.05) this._emaSpeedKms = 0;
             } else if (this._emaSpeedKms <= zeroFloor) {
               this._emaSpeedKms = instKms;
             } else if (instKms > zeroFloor) {
@@ -581,8 +594,8 @@ Object.assign(EveHud.prototype, {
                 Math.log(this._emaSpeedKms) * (1 - alpha) + Math.log(instKms) * alpha
               );
             } else {
-              this._emaSpeedKms *= Math.exp(-stepDt * 6);
-              if (this._emaSpeedKms < zeroFloor) this._emaSpeedKms = 0;
+              this._emaSpeedKms *= Math.exp(-stepDt * 18);
+              if (this._emaSpeedKms < 0.05) this._emaSpeedKms = 0;
             }
           }
           this._prevShipPos.copy(G.pos);

@@ -47,6 +47,9 @@ const JS_FILES = [
   '06g-surface-camera.js',
   '06d-rover.js',
   '06e-surface-toys.js',
+  ...(fs.existsSync(path.join(srcDir, 'planets'))
+    ? fs.readdirSync(path.join(srcDir, 'planets')).filter(f => f.endsWith('.js')).sort().map(f => path.join('planets', f))
+    : []),
   '06h-survey-route.js',
   '14-v5-surface-tools.js',
   '20-v6-surface-outpost.js',

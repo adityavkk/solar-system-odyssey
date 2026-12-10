@@ -100,9 +100,17 @@ Object.assign(PlanetSurfaceWorld.prototype, {
       }
     }
 
+    const reducedMot = !!(PLATFORM.reducedMotion || window.ComfortUI?.isReducedMotion?.());
+    const groundNow = this.spec?.mode === 'clouddeck' ? 0 : this.getHeight(this.pos.x, this.pos.z);
+    const airH = Math.max(0, this.pos.y - groundNow);
+    const airSpd = Math.hypot(this.vel.x, this.vel.z, this.velY || 0);
+    const isAirborne = !this.grounded && (airH > 0.65 || Math.abs(this.velY || 0) > 2.2 || (this.updraft || 0) > 0.5);
+    const airGoal = (!reducedMot && isAirborne) ? clamp(0.55 + airH * 0.08 + Math.abs(this.velY || 0) * 0.04, 0.55, 1.0) : 0;
+    this._airFovW = damp(this._airFovW || 0, airGoal, airGoal > (this._airFovW || 0) ? 4.2 : 3.0, dt);
+
     const clampedDist = clamp(this.camDist, 6, 36);
     const baseDist = driving ? clampedDist * ROVER_CAM.distK + ROVER_CAM.distAdd : clampedDist;
-    const dist = baseDist + ease * 6 + this.probeCamW * 2 + (this.scanCamW || 0) * 5;
+    const dist = baseDist + ease * 6 + this.probeCamW * 2 + (this.scanCamW || 0) * 5 + this._airFovW * 1.4;
     let pitch = driving ? clamp(this.camPitch, ROVER_CAM.pitchMin, ROVER_CAM.pitchMax) : this.camPitch;
     // Gentle terrain slope look-ahead: pitch subtly tilts down when cresting ridges, up when climbing
     if (!driving && !this.lookHeld && this.grounded && this.spec?.mode !== 'clouddeck') {
@@ -194,7 +202,8 @@ Object.assign(PlanetSurfaceWorld.prototype, {
     this.camLook.z = damp(this.camLook.z, goalLook.z, kXZ + 2, dt);
 
     const spd = Math.hypot(this.vel.x, this.vel.z);
-    const fovGoal = (driving ? ROVER_CAM.fov : 54) + clamp(spd - 11, 0, 14) * 0.6 + ease * 4;
+    const airFovAdd = this._airFovW * lerp(4.0, 6.5, clamp((airSpd - 6) / 16, 0, 1));
+    const fovGoal = (driving ? ROVER_CAM.fov : 54) + clamp(spd - 11, 0, 14) * 0.6 + ease * 4 + airFovAdd;
     if (Math.abs(camera.fov - fovGoal) > 0.05) {
       camera.fov = damp(camera.fov, fovGoal, 5, dt);
       camera.updateProjectionMatrix();
