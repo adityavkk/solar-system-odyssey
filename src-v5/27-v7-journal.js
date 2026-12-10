@@ -9,6 +9,9 @@ const CosmicJournal = (() => {
   const IDB_NAME = 'solar_odyssey_journal_thumbs', IDB_STORE = 'thumbs', MODAL_ID = 'v7-cosmic-journal';
 
   const KIND_META = {
+    discover:     { icon: '🧭', label: 'DISCOVERY',   col: '#7ef0ff', cat: 'worlds' },
+    seal:         { icon: '🏅', label: 'FIELD SEAL',  col: '#ffd166', cat: 'worlds' },
+    'field-event':{ icon: '⚡', label: 'FIELD EVENT', col: '#3ef6ff', cat: 'events' },
     eclipse:      { icon: '🌘', label: 'ECLIPSE',     col: '#ffd166', cat: 'events' },
     flare:        { icon: '☀',  label: 'SOLAR FLARE', col: '#ff9248', cat: 'events' },
     interstellar: { icon: '✦',  label: 'HYPER-JUMP',  col: '#7ce8ff', cat: 'deep' },
@@ -21,8 +24,8 @@ const CosmicJournal = (() => {
     milestone:    { icon: '★',  label: 'MILESTONE',   col: '#ffd166', cat: 'events' }
   };
 
-  let _open = false, _tab = 'journal', _filter = 'all', _wonderSkip = 0;
-  let _stylesInjected = false, _keysWired = false, _overlayEl = null, _bodyEl = null, _dbPromise = null;
+  let _open = false, _tab = 'journal', _filter = 'all', _questFilter = 'unexplored', _wonderSkip = 0;
+  let _stylesInjected = false, _keysWired = false, _eventsWired = false, _overlayEl = null, _bodyEl = null, _dbPromise = null;
   const _thumbCache = new Map();
 
   const _esc = (s) => (typeof esc === 'function')
@@ -148,9 +151,108 @@ const CosmicJournal = (() => {
     return entry;
   }
 
+  function _getWorldStats(bodyId) {
+    if (typeof window !== 'undefined' && window.DiscoveryFog?.getWorldDiscoveryStats) {
+      return window.DiscoveryFog.getWorldDiscoveryStats(bodyId);
+    }
+    const specs = (typeof SURFACE_SPECS !== 'undefined' && SURFACE_SPECS) || {};
+    const feats = specs[bodyId]?.features || [];
+    const s = (typeof SAVE !== 'undefined' && SAVE) ? SAVE : {};
+    const log = s.scannedLandmarks?.[bodyId] || {};
+    const edOn = !!s.educatorRevealAll;
+    const items = feats.map((f, idx) => {
+      const disc = !!(log[f.id] || log[f.name]);
+      return {
+        type: 'landmark',
+        index: idx,
+        id: f.id,
+        name: f.name,
+        kind: f.kind,
+        sensor: { icon: '◌', label: 'Geological' },
+        fact: f.fact || '',
+        discovered: disc,
+        visible: disc || edOn,
+        revealedByEducator: !disc && edOn,
+        bounty: 15
+      };
+    });
+    const discoveredFeatures = items.filter(x => x.discovered).length;
+    const totalFeatures = items.length;
+    const unexploredFeatures = totalFeatures - discoveredFeatures;
+    const meta = typeof getBodyMeta === 'function' ? getBodyMeta(bodyId) : { name: bodyId };
+    return {
+      bodyId,
+      worldName: meta?.name || bodyId,
+      landmarksTotal: totalFeatures,
+      landmarksDiscovered: discoveredFeatures,
+      landmarksUnexplored: unexploredFeatures,
+      experimentsTotal: 0,
+      experimentsDiscovered: 0,
+      experimentsUnexplored: 0,
+      totalFeatures,
+      discoveredFeatures,
+      unexploredFeatures,
+      remainingCrystals: unexploredFeatures * 15,
+      educatorRevealAll: edOn,
+      landmarks: items,
+      experiments: [],
+      items
+    };
+  }
+
+  function _allQuestBodyIds() {
+    const ordered = [];
+    const seen = new Set();
+    const push = (id) => { if (id && !seen.has(id)) { seen.add(id); ordered.push(id); } };
+    if (typeof WORLD_MISSIONS !== 'undefined' && Array.isArray(WORLD_MISSIONS)) {
+      for (const m of WORLD_MISSIONS) push(m.bodyId);
+    }
+    if (typeof SURFACE_SPECS !== 'undefined' && SURFACE_SPECS) {
+      for (const id of Object.keys(SURFACE_SPECS)) push(id);
+    }
+    return ordered;
+  }
+
+  function _landOnWorld(bodyId) {
+    _ensureRun();
+    if (typeof warpToWorld === 'function') {
+      warpToWorld(bodyId, true);
+      return;
+    }
+    const base = typeof findBaseByBody === 'function' ? findBaseByBody(bodyId) : null;
+    if (base && typeof enterPlanetSurface === 'function') enterPlanetSurface(base);
+    else if (typeof triggerLandTarget === 'function') triggerLandTarget(bodyId);
+  }
+
+  function _formatWorldQuestLine(st) {
+    if (st.unexploredFeatures <= 0) {
+      return `${st.discoveredFeatures}/${st.totalFeatures} Discovered · All Surface Features Charted ✓`;
+    }
+    const sigWord = st.unexploredFeatures === 1 ? 'Unexplored Signal' : 'Unexplored Signals';
+    return `${st.discoveredFeatures}/${st.totalFeatures} Discovered · ${st.unexploredFeatures} ${sigWord} — Fly & Discover for +${st.remainingCrystals} ◆`;
+  }
+
+  function _renderFeatureBadgesHtml(st, compact = false) {
+    return st.items.map(it => {
+      if (it.visible) {
+        const cls = it.discovered ? 'disc' : 'edu';
+        const ic = it.discovered ? '✓' : '🔓';
+        const factHtml = (!compact && it.fact) ? `<div class="v7j-qf-fact">${_esc(it.fact)}</div>` : '';
+        return `<div class="v7j-qf-badge ${cls}"><span class="v7j-qf-ic">${ic}</span><div class="v7j-qf-txt"><b>${_esc(it.name)}</b>${it.revealedByEducator ? ` <em class="v7j-qf-bounty">Preview · +${it.bounty} ◆</em>` : ''}${factHtml}</div></div>`;
+      }
+      const unkLabel = it.type === 'experiment'
+        ? '??? Uncharted Field Site'
+        : `??? Uncharted ${it.sensor?.label || 'Geological'} Signal`;
+      return `<div class="v7j-qf-badge unk"><span class="v7j-qf-ic">${it.sensor?.icon || '◌'}</span><div class="v7j-qf-txt"><b>${_esc(unkLabel)}</b> <em class="v7j-qf-bounty">+${it.bounty} ◆</em></div></div>`;
+    }).join('');
+  }
+
   function _computeStats() {
     const s = (typeof SAVE !== 'undefined' && SAVE) ? SAVE : {};
     const list = _list();
+    const gFog = (typeof window !== 'undefined' && window.DiscoveryFog?.getGlobalDiscoverySummary)
+      ? window.DiscoveryFog.getGlobalDiscoverySummary()
+      : null;
     const worlds = new Set([...Object.keys(s.worldStamps || {}), ...Object.keys(s.photos || {})]).size;
     const events = new Set(list.filter((e) => e.kind === 'eclipse' || e.kind === 'flare').map((e) => e.key)).size;
     const rockets = Object.keys(s.launchedMissions || {}).length;
@@ -161,7 +263,9 @@ const CosmicJournal = (() => {
     const sky = Object.keys(s.skyDiscovered || {}).length;
     const postcards = list.filter((e) => e.kind === 'postcard').length;
     return [
-      { icon: '🌍', label: 'Worlds',     val: worlds,    max: (typeof WORLD_MISSIONS !== 'undefined' && WORLD_MISSIONS.length) || 18, col: '#6ee7ff' },
+      gFog
+        ? { icon: '🧭', label: 'Landmarks', val: gFog.discoveredFeatures, max: gFog.totalFeatures || 120, col: '#ffd166' }
+        : { icon: '🌍', label: 'Worlds',    val: worlds,    max: (typeof WORLD_MISSIONS !== 'undefined' && WORLD_MISSIONS.length) || 18, col: '#6ee7ff' },
       { icon: '🌘', label: 'Eclipses',   val: events,    max: 3, col: '#ffd166' },
       { icon: '🚀', label: 'Rockets',    val: rockets,   max: (typeof HISTORICAL_MISSIONS !== 'undefined' && HISTORICAL_MISSIONS.length) || 8, col: '#ffad5c' },
       { icon: '🪐', label: 'Exoplanets', val: exo,       max: (typeof EXOPLANET_SYSTEMS !== 'undefined' && EXOPLANET_SYSTEMS.length) || 12, col: '#a5b4fc' },
@@ -179,7 +283,41 @@ const CosmicJournal = (() => {
     const list = _list();
     const hasKey = (k) => list.some((e) => e.key === k);
     const hasKind = (k) => list.some((e) => e.kind === k);
+
+    // Prioritize curiosity-driven Unexplored Surface Signal quests!
+    const discoveryWonders = [];
+    const priorityWorlds = ['mars', 'moon', 'europa', 'titan', 'pluto', 'saturn', 'jupiter', 'mercury', 'venus', 'earth', 'enceladus', 'io', 'triton', 'uranus', 'neptune'];
+    const allIds = _allQuestBodyIds();
+    const sortedDiscovery = allIds
+      .map(id => _getWorldStats(id))
+      .filter(st => st.totalFeatures > 0 && st.unexploredFeatures > 0)
+      .sort((a, b) => {
+        // Partially explored worlds first ("There's more to explore here!")
+        const aPart = a.discoveredFeatures > 0 ? 1 : 0;
+        const bPart = b.discoveredFeatures > 0 ? 1 : 0;
+        if (aPart !== bPart) return bPart - aPart;
+        const ai = priorityWorlds.indexOf(a.bodyId);
+        const bi = priorityWorlds.indexOf(b.bodyId);
+        return (ai < 0 ? 999 : ai) - (bi < 0 ? 999 : bi);
+      });
+
+    for (let i = 0; i < Math.min(4, sortedDiscovery.length); i++) {
+      const st = sortedDiscovery[i];
+      const bid = st.bodyId;
+      discoveryWonders.push({
+        id: `discover_${bid}`,
+        done: false,
+        badge: `UNCHARTED SIGNALS · ${st.worldName.toUpperCase()}`,
+        title: `Discover ${st.unexploredFeatures} Unexplored Feature${st.unexploredFeatures > 1 ? 's' : ''} on ${st.worldName} (+${st.remainingCrystals} ◆)`,
+        desc: _formatWorldQuestLine(st),
+        chipsHtml: `<div class="v7j-wonder-chips">${_renderFeatureBadgesHtml(st, true)}</div>`,
+        cta: 'Land & Discover →',
+        go: () => _landOnWorld(bid)
+      });
+    }
+
     const pool = [
+      ...discoveryWonders,
       {
         id: 'eclipse_earth', done: hasKey('eclipse:earth'), badge: 'LIVING COSMOS',
         title: 'Witness a Total Solar Eclipse',
@@ -233,10 +371,10 @@ const CosmicJournal = (() => {
         go: () => { if (typeof openStargaze === 'function') openStargaze('free'); }
       },
       {
-        id: 'powers10', done: hasKey('milestone:powers10'), badge: 'COSMIC SCALE',
-        title: 'Zoom from Astronaut to Andromeda (10⁰ → 10²² m)',
-        desc: 'Scrub continuously past the Oort Cloud, nearby stars, and the 4-arm Milky Way to Andromeda M31.',
-        go: () => { _ensureRun(); if (typeof PowersOfTen !== 'undefined') PowersOfTen.open?.(0); }
+        id: 'cosmic_zoom_mw', done: !!(s.cosmicMilkyWayVisited || hasKey('milestone:cosmic_zoom_mw')), badge: 'COSMIC ZOOM',
+        title: 'Zoom Seamlessly from Sol to the Milky Way',
+        desc: 'Scroll or pinch out continuously past the Oort Cloud and nearby stars to view the 4-arm Milky Way and fly anywhere.',
+        go: () => { _ensureRun(); if (typeof SeamlessCosmicZoom !== 'undefined') SeamlessCosmicZoom.enter?.(0.88); }
       },
       {
         id: 'postcard', done: hasKind('postcard'), badge: 'PHOTO STUDIO',
@@ -271,6 +409,7 @@ const CosmicJournal = (() => {
       '#v7-journal-modal.on{opacity:1;pointer-events:auto;visibility:visible}',
       '.v7j-panel{width:min(760px,100%);max-height:min(86vh,760px);display:flex;flex-direction:column;overflow:hidden;border-radius:18px;color:#eef7ff;background:linear-gradient(168deg,rgba(10,18,36,0.96),rgba(6,12,24,0.96));border:1px solid rgba(110,231,255,0.36);box-shadow:0 26px 70px rgba(0,0,0,0.72),0 0 32px rgba(110,231,255,0.12);transition:width .18s ease}',
       '.v7j-panel.mystery-wide{width:min(1000px,100%);max-height:min(90vh,830px)}',
+      '.v7j-panel.quests-wide{width:min(880px,100%);max-height:min(88vh,800px)}',
       '.v7j-head{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:14px 18px 12px;border-bottom:1px solid rgba(110,231,255,0.16)}',
       '.v7j-eyebrow{font-family:var(--font-mono,ui-monospace,monospace);font-size:10px;letter-spacing:1.4px;color:#7cd8ff;opacity:.9}',
       '.v7j-title-row{display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin-top:2px}',
@@ -305,9 +444,32 @@ const CosmicJournal = (() => {
       '.v7j-it-t{font-size:13px;font-weight:700;color:#f3faff}.v7j-it-s{font-size:11.5px;color:#a7c8e4;margin-top:2px}',
       '.v7j-time{font-family:var(--font-mono,ui-monospace,monospace);font-size:10.5px;color:#7fa4c4;white-space:nowrap;margin-left:auto}',
       '.v7j-empty{text-align:center;padding:26px 14px;border-radius:12px;background:rgba(12,22,42,0.45);border:1px dashed rgba(110,231,255,0.24);color:#9ec2e0;font-size:12.5px;line-height:1.5}',
-      'body.touch-ui .v7j-close,body.touch-ui .v7j-tab,body.touch-ui .v7j-flt,body.touch-ui .v7j-skip,body.touch-ui .v7j-go,body.touch-ui .v7j-mystery-stat{min-width:44px;min-height:44px;display:inline-flex;align-items:center;justify-content:center}',
+      '.v7j-tab.quest-tab{border-color:rgba(110,231,255,0.46);color:#bff4ff;background:rgba(14,38,68,0.68)}',
+      '.v7j-wonder-chips{display:flex;flex-wrap:wrap;gap:5px;margin-top:7px}',
+      '.v7j-q-summary{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:11px 13px;border-radius:13px;background:linear-gradient(135deg,rgba(14,34,64,0.86),rgba(10,20,42,0.92));border:1px solid rgba(110,231,255,0.34)}',
+      '.v7j-q-sum-t{font-size:13px;font-weight:800;color:#eef8ff}.v7j-q-sum-s{font-size:11.5px;color:#9cc6e6;margin-top:2px}',
+      '.v7j-q-sum-acts{display:flex;align-items:center;gap:6px;flex-wrap:wrap}',
+      '.v7j-q-grid{display:flex;flex-direction:column;gap:9px}',
+      '.v7j-q-card{padding:11px 13px;border-radius:13px;background:rgba(11,22,44,0.78);border:1px solid rgba(110,231,255,0.20);display:flex;flex-direction:column;gap:8px}',
+      '.v7j-q-card.has-unk{border-color:rgba(255,209,102,0.32)}',
+      '.v7j-q-card.all-done{border-color:rgba(76,227,160,0.40);background:rgba(10,32,38,0.60)}',
+      '.v7j-q-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}',
+      '.v7j-q-wname{font-size:14.5px;font-weight:800;color:#fff;display:inline-flex;align-items:center;gap:6px}',
+      '.v7j-q-sub{font-size:11.5px;color:#b8d9f2;margin-top:2px}',
+      '.v7j-q-ast{font-family:var(--font-mono,ui-monospace,monospace);font-size:10px;font-weight:800;padding:2px 6px;border-radius:99px;background:rgba(255,209,102,0.16);border:1px solid rgba(255,209,102,0.44);color:#ffe49c}',
+      '.v7j-q-land{padding:7px 12px;border-radius:999px;cursor:pointer;font-family:inherit;font-size:11.5px;font-weight:800;color:#081220;background:linear-gradient(135deg,#7ef0ff,#ffd166);border:none;white-space:nowrap}',
+      '.v7j-q-land:hover{filter:brightness(1.06)}',
+      '.v7j-q-feats{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:6px}',
+      '.v7j-qf-badge{display:flex;align-items:flex-start;gap:7px;padding:6px 8px;border-radius:9px;font-size:11.5px;line-height:1.3;border:1px solid rgba(110,231,255,0.20);background:rgba(8,18,36,0.68)}',
+      '.v7j-qf-badge.unk{border-style:dashed;border-color:rgba(132,188,226,0.34);color:#cbe4fa}',
+      '.v7j-qf-badge.disc{border-color:rgba(76,227,160,0.42);background:rgba(12,40,42,0.52);color:#e8fff5}',
+      '.v7j-qf-badge.edu{border-color:rgba(192,132,252,0.46);background:rgba(36,18,58,0.48);color:#f3e8ff}',
+      '.v7j-qf-ic{flex-shrink:0;font-size:12.5px;line-height:1.25;margin-top:1px}.v7j-qf-txt{min-width:0;flex:1}',
+      '.v7j-qf-bounty{font-style:normal;font-family:var(--font-mono,ui-monospace,monospace);font-size:10px;font-weight:700;color:#ffd166;white-space:nowrap}',
+      '.v7j-qf-fact{font-size:10.5px;color:#9fc6e2;margin-top:2px;line-height:1.32}',
+      'body.touch-ui .v7j-close,body.touch-ui .v7j-tab,body.touch-ui .v7j-flt,body.touch-ui .v7j-skip,body.touch-ui .v7j-go,body.touch-ui .v7j-mystery-stat,body.touch-ui .v7j-q-land{min-width:44px;min-height:44px;display:inline-flex;align-items:center;justify-content:center}',
       'body.touch-ui .v7j-close{width:44px;height:44px}',
-      '@media (pointer: coarse), (max-width: 1180px){.v7j-close,.v7j-tab,.v7j-flt,.v7j-skip,.v7j-go,.v7j-mystery-stat{min-width:44px;min-height:44px;display:inline-flex;align-items:center;justify-content:center}.v7j-close{width:44px;height:44px}}'
+      '@media (pointer: coarse), (max-width: 1180px){.v7j-close,.v7j-tab,.v7j-flt,.v7j-skip,.v7j-go,.v7j-mystery-stat,.v7j-q-land{min-width:44px;min-height:44px;display:inline-flex;align-items:center;justify-content:center}.v7j-close{width:44px;height:44px}}'
     ].join('\n');
     document.head.appendChild(st);
 
@@ -328,6 +490,7 @@ const CosmicJournal = (() => {
           '</div>' +
           '<div class="v7j-tabs">' +
             '<button type="button" class="v7j-tab on" data-jtab="journal">✦ Scrapbook</button>' +
+            '<button type="button" class="v7j-tab quest-tab" data-jtab="quests">🧭 Quest Log</button>' +
             '<button type="button" class="v7j-tab mystery-tab" data-jtab="mystery">🕸 Mystery Board</button>' +
             '<button type="button" class="v7j-tab" data-jtab="codex">📖 World Codex</button>' +
             '<button type="button" class="v7j-close" id="v7j-close" aria-label="Close">✕</button>' +
@@ -361,12 +524,36 @@ const CosmicJournal = (() => {
           }
           return;
         }
-        if (targetTab === 'journal') {
-          _tab = 'journal';
+        if (targetTab === 'journal' || targetTab === 'quests') {
+          _tab = targetTab;
           _render();
           try { audio?.tick?.(); } catch {}
           return;
         }
+      }
+      const qflt = e.target.closest('[data-qflt]');
+      if (qflt) { _questFilter = qflt.getAttribute('data-qflt') || 'unexplored'; _render(); return; }
+      const qland = e.target.closest('[data-qland]');
+      if (qland) {
+        const bid = qland.getAttribute('data-qland');
+        close();
+        if (bid) _landOnWorld(bid);
+        return;
+      }
+      if (e.target.closest('#v7j-q-open-sandbox')) {
+        close();
+        window.EngineConfig?.open?.('sandbox');
+        return;
+      }
+      if (e.target.closest('#v7j-q-toggle-fog')) {
+        if (window.DiscoveryFog?.setEducatorRevealAll) {
+          window.DiscoveryFog.setEducatorRevealAll(!window.DiscoveryFog.isEducatorRevealAll());
+        } else if (typeof SAVE !== 'undefined' && SAVE) {
+          SAVE.educatorRevealAll = !SAVE.educatorRevealAll;
+          _save();
+        }
+        _render();
+        return;
       }
       const flt = e.target.closest('[data-jflt]');
       if (flt) { _filter = flt.getAttribute('data-jflt') || 'all'; _render(); return; }
@@ -394,6 +581,80 @@ const CosmicJournal = (() => {
         }
       }, true);
     }
+    if (!_eventsWired && typeof window !== 'undefined') {
+      _eventsWired = true;
+      window.addEventListener('sso:feature-discovered', () => { if (_open) _render(); });
+      window.addEventListener('sso:discovery-fog-changed', () => { if (_open) _render(); });
+    }
+  }
+
+  function _renderQuestLog() {
+    const ids = _allQuestBodyIds();
+    const allStats = ids.map(id => _getWorldStats(id)).filter(st => st.totalFeatures > 0);
+    const totalFeats = allStats.reduce((a, s) => a + s.totalFeatures, 0);
+    const discFeats = allStats.reduce((a, s) => a + s.discoveredFeatures, 0);
+    const unkFeats = totalFeats - discFeats;
+    const totalRemCr = allStats.reduce((a, s) => a + s.remainingCrystals, 0);
+    const edOn = !!(typeof window !== 'undefined' && window.DiscoveryFog?.isEducatorRevealAll?.())
+      || !!(typeof SAVE !== 'undefined' && SAVE?.educatorRevealAll);
+
+    const summaryHtml = `<div class="v7j-q-summary">
+      <div>
+        <div class="v7j-q-sum-t">🧭 Discovery Quest Log · ${discFeats}/${totalFeats} Features Unlocked</div>
+        <div class="v7j-q-sum-s">${unkFeats > 0
+          ? `${unkFeats} Unexplored Signals waiting across ${allStats.length} worlds · +${totalRemCr.toLocaleString()} ◆ earnable`
+          : `All ${totalFeats} surface landmarks & field experiments across Sol have been charted!`}</div>
+      </div>
+      <div class="v7j-q-sum-acts">
+        ${edOn ? '<button type="button" class="v7j-flt on" id="v7j-q-toggle-fog">🔒 Restore Fog</button>' : ''}
+        <button type="button" class="v7j-flt" id="v7j-q-open-sandbox" title="Open Sandbox Currency & Educator Fog Controls (F2)">🎁 Sandbox / Reveal</button>
+      </div>
+    </div>`;
+
+    const qFilters = [
+      ['unexplored', `Unexplored (${allStats.filter(s => s.unexploredFeatures > 0).length})`],
+      ['inprogress', `In Progress (${allStats.filter(s => s.discoveredFeatures > 0 && s.unexploredFeatures > 0).length})`],
+      ['showcase',   `Showcase Worlds (${allStats.filter(s => s.experimentsTotal > 0).length})`],
+      ['done',       `Completed (${allStats.filter(s => s.unexploredFeatures === 0).length})`],
+      ['all',        `All (${allStats.length})`]
+    ];
+    const qFilterHtml = `<div class="v7j-filters">${qFilters.map(([id, lbl]) =>
+      `<button type="button" class="v7j-flt ${_questFilter === id ? 'on' : ''}" data-qflt="${id}">${lbl}</button>`
+    ).join('')}</div>`;
+
+    let shown = allStats.filter(st => {
+      if (_questFilter === 'unexplored') return st.unexploredFeatures > 0;
+      if (_questFilter === 'inprogress') return st.discoveredFeatures > 0 && st.unexploredFeatures > 0;
+      if (_questFilter === 'showcase') return st.experimentsTotal > 0;
+      if (_questFilter === 'done') return st.unexploredFeatures === 0;
+      return true;
+    });
+    shown.sort((a, b) => {
+      const aPart = (a.discoveredFeatures > 0 && a.unexploredFeatures > 0) ? 0 : (a.unexploredFeatures > 0 ? 1 : 2);
+      const bPart = (b.discoveredFeatures > 0 && b.unexploredFeatures > 0) ? 0 : (b.unexploredFeatures > 0 ? 1 : 2);
+      return aPart - bPart;
+    });
+
+    const cardsHtml = shown.length
+      ? shown.map(st => {
+          const cardCls = st.unexploredFeatures === 0 ? 'all-done' : 'has-unk';
+          const astHtml = st.unexploredFeatures > 0
+            ? `<span class="v7j-q-ast">✱ More to explore</span>`
+            : `<span class="v7j-q-ast" style="color:#6ee7b7;border-color:rgba(76,227,160,0.45);background:rgba(76,227,160,0.14)">✓ Complete</span>`;
+          return `<div class="v7j-q-card ${cardCls}">
+            <div class="v7j-q-head">
+              <div>
+                <div class="v7j-q-wname">${_esc(st.worldName)} ${astHtml}</div>
+                <div class="v7j-q-sub">${_esc(_formatWorldQuestLine(st))}</div>
+              </div>
+              <button type="button" class="v7j-q-land" data-qland="${_esc(st.bodyId)}">${st.unexploredFeatures > 0 ? '🚀 Land & Discover' : '🚀 Revisit'}</button>
+            </div>
+            <div class="v7j-q-feats">${_renderFeatureBadgesHtml(st, false)}</div>
+          </div>`;
+        }).join('')
+      : '<div class="v7j-empty">No worlds match this filter yet — fly out to explore uncharted signals across the Solar System!</div>';
+
+    _bodyEl.innerHTML = `${summaryHtml}${qFilterHtml}<div class="v7j-q-grid">${cardsHtml}</div>`;
   }
 
   function _render() {
@@ -403,7 +664,10 @@ const CosmicJournal = (() => {
     if (titleEl) titleEl.textContent = name ? `${name}’s Cosmic Journal` : 'Cosmic Journal';
 
     const panel = _overlayEl?.querySelector('.v7j-panel');
-    if (panel) panel.classList.toggle('mystery-wide', _tab === 'mystery');
+    if (panel) {
+      panel.classList.toggle('mystery-wide', _tab === 'mystery');
+      panel.classList.toggle('quests-wide', _tab === 'quests');
+    }
     _overlayEl?.querySelectorAll('.v7j-tab[data-jtab]').forEach((b) => {
       b.classList.toggle('on', b.getAttribute('data-jtab') === _tab);
     });
@@ -428,6 +692,11 @@ const CosmicJournal = (() => {
       return;
     }
 
+    if (_tab === 'quests') {
+      _renderQuestLog();
+      return;
+    }
+
     const patchHtml = _computeStats().map((p) => {
       const pct = Math.min(100, Math.round((p.val / Math.max(1, p.max)) * 100));
       const txt = p.label === 'Postcards' ? `${p.val}` : `${p.val}/${p.max}`;
@@ -437,7 +706,7 @@ const CosmicJournal = (() => {
     const wonders = _getWonders();
     const w = wonders[_wonderSkip % wonders.length];
     const wonderHtml = w
-      ? `<div class="v7j-wonder"><div class="v7j-wonder-meta"><div class="v7j-wonder-ey">NEXT WONDER · ${_esc(w.badge)}</div><div class="v7j-wonder-t">${_esc(w.title)}</div><p class="v7j-wonder-d">${_esc(w.desc)}</p></div><div class="v7j-wonder-acts"><button type="button" class="v7j-skip" id="v7j-skip" title="Show another idea">↻</button><button type="button" class="v7j-go" id="v7j-go">Go Now →</button></div></div>`
+      ? `<div class="v7j-wonder"><div class="v7j-wonder-meta"><div class="v7j-wonder-ey">NEXT WONDER · ${_esc(w.badge)}</div><div class="v7j-wonder-t">${_esc(w.title)}</div><p class="v7j-wonder-d">${_esc(w.desc)}</p>${w.chipsHtml || ''}</div><div class="v7j-wonder-acts"><button type="button" class="v7j-skip" id="v7j-skip" title="Show another idea">↻</button><button type="button" class="v7j-go" id="v7j-go">${_esc(w.cta || 'Go Now →')}</button></div></div>`
       : '';
 
     const filterHtml = [['all', 'All'], ['events', 'Cosmic Events'], ['worlds', 'Worlds'], ['deep', 'Deep Space'], ['postcards', 'Postcards']]
@@ -464,12 +733,15 @@ const CosmicJournal = (() => {
   }
 
   function open(initialTab = 'journal') {
-    if (initialTab === 'codex' && typeof openCodex === 'function') {
+    const reqTab = (initialTab && typeof initialTab === 'object') ? (initialTab.tab || 'journal') : initialTab;
+    if (reqTab === 'codex' && typeof openCodex === 'function') {
       if (_open) close();
       openCodex('classic');
       return true;
     }
-    _tab = (initialTab === 'mystery' && typeof window !== 'undefined' && window.CosmicMystery?.renderInto) ? 'mystery' : 'journal';
+    if (reqTab === 'quests') _tab = 'quests';
+    else if (reqTab === 'mystery' && typeof window !== 'undefined' && window.CosmicMystery?.renderInto) _tab = 'mystery';
+    else _tab = 'journal';
     try { window.CosmicMystery?.syncFromSave?.({ silent: true }); } catch {}
     _ensureUI();
     if (!_open) {

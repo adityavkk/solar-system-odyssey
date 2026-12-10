@@ -551,7 +551,8 @@ class SignatureSystem {
   // Trigger Directional Scanner pulse from shipPos. Returns newly discovered items!
   triggerDScan(shipPos) {
     if (this.cooldown > 0) return { ready: false, newly: [], allPinged: [] };
-    this.cooldown = 2.4;
+    const cdMul = (typeof window !== 'undefined' && window.RPGProgression?.tuning?.().dscanCdMul) || 1;
+    this.cooldown = Math.max(0.8, 2.4 * cdMul);
     this.pulse.active = true;
     this.pulse.t = 0;
     this.pulse.origin.copy(shipPos);

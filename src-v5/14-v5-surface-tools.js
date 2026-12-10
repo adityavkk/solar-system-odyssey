@@ -133,6 +133,9 @@ Object.assign(PlanetSurfaceWorld.prototype, {
     this.drillT = 0;
     this.dropExp = null;
     this.drone = null;
+    this._dualDrillFx = null;
+    this._veinBurst = null;
+    this._droneBeacon = null;
     if (typeof SurfaceOutpost !== 'undefined') SurfaceOutpost.syncForSurface(this);
     this._renderToolBar();
     this._closeLabCard();
@@ -143,6 +146,9 @@ Object.assign(PlanetSurfaceWorld.prototype, {
     this.seismicWave = null;
     this.dropExp = null;
     this.drillT = 0;
+    this._dualDrillFx = null;
+    this._veinBurst = null;
+    this._droneBeacon = null;
     if (typeof SurfaceOutpost !== 'undefined') SurfaceOutpost.onSurfaceExit(this);
     $('eva-tools')?.classList.add('hidden');
     this._closeLabCard();
@@ -221,6 +227,14 @@ Object.assign(PlanetSurfaceWorld.prototype, {
   _renderToolBar() {
     const el = $('eva-tools');
     if (!el) return;
+    if (!el.dataset.scrollBound) {
+      el.dataset.scrollBound = '1';
+      const syncFade = () => {
+        const atEnd = el.scrollWidth <= el.clientWidth + 4 || (el.scrollLeft + el.clientWidth >= el.scrollWidth - 4);
+        el.classList.toggle('eva-at-end', atEnd && el.scrollLeft > 4);
+      };
+      el.addEventListener('scroll', syncFade, { passive: true });
+    }
     if (!this.active || G.phase !== 'surface') { el.classList.add('hidden'); return; }
     const droneLbl = this.bodyId === 'mars' ? 'Ingenuity' : this.bodyId === 'titan' ? 'Dragonfly' : 'Drone';
     const visorOn = !!window.SurfaceExpedition?.visorOpen;
@@ -269,28 +283,66 @@ Object.assign(PlanetSurfaceWorld.prototype, {
     this.toolMode = 2;
     this.astronaut?.setTool?.('drill');
     this.drillT = 0.9;
+    const rpg = typeof window !== 'undefined' ? window.RPGProgression?.tuning?.() : null;
+    const dualBeam = !!rpg?.dualCoreDrill;
     const fxPos = this.pos.clone().add(new THREE.Vector3(Math.sin(this.yaw) * 0.8, 0.25, Math.cos(this.yaw) * 0.8));
-    this.fx.burst(fxPos, { count: 28, speed: 4.5, size: 0.28, life: 0.65, colors: [this.spec.ground || 0xd98a4a, 0xffd166, 0xffffff] });
+    this.fx.burst(fxPos, { count: dualBeam ? 40 : 28, speed: dualBeam ? 5.6 : 4.5, size: 0.28, life: 0.65, colors: [this.spec.ground || 0xd98a4a, 0xffd166, 0x6ef4ff, 0xffffff] });
     audio?.tone(140, { type: 'sawtooth', dur: 0.35, vol: 0.1, slide: 95 });
+    if (dualBeam) {
+      // Science Mk.IV Quantum Interferometer: twin crossing cyan/gold extraction beams!
+      audio?.tone(293.66, { type: 'sine', dur: 0.42, vol: 0.11, slide: 587.33, echo: true });
+      audio?.tone(587.33, { type: 'triangle', dur: 0.38, vol: 0.06, at: 0.05, slide: 880, echo: true });
+      if (this._dualDrillFx) { this.toolFxGroup.remove(this._dualDrillFx.grp); disposeTree(this._dualDrillFx.grp); }
+      const dGrp = new THREE.Group();
+      dGrp.position.copy(fxPos);
+      const beamMatA = new THREE.MeshBasicMaterial({ color: 0x58f0ff, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false });
+      const beamMatB = new THREE.MeshBasicMaterial({ color: 0xffd24a, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false });
+      const bA = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.08, 3.2, 8), beamMatA);
+      bA.position.set(-0.26, 1.5, 0); bA.rotation.z = -0.16;
+      const bB = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.08, 3.2, 8), beamMatB);
+      bB.position.set(0.26, 1.5, 0); bB.rotation.z = 0.16;
+      dGrp.add(bA, bB);
+      this.toolFxGroup.add(dGrp);
+      this._dualDrillFx = { grp: dGrp, mats: [beamMatA, beamMatB], t: 0, dur: 0.85 };
+    }
     const layers = WORLD_STRATA[this.bodyId] || DEFAULT_STRATA;
     SAVE.coresDrilled = SAVE.coresDrilled || {};
+    SAVE.deepMantleDrilled = SAVE.deepMantleDrilled || {};
     const first = !SAVE.coresDrilled[this.bodyId];
+    const freshMantle = dualBeam && !SAVE.deepMantleDrilled[this.bodyId];
     SAVE.coresDrilled[this.bodyId] = true;
+    let crystalGain = 0;
     if (first) {
-      SAVE.crystals = (SAVE.crystals || 0) + 10;
+      crystalGain = dualBeam ? 15 : 10; // Science Mk.IV +50% crystal yield!
+      if (dualBeam) SAVE.deepMantleDrilled[this.bodyId] = true;
+    } else if (freshMantle) {
+      crystalGain = 5; // One-time +50% Deep-Mantle bonus on previously drilled worlds
+      SAVE.deepMantleDrilled[this.bodyId] = true;
+    }
+    if (crystalGain > 0) {
+      SAVE.crystals = (SAVE.crystals || 0) + crystalGain;
       persistSave();
       updateHudReadouts();
       if (typeof orbitalStation !== 'undefined') orbitalStation?.syncProgress();
+      window.RPGProgression?.awardXP?.(first ? (dualBeam ? 35 : 25) : 15, dualBeam ? 'Dual-Beam Core Drill' : 'Core Drill');
     }
     const meta = getBodyMeta(this.bodyId);
+    const shells = WORLD_INTERIORS[this.bodyId] || DEFAULT_INTERIOR;
+    const deepCore = shells[shells.length - 1];
+    const mantleHtml = dualBeam
+      ? `<div class="elc-layer" style="border-top:1px solid rgba(110,231,255,0.28);margin-top:4px;padding-top:5px"><i style="background:#58f0ff"></i><span>⚡ Deep-Mantle Insight: ${esc(deepCore?.n || 'High-Pressure Core')} resonance confirmed</span><em>Mk.IV</em></div>`
+      : '';
+    const badgeHtml = crystalGain > 0
+      ? `<em class="elc-bon">+${crystalGain} ◆ ${dualBeam ? 'DUAL-BEAM' : 'NEW'}</em>`
+      : '<em>LOGGED</em>';
     const card = $('eva-lab-card');
     if (card) {
       card.innerHTML = `
-        <div class="elc-h"><b>⛏ Core Sample · ${esc(meta.name)}</b>${first ? '<em class="elc-bon">+10 ◆ NEW</em>' : '<em>LOGGED</em>'}<button type="button" class="elc-x" id="elc-close">✕</button></div>
+        <div class="elc-h"><b>⛏ Core Sample · ${esc(meta.name)}</b>${badgeHtml}<button type="button" class="elc-x" id="elc-close">✕</button></div>
         <div class="elc-strata">${layers.map(([nm, col, dp]) =>
-          `<div class="elc-layer"><i style="background:${col}"></i><span>${nm}</span><em>${dp}</em></div>`).join('')}
+          `<div class="elc-layer"><i style="background:${col}"></i><span>${nm}</span><em>${dp}</em></div>`).join('')}${mantleHtml}
         </div>
-        <small class="elc-sub">Archived in your Earth Orbital Station Museum.</small>`;
+        <small class="elc-sub">${dualBeam ? 'Dual-beam Quantum Interferometer extraction (+50% yield) archived.' : 'Archived in your Earth Orbital Station Museum.'}</small>`;
       card.classList.remove('hidden');
       $('elc-close').onclick = () => this._closeLabCard();
     }
@@ -309,7 +361,9 @@ Object.assign(PlanetSurfaceWorld.prototype, {
     this.camShakeY = 0.55;
     audio?.tone(68, { type: 'sine', dur: 0.55, vol: 0.22, slide: 32 });
     if (this.seismicWave) { this.toolFxGroup.remove(this.seismicWave.mesh); disposeTree(this.seismicWave.mesh); }
-    const mat = new THREE.MeshBasicMaterial({ color: 0x6ee7ff, transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending });
+    const rpg = typeof window !== 'undefined' ? window.RPGProgression?.tuning?.() : null;
+    const hasVeinTech = !!rpg?.seismicVein;
+    const mat = new THREE.MeshBasicMaterial({ color: hasVeinTech ? 0xffd24a : 0x6ee7ff, transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending });
     const mesh = new THREE.Mesh(new THREE.RingGeometry(0.8, 1.35, 48), mat);
     mesh.rotation.x = -Math.PI / 2;
     mesh.position.set(this.pos.x, this.pos.y + 0.18, this.pos.z);
@@ -319,18 +373,70 @@ Object.assign(PlanetSurfaceWorld.prototype, {
     SAVE.seismicDone = SAVE.seismicDone || {};
     const first = !SAVE.seismicDone[this.bodyId];
     SAVE.seismicDone[this.bodyId] = true;
-    if (first) { SAVE.crystals = (SAVE.crystals || 0) + 10; persistSave(); updateHudReadouts(); }
+    let totalPay = 0;
+    if (first) {
+      totalPay += 10;
+      window.RPGProgression?.awardXP?.(25, 'Seismic Survey');
+    }
+
+    // Science Mk.III Multi-Spectrum Resonance Dish: uncover erupting subterranean crystal vein (+12 ◆!)
+    let veinErupted = false;
+    if (hasVeinTech) {
+      SAVE.seismicVeins = SAVE.seismicVeins || {};
+      if (!SAVE.seismicVeins[this.bodyId]) {
+        SAVE.seismicVeins[this.bodyId] = true;
+        veinErupted = true;
+        totalPay += 12;
+        window.RPGProgression?.awardXP?.(25, 'Subterranean Crystal Vein');
+        audio?.crystal?.(true);
+        audio?.tone?.(587.33, { type: 'sine', dur: 0.45, vol: 0.11, at: 0.08, slide: 880, echo: true });
+        audio?.tone?.(739.99, { type: 'triangle', dur: 0.42, vol: 0.08, at: 0.16, slide: 1174.66, echo: true });
+        // Erupt glowing 3D crystal vein cluster around the seismic ring!
+        if (this._veinBurst) { this.toolFxGroup.remove(this._veinBurst.grp); disposeTree(this._veinBurst.grp); }
+        const vGrp = new THREE.Group();
+        const shards = [];
+        const veinGeo = new THREE.OctahedronGeometry(0.32, 0);
+        const veinMatA = new THREE.MeshBasicMaterial({ color: 0x58f0ff, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false });
+        const veinMatB = new THREE.MeshBasicMaterial({ color: 0xffd24a, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false });
+        for (let i = 0; i < 6; i++) {
+          const a = (i / 6) * Math.PI * 2 + 0.3;
+          const r = 2.6 + (i % 2) * 1.1;
+          const sx = this.pos.x + Math.cos(a) * r;
+          const sz = this.pos.z + Math.sin(a) * r;
+          const sy = this.getHeight(sx, sz);
+          const m = new THREE.Mesh(veinGeo, i % 2 === 0 ? veinMatA : veinMatB);
+          m.position.set(sx, sy + 0.1, sz);
+          m.scale.set(0.65, 1.55, 0.65);
+          vGrp.add(m);
+          shards.push({ m, baseY: sy, vx: Math.cos(a) * 1.2, vy: 4.8 + (i % 3) * 1.1, vz: Math.sin(a) * 1.2 });
+          this.fx?.burst(new THREE.Vector3(sx, sy + 0.4, sz), { count: 10, speed: 5.5, size: 0.36, life: 0.85, colors: [0x58f0ff, 0xffd24a, 0xffffff] });
+        }
+        this.toolFxGroup.add(vGrp);
+        this._veinBurst = { grp: vGrp, shards, mats: [veinMatA, veinMatB], t: 0, dur: 2.2 };
+        if (typeof showBanner === 'function') {
+          showBanner('💎 <b>Subterranean Crystal Vein Erupted!</b> +12 ◆ · Resonance Dish detected hidden deposit!', 3.6);
+        }
+      }
+    }
+    if (totalPay > 0) {
+      SAVE.crystals = (SAVE.crystals || 0) + totalPay;
+      persistSave();
+      updateHudReadouts();
+    }
 
     const shells = WORLD_INTERIORS[this.bodyId] || DEFAULT_INTERIOR;
     const meta = getBodyMeta(this.bodyId);
     const svg = `<svg viewBox="0 0 110 110" class="elc-pie">${shells.map(s =>
       `<circle cx="55" cy="55" r="${(s.r * 0.48).toFixed(1)}" fill="${s.c}" stroke="rgba(4,10,20,0.6)" stroke-width="1"/>`).join('')}</svg>`;
+    const headBadge = totalPay > 0
+      ? `<em class="elc-bon">+${totalPay} ◆ ${veinErupted ? 'VEIN!' : 'NEW'}</em>`
+      : '<em>LOGGED</em>';
     const card = $('eva-lab-card');
     if (card) {
       card.innerHTML = `
-        <div class="elc-h"><b>〰 Seismic Cutaway · ${esc(meta.name)}</b>${first ? '<em class="elc-bon">+10 ◆ NEW</em>' : '<em>LOGGED</em>'}<button type="button" class="elc-x" id="elc-close">✕</button></div>
+        <div class="elc-h"><b>〰 Seismic Cutaway · ${esc(meta.name)}</b>${headBadge}<button type="button" class="elc-x" id="elc-close">✕</button></div>
         <div class="elc-seis">${svg}<div class="elc-leg">${shells.map(s => `<div><i style="background:${s.c}"></i><span>${s.n}</span></div>`).join('')}</div></div>
-        <small class="elc-sub">P-wave &amp; S-wave echoes reveal internal density shells!</small>`;
+        <small class="elc-sub">${veinErupted ? '💎 Resonance Dish ruptured a subterranean crystal vein (+12 ◆)!' : 'P-wave &amp; S-wave echoes reveal internal density shells!'}</small>`;
       card.classList.remove('hidden');
       $('elc-close').onclick = () => this._closeLabCard();
     }
@@ -504,36 +610,72 @@ Object.assign(PlanetSurfaceWorld.prototype, {
     this.drone.pos.set(this.pos.x, this.pos.y + 4.2, this.pos.z);
     this.drone.vel.set(0, 0, 0);
     this.drone.yaw = this.yaw;
-    showBanner(`<b>${this.drone.name} airborne!</b> · WASD fly · <b>Space / F</b> altitude · Press <b>1</b> to return to astronaut`, 3.6);
+    const rpgDr = typeof window !== 'undefined' ? window.RPGProgression?.tuning?.() : null;
+    let wingHint = '';
+    if (rpgDr?.droneAutoHighlight && Array.isArray(this.features)) {
+      let nearUn = null, bestD = Infinity;
+      for (const f of this.features) {
+        if (f.scanned) continue;
+        const d = Math.hypot(f.pos.x - this.pos.x, f.pos.z - this.pos.z);
+        if (d < bestD) { bestD = d; nearUn = f; }
+      }
+      if (nearUn) {
+        wingHint = ` · ✦ Wingman Lock → <b>${esc(nearUn.def.name)}</b> (${Math.round(bestD)} m)`;
+      }
+    }
+    const vacHint = rpgDr && rpgDr.droneMagnet >= 22 ? ` · ${rpgDr.droneMagnet}m Vacuum` : '';
+    showBanner(`<b>${this.drone.name} airborne!</b> · WASD fly · <b>Space / F</b> altitude${wingHint}${vacHint} · Press <b>1</b> to return`, 4.0);
   },
 
   recallScoutDrone() {
     if (!this.drone) return;
     this.drone.active = false;
     this.drone.grp.visible = false;
+    if (this._droneBeacon) this._droneBeacon.grp.visible = false;
     showBanner(`${this.drone.name} docked back to EVA pack.`, 1.8);
   },
 
-  _updateScoutDrone(dt, t, input) {
+  _ensureDroneBeacon() {
+    if (this._droneBeacon) return this._droneBeacon;
+    const grp = new THREE.Group();
+    const ringMat = new THREE.MeshBasicMaterial({ color: 0x38f2ff, transparent: true, opacity: 0.78, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
+    const ring = new THREE.Mesh(new THREE.RingGeometry(2.0, 2.5, 32), ringMat);
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.y = 0.25;
+    const beamMat = new THREE.MeshBasicMaterial({ color: 0xffd24a, transparent: true, opacity: 0.34, blending: THREE.AdditiveBlending, depthWrite: false });
+    const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.35, 16, 10, 1, true), beamMat);
+    beam.position.y = 8.0;
+    grp.add(ring, beam);
+    grp.visible = false;
+    this.toolFxGroup.add(grp);
+    this._droneBeacon = { grp, ring, ringMat, beamMat };
+    return this._droneBeacon;
+  },
+
+  _updateScoutDrone(dt, t, input, callbacks) {
     const dr = this.drone;
+    const rpg = typeof window !== 'undefined' ? window.RPGProgression?.tuning?.() : null;
+    const spdMul = rpg?.droneSpeedMul || 1.0;
+    const rangeMul = rpg?.droneRangeMul || 1.0;
     const fwdX = -Math.sin(this.camYaw), fwdZ = -Math.cos(this.camYaw);
     const rgtX = Math.cos(this.camYaw), rgtZ = -Math.sin(this.camYaw);
-    const spd = input.jetpack ? 32 : 20;
+    const spd = (input.jetpack ? 32 : 20) * spdMul;
     const gx = (fwdX * input.my + rgtX * input.mx) * spd;
     const gz = (fwdZ * input.my + rgtZ * input.mx) * spd;
-    const gy = (input.climb || 0) * 14;
+    const gy = (input.climb || 0) * 14 * Math.min(1.5, spdMul);
     dr.vel.x = damp(dr.vel.x, gx, 5.5, dt);
     dr.vel.z = damp(dr.vel.z, gz, 5.5, dt);
     dr.vel.y = damp(dr.vel.y, gy, 6.0, dt);
     dr.pos.x = clamp(dr.pos.x + dr.vel.x * dt, -118, 118);
     dr.pos.z = clamp(dr.pos.z + dr.vel.z * dt, -118, 118);
     const minY = this.getHeight(dr.pos.x, dr.pos.z) + 1.8;
-    dr.pos.y = clamp(dr.pos.y + dr.vel.y * dt, minY, minY + 42);
+    const maxCeil = minY + Math.round(42 * Math.min(2.0, rangeMul));
+    dr.pos.y = clamp(dr.pos.y + dr.vel.y * dt, minY, maxCeil);
     const hSpd = Math.hypot(dr.vel.x, dr.vel.z);
     if (hSpd > 0.8) dr.yaw = Math.atan2(dr.vel.x, dr.vel.z);
     dr.grp.position.set(dr.pos.x, dr.pos.y + Math.sin(t * 4.2) * 0.14, dr.pos.z);
     dr.grp.rotation.set(clamp(hSpd * 0.015, 0, 0.28), dr.yaw, clamp(-input.mx * 0.18, -0.25, 0.25));
-    dr.rotors.forEach((r, i) => { r.rotation.y += (i % 2 ? -1 : 1) * dt * 36; });
+    dr.rotors.forEach((r, i) => { r.rotation.y += (i % 2 ? -1 : 1) * dt * 36 * Math.min(1.4, spdMul); });
     if (dr.strobes) {
       const pulse = 0.65 + 0.55 * Math.pow(Math.max(0, Math.sin(t * 7.5)), 2);
       for (const h of dr.strobes) {
@@ -541,6 +683,54 @@ Object.assign(PlanetSurfaceWorld.prototype, {
         h.material.opacity = 0.25 + 0.45 * (pulse - 0.65);
       }
     }
+
+    // Drone Mk.II+ Auto-Highlight nearest unexplored landmark
+    if (rpg?.droneAutoHighlight && Array.isArray(this.features)) {
+      let nearUn = null, bestD = Infinity;
+      for (const f of this.features) {
+        if (f.scanned) continue;
+        const d = Math.hypot(f.pos.x - dr.pos.x, f.pos.z - dr.pos.z);
+        if (d < bestD) { bestD = d; nearUn = f; }
+      }
+      if (nearUn) {
+        const b = this._ensureDroneBeacon();
+        b.grp.visible = true;
+        b.grp.position.set(nearUn.pos.x, this.getHeight(nearUn.pos.x, nearUn.pos.z), nearUn.pos.z);
+        b.ring.scale.setScalar(1.0 + Math.sin(t * 4.2) * 0.18);
+        b.beamMat.opacity = 0.26 + Math.sin(t * 3.5) * 0.12;
+      } else if (this._droneBeacon) {
+        this._droneBeacon.grp.visible = false;
+      }
+    } else if (this._droneBeacon) {
+      this._droneBeacon.grp.visible = false;
+    }
+
+    // Drone Mk.II–IV Autonomous Sample / Crystal Vacuum (10m Mk.II -> 22m Mk.III -> 26m Mk.IV!)
+    const vacR = rpg?.droneMagnet || 0;
+    if (vacR > 0 && Array.isArray(this.samples)) {
+      for (const s of this.samples) {
+        if (s.taken || !s.mesh) continue;
+        const dx = s.mesh.position.x - dr.pos.x;
+        const dz = s.mesh.position.z - dr.pos.z;
+        const dPlanar = Math.hypot(dx, dz);
+        const d3 = s.mesh.position.distanceTo(dr.pos);
+        if (dPlanar < vacR && d3 < vacR + 18) {
+          s.mesh.position.lerp(dr.pos, clamp(dt * 5.2, 0, 1));
+          if (Math.random() < 0.22) {
+            this.fx?.spawn(s.mesh.position.clone(), { color: 0x38f2ff, size: 0.24, life: 0.32 });
+          }
+          if (d3 < 3.2) {
+            s.taken = true;
+            s.mesh.visible = false;
+            this.samplesTaken++;
+            const acc = s.accent || this.spec?.features?.[0]?.glow || 0x55e8ff;
+            this.fx?.burst(dr.pos.clone(), { count: 18, speed: 5.0, size: 0.38, life: 0.70, colors: [acc, 0x38f2ff, 0xffd24a, 0xffffff] });
+            callbacks?.onSample?.(this.samplesTaken, this.samples.length, s.specimen);
+          }
+        }
+      }
+    }
+
     this.astronaut?.update(t, 'idle', { dt, grounded: true, groundY: this.getHeight(this.pos.x, this.pos.z), speed: 0, lookTarget: dr.pos });
   },
 
@@ -757,6 +947,34 @@ Object.assign(PlanetSurfaceWorld.prototype, {
       const u = sw.t / sw.dur;
       if (u >= 1) { this.toolFxGroup.remove(sw.mesh); disposeTree(sw.mesh); this.seismicWave = null; }
       else { sw.mesh.scale.setScalar(1 + u * 26); sw.mat.opacity = (1 - u) * 0.85; }
+    }
+    if (this._dualDrillFx) {
+      const df = this._dualDrillFx;
+      df.t += dt;
+      const u = df.t / df.dur;
+      if (u >= 1) { this.toolFxGroup.remove(df.grp); disposeTree(df.grp); this._dualDrillFx = null; }
+      else {
+        const op = (1 - u) * 0.85;
+        df.grp.rotation.y = t * 8.0;
+        for (const m of df.mats) m.opacity = op;
+      }
+    }
+    if (this._veinBurst) {
+      const vb = this._veinBurst;
+      vb.t += dt;
+      const u = vb.t / vb.dur;
+      if (u >= 1) { this.toolFxGroup.remove(vb.grp); disposeTree(vb.grp); this._veinBurst = null; }
+      else {
+        for (const sh of vb.shards) {
+          sh.vy -= 11.5 * dt;
+          sh.m.position.x += sh.vx * dt;
+          sh.m.position.z += sh.vz * dt;
+          sh.m.position.y = Math.max(sh.baseY + 0.15, sh.m.position.y + sh.vy * dt);
+          sh.m.rotation.y += dt * 4.5;
+        }
+        const op = u > 0.65 ? clamp((1 - u) / 0.35, 0, 1) : 0.95;
+        for (const m of vb.mats) m.opacity = op;
+      }
     }
     if (this.dropExp) {
       const ex = this.dropExp;

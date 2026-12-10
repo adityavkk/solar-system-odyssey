@@ -104,10 +104,114 @@ class GravityAssists {
       scene.add(pivot);
       this.items.push({ rec, rs, band, pivot, mat, edgeMat, cd: 0, glow: 0 });
     }
+    this.world = world;
+    this.scene = scene;
     this.hint = null; // planet whose arc is currently shown (for the HUD)
     this.cooldownT = 0;
     this.manualTime = 0;
     this._assistOpts = { oberth: false, periapsisRatio: 0.5, dist: 0 };
+    this._escort = null;
+    this._escortPos = new THREE.Vector3();
+    this._escortGoal = new THREE.Vector3();
+    this._escortBonusCd = 0;
+  }
+
+  _ensureSpaceEscort() {
+    if (this._escort || !this.scene) return this._escort;
+    const grp = new THREE.Group();
+    const hullMat = typeof sciFiMat === 'function'
+      ? sciFiMat(0xcbd8e8, { roughness: 0.35, metalness: 0.78, emissive: 0x0b2236, emissiveIntensity: 0.16, rimColor: 0x58d8ff, rimStrength: 0.42 })
+      : new THREE.MeshBasicMaterial({ color: 0xcbd8e8 });
+    const wingMat = typeof sciFiMat === 'function'
+      ? sciFiMat(0xd4a442, { roughness: 0.38, metalness: 0.85, emissive: 0x221606, emissiveIntensity: 0.12 })
+      : new THREE.MeshBasicMaterial({ color: 0xd4a442 });
+    const ringMat = new THREE.MeshBasicMaterial({
+      color: 0x4ad8f5, transparent: true, opacity: 0.46,
+      blending: THREE.AdditiveBlending, depthWrite: false
+    });
+    const coreMat = new THREE.MeshBasicMaterial({ color: 0x62e8ff });
+    const sphereGeo = typeof GEO !== 'undefined' && GEO.sphereLo ? GEO.sphereLo : new THREE.SphereGeometry(0.18, 10, 8);
+    const torusGeo = typeof GEO !== 'undefined' && GEO.torusThin ? GEO.torusThin : new THREE.TorusGeometry(0.32, 0.025, 8, 24);
+    const boxGeo = typeof GEO !== 'undefined' && GEO.box ? GEO.box : new THREE.BoxGeometry(1, 1, 1);
+    const body = new THREE.Mesh(sphereGeo, hullMat);
+    body.scale.set(0.095, 0.075, 0.115);
+    const wingL = new THREE.Mesh(boxGeo, wingMat);
+    wingL.scale.set(0.18, 0.012, 0.055);
+    wingL.position.set(-0.14, 0, 0);
+    const wingR = new THREE.Mesh(boxGeo, wingMat);
+    wingR.scale.set(0.18, 0.012, 0.055);
+    wingR.position.set(0.14, 0, 0);
+    const ring = new THREE.Mesh(torusGeo, ringMat);
+    ring.scale.setScalar(0.16);
+    ring.rotation.x = Math.PI * 0.45;
+    const core = new THREE.Mesh(sphereGeo, coreMat);
+    core.scale.setScalar(0.038);
+    core.position.set(0, 0.01, 0.09);
+    grp.add(body, wingL, wingR, ring, core);
+    grp.visible = false;
+    this.scene.add(grp);
+    this._escort = { grp, ring, init: false };
+    return this._escort;
+  }
+
+  _updateSpaceEscort(dt, t, shipState) {
+    const rpg = typeof window !== 'undefined' ? window.RPGProgression?.tuning?.() : null;
+    if (!rpg?.spaceEscort || !shipState?.pos) {
+      if (this._escort) this._escort.grp.visible = false;
+      return;
+    }
+    const esc = this._ensureSpaceEscort();
+    if (!esc) return;
+    if (this._escortBonusCd > 0) this._escortBonusCd = Math.max(0, this._escortBonusCd - dt);
+
+    const hdg = shipState.heading || 0;
+    const fx_ = Math.sin(hdg), fz = Math.cos(hdg);
+    const rx = Math.cos(hdg), rz = -Math.sin(hdg);
+    // Starboard formation hover position beside frigate wing
+    this._escortGoal.set(
+      shipState.pos.x + rx * 2.1 - fx_ * 0.8,
+      shipState.pos.y + 0.75 + Math.sin(t * 3.1) * 0.22,
+      shipState.pos.z + rz * 2.1 - fz * 0.8
+    );
+
+    // Vacuum nearby orbital crystals within extended Science + Drone Mk.IV escort radius
+    const magR = getEffectiveSpaceMagnet();
+    let scoopTarget = null;
+    let bestD = magR;
+    if (this.world?.crystals && Array.isArray(this.world.crystals)) {
+      for (let i = 0; i < this.world.crystals.length; i++) {
+        const c = this.world.crystals[i];
+        if (!c || c.taken || !c.mesh) continue;
+        const d = c.mesh.position.distanceTo(shipState.pos);
+        if (d < magR) {
+          if (!c.pull) c.pull = true;
+          // Extra wingman scoop pull speed
+          c.mesh.position.lerp(shipState.pos, clamp(dt * 4.5, 0, 1));
+          if (d < bestD) { bestD = d; scoopTarget = c; }
+          if (d < 3.4 && !c._escortBonusPaid && this._escortBonusCd <= 0 && typeof SAVE !== 'undefined') {
+            c._escortBonusPaid = true;
+            this._escortBonusCd = 1.2;
+            SAVE.crystals = (SAVE.crystals || 0) + 1;
+            if (typeof persistSave === 'function') persistSave();
+            if (typeof updateHudReadouts === 'function') updateHudReadouts();
+          }
+        }
+      }
+    }
+    if (scoopTarget && scoopTarget.mesh) {
+      this._escortGoal.lerp(scoopTarget.mesh.position, 0.55);
+    }
+
+    if (!esc.init || this._escortPos.distanceTo(shipState.pos) > 80) {
+      this._escortPos.copy(this._escortGoal);
+      esc.init = true;
+    } else {
+      this._escortPos.lerp(this._escortGoal, clamp(dt * 7.5, 0, 1));
+    }
+    esc.grp.visible = true;
+    esc.grp.position.copy(this._escortPos);
+    esc.grp.rotation.y = hdg;
+    esc.ring.rotation.z = t * 4.8;
   }
 
   // Call when disengaging orbit, warp, or autopilot to prevent free instant assists
@@ -182,6 +286,7 @@ class GravityAssists {
         }
       }
     }
+    this._updateSpaceEscort(dt, t, shipState);
   }
 
   hideAll() {
@@ -191,10 +296,24 @@ class GravityAssists {
       it.edgeMat.uniforms.uOpacity.value = 0;
       it.pivot.visible = false;
     }
+    if (this._escort) this._escort.grp.visible = false;
     this.hint = null;
     this.manualTime = 0;
     this.cooldownT = Math.max(this.cooldownT, 1.4);
   }
+}
+
+// Unified Science + Drone Mk.IV escort space crystal & comet shard magnet helpers
+function getEffectiveSpaceMagnet() {
+  const rpg = typeof window !== 'undefined' ? window.RPGProgression?.tuning?.() : null;
+  if (rpg && typeof rpg.spaceMagnet === 'number') return rpg.spaceMagnet;
+  return gearTuning().spaceMagnet;
+}
+
+function getEffectiveShardMagnet() {
+  const rpg = typeof window !== 'undefined' ? window.RPGProgression?.tuning?.() : null;
+  if (rpg && typeof rpg.shardMagnet === 'number') return rpg.shardMagnet;
+  return gearTuning().shardMagnet;
 }
 
 // --- Telescope capture -------------------------------------------------------
@@ -210,7 +329,24 @@ class TelescopeCapture {
     this.ids = WORLD_MISSIONS.map(m => m.bodyId);
   }
 
-  range(rec) { return Math.max(60, Math.max(rec.radius, rec.def?.rings?.outer || 0) * 5.2) * gearTuning().scopeRange; }
+  _tuning() {
+    const rpg = typeof window !== 'undefined' ? window.RPGProgression?.tuning?.() : null;
+    return rpg || gearTuning();
+  }
+
+  range(rec) {
+    const t = this._tuning();
+    const base = Math.max(60, Math.max(rec.radius, rec.def?.rings?.outer || 0) * 5.2);
+    const scaled = base * (t.scopeRange || 1);
+    // Science Mk.IV Quantum Interferometer: extreme deep-space telescope standoff lock
+    return (t.scienceTier >= 4) ? Math.max(scaled, 280) : scaled;
+  }
+
+  frameDuration() {
+    const t = this._tuning();
+    const speedMul = Math.max(0.5, t.scopeSpeed || (1 / Math.max(0.25, t.scopeHold || 1)));
+    return SCOPE_FRAME_TIME / speedMul;
+  }
 
   // Prefer worlds not yet photographed: the nearest new world in range wins
   // over a closer one already in the Space Log (v2 always took the nearest).
@@ -245,11 +381,11 @@ class TelescopeCapture {
     const rec = this.target;
     if (shipPos.distanceTo(rec.worldPos) - rec.radius > this.range(rec) * 1.3) { this.cancel(); return 'lost'; }
     this.t += dt;
-    if (this.t >= SCOPE_FRAME_TIME * gearTuning().scopeHold) { this.state = 'idle'; return 'captured'; }
+    if (this.t >= this.frameDuration()) { this.state = 'idle'; return 'captured'; }
     return null;
   }
 
-  get progress() { return this.state === 'framing' ? clamp(this.t / (SCOPE_FRAME_TIME * gearTuning().scopeHold), 0, 1) : 0; }
+  get progress() { return this.state === 'framing' ? clamp(this.t / this.frameDuration(), 0, 1) : 0; }
 }
 
 // --- Destination pip ---------------------------------------------------------

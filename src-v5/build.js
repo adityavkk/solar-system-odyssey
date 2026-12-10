@@ -39,6 +39,7 @@ const JS_FILES = [
   '04b-narration.js',
   '04c-hangar-codex.js',
   '04d-gear.js',
+  '04e-progression.js',
   '07-postfx.js',
   '06-surface-specs.js',
   '06b-surface-world.js',
@@ -88,6 +89,8 @@ const JS_FILES = [
   '30-v9-surface-expedition.js',
   '31-v9-cosmic-history-lab.js',
   '32-v10-engine-config.js',
+  '33-v11-discovery-fog.js',
+  '34-v11-object-tracking.js',
   '05b-hud-ui.js',
   '05k-ops-puzzles.js',
   '05e-challenge.js',
@@ -305,7 +308,7 @@ function photoCode() {
 async function main() {
   const fontCss = fs.readFileSync(path.join(vendorDir, 'fredoka-font.css'), 'utf8');
   const threePart = fs.readFileSync(path.join(vendorDir, 'three-r170-part.js'), 'utf8');
-  const css = ['styles.css', 'styles-v2.css', 'styles-v3.css', 'styles-v4.css', 'styles-v4-hud.css', 'styles-v4-ops.css', 'styles-v5.css'].map(f => fs.readFileSync(path.join(srcDir, f), 'utf8')).join('\n');
+  const css = ['styles.css', 'styles-v2.css', 'styles-v3.css', 'styles-v4.css', 'styles-v4-hud.css', 'styles-v4-ops.css', 'styles-v5.css', 'styles-v11-hangar.css'].map(f => fs.readFileSync(path.join(srcDir, f), 'utf8')).join('\n');
   const template = fs.readFileSync(path.join(srcDir, 'template.html'), 'utf8');
 
   const modules = JS_FILES.map(f => fs.readFileSync(path.join(srcDir, f), 'utf8'));

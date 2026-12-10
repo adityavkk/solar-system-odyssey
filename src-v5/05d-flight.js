@@ -8,6 +8,15 @@ const KEY_FWD = ['w', 'ArrowUp'], KEY_BACK = ['s', 'ArrowDown'];
 const KEY_LEFT = ['a', 'ArrowLeft'], KEY_RIGHT = ['d', 'ArrowRight'];
 const anyKey = list => list.some(k => keysDown.has(k));
 
+const SLIPSTREAM_ATMO_IDS = new Set(['earth', 'mars', 'venus', 'titan', 'jupiter', 'saturn', 'uranus', 'neptune', 'pluto', 'triton', 'sun']);
+let _surfSpaceHeld = false;
+if (typeof window !== 'undefined' && !window.__v11SpaceHoldBound) {
+  window.__v11SpaceHoldBound = true;
+  window.addEventListener('keydown', e => { if (e.key === ' ') _surfSpaceHeld = true; }, { passive: true });
+  window.addEventListener('keyup', e => { if (e.key === ' ') _surfSpaceHeld = false; }, { passive: true });
+  window.addEventListener('blur', () => { _surfSpaceHeld = false; }, { passive: true });
+}
+
 function readMove() {
   let x = (anyKey(KEY_RIGHT) ? 1 : 0) - (anyKey(KEY_LEFT) ? 1 : 0);
   let y = (anyKey(KEY_FWD) ? 1 : 0) - (anyKey(KEY_BACK) ? 1 : 0);
@@ -50,10 +59,28 @@ function triggerBoost() {
   const ec = typeof window !== 'undefined' ? window.EngineConfig?.v : null;
   const gt = gearTuning();
   const capDrainMul = ec?.capDrain ?? 1;
+  const rpgDrainMul = gt.capDrainMul ?? 1;
   window.FirstLight?.clearGovernor?.();
-  G.capacitor = Math.max(0, G.capacitor - 0.13 * capDrainMul);
+  G.capacitor = Math.max(0, G.capacitor - 0.13 * rpgDrainMul * capDrainMul);
   G.boostT = Math.max(G.boostT || 0, gt.boostDur);
   G._capGraceT = 0.38;
+
+  // Ship Mk.II Vector Afterburner: tap-Shift vector-snap drift cancel
+  if (gt.vectorSnap && typeof V5Flight !== 'undefined' && V5Flight.vel3 && !orbitPilot.active) {
+    const vx = V5Flight.vel3.x, vy = V5Flight.vel3.y, vz = V5Flight.vel3.z;
+    const hSpd = Math.hypot(vx, vz);
+    const fx_ = Math.sin(G.heading), fz = Math.cos(G.heading);
+    const fwdDot = vx * fx_ + vz * fz;
+    const lat = Math.abs(-vx * fz + vz * fx_);
+    if (hSpd > 0.6 && (lat > hSpd * 0.14 || !V5Flight.flightAssist || fwdDot < hSpd * 0.85)) {
+      const snapSpd = Math.max(hSpd * 1.06, (G._lastBaseMaxSpd || 4.85) * 0.85);
+      V5Flight.vel3.set(fx_ * snapSpd, vy * 0.35, fz * snapSpd);
+      G.speed = snapSpd;
+      G._vectorSnapT = 0.35;
+      fx.burst(ship.getExhaustWorld(), { count: 16, speed: 7.2, size: 0.24, life: 0.42, colors: [0x6ef4ff, 0xffe066, 0xffffff] });
+    }
+  }
+
   if (G.capacitor <= 0.001) {
     G.capacitor = 0;
     G.boostCD = gt.boostCD;
@@ -197,17 +224,63 @@ function updateRun(dt, t) {
 
   if (G.boostCD > 0) G.boostCD = Math.max(0, G.boostCD - dt);
   if ((G._oberthT || 0) > 0) G._oberthT = Math.max(0, G._oberthT - dt);
+  if ((G._freeOverdriveT || 0) > 0) G._freeOverdriveT = Math.max(0, G._freeOverdriveT - dt);
+  if ((G._vectorSnapT || 0) > 0) G._vectorSnapT = Math.max(0, G._vectorSnapT - dt);
+  if ((G._slipstreamBannerCd || 0) > 0) G._slipstreamBannerCd = Math.max(0, G._slipstreamBannerCd - dt);
+  if ((G._hyperBannerCd || 0) > 0) G._hyperBannerCd = Math.max(0, G._hyperBannerCd - dt);
+  if ((G._warpCarryT || 0) > 0) G._warpCarryT = Math.max(0, G._warpCarryT - dt);
+
+  // Ship Mk.III Slipstream Plasma Foil: skimming atmospheres, rings or comet tails refills cap to 100%
+  G._slipstreamActive = false;
+  if (inRoamFree && !orbitPilot.active && gt.slipstreamRefill && world?.bodies) {
+    let skimming = !!G.inTail;
+    if (!skimming) {
+      for (const rec of world.bodies.values()) {
+        if (!rec || !rec.worldPos) continue;
+        const dx = G.pos.x - rec.worldPos.x;
+        const dy = G.pos.y - rec.worldPos.y;
+        const dz = G.pos.z - rec.worldPos.z;
+        const d3 = Math.hypot(dx, dy, dz);
+        const r = rec.radius || 3;
+        if (SLIPSTREAM_ATMO_IDS.has(rec.id) && (d3 - r) < Math.max(8, r * 0.42)) {
+          skimming = true;
+          break;
+        }
+        if (rec.def?.rings) {
+          const dHoriz = Math.hypot(dx, dz);
+          if (dHoriz >= rec.def.rings.inner * 0.82 && dHoriz <= rec.def.rings.outer * 1.18 && Math.abs(dy) < Math.max(6, r * 0.35)) {
+            skimming = true;
+            break;
+          }
+        }
+      }
+    }
+    if (skimming) {
+      G._slipstreamActive = true;
+      const neededRefill = (G.capacitor < 0.96 || G.boostCD > 0);
+      G.capacitor = 1.0;
+      G.boostCD = 0;
+      if (neededRefill && (G._slipstreamBannerCd || 0) <= 0) {
+        G._slipstreamBannerCd = 6.5;
+        audio.tone(739.99, { type: 'sine', dur: 0.36, vol: 0.09, slide: 1174.66, echo: true });
+        fx.burst(ship.getExhaustWorld(), { count: 18, speed: 6.0, size: 0.28, life: 0.55, colors: [0x6ef4ff, 0xffd24a, 0xffffff] });
+        showBanner('⚡ <b>Slipstream Plasma Foil</b> · Capacitor recharged to 100%', 2.2);
+      }
+    }
+  }
 
   if (boostHeld && G.boostT <= 0 && G.boostCD <= 0 && G.capacitor >= minResumeCap) {
     triggerBoost();
   }
 
+  const freeOdActive = inRoamFree && (G._freeOverdriveT || 0) > 0;
   let sustainingHold = false;
   if (boostHeld && G.boostCD <= 0 && G.capacitor > 0.001 && (G.boostT > 0 || G.capacitor >= minResumeCap)) {
     sustainingHold = true;
     window.FirstLight?.clearGovernor?.();
     G.boostHoldT = (G.boostHoldT || 0) + dt;
-    const holdDrain = (hasGear('afterburner') ? 0.19 : 0.26) * capDrainMul;
+    const rpgDrain = gt.capDrainMul ?? (hasGear('afterburner') ? 0.73 : 1.0);
+    const holdDrain = freeOdActive ? 0 : (0.26 * rpgDrain * capDrainMul);
     G.capacitor = Math.max(0, G.capacitor - holdDrain * dt);
     G.boostT = Math.max(G.boostT - dt, 0.12);
     G._capGraceT = 0.38;
@@ -222,17 +295,22 @@ function updateRun(dt, t) {
       audio.boop();
     }
   } else {
-    if (G.boostT > 0) {
+    if (freeOdActive) {
+      G.boostT = Math.max(G.boostT || 0, Math.min(0.25, G._freeOverdriveT));
+    } else if (G.boostT > 0) {
       G.boostT = Math.max(0, G.boostT - dt);
       G._capGraceT = 0.38;
     }
     G.boostHoldT = 0;
-    G._overdriveActive = false;
-    G._overdriveCracked = false;
+    if (!freeOdActive) {
+      G._overdriveActive = false;
+      G._overdriveCracked = false;
+    }
   }
 
-  // Stage 2 Mach/Plasma Overdrive: holding boost > 0.70 s with capacitor > 0.14
-  const wantOverdrive = sustainingHold && (G.boostHoldT || 0) > 0.70 && G.capacitor > 0.14;
+  // Stage 2 Mach/Plasma Overdrive: Mk.I 0.70s -> Mk.II 0.45s -> Mk.III 0.40s -> Mk.IV 0.35s (or free Oberth Overdrive!)
+  const odDelay = gt.overdriveDelay ?? 0.70;
+  const wantOverdrive = freeOdActive || (sustainingHold && (G.boostHoldT || 0) > odDelay && G.capacitor > 0.14);
   if (wantOverdrive) {
     if (!G._overdriveActive) {
       G._overdriveActive = true;
@@ -251,12 +329,34 @@ function updateRun(dt, t) {
   }
   G.overdriveActive = !!G._overdriveActive;
 
+  // Ship Mk.IV Stage 3 Deep-Space Hyper-Cruise (>3 AU while in sustained Overdrive)
+  const helioAU = typeof sceneRadiusToRealAU === 'function' ? sceneRadiusToRealAU(G.pos.length()) : (G.pos.length() / 814);
+  const wantHyperCruise = inRoamFree && !orbitPilot.active && !G.tapFlyActive && !G.targetPos
+    && !!gt.hyperCruise && helioAU > 3.0 && G.overdriveActive
+    && (freeOdActive || (G.boostHoldT || 0) > (odDelay + 0.85));
+  if (wantHyperCruise) {
+    if (!G.hyperCruiseActive) {
+      G.hyperCruiseActive = true;
+      audio.overdriveCrack?.();
+      if ((G._hyperBannerCd || 0) <= 0) {
+        G._hyperBannerCd = 10.0;
+        showBanner('✦ <b>HYPER-CRUISE ENGAGED</b> · Stage 3 Alcubierre Deep-Space Drive (&gt;3 AU)', 2.8);
+      }
+    }
+    G.hyperCruiseT = damp(G.hyperCruiseT || 0, 1.0, 3.2, dt);
+  } else {
+    G.hyperCruiseActive = false;
+    G.hyperCruiseT = damp(G.hyperCruiseT || 0, 0.0, 4.5, dt);
+    if (G.hyperCruiseT < 0.005) G.hyperCruiseT = 0;
+  }
+
   // EVE-style peak-curve capacitor recharge after 0.38 s post-boost grace delay
   if (!sustainingHold && G.boostT <= 0 && warpDrive.stage !== 'spool') {
     if ((G._capGraceT || 0) > 0) {
       G._capGraceT = Math.max(0, G._capGraceT - dt);
     } else if (G.capacitor < 1) {
-      const capRate = (hasGear('afterburner') ? 0.38 : 0.26) * (1 + 0.40 * Math.sin(Math.PI * clamp(G.capacitor, 0, 1))) * capRegenMul;
+      const rpgRegen = gt.capRegenMul ?? (hasGear('afterburner') ? 1.46 : 1.0);
+      const capRate = 0.26 * rpgRegen * (1 + 0.40 * Math.sin(Math.PI * clamp(G.capacitor, 0, 1))) * capRegenMul;
       G.capacitor = Math.min(1, G.capacitor + capRate * dt);
     }
   }
@@ -320,9 +420,60 @@ function updateRun(dt, t) {
     const mv = readMove();
     if (mv.mag > 0.1 || warpDrive.active) orbitalStation.exitFlyby?.(true);
   }
+  // Ship Mk.IV Alcubierre Harmonic Core: 45% faster warp spool (align & spool stages)
+  const wasWarpingBefore = !!warpDrive.active;
+  if (G.phase === 'roam' && warpDrive.active && (warpDrive.stage === 'align' || warpDrive.stage === 'spool') && gt.warpSpoolMul && gt.warpSpoolMul < 0.99) {
+    const extraSpoolDt = dt * (1 / Math.max(0.25, gt.warpSpoolMul) - 1);
+    warpDrive.t = Math.min(Math.max(0, (warpDrive.dur || 0.65) - 0.001), (warpDrive.t || 0) + extraSpoolDt);
+  }
+  const preRoamOberthT = G._oberthT || 0;
+
   if (G.phase === 'roam') updateRoam(dt, t);
   else if (G.phase === 'descent') updateDescent(dt, t);
   else if (G.phase === 'liftoff') updateLiftoff(dt, t);
+
+  // Ship Mk.III Oberth Slingshot -> free 3.5s Golden Overdrive on fresh Oberth trigger!
+  if (G.phase === 'roam' && gt.slipstreamRefill && (G._oberthT || 0) > preRoamOberthT + 0.5) {
+    const freeDur = gt.oberthFreeOverdriveDur || 3.5;
+    G._oberthT = Math.max(G._oberthT || 0, freeDur);
+    G._freeOverdriveT = Math.max(G._freeOverdriveT || 0, freeDur);
+    G.boostT = Math.max(G.boostT || 0, freeDur);
+    G.capacitor = 1.0;
+    G.boostCD = 0;
+  }
+
+  // Ship Mk.IV Relativistic Glide Carry out of Warp (2.5s) & Stage 3 Hyper-Cruise thrust carry
+  if (wasWarpingBefore && !warpDrive.active && gt.warpExitCarry > 0) {
+    G._warpCarryT = gt.warpExitCarry;
+  }
+  if (G.phase === 'roam' && !warpDrive.active && !orbitPilot.active && !G.tapFlyActive && !G.targetPos) {
+    const rmPost = typeof ComfortUI !== 'undefined' && ComfortUI.isReducedMotion?.();
+    const cruiseCfg = ec?.cruiseSpeed ?? 1;
+    const boostCfg = ec?.boostPower ?? 1;
+    if ((G.hyperCruiseT || 0) > 0.01) {
+      const fx_ = Math.sin(G.heading), fz = Math.cos(G.heading);
+      const extraSpd = Math.max(Math.abs(G.speed || 0), 165) * 1.35 * G.hyperCruiseT * cruiseCfg * boostCfg;
+      G.pos.x += fx_ * extraSpd * dt;
+      G.pos.z += fz * extraSpd * dt;
+      const rEdge = G.pos.length();
+      if (typeof WORLD_EDGE !== 'undefined' && rEdge > WORLD_EDGE) G.pos.multiplyScalar(WORLD_EDGE / rEdge);
+      G.alt = G.pos.y;
+      ship.root.position.copy(G.pos);
+      composer.warpIntensity = Math.max(composer.warpIntensity, 0.58 * G.hyperCruiseT * (rmPost ? 0.35 : 1.0));
+      if (!(typeof PhotoStudio !== 'undefined' && PhotoStudio.active)) {
+        G.fovTarget = Math.min(78, (G.fovTarget || 50) + 5.5 * G.hyperCruiseT * (ec?.boostFovSurge ?? 1) * (rmPost ? 0.4 : 1.0));
+      }
+    } else if ((G._warpCarryT || 0) > 0 && gt.warpExitCarry > 0) {
+      const carryFrac = clamp(G._warpCarryT / gt.warpExitCarry, 0, 1);
+      const fx_ = Math.sin(G.heading), fz = Math.cos(G.heading);
+      const carrySpd = Math.max(12, (G._lastBaseMaxSpd || 10) * 1.45) * carryFrac * cruiseCfg;
+      G.pos.x += fx_ * carrySpd * dt;
+      G.pos.z += fz * carrySpd * dt;
+      G.alt = G.pos.y;
+      ship.root.position.copy(G.pos);
+      composer.warpIntensity = Math.max(composer.warpIntensity, 0.24 * carryFrac * (rmPost ? 0.35 : 1.0));
+    }
+  }
 
   world.update(dt, t, {
     active: G.phase === 'roam' && !warpDrive.active,
@@ -336,7 +487,7 @@ function updateRun(dt, t) {
   // Exact same-frame SOI inertial station-keeping after world.update():
   // share the containing planet/moon/comet's exact frame displacement so leaving orbit leaves the ship
   // calmly parked at 0.0 km/s relative to the body with 0 km drift!
-  const _dirBusy = !!(window.CameraDirector?.busy || (typeof PowersOfTen !== 'undefined' && PowersOfTen.active));
+  const _dirBusy = !!(window.CameraDirector?.busy || (typeof SeamlessCosmicZoom !== 'undefined' && SeamlessCosmicZoom.active));
   if (G.phase === 'roam' && !warpDrive.active && !orbitPilot.active && !G.tapFlyActive && !G.targetPos && !_dirBusy && world?.bodies) {
     let holdBody = null;
     let holdW = 0;
@@ -409,7 +560,7 @@ function updateRun(dt, t) {
   if (typeof LivingCosmos !== 'undefined') LivingCosmos.update(dt, t, world, G);
   if (typeof PhysicsSandbox !== 'undefined') PhysicsSandbox.update(dt, t);
   if (typeof InterstellarJump !== 'undefined') InterstellarJump.update(dt, t, world, G, camera);
-  if (typeof PowersOfTen !== 'undefined') PowersOfTen.update(dt, t);
+  if (typeof SeamlessCosmicZoom !== 'undefined') SeamlessCosmicZoom.update(dt, t);
   if (typeof CameraDirector !== 'undefined') CameraDirector.update(dt, camera, G);
 
   // Dynamic authentic Sun lighting on the frigate & orbital probes in space!
@@ -440,12 +591,19 @@ function updateSurfacePhase(dt, t) {
   }
   const gpBoost = typeof V5Flight !== 'undefined' && V5Flight.gp.boost;
   const climbIn = canMove ? clamp(((keysDown.has(' ') ? 1 : 0) - (keysDown.has('f') ? 1 : 0)) + (pointer.climbInput || 0), -1, 1) : 0;
+  const jetNow = canMove && (keysDown.has('Shift') || G.surfJetHeld || gpBoost || !!pointer.boostHeld);
+  const jetEdge = !!(jetNow && !G._prevSurfJet);
+  G._prevSurfJet = jetNow;
+  const scJumpHeld = !!(typeof document !== 'undefined' && document.getElementById('sc-jump')?.classList.contains('press'));
+  const jumpHeldNow = canMove && (_surfSpaceHeld || scJumpHeld || keysDown.has(' '));
   surface.lookHeld = pointer.dragging || (typeof V5Flight !== 'undefined' && V5Flight.pointerLocked);
   surface.update(dt, t, {
     mx: inMx,
     my: inMy,
     jump: canMove && G.surfJumpQueued,
-    jetpack: canMove && (keysDown.has('Shift') || G.surfJetHeld || gpBoost || !!pointer.boostHeld),
+    jumpHeld: jumpHeldNow,
+    jetpack: jetNow,
+    jetpackEdge: jetEdge,
     climb: climbIn
   }, {
     onSample: (taken, total, specimen) => {
@@ -454,8 +612,12 @@ function updateSurfacePhase(dt, t) {
       if (taken === total) {
         SAVE.crystals += 10;
         showBanner(`All ${total} geological specimens collected · <b>+10 bonus ◆</b>`, 3);
-      } else if (specimen && typeof specimen === 'string' && G.bannerTimer <= 0.4) {
-        showBanner(`Collected <b>${esc(specimen)}</b> (${taken}/${total}) · +3 ◆`, 2.0);
+        window.RPGProgression?.awardXP?.(25, 'All World Specimens Collected');
+      } else {
+        window.RPGProgression?.awardXP?.(8, specimen ? `Specimen: ${specimen}` : 'Geological Specimen');
+        if (specimen && typeof specimen === 'string' && G.bannerTimer <= 0.4) {
+          showBanner(`Collected <b>${esc(specimen)}</b> (${taken}/${total}) · +3 ◆`, 2.0);
+        }
       }
       persistSave();
       updateHudReadouts();

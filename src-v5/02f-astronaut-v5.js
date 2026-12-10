@@ -138,6 +138,53 @@ function headlampPoolMat(color, intensity = 0.28) {
   });
 }
 
+// Holographic EVA Glider Wing Membrane & Plasma Dash Aura Shaders (Mk.III / Mk.IV EVA)
+const GEO_GLIDER_PANEL = (() => {
+  const s = new THREE.Shape();
+  s.moveTo(0, 0.14); s.lineTo(0.84, 0.24); s.lineTo(0.96, 0.04); s.lineTo(0.66, -0.22); s.lineTo(0.14, -0.18); s.lineTo(0, -0.06); s.closePath();
+  const g = new THREE.ExtrudeGeometry(s, { depth: 0.008, bevelEnabled: false, curveSegments: 1 });
+  g.translate(0, 0, -0.004);
+  return markShared(g);
+})();
+function holoWingMat(color = 0x5aeaff) {
+  return new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, side: THREE.DoubleSide,
+    blending: THREE.AdditiveBlending, fog: false,
+    uniforms: { uColor: { value: new THREE.Color(color) }, uTime: GLOBAL_TIME, uAlpha: { value: 0.72 } },
+    vertexShader: `varying vec2 vP; varying vec3 vN, vW; void main() { vP = position.xy; vec4 wp = modelMatrix * vec4(position, 1.0); vW = wp.xyz; vN = normalize(mat3(modelMatrix) * normal); gl_Position = projectionMatrix * viewMatrix * wp; }`,
+    fragmentShader: `uniform vec3 uColor; uniform float uTime, uAlpha; varying vec2 vP; varying vec3 vN, vW;
+      void main() {
+        if (uAlpha <= 0.004) discard;
+        vec3 V = normalize(cameraPosition - vW);
+        float fres = pow(clamp(1.0 - abs(dot(normalize(vN), V)), 0.0, 1.0), 1.5);
+        float rib = 0.55 + 0.45 * sin(vP.x * 36.0 - uTime * 7.5);
+        float edge = smoothstep(0.55, 0.96, vP.x) * 0.65 + (1.0 - smoothstep(0.0, 0.14, vP.x)) * 0.45;
+        vec3 col = mix(uColor, vec3(1.0, 0.86, 0.45), clamp(edge * 0.75, 0.0, 0.85));
+        float a = clamp((0.28 + fres * 0.62 + pow(rib, 4.0) * 0.28 + edge * 0.45) * uAlpha, 0.0, 0.92);
+        gl_FragColor = vec4(col * a * 1.28, a);
+      }`
+  });
+}
+function plasmaAuraMat(color = 0x62f2ff) {
+  return new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, side: THREE.DoubleSide,
+    blending: THREE.AdditiveBlending, fog: false,
+    uniforms: { uColor: { value: new THREE.Color(color) }, uTime: GLOBAL_TIME, uAlpha: { value: 0.0 } },
+    vertexShader: `varying vec3 vN, vW, vL; void main() { vL = position; vec4 wp = modelMatrix * vec4(position, 1.0); vW = wp.xyz; vN = normalize(mat3(modelMatrix) * normal); gl_Position = projectionMatrix * viewMatrix * wp; }`,
+    fragmentShader: `uniform vec3 uColor; uniform float uTime, uAlpha; varying vec3 vN, vW, vL;
+      void main() {
+        if (uAlpha <= 0.004) discard;
+        vec3 V = normalize(cameraPosition - vW);
+        float fres = pow(clamp(1.0 - abs(dot(normalize(vN), V)), 0.0, 1.0), 2.1);
+        float flow = 0.58 + 0.42 * sin(vL.y * 22.0 - uTime * 11.0);
+        vec3 col = mix(uColor, vec3(1.0, 0.88, 0.52), fres * 0.42);
+        float a = clamp(fres * flow * uAlpha, 0.0, 0.85);
+        if (a <= 0.004) discard;
+        gl_FragColor = vec4(col * a * 1.35, a);
+      }`
+  });
+}
+
 // Multi-Joint Articulated EVA Astronaut (~1.85 units tall, soles at y = 0.000)
 class AstronautModel {
   constructor(look) {
@@ -151,6 +198,12 @@ class AstronautModel {
     this._clearVisor = (look && look.clearVisor !== undefined) ? !!look.clearVisor : !!this._lastSaveClear;
     this._footDeltaY = 0; this._gaitStyle = 'medG'; this._blinkT = 3.2;
     this._ikL = { hip: 0, knee: 0.06 }; this._ikR = { hip: 0, knee: 0.06 };
+    this.upgradeGroups = {}; this._bootShockRings = []; this._quantumTrims = [];
+    this._gliderL = null; this._gliderR = null; this._gliderMat = null; this._wingDeploy = 0;
+    this._dashAura = null; this._dashAuraMat = null; this._haloRing = null;
+    this._hangarDrone = null; this._hangarDroneRings = []; this._hangarDroneBeam = null;
+    this._scanDemoBeam = null; this._suitPrism = false; this._suitMats = [];
+    this._hangarDemo = null; this._demoOverrides = null; this._demoHoverY = 0;
     this.build(look);
   }
 
@@ -158,11 +211,20 @@ class AstronautModel {
     disposeChildren(this.bodyPivot);
     this.parts = {}; this._tools = {}; this._beams = []; this._lamps = []; this._rcsPuffs = [];
     this._groundPool = null; this._groundPoolMat = null;
+    this.upgradeGroups = {}; this._bootShockRings = []; this._quantumTrims = []; this._suitMats = [];
+    this._gliderL = null; this._gliderR = null; this._gliderMat = null;
+    this._dashAura = null; this._dashAuraMat = null; this._haloRing = null;
+    this._hangarDrone = null; this._hangarDroneRings = []; this._hangarDroneBeam = null;
+    this._scanDemoBeam = null;
     const L = resolveLook(look), dRef = { dustColRef: this._dustCol, dustAmtRef: this._dustAmt, baseYRef: this._baseY };
-    const sM = suitFabricMat(L.suit.color, { ...dRef, roughness: 0.56, texScale: 2.5 });
-    const shM = suitFabricMat(L.suit.color, { ...dRef, roughness: 0.34, metalness: 0.12, texScale: 1.6, rimStrength: 0.34 });
-    const thM = suitFabricMat(L.suit.color, { ...dRef, roughness: 0.58, dustBias: 0.28 });
-    const snM = suitFabricMat(L.suit.color, { ...dRef, roughness: 0.62, dustBias: 0.78 });
+    this._suitPrism = !!L.suit.prism;
+    const suitRough = L.suit.finish === 'Alloy' || L.suit.finish === 'Anodized' ? 0.36 : 0.56;
+    const suitMet = L.suit.finish === 'Alloy' || L.suit.finish === 'Carbon' ? 0.32 : 0.08;
+    const sM = suitFabricMat(L.suit.color, { ...dRef, roughness: suitRough, metalness: suitMet, texScale: 2.5 });
+    const shM = suitFabricMat(L.suit.color, { ...dRef, roughness: Math.max(0.24, suitRough - 0.18), metalness: suitMet + 0.1, texScale: 1.6, rimStrength: this._suitPrism ? 0.54 : 0.34 });
+    const thM = suitFabricMat(L.suit.color, { ...dRef, roughness: suitRough + 0.02, metalness: suitMet, dustBias: 0.28 });
+    const snM = suitFabricMat(L.suit.color, { ...dRef, roughness: suitRough + 0.06, metalness: suitMet, dustBias: 0.78 });
+    this._suitMats.push(sM, shM, thM, snM);
     const btM = suitFabricMat(0x283146, { ...dRef, roughness: 0.72, metalness: 0.18, dustBias: 1.0, texScale: 3.2 });
     const rbM = suitFabricMat(0x303950, { ...dRef, roughness: 0.66, metalness: 0.2, rib: 1.0, dustBias: 0.22 });
     const trM = sciFiMat(L.suit.trim ?? L.hull.accent ?? 0x45c8f5, { roughness: 0.28, metalness: 0.52, env: 0.34 });
@@ -213,6 +275,60 @@ class AstronautModel {
     }
     const ant = mkG(pack, 0.155, 0.245, -0.04, 'antenna'); ap(ant, G.cyl, mtM, [0, 0.165, 0], [0.009, 0.33, 0.009]);
     const antTip = navLight(0x55f2ff, 0.11); antTip.position.set(0, 0.34, 0); ant.add(antTip);
+
+    // --- EVA UPGRADE Mk.II: Twin angled brushed-gold PLSS auxiliary booster pods ---
+    const gSuit2 = new THREE.Group();
+    pack.add(gSuit2);
+    this.upgradeGroups.suit2 = gSuit2;
+    for (const [s, ak] of [[1, 'jetAuxL'], [-1, 'jetAuxR']]) {
+      const pod = new THREE.Group();
+      pod.position.set(s * 0.245, 0.02, -0.04);
+      pod.rotation.set(0.14, 0, -s * 0.22);
+      ap(pod, G.box, dkM, [-s * 0.04, 0.05, 0.01], [0.08, 0.045, 0.08]);
+      ap(pod, G.capsule, flM, [0, 0, 0], [0.058, 0.155, 0.058]);
+      ap(pod, G.torusThin, dkM, [0, 0.08, 0], 0.062, [H, 0, 0]);
+      ap(pod, G.cyl, dkM, [0, -0.175, 0], [0.054, 0.065, 0.054]);
+      ap(pod, G.torusThin, flM, [0, -0.205, 0], 0.058, [H, 0, 0]);
+      const afl = ap(pod, GEO_PLUME, plM, [0, -0.22, 0], [0.064, 0.064, 0.38], [-H, 0, 0]);
+      afl.visible = false;
+      this.parts[ak] = afl;
+      gSuit2.add(pod);
+    }
+
+    // --- EVA UPGRADE Mk.III: Folding dorsal holographic glider wings ---
+    const gSuit3 = new THREE.Group();
+    pack.add(gSuit3);
+    this.upgradeGroups.suit3 = gSuit3;
+    ap(gSuit3, G.box, dkM, [0, 0.17, -0.115], [0.22, 0.10, 0.045]);
+    ap(gSuit3, G.cyl, flM, [0, 0.17, -0.135], [0.032, 0.24, 0.032], [0, 0, H]);
+    this._gliderMat = holoWingMat(L.thruster.colors[0] ?? 0x5aeaff);
+    for (const [s, key] of [[1, '_gliderL'], [-1, '_gliderR']]) {
+      const hinge = new THREE.Group();
+      hinge.position.set(s * 0.11, 0.17, -0.13);
+      // Swept structural wing spar + translucent holographic aerofoil panel
+      ap(hinge, G.box, mtM, [s * 0.38, 0.09, 0], [0.76, 0.022, 0.022], [0, 0, s * 0.14]);
+      ap(hinge, G.box, flM, [s * 0.22, 0.06, 0.012], [0.36, 0.014, 0.012], [0, 0, s * 0.14]);
+      const panel = new THREE.Mesh(GEO_GLIDER_PANEL, this._gliderMat);
+      panel.scale.set(s, 1, 1);
+      hinge.add(panel);
+      gSuit3.add(hinge);
+      this[key] = hinge;
+    }
+
+    // --- EVA UPGRADE Mk.IV: Luminous quantum trim filaments + plasma dash aura ---
+    const gSuit4 = new THREE.Group();
+    chest.add(gSuit4);
+    this.upgradeGroups.suit4 = gSuit4;
+    const qMat = new THREE.MeshBasicMaterial({ color: 0x72f6ff });
+    for (const s of [-1, 1]) {
+      this._quantumTrims.push(ap(gSuit4, G.box, qMat, [s * 0.14, 0.228, 0.078], [0.16, 0.014, 0.175], [0.24, 0, -s * 0.16]));
+      this._quantumTrims.push(ap(gSuit4, G.box, qMat, [s * 0.215, 0.05, 0.13], [0.018, 0.16, 0.022]));
+    }
+    this._quantumTrims.push(ap(gSuit4, G.torusThin, qMat, [0, 0.245, 0.01], 0.195, [H, 0, 0]));
+    this._dashAuraMat = plasmaAuraMat(L.thruster.colors[0] ?? 0x62f2ff);
+    this._dashAura = ap(gSuit4, G.sphere, this._dashAuraMat, [0, 0.08, -0.02], [0.46, 0.56, 0.42]);
+    this._dashAura.visible = false;
+
     // Neck & contoured helmet (top strictly at y = 1.85) + clearVisor eyes + twin headlamps
     const neck = mkG(chest, 0, 0.24, 0.01, 'neck'); ap(neck, G.torus, mtM, [0, 0, 0], [0.185, 0.185, 0.19], [H, 0, 0]);
     const head = mkG(neck, 0, 0.175, 0, 'head');
@@ -231,7 +347,7 @@ class AstronautModel {
       const sp = navLight(0xe4f8ff, 0.14); sp.position.set(s * 0.215, 0.075, 0.11); head.add(sp); this._lamps.push(sp);
       this._beams.push(ap(head, GEO_VOL_BEAM, volBeamMat(0xd6f3ff, this._headlamp * 0.30), [s * 0.215, 0.075, 0.10], [1, 0.85, 3.1], [0.12, s * 0.04, 0]));
     }
-    this._buildHat(head, L.hat.id, mtM, trM, flM, ap);
+    this._buildHat(head, L.hat.id, mtM, trM, flM, dkM, ap);
     // Articulated arms (+x = left, -x = right holding active EVA tool)
     for (const [s, suf] of [[1, 'L'], [-1, 'R']]) {
       const sh = mkG(chest, s * 0.265, 0.14, 0, 'shoulder' + suf); this.parts['arm' + suf] = sh;
@@ -244,6 +360,8 @@ class AstronautModel {
       if (suf === 'R') this._buildToolMount(ha, dkM, mtM, trM, cyG, amG, ap);
     }
     // Articulated legs (0.38 thigh + 0.36 shin + 0.10 boot -> tread lugs bottom at y = 0.000)
+    const shockRingM = new THREE.MeshBasicMaterial({ color: 0x3da8ff, transparent: true, opacity: 0.92 });
+    const shockHaloM = holoRingMat(0x46b8ff);
     for (const [s, suf] of [[1, 'L'], [-1, 'R']]) {
       const hip = mkG(pelvis, s * 0.142, -0.04, 0, 'hip' + suf); this.parts['leg' + suf] = hip;
       const th = mkG(hip, 0, 0, 0, 'thigh' + suf); ap(th, G.capsule, thM, [0, -0.19, 0], [0.096, 0.132, 0.10]); ap(th, G.cyl, trM, [0, -0.12, 0], [0.10, 0.028, 0.104]);
@@ -253,7 +371,29 @@ class AstronautModel {
       const bt = mkG(ak, 0, 0, 0, 'boot' + suf); ap(bt, G.box, btM, [0, -0.036, 0.038], [0.155, 0.068, 0.245]); ap(bt, G.sphere, btM, [0, -0.038, 0.145], [0.076, 0.034, 0.055]);
       ap(bt, G.box, trM, [0, -0.008, 0.035], [0.162, 0.02, 0.23]); ap(bt, G.box, dkM, [0, -0.074, 0.045], [0.168, 0.034, 0.285]);
       for (let i = -2; i <= 2; i++) ap(bt, G.box, btM, [0, -0.094, 0.045 + i * 0.056], [0.17, 0.012, 0.026]);
+      // Mk.III Cobalt Shock-Boot energy rings (attached to boot so they articulate with IK!)
+      const bShock = new THREE.Group();
+      ap(bShock, G.torusThin, shockRingM, [0, -0.012, 0.028], [0.105, 0.142, 0.105], [H, 0, 0]);
+      const bHolo = ap(bShock, G.torusThin, shockHaloM, [0, -0.068, 0.04], [0.135, 0.185, 0.135], [H, 0, 0]);
+      bShock.userData.holo = bHolo;
+      bt.add(bShock);
+      this._bootShockRings.push(bShock);
     }
+
+    // Mini Hangar shoulder Companion Drone rig (shown during Hangar 'drone' demo)
+    const hd = new THREE.Group();
+    hd.position.set(-0.78, 1.86, 0.12);
+    hd.visible = false;
+    ap(hd, G.dodeca, dkM, [0, 0, 0], 0.13);
+    ap(hd, G.sphere, shM, [0, 0.045, -0.01], [0.145, 0.095, 0.14]);
+    ap(hd, G.sphere, cyG, [0, 0.005, 0.13], [0.042, 0.042, 0.02]);
+    const hrA = ap(hd, G.torusThin, holoRingMat(0x58eeff), [0, 0, 0], 0.22, [H - 0.24, 0, 0]);
+    const hrB = ap(hd, G.torusThin, holoRingMat(0xf5c84c), [0, 0, 0], 0.28, [H + 0.28, 0.2, 0]);
+    this._hangarDroneRings.push(hrA, hrB);
+    this._hangarDroneBeam = ap(hd, GEO_VOL_BEAM, volBeamMat(0x5aeaff, 0.36), [0, -0.11, 0], [0.46, 0.46, 1.4], [H, 0, 0]);
+    this.bodyPivot.add(hd);
+    this._hangarDrone = hd;
+
     // Forward radial headlamp ground light-pool disc (projects ~1.8-4.8m ahead, slope-hugs in update)
     this._groundPoolMat = headlampPoolMat(0xdbf4ff, this._headlamp);
     this._groundPool = new THREE.Mesh(GEO_HEADLAMP_POOL, this._groundPoolMat);
@@ -262,26 +402,74 @@ class AstronautModel {
     this._groundPool.visible = this._headlamp > 0.32;
     this.bodyPivot.add(this._groundPool);
     this.setHeadlamp(this._headlamp); this.setTool(this._toolId); this.look = look;
+    this.applyUpgradeVisuals(this._demoOverrides);
   }
 
-  _buildHat(head, id, mtM, trM, flM, ap) {
+  _buildHat(head, id, mtM, trM, flM, dkM, ap) {
     const G = GEO, H = Math.PI / 2;
-    if (id === 'antenna') {
-      ap(head, G.cyl, mtM, [-0.145, 0.25, -0.04], [0.011, 0.28, 0.011], [0, 0, 0.16]);
-      ap(head, G.sphere, trM, [-0.165, 0.34, -0.02], [0.065, 0.022, 0.065], [0.65, 0, 0.2]);
-      const tip = navLight(0x55f0ff, 0.13); tip.position.set(-0.175, 0.40, -0.04); head.add(tip);
-    } else if (id === 'catears') {
-      const gl = new THREE.MeshBasicMaterial({ color: 0x70f2ff });
-      for (const s of [-1, 1]) { ap(head, G.capsule, trM, [s * 0.145, 0.235, -0.01], [0.044, 0.046, 0.034], [0, 0, -s * 0.34]); ap(head, G.capsule, gl, [s * 0.142, 0.23, 0.018], [0.02, 0.028, 0.012], [0, 0, -s * 0.34]); }
-    } else if (id === 'crown') {
-      ap(head, G.torusThin, flM, [0, 0.25, 0], 0.165, [H, 0, 0]);
-      for (let i = 0; i < 5; i++) { const a = i * Math.PI * 0.4; ap(head, G.capsule, flM, [Math.sin(a) * 0.16, 0.285, Math.cos(a) * 0.16], [0.015, 0.028, 0.015]); }
-    } else if (id === 'halo') {
-      const hg = new THREE.Group(); hg.position.set(0, 0.34, 0); hg.rotation.set(H - 0.18, 0, 0.12);
-      ap(hg, G.torusThin, new THREE.MeshBasicMaterial({ color: 0x62f0ff }), [0, 0, 0], 0.29); ap(hg, G.sphere, flM, [0.29, 0, 0], 0.028); head.add(hg);
-    } else if (id === 'radar') {
-      ap(head, G.cyl, mtM, [0, 0.26, -0.02], [0.02, 0.15, 0.02]); ap(head, G.sphere, sciFiMat(0x55d8ff, { metalness: 0.65, env: 0.55 }), [0, 0.345, 0.02], [0.155, 0.042, 0.155], [0.55, 0, 0]);
-      const feed = navLight(0x66f4ff, 0.1); feed.position.set(0, 0.37, 0.09); head.add(feed);
+    const normId = id === 'catears' ? 'floodlight' : id;
+    if (normId === 'none') return;
+    if (normId === 'floodlight') {
+      // Dual-Beam Floodlight Array: machined titanium dorsal rail + twin angled high-lumen optical pods
+      ap(head, G.box, dkM, [0, 0.238, 0.04], [0.29, 0.026, 0.045]);
+      ap(head, G.box, mtM, [0, 0.252, 0.04], [0.24, 0.012, 0.028]);
+      const lampLens = new THREE.MeshBasicMaterial({ color: 0xe6fbff });
+      for (const s of [-1, 1]) {
+        ap(head, G.cyl, dkM, [s * 0.135, 0.268, 0.055], [0.038, 0.088, 0.038], [H + 0.08, 0, 0]);
+        ap(head, G.torusThin, mtM, [s * 0.135, 0.266, 0.098], 0.036);
+        ap(head, G.disc, lampLens, [s * 0.135, 0.266, 0.102], 0.030);
+        const halo = navLight(0xcff6ff, 0.16); halo.position.set(s * 0.135, 0.266, 0.118); head.add(halo);
+      }
+    } else if (normId === 'monocle') {
+      // HUD Tactical Monocle: temple hinge + titanium boom arm + cyan holographic reticle lens
+      ap(head, G.box, dkM, [-0.228, 0.04, 0.04], [0.038, 0.052, 0.078]);
+      ap(head, G.cyl, mtM, [-0.19, 0.025, 0.165], [0.011, 0.18, 0.011], [H, 0.42, 0]);
+      const retM = new THREE.MeshBasicMaterial({ color: 0x58f2ff, transparent: true, opacity: 0.42, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false });
+      ap(head, G.torusThin, flM, [-0.09, 0.028, 0.245], 0.068, [0, -0.26, 0]);
+      ap(head, G.disc, retM, [-0.09, 0.028, 0.246], 0.064, [0, -0.26, 0]);
+      ap(head, G.box, new THREE.MeshBasicMaterial({ color: 0x9cf8ff }), [-0.09, 0.028, 0.252], [0.05, 0.006, 0.004], [0, -0.26, 0]);
+    } else if (normId === 'antenna') {
+      // Twin Deep-Space Comms: asymmetric dual whips + folding parabolic dish + telemetry diodes
+      ap(head, G.cyl, mtM, [-0.145, 0.27, -0.04], [0.011, 0.30, 0.011], [0, 0, 0.14]);
+      ap(head, G.sphere, trM, [-0.168, 0.35, -0.02], [0.072, 0.024, 0.072], [0.62, 0, 0.18]);
+      ap(head, G.cyl, mtM, [0.155, 0.23, -0.07], [0.009, 0.22, 0.009], [-0.12, 0, -0.18]);
+      const tipL = navLight(0x55f0ff, 0.13); tipL.position.set(-0.175, 0.42, -0.04); head.add(tipL);
+      const tipR = navLight(0xf6c85f, 0.10); tipR.position.set(0.178, 0.34, -0.085); head.add(tipR);
+    } else if (normId === 'sunvisor') {
+      // Solar Rim-Visor: cantilevered Kapton-gold & titanium sun-shield brow over upper visor
+      ap(head, GEO_BROW_SHIELD, flM, [0, 0.065, 0.055], [0.246, 0.185, 0.258], [0.34, 0, 0]);
+      ap(head, G.torusThin, dkM, [0, 0.115, 0.11], [0.215, 0.085, 0.19], [0.22, 0, 0]);
+      for (const s of [-1, 1]) ap(head, G.cyl, mtM, [s * 0.232, 0.08, 0.02], [0.028, 0.032, 0.028], [0, 0, H]);
+      ap(head, G.box, new THREE.MeshBasicMaterial({ color: 0xffd86b }), [0, 0.165, 0.215], [0.14, 0.012, 0.012]);
+    } else if (normId === 'halo') {
+      // Bio-Lidar Halo: precision floating telemetry ring with 3 optical lidar nodes
+      const hg = new THREE.Group(); hg.position.set(0, 0.315, -0.01); hg.rotation.set(H - 0.14, 0, 0.08);
+      ap(hg, G.torusThin, new THREE.MeshBasicMaterial({ color: 0x62f0ff }), [0, 0, 0], 0.265);
+      ap(hg, G.torusThin, mtM, [0, 0, 0], 0.285);
+      for (let k = 0; k < 3; k++) {
+        const a = k * (Math.PI * 2 / 3);
+        ap(hg, G.sphere, k === 0 ? flM : new THREE.MeshBasicMaterial({ color: 0x6ef6ff }), [Math.cos(a) * 0.275, Math.sin(a) * 0.275, 0], 0.024);
+      }
+      head.add(hg);
+      this._haloRing = hg;
+    } else if (normId === 'radar') {
+      // Orbital Telemetry Fin: sleek swept dorsal avionics blade-fin with cyan transponder strips
+      ap(head, G.box, dkM, [0, 0.255, -0.02], [0.032, 0.11, 0.28], [-0.14, 0, 0]);
+      ap(head, G.box, trM, [0, 0.295, -0.06], [0.022, 0.075, 0.22], [-0.22, 0, 0]);
+      ap(head, G.box, new THREE.MeshBasicMaterial({ color: 0x62f4ff }), [0, 0.275, -0.02], [0.038, 0.014, 0.19], [-0.14, 0, 0]);
+      ap(head, G.cyl, mtM, [0, 0.29, -0.22], [0.008, 0.14, 0.008], [H, 0, 0]);
+      const feed = navLight(0x66f4ff, 0.11); feed.position.set(0, 0.33, -0.16); head.add(feed);
+    } else if (normId === 'crown') {
+      // Starlight Crown (prestige): refined machined gold-titanium celestial diadem + crystal emitters
+      ap(head, G.torusThin, flM, [0, 0.238, 0], 0.168, [H, 0, 0]);
+      ap(head, G.torusThin, mtM, [0, 0.224, 0], 0.182, [H, 0, 0]);
+      const gemM = new THREE.MeshBasicMaterial({ color: 0x8ef6ff });
+      for (let i = 0; i < 5; i++) {
+        const a = (i - 2) * 0.52;
+        const h = i === 2 ? 0.056 : (Math.abs(i - 2) === 1 ? 0.040 : 0.028);
+        ap(head, G.octa, flM, [Math.sin(a) * 0.168, 0.25 + h * 0.65, Math.cos(a) * 0.168], [0.018, h, 0.014]);
+        if (i === 2) ap(head, G.octa, gemM, [0, 0.285, 0.174], [0.014, 0.022, 0.014]);
+      }
     }
   }
 
@@ -290,6 +478,8 @@ class AstronautModel {
     const mk = k => { const g = new THREE.Group(); mount.add(g); this._tools[k] = g; return g; };
     const scan = mk('scan'); this.parts.scanner = scan;
     ap(scan, G.box, dkM, [0, 0, 0.05], [0.072, 0.055, 0.15]); ap(scan, G.box, trM, [0, 0.028, 0.03], [0.064, 0.014, 0.10]); ap(scan, G.cyl, cyG, [0, 0, 0.13], [0.026, 0.015, 0.026], [H, 0, 0]);
+    this._scanDemoBeam = ap(scan, GEO_VOL_BEAM, volBeamMat(0x5ef2ff, 0.48), [0, 0, 0.14], [0.55, 0.55, 1.45]);
+    this._scanDemoBeam.visible = false;
     const drill = mk('drill'), bit = new THREE.Group(); bit.position.set(0, 0, 0.21); drill.add(bit); this.parts.drillBit = bit;
     ap(drill, G.box, dkM, [0, 0, 0.03], [0.075, 0.08, 0.14]); ap(drill, G.cyl, amG, [0, 0, 0.105], [0.038, 0.025, 0.038], [H, 0, 0]); ap(bit, GEO_DRILL_BIT, mtM, [0, 0, 0], 1);
     for (let i = -2; i <= 2; i++) ap(bit, G.torusThin, dkM, [0, 0, i * 0.034], 0.024 - i * 0.004, [0.25, 0, i]);
@@ -298,6 +488,136 @@ class AstronautModel {
     const drone = mk('drone');
     ap(drone, G.box, trM, [0, 0.01, 0.055], [0.095, 0.024, 0.11]); ap(drone, G.disc, cyG, [0, 0.026, 0.06], 0.038, [-H, 0, 0]);
     for (const s of [-1, 1]) ap(drone, G.cyl, mtM, [s * 0.038, 0.05, 0.10], [0.005, 0.09, 0.005], [0.25, 0, s * 0.2]);
+  }
+
+  applyUpgradeVisuals(overrides = null) {
+    this._demoOverrides = overrides || null;
+    const g = this.upgradeGroups;
+    if (!g) return;
+    const suitT = overrides?.all ?? overrides?.suit ?? overrides?.eva ?? (typeof getUpgradePillarTier === 'function' ? getUpgradePillarTier('suit') : 1);
+    this._activeSuitTier = suitT;
+    if (g.suit2) g.suit2.visible = suitT >= 2;
+    if (g.suit3) g.suit3.visible = suitT >= 3;
+    if (g.suit4) g.suit4.visible = suitT >= 4;
+    for (const r of this._bootShockRings) r.visible = suitT >= 3;
+  }
+
+  setHangarDemo(pillar, tier = 2, dt = 0.016, t = 0) {
+    const dtC = clamp(dt || 0.016, 0.001, 0.06);
+    const normP = pillar === 'eva' ? 'suit' : pillar;
+    if (!normP) {
+      if (this._hangarDemo) {
+        this._hangarDemo = null;
+        this.applyUpgradeVisuals(null);
+      }
+      this._demoHoverY = damp(this._demoHoverY, 0, 7.5, dtC);
+      this.bodyPivot.position.y = this._demoHoverY;
+      this._wingDeploy = damp(this._wingDeploy, 0, 7.0, dtC);
+      if (this._gliderL) { this._gliderL.rotation.y = lerp(-1.26, -0.22, this._wingDeploy); this._gliderL.rotation.z = lerp(-0.32, 0.10, this._wingDeploy); }
+      if (this._gliderR) { this._gliderR.rotation.y = lerp(1.26, 0.22, this._wingDeploy); this._gliderR.rotation.z = lerp(0.32, -0.10, this._wingDeploy); }
+      if (this._dashAura) this._dashAura.visible = false;
+      if (this._hangarDrone) this._hangarDrone.visible = false;
+      if (this._scanDemoBeam) this._scanDemoBeam.visible = false;
+      return;
+    }
+
+    const effTier = clamp(Math.floor(tier || 2), 1, 4);
+    const key = normP === 'all' ? 'all' : (normP === 'suit' ? 'suit' : null);
+    if (!this._hangarDemo || this._hangarDemo.pillar !== normP || this._hangarDemo.tier !== effTier) {
+      this._hangarDemo = { pillar: normP, tier: effTier };
+      this.applyUpgradeVisuals(key ? { [key]: effTier } : null);
+    }
+
+    const isSuit = normP === 'suit' || normP === 'all';
+    const isDrone = normP === 'drone' || normP === 'all';
+    const isSci = normP === 'science';
+
+    // Smooth low-G levitation hover during EVA suit showcase
+    const targetHover = isSuit ? (0.28 + effTier * 0.045 + Math.sin(t * 2.6) * 0.065) : 0;
+    this._demoHoverY = damp(this._demoHoverY, targetHover, 6.0, dtC);
+    this.bodyPivot.position.y = this._demoHoverY;
+
+    // Fan open Mk.III folding dorsal holographic glider wings smoothly!
+    const wantWings = isSuit && effTier >= 3;
+    this._wingDeploy = damp(this._wingDeploy, wantWings ? 1 : 0, 5.5, dtC);
+    if (this._gliderL && this._gliderR) {
+      const breath = wantWings ? Math.sin(t * 3.0) * 0.05 : 0;
+      this._gliderL.rotation.y = lerp(-1.26, -0.20 + breath, this._wingDeploy);
+      this._gliderL.rotation.z = lerp(-0.34, 0.12 + breath * 0.5, this._wingDeploy);
+      this._gliderR.rotation.y = lerp(1.26, 0.20 - breath, this._wingDeploy);
+      this._gliderR.rotation.z = lerp(0.34, -0.12 - breath * 0.5, this._wingDeploy);
+      if (this._gliderMat?.uniforms?.uAlpha) this._gliderMat.uniforms.uAlpha.value = 0.22 + this._wingDeploy * 0.72;
+    }
+
+    // Ignite PLSS + Mk.II gold booster plumes during EVA demo
+    const P = this.parts;
+    if (isSuit) {
+      const fl = 0.86 + Math.sin(t * 36) * 0.16;
+      if (P.jetFlameL && P.jetFlameR) {
+        P.jetFlameL.visible = P.jetFlameR.visible = true;
+        const len = (0.42 + effTier * 0.10) * fl;
+        P.jetFlameL.scale.set(0.08, 0.08, len);
+        P.jetFlameR.scale.set(0.08, 0.08, len * (1.82 - fl));
+      }
+      if (P.jetAuxL && P.jetAuxR) {
+        const showAux = effTier >= 2;
+        P.jetAuxL.visible = P.jetAuxR.visible = showAux;
+        if (showAux) {
+          P.jetAuxL.scale.set(0.068, 0.068, 0.44 * fl);
+          P.jetAuxR.scale.set(0.068, 0.068, 0.44 * (1.80 - fl));
+        }
+      }
+    }
+
+    // Pulse Mk.III cobalt shock-boot rings
+    for (const r of this._bootShockRings) {
+      if (r.visible) {
+        const p = isSuit ? (1.0 + 0.16 * Math.sin(t * 6.5)) : 1.0;
+        r.scale.set(p, 1, p);
+        if (r.userData.holo?.material?.uniforms?.uAlpha) {
+          r.userData.holo.material.uniforms.uAlpha.value = isSuit ? (0.65 + 0.35 * Math.sin(t * 6.5)) : 0.35;
+        }
+      }
+    }
+
+    // Illuminate Mk.IV plasma dash aura & quantum trim filaments
+    if (this._dashAura && this._dashAuraMat) {
+      const showAura = isSuit && effTier >= 4;
+      this._dashAura.visible = showAura;
+      if (showAura) {
+        const pulse = 0.55 + 0.45 * Math.sin(t * 4.2);
+        this._dashAuraMat.uniforms.uAlpha.value = 0.42 + pulse * 0.44;
+        const sc = 1.0 + pulse * 0.06;
+        this._dashAura.scale.set(0.46 * sc, 0.56 * sc, 0.42 * sc);
+      }
+    }
+
+    // Deploy shoulder wingman companion drone during 'drone' demo
+    if (this._hangarDrone) {
+      this._hangarDrone.visible = isDrone;
+      if (isDrone) {
+        const a = t * 1.45;
+        this._hangarDrone.position.set(-0.74 + Math.cos(a) * 0.24, 1.88 + Math.sin(t * 2.8) * 0.10, 0.16 + Math.sin(a) * 0.28);
+        this._hangarDrone.rotation.y = Math.sin(t * 1.1) * 0.45;
+        for (let i = 0; i < this._hangarDroneRings.length; i++) {
+          this._hangarDroneRings[i].visible = i === 0 || effTier >= 3;
+          this._hangarDroneRings[i].rotation.z += dtC * (i === 0 ? 3.2 : -4.4);
+        }
+        if (this._hangarDroneBeam) {
+          this._hangarDroneBeam.visible = true;
+          this._hangarDroneBeam.material.uniforms.uIntensity.value = 0.28 + 0.18 * Math.sin(t * 5.2);
+        }
+      }
+    }
+
+    // Handheld scanner beam during 'science' demo
+    if (this._scanDemoBeam) {
+      this._scanDemoBeam.visible = isSci;
+      if (isSci) {
+        this.setTool('scan');
+        this._scanDemoBeam.material.uniforms.uIntensity.value = 0.35 + 0.22 * Math.sin(t * 6.0);
+      }
+    }
   }
 
   setDust(hexColor, amount = 0) { if (hexColor != null) this._dustCol.value.set(hexColor); this._dustAmt.value = clamp(amount, 0, 1); }
@@ -335,16 +655,38 @@ class AstronautModel {
   update(t, mode = 'idle', opts = {}) {
     const P = this.parts; if (!P.pelvis) return;
     if (this.isPrism && this.visorMat) this.visorMat.uniforms.uColor.value.setHSL((t * 0.22) % 1, 0.84, 0.62);
+    if (this._suitPrism && this._suitMats.length) {
+      for (const m of this._suitMats) if (m?.uniforms?.uRimColor) m.uniforms.uRimColor.value.setHSL((t * 0.14) % 1, 0.82, 0.68);
+    }
+    if (this._haloRing) this._haloRing.rotation.z = t * 0.85;
     this._baseY.value = this.root.position.y;
     const step = opts.dt ?? clamp(t - (this._lastT ?? t), 0, 0.05); this._lastT = t;
     const g = opts.gait ?? t * 9, stride = opts.stride ?? 1, lean = opts.lean ?? 0, turnBank = opts.turnBank ?? 0;
-    const velY = opts.velY ?? 0, grav = opts.gravity ?? 9.8, getH = opts.getHeight || null, jet = !!opts.jetpack || mode === 'jet';
+    const velY = opts.velY ?? 0, grav = opts.gravity ?? 9.8, getH = opts.getHeight || null;
+    const demoP = this._hangarDemo?.pillar || null;
+    const demoSuit = demoP === 'suit' || demoP === 'all';
+    const demoSci = demoP === 'science';
+    const jet = !!opts.jetpack || mode === 'jet' || demoSuit;
     this._gaitStyle = grav < 10 ? 'lowG' : grav >= 18 ? 'highG' : 'medG';
     const eff = jet ? 'jet' : (mode === 'drive' || mode === 'happy') ? mode : (mode === 'jump' || mode === 'fall' || opts.grounded === false) ? (velY < -1.5 ? 'fall' : 'jump') : mode;
     const showJet = jet || eff === 'happy';
     if (P.jetFlameL) {
       P.jetFlameL.visible = P.jetFlameR.visible = showJet;
       if (showJet) { const fl = 0.84 + Math.sin(t * 34) * 0.16; P.jetFlameL.scale.set(0.075, 0.075, 0.48 * fl); P.jetFlameR.scale.set(0.075, 0.075, 0.48 * (1.76 - fl)); }
+    }
+    if (P.jetAuxL && P.jetAuxR) {
+      const showAux = showJet && (this._activeSuitTier || 1) >= 2;
+      P.jetAuxL.visible = P.jetAuxR.visible = showAux;
+      if (showAux) { const fl = 0.85 + Math.sin(t * 38) * 0.15; P.jetAuxL.scale.set(0.064, 0.064, 0.42 * fl); P.jetAuxR.scale.set(0.064, 0.064, 0.42 * (1.78 - fl)); }
+    }
+    if (!demoSuit && this._gliderL && this._gliderR) {
+      const wantGlide = (this._activeSuitTier || 1) >= 3 && (eff === 'jet' || eff === 'fall' || (eff === 'jump' && velY < 0.8));
+      this._wingDeploy = damp(this._wingDeploy || 0, wantGlide ? 1 : 0, 6.0, step || 0.016);
+      this._gliderL.rotation.y = lerp(-1.26, -0.22, this._wingDeploy);
+      this._gliderL.rotation.z = lerp(-0.34, 0.10, this._wingDeploy);
+      this._gliderR.rotation.y = lerp(1.26, 0.22, this._wingDeploy);
+      this._gliderR.rotation.z = lerp(0.34, -0.10, this._wingDeploy);
+      if (this._gliderMat?.uniforms?.uAlpha) this._gliderMat.uniforms.uAlpha.value = 0.16 + this._wingDeploy * 0.72;
     }
     for (let i = 0; i < this._rcsPuffs.length; i++) {
       const pf = this._rcsPuffs[i]; pf.visible = jet && (Math.sin(t * 27 + i * 2.1) > 0.1 || Math.abs(turnBank) > 0.05);
@@ -408,7 +750,8 @@ class AstronautModel {
       else if (idx === 1) { shLx = -0.80 * w; shLz = 0.13 + 0.12 * w; elLx = -0.22 - 0.92 * w; faLy = -0.45 * w; hdX = 0.24 * w; hdY = 0.32 * w; }
       else hdY = Math.sin((cyc / 1.9) * Math.PI * 2) * 0.36;
     }
-    if (opts.scanning && eff !== 'drive') { shRx = -0.92; shRz = -0.14; elRx = -0.44; }
+    if ((opts.scanning || demoSci) && eff !== 'drive') { shRx = -0.92; shRz = -0.14; elRx = -0.44; }
+    if (demoP === 'drone') { hdY = -0.32 + Math.sin(t * 1.4) * 0.18; hdX = -0.16; }
     if (opts.lookTarget && eff !== 'happy') {
       const dx = opts.lookTarget.x - this.root.position.x, dy = opts.lookTarget.y - (this.root.position.y + 1.62), dz = opts.lookTarget.z - this.root.position.z, dH = Math.hypot(dx, dz);
       if (dH > 0.25 && dH < 30) {

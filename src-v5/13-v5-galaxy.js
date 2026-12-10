@@ -297,6 +297,66 @@ class GalaxyExplorer {
     return true;
   }
 
+  _resolveCosmicSystemId(sysId) {
+    const key = String(sysId || '').trim().toLowerCase();
+    const aliasMap = {
+      alpha_cen: 'proxima',
+      alpha_centauri: 'proxima',
+      proxima_centauri: 'proxima',
+      barnard: 'barnards',
+      barnards_star: 'barnards',
+      sirius_ab: 'sirius',
+      eps_eridani: 'eps_eri',
+      epsilon_eridani: 'eps_eri',
+      tau_ceti: 'tau_ceti',
+      trappist: 'trappist1',
+      trappist_1: 'trappist1',
+      '51_pegasi': 'pegasi51',
+      pegasi_51: 'pegasi51',
+      kepler_186: 'kepler186',
+      k218: 'k2_18',
+      hr8799: 'hr_8799',
+      lich: 'psr_b1257',
+      vega: 'hr_8799',
+      pleiades: 'hr_8799'
+    };
+    const mapped = aliasMap[key] || key;
+    if (typeof EXOPLANET_SYSTEMS !== 'undefined' && Array.isArray(EXOPLANET_SYSTEMS)) {
+      if (EXOPLANET_SYSTEMS.some(e => e.id === mapped)) return mapped;
+      const fuzzy = EXOPLANET_SYSTEMS.find(e => e.name.toLowerCase().includes(mapped));
+      if (fuzzy) return fuzzy.id;
+    }
+    return 'proxima';
+  }
+
+  // Cleanly exit SeamlessCosmicZoom and drop directly into flyable 3D flight inside an exoplanet star system
+  enterSystemFromCosmicZoom(sysId, opts = null) {
+    const resolvedId = this._resolveCosmicSystemId(sysId);
+    if (typeof window !== 'undefined' && window.SeamlessCosmicZoom?.active) {
+      if (typeof window.SeamlessCosmicZoom.exitToExternal === 'function') {
+        window.SeamlessCosmicZoom.exitToExternal();
+      } else {
+        window.SeamlessCosmicZoom.close?.({ restoreShip: true, silent: true, preserveExternalPhase: true });
+      }
+    }
+    if (typeof InterstellarJump !== 'undefined' && InterstellarJump?.active) {
+      InterstellarJump.cancel();
+    }
+    const ok = this.startSystemFlight(resolvedId, {
+      fromInterstellar: true,
+      fromCosmicZoom: true,
+      neighborId: opts?.neighborId || resolvedId
+    });
+    if (typeof show === 'function') show('galaxy-hud', true);
+    if (typeof updateControlVisibility === 'function') updateControlVisibility();
+    if (typeof pointer !== 'undefined') pointer?.syncControlsVisibility?.(true);
+    if (typeof composer !== 'undefined' && composer) {
+      composer.flash = Math.max(composer.flash || 0, 0.36);
+    }
+    if (typeof audio !== 'undefined') audio?.warpExit?.();
+    return { ok, sysId: resolvedId };
+  }
+
   exit(silent = false) {
     if (!this.active) return;
     this.active = false;
@@ -2626,10 +2686,6 @@ class GalaxyExplorer {
   update(dt, t, camera) {
     if (!this.active) return;
     this._hideInterstellarPrompt();
-    if (typeof PowersOfTen !== 'undefined' && PowersOfTen.active) {
-      PowersOfTen.update(dt, t);
-      if (!this.active) return;
-    }
     const look = pointer.consumeLook();
     const zoom = pointer.consumeZoom();
 

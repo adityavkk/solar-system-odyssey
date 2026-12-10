@@ -1,18 +1,41 @@
 // ============================================================================
-// 04d-gear.js — Hangar gear upgrades bought with crystals. Cheap, starter
-// friendly, and each one has an effect you can feel right away.
+// 04d-gear.js — Hangar gear upgrades bought with crystals. Kept 100%
+// backward-compatible while delegating seamlessly to RPGProgression (04e)
+// and SAVE.upgrades so all existing callers automatically benefit from
+// Mk.I–Mk.IV hardware upgrades.
 // Kept apart from CATALOG so gift pods never hand out gear.
 // ============================================================================
 const GEAR_CATALOG = [
-  { id: 'turbo', name: 'Hover-Rover Turbo', cost: 12, tag: 'ROVER', desc: 'Rover top speed +35% and a stronger boost.' },
-  { id: 'telephoto', name: 'Deep-Space Telephoto Lens', cost: 15, tag: 'PHOTO', desc: 'Telescope reaches 1.8x farther and locks on faster.' },
-  { id: 'afterburner', name: 'Ion Afterburner', cost: 18, tag: 'SHIP', desc: 'Boost lasts longer, recharges faster, flies faster.' },
-  { id: 'geyserJets', name: 'Geyser-Jump Thrusters', cost: 12, tag: 'SUIT', desc: 'Geysers, vents and dust devils launch you 40% higher; stronger jetpack.' },
-  { id: 'sweeper', name: 'Magnetic Sample Sweeper', cost: 10, tag: 'MAGNET', desc: 'Pulls crystals, samples and comet shards from twice as far.' }
+  { id: 'turbo', name: 'Hover-Rover Turbo', cost: 12, tag: 'ROVER', pillar: 'rover', desc: 'Rover top speed +35% and a stronger boost.' },
+  { id: 'telephoto', name: 'Deep-Space Telephoto Lens', cost: 15, tag: 'PHOTO', pillar: 'science', desc: 'Telescope reaches 1.8x farther and locks on faster.' },
+  { id: 'afterburner', name: 'Ion Afterburner', cost: 18, tag: 'SHIP', pillar: 'ship', desc: 'Boost lasts longer, recharges faster, flies faster.' },
+  { id: 'geyserJets', name: 'Geyser-Jump Thrusters', cost: 12, tag: 'SUIT', pillar: 'suit', desc: 'Geysers, vents and dust devils launch you 40% higher; stronger jetpack.' },
+  { id: 'sweeper', name: 'Magnetic Sample Sweeper', cost: 10, tag: 'MAGNET', pillar: 'science', desc: 'Pulls crystals, samples and comet shards from twice as far.' }
 ];
 
+const LEGACY_GEAR_PILLAR_MAP = {
+  turbo: 'rover',
+  telephoto: 'science',
+  afterburner: 'ship',
+  geyserJets: 'suit',
+  sweeper: 'science'
+};
+
 function hasGear(id) {
-  return !!(SAVE.gear && SAVE.gear[id]);
+  if (typeof SAVE !== 'undefined' && SAVE?.gear && SAVE.gear[id]) return true;
+  const pillar = LEGACY_GEAR_PILLAR_MAP[id];
+  if (pillar) {
+    const rpg = typeof RPGProgression !== 'undefined'
+      ? RPGProgression
+      : (typeof window !== 'undefined' ? window.RPGProgression : null);
+    if (rpg && typeof rpg.getTier === 'function') {
+      return rpg.getTier(pillar) >= 2;
+    }
+    if (typeof SAVE !== 'undefined' && SAVE?.upgrades && (SAVE.upgrades[pillar] || 1) >= 2) {
+      return true;
+    }
+  }
+  return false;
 }
 
 // Returns 'bought' | 'owned' | 'poor'.
@@ -24,12 +47,40 @@ function buyGear(id) {
   SAVE.crystals -= g.cost;
   SAVE.gear = SAVE.gear || {};
   SAVE.gear[id] = true;
+  const pillar = LEGACY_GEAR_PILLAR_MAP[id];
+  if (pillar) {
+    SAVE.upgrades = SAVE.upgrades || { ship: 1, rover: 1, suit: 1, science: 1, drone: 1 };
+    if ((SAVE.upgrades[pillar] || 1) < 2) SAVE.upgrades[pillar] = 2;
+    const rpg = typeof RPGProgression !== 'undefined'
+      ? RPGProgression
+      : (typeof window !== 'undefined' ? window.RPGProgression : null);
+    rpg?.ensureMigrated?.();
+    if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function' && typeof CustomEvent === 'function') {
+      try { window.dispatchEvent(new CustomEvent('sso:upgrade-changed', { detail: { pillarId: pillar, tier: SAVE.upgrades[pillar] } })); } catch {}
+    }
+  }
   persistSave();
   return 'bought';
 }
 
-// Gameplay numbers that gear modifies, in one place.
+// Gameplay numbers that gear & RPG hardware upgrades modify, in one place.
 function gearTuning() {
+  const rpg = typeof RPGProgression !== 'undefined'
+    ? RPGProgression
+    : (typeof window !== 'undefined' ? window.RPGProgression : null);
+  if (rpg && typeof rpg.tuning === 'function') {
+    const t = rpg.tuning();
+    return Object.assign({}, t, {
+      boostDur: hasGear('afterburner') ? Math.max(t.boostDur, 1.10) : t.boostDur,
+      boostCD: hasGear('afterburner') ? Math.min(t.boostCD, 0.45) : t.boostCD,
+      boostMul: hasGear('afterburner') ? Math.max(t.boostMul, 2.70) : t.boostMul,
+      scopeRange: hasGear('telephoto') ? Math.max(t.scopeRange, 1.8) : t.scopeRange,
+      scopeHold: hasGear('telephoto') ? Math.min(t.scopeHold, 0.6) : t.scopeHold,
+      spaceMagnet: hasGear('sweeper') ? Math.max(t.spaceMagnet, 24) : t.spaceMagnet,
+      shardMagnet: hasGear('sweeper') ? Math.max(t.shardMagnet, 7) : t.shardMagnet,
+      jetLift: hasGear('geyserJets') ? Math.max(t.jetLift, 8.2) : t.jetLift
+    });
+  }
   return {
     boostDur: hasGear('afterburner') ? 1.10 : 0.80,
     boostCD: hasGear('afterburner') ? 0.45 : 0.55,

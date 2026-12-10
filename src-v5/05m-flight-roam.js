@@ -69,9 +69,31 @@ function updateRoam(dt, t) {
       }
       G.speed = seedU;
     }
-    if (warpDrive.stage === 'align') cancelWarpDrive();
+    if (warpDrive.stage === 'align') {
+      cancelWarpDrive();
+      if (window.ObjectTracker?.active && window.ObjectTracker.viaWarp) {
+        window.ObjectTracker.release({ reason: 'warpCancel', silent: true });
+      }
+    }
+    if (window.ObjectTracker?.active && !window.ObjectTracker.viaWarp && window.ObjectTracker.phase === 'approaching' && mv.y < -0.55) {
+      window.ObjectTracker.release({ reason: 'manual' });
+    }
   }
-  if ((warpDrive.active || orbitPilot.active) && G.tapFlyActive) {
+  if (window.ObjectTracker?.active) {
+    const _ot = window.ObjectTracker;
+    if (orbitPilot.active) {
+      _ot.release({ reason: 'orbitPilot', silent: true });
+    } else if (warpDrive.active) {
+      if (!_ot.viaWarp || (warpDrive.target && _ot.target && warpDrive.target.id !== _ot.target.id)) {
+        _ot.release({ reason: 'warp', silent: true });
+      }
+    } else if (_ot.viaWarp) {
+      _ot.release({ reason: 'warpCancel', silent: true });
+    } else if (G.tapFlyActive || G.targetPos) {
+      _ot.release({ reason: 'waypoint', silent: true });
+    }
+  }
+  if ((warpDrive.active || orbitPilot.active || window.ObjectTracker?.active) && G.tapFlyActive) {
     if (typeof clearTapFly === 'function') clearTapFly();
     else { G.tapFlyActive = false; G.tapFlyPos = null; }
   }
@@ -201,23 +223,32 @@ function updateRoam(dt, t) {
       warpDrive.target = null;
 
       if (arrivedRef && shouldLand && arrivedRef.kind === 'world') {
+        if (window.ObjectTracker?.active) window.ObjectTracker.release({ reason: 'land', silent: true });
         const base = findBaseByBody(arrivedRef.id);
         if (base) { beginAtmosphericDescent(base); return; }
       }
-      if (arrivedRef && center && !pointer.dragging) {
-        frameSpaceCameraOn(center, camDistFor(arrivedRef), arrivedRef.id === 'saturn' ? 0.30 : 0.22);
-      }
-      if (arrivedRef && shouldOrbit) {
-        orbitPilot.engage(arrivedRef, G.pos, world, signatures);
-        if (arrivedRef.kind === 'world') missionEvent('orbit', { bodyId: arrivedRef.id });
-      }
-      if (arrivedRef?.kind === 'sig') {
-        const it = signatures.get(arrivedRef.id);
-        if (it) showBanner(`Arrived at <b>${esc(it.def.name)}</b> (${it.def.code}) · Press <b>T / E</b> to deep-scan telemetry`, 4.2);
-      } else if (arrivedRef?.kind === 'world') {
-        const meta = getBodyMeta(arrivedRef.id);
-        const orbKind = meta.id === 'sun' ? 'solar orbit' : 'terminator orbit';
-        showBanner(`Entered <b>${meta.name}</b> ${orbKind} · <b>T</b> Telescope photo · <b>E</b> Land`, 3.6);
+      if (arrivedRef && window.ObjectTracker?.active && window.ObjectTracker.viaWarp) {
+        window.ObjectTracker.onWarpArrived(arrivedRef, {
+          G, world, signatures,
+          orbitalStation: typeof orbitalStation !== 'undefined' ? orbitalStation : null,
+          audio, showBanner, missionEvent
+        });
+      } else {
+        if (arrivedRef && center && !pointer.dragging) {
+          frameSpaceCameraOn(center, camDistFor(arrivedRef), arrivedRef.id === 'saturn' ? 0.30 : 0.22);
+        }
+        if (arrivedRef && shouldOrbit) {
+          orbitPilot.engage(arrivedRef, G.pos, world, signatures);
+          if (arrivedRef.kind === 'world') missionEvent('orbit', { bodyId: arrivedRef.id });
+        }
+        if (arrivedRef?.kind === 'sig') {
+          const it = signatures.get(arrivedRef.id);
+          if (it) showBanner(`Arrived at <b>${esc(it.def.name)}</b> (${it.def.code}) · Press <b>T / E</b> to deep-scan telemetry`, 4.2);
+        } else if (arrivedRef?.kind === 'world') {
+          const meta = getBodyMeta(arrivedRef.id);
+          const orbKind = meta.id === 'sun' ? 'solar orbit' : 'terminator orbit';
+          showBanner(`Entered <b>${meta.name}</b> ${orbKind} · <b>T</b> Telescope photo · <b>E</b> Land`, 3.6);
+        }
       }
     }
   } else if (orbitPilot.active) {
@@ -259,6 +290,63 @@ function updateRoam(dt, t) {
     }
     show('autopilot-hud', true);
     show('btn-ap-land', tg.kind === 'world');
+  } else if (window.ObjectTracker?.active && !window.ObjectTracker.viaWarp) {
+    // v11 Double-Click Object Tracking: Tangential Auto-Approach & Pseudogravity Orbit Follow
+    const gp = typeof V5Flight !== 'undefined' ? V5Flight.gp : null;
+    const keyClimb = (keysDown.has(' ') ? 1 : 0) - (keysDown.has('f') ? 1 : 0);
+    const climbIn = clamp(keyClimb + (pointer.climbInput || 0) + (gp?.climb || 0), -1, 1);
+    const boostHeld = keysDown.has('Shift') || !!pointer?.boostHeld || !!gp?.boost;
+    const stillActive = window.ObjectTracker.update(dt, t, {
+      G,
+      world,
+      signatures,
+      orbitalStation: typeof orbitalStation !== 'undefined' ? orbitalStation : null,
+      V5Flight: typeof V5Flight !== 'undefined' ? V5Flight : null,
+      mv,
+      climbIn,
+      boostHeld,
+      boostActive: boostHeld,
+      maxSpd,
+      baseMaxSpd,
+      audio,
+      fx,
+      ship,
+      showBanner,
+      missionEvent,
+      selectTarget,
+      warpDrive,
+      orbitPilot,
+      pointer,
+      camera,
+      renderer
+    });
+    show('autopilot-hud', false);
+    if (stillActive && window.ObjectTracker.active) {
+      if (window.ObjectTracker.phase === 'approaching') {
+        if (typeof V5Flight !== 'undefined') V5Flight.applySpaceAutoChase(dt, true, false);
+        if (!photoActive) {
+          const apSurge = clamp((clamp((G.speed - 16) * 0.11, 0, 8.0) + (G.boostT > 0 ? 5.5 : 0)) * fovSurgeMul, 0, 17.5) * (rmRoam ? 0.4 : 1.0);
+          G.fovTarget = baseFov + apSurge;
+        }
+      } else {
+        const otCenter = window.ObjectTracker.getTargetCenter(_orbCenter, {
+          world,
+          signatures,
+          orbitalStation: typeof orbitalStation !== 'undefined' ? orbitalStation : null
+        });
+        if (!pointer.dragging && (G.camIdleT || 0) > 3.2 && otCenter) {
+          const ideal = Math.atan2(G.pos.x - otCenter.x, G.pos.z - otCenter.z) + camFrameAz(G.pos.distanceTo(otCenter));
+          let da = ideal - G.camAz;
+          while (da > Math.PI) da -= Math.PI * 2;
+          while (da < -Math.PI) da += Math.PI * 2;
+          G.camAz += da * clamp(dt * 0.45 * clamp((G.camIdleT - 3.2) / 2, 0, 1), 0, 1);
+        }
+        if (!photoActive) {
+          const escSurge = (G.boostT > 0 ? (6.5 + 3.0 * odT) : 0) * fovSurgeMul * (rmRoam ? 0.4 : 1.0);
+          G.fovTarget = baseFov + escSurge;
+        }
+      }
+    }
   } else if (G.tapFlyActive && G.tapFlyPos) {
     // 3D Tap-to-Fly smooth steering & arrival
     const dx = G.tapFlyPos.x - G.pos.x;
@@ -655,15 +743,21 @@ function updateRoam(dt, t) {
   const fwdVelNow = (typeof V5Flight !== 'undefined' && V5Flight.vel3)
     ? (V5Flight.vel3.x * shipFwdX + V5Flight.vel3.z * shipFwdZ)
     : G.speed;
-  const isBacking = !warpDrive.active && !orbitPilot.active && !G.tapFlyActive && !G.targetPos && G.boostT <= 0 && (mv.y < -0.10 || fwdVelNow < -0.18);
+  const _otActive = !!(window.ObjectTracker?.active && !window.ObjectTracker.viaWarp);
+  const _otOrbiting = !!(_otActive && window.ObjectTracker.phase === 'orbiting');
+  const _otApproaching = !!(_otActive && window.ObjectTracker.phase === 'approaching');
+  const isBacking = !warpDrive.active && !orbitPilot.active && !_otActive && !G.tapFlyActive && !G.targetPos && G.boostT <= 0 && (mv.y < -0.10 || fwdVelNow < -0.18);
   const spdRatio = isBacking ? 0 : clamp(Math.max(Math.max(0, G.speed), Math.max(0, fwdVelNow), spd3 * (fwdVelNow >= -0.05 ? 1 : 0)) / Math.max(0.5, baseMaxSpd), 0, 1.45);
-  const isManualThrust = !warpDrive.active && !orbitPilot.active && !isBacking && (mv.y > 0.08 || climbTouch || G.boostT > 0 || (manualInput && Math.abs(mv.x) > 0.15));
-  const activeThrust = isBacking ? 0 : (isManualThrust || G.tapFlyActive || !!G.targetPos)
-    ? clamp(Math.max(mv.y > 0.08 ? mv.y : Math.abs(mv.x) * 0.28, Math.abs(pointer.climbInput || 0) * 0.65, G.boostT > 0 ? 1.0 : 0, (G.tapFlyActive || G.targetPos) ? 0.78 : 0), 0, 1)
-    : orbitPilot.active ? 0.28 : 0;
+  const isManualThrust = !warpDrive.active && !orbitPilot.active && !_otActive && !isBacking && (mv.y > 0.08 || climbTouch || G.boostT > 0 || (manualInput && Math.abs(mv.x) > 0.15));
+  const activeThrust = isBacking ? 0
+    : _otApproaching ? clamp(G.boostT > 0 ? 1.0 : 0.80, 0, 1)
+    : _otOrbiting ? clamp(0.28 + (G.boostT > 0 ? 0.72 : 0) + mv.mag * 0.42 + Math.abs(pointer.climbInput || 0) * 0.35, 0.25, 1.0)
+    : (isManualThrust || G.tapFlyActive || !!G.targetPos)
+      ? clamp(Math.max(mv.y > 0.08 ? mv.y : Math.abs(mv.x) * 0.28, Math.abs(pointer.climbInput || 0) * 0.65, G.boostT > 0 ? 1.0 : 0, (G.tapFlyActive || G.targetPos) ? 0.78 : 0), 0, 1)
+      : orbitPilot.active ? 0.28 : 0;
 
   // Tactile ignition swell on thruster engagement from idle/orbit
-  const thrustNow = !warpDrive.active && !orbitPilot.active && !isBacking && (mv.y > 0.18 || G.boostT > 0);
+  const thrustNow = !warpDrive.active && !orbitPilot.active && !_otActive && !isBacking && (mv.y > 0.18 || G.boostT > 0);
   if (thrustNow && !G._wasThrusting) {
     audio.thrustOnset?.(G.boostT > 0 ? 1.15 : 0.92);
     G._ignitionKick = 1.0;
@@ -672,13 +766,15 @@ function updateRoam(dt, t) {
   G._ignitionKick = damp(G._ignitionKick || 0, 0, 4.5, dt);
 
   // Kinesthetic camera surge & subtle turn sway state (used in updateSpaceCamera)
-  const brakePull = (!warpDrive.active && !orbitPilot.active && mv.y < -0.15) ? -0.055 : 0;
+  const brakePull = (!warpDrive.active && !orbitPilot.active && !_otActive && mv.y < -0.15) ? -0.055 : 0;
   const boostPull = G.boostT > 0 ? (0.22 + 0.06 * odT) : (oberthDrive * 0.16);
   const surgeGoal = warpDrive.active
     ? 0.08
     : orbitPilot.active
       ? 0.0
-      : clamp(activeThrust * 0.11 + spdRatio * 0.07 + (G._ignitionKick || 0) * 0.05 + boostPull + brakePull, -0.06, 0.35);
+      : _otOrbiting
+        ? (G.boostT > 0 ? boostPull * 0.65 : 0.0)
+        : clamp(activeThrust * 0.11 + spdRatio * 0.07 + (G._ignitionKick || 0) * 0.05 + boostPull + brakePull, -0.06, 0.35);
   G._thrustSurge = damp(G._thrustSurge || 0, surgeGoal, G.boostT > 0 ? 5.8 : 4.2, dt);
   G._camSpdRatio = spdRatio;
   G._camActiveThrust = activeThrust;
@@ -774,7 +870,7 @@ function updateRoam(dt, t) {
 
   // Gravity assists (manual flight only; suppressed during CameraDirector, Powers of Ten, or First Light)
   const directorBusy = !!(window.CameraDirector?.busy || (typeof PowersOfTen !== 'undefined' && PowersOfTen.active) || (typeof FirstLight !== 'undefined' && FirstLight.active));
-  const isManual = !directorBusy && !warpDrive.active && !orbitPilot.active && !G.targetPos && !G.tapFlyActive;
+  const isManual = !directorBusy && !warpDrive.active && !orbitPilot.active && !_otActive && !G.targetPos && !G.tapFlyActive;
   if (directorBusy) {
     assists.hideAll();
   } else {
@@ -803,7 +899,7 @@ function updateRoam(dt, t) {
 
   // Manual docking prompt when parked near an orbital beacon ring (never latch passing moons while orbiting)
   let candidate = null, candD = Infinity;
-  if (!warpDrive.active && !orbitPilot.active) {
+  if (!warpDrive.active && !orbitPilot.active && !_otActive) {
     for (const base of G.bases) {
       if (base === G.curBase && G.phaseT < 2.2) continue;
       const br = world.bodies.get(base.bodyId)?.radius || 4;
@@ -812,7 +908,7 @@ function updateRoam(dt, t) {
       if (d < maxD && d < candD) { candD = d; candidate = base; }
     }
   }
-  const suppressLand = orbitPilot.active || !!(typeof orbitalStation !== 'undefined' && orbitalStation.inspectMode);
+  const suppressLand = orbitPilot.active || _otActive || !!(typeof orbitalStation !== 'undefined' && orbitalStation.inspectMode);
   if (candidate !== G.landCandidate) {
     G.landCandidate = candidate;
     if (candidate) setText($('land-label'), `Land on ${getBodyMeta(candidate.bodyId).name}`);
@@ -825,7 +921,14 @@ function updateRoam(dt, t) {
   if (tacticalOverlay.enabled) {
     const selWp = eveHud?.getSelectedWorldPos(_selPos) || null;
     const hasOrb = orbitPilot.active && orbitPilot.getCenter(world, signatures, _orbCenter);
-    tacticalOverlay.update(G.pos, G.heading, G.speed, selWp, hasOrb ? _orbCenter : null, hasOrb ? orbitPilot.radius : 0);
+    const hasOtOrb = !hasOrb && _otActive && window.ObjectTracker.getTargetCenter(_orbCenter, {
+      world, signatures, orbitalStation: typeof orbitalStation !== 'undefined' ? orbitalStation : null
+    });
+    tacticalOverlay.update(
+      G.pos, G.heading, G.speed, selWp,
+      (hasOrb || hasOtOrb) ? _orbCenter : null,
+      hasOrb ? orbitPilot.radius : (hasOtOrb ? window.ObjectTracker.currentR : 0)
+    );
   }
 }
 
@@ -1142,6 +1245,7 @@ if (typeof window !== 'undefined' && !window.__v6DescentFlareBound) {
 }
 
 function updateDescent(dt, t) {
+  if (window.ObjectTracker?.active) window.ObjectTracker.release({ reason: 'descent', silent: true });
   const dq = typeof V5Learning !== 'undefined' && V5Learning.descent;
   if (dq) V5Learning.updateDescent(dt);
 
@@ -1341,6 +1445,7 @@ function updateDescent(dt, t) {
 }
 
 function updateLiftoff(dt, t) {
+  if (window.ObjectTracker?.active) window.ObjectTracker.release({ reason: 'liftoff', silent: true });
   if (_descentFX?.visible || _descentState.active) hideDescentFX();
   const u = clamp(G.phaseT / 0.55, 0, 1);
   const fwdX = Math.sin(G.heading), fwdZ = Math.cos(G.heading);
@@ -1371,6 +1476,13 @@ const camGoalLook = new THREE.Vector3();
 const showcaseCenter = new THREE.Vector3();
 
 function updateSpaceCamera(dt, t) {
+  // Exact same-frame post-world/signatures/station co-moving lock before camera & render!
+  if (G.state === 'run' && G.phase === 'roam' && window.ObjectTracker?.active && !window.ObjectTracker.viaWarp) {
+    window.ObjectTracker.syncPostWorld?.(dt, {
+      G, world, signatures, ship,
+      orbitalStation: typeof orbitalStation !== 'undefined' ? orbitalStation : null
+    });
+  }
   const ecCam = typeof window !== 'undefined' ? window.EngineConfig?.v : null;
   const camBaseFov = ecCam?.baseFov ?? 50;
   const chaseDistMul = ecCam?.chaseDistance ?? 1;
@@ -1395,10 +1507,41 @@ function updateSpaceCamera(dt, t) {
     camGoalLook.y -= 1.05;
     G.fovTarget = 46;
   } else if (G.state === 'hangar') {
-    showcaseCenter.copy(ship.root.position).lerp(astronaut.root.position, 0.42);
-    camGoalPos.copy(showcaseCenter).add(tmpVec.set(4.8, 2.2, 6.8));
-    camGoalLook.copy(showcaseCenter).add(tmpVec.set(1.2, 0.65, 0));
-    G.fovTarget = 42;
+    const hp = hangar.getCameraPreset?.();
+    const hZoom = clamp(G.hangarZoom || 1, 0.55, 1.85);
+    const isPortrait = typeof window !== 'undefined' && window.innerWidth <= 820;
+    const hAnchor = hp?.anchor === 'rover' && typeof hangarRover !== 'undefined' && hangarRover
+      ? hangarRover.root.position
+      : hp?.anchor === 'astronaut' ? astronaut.root.position
+      : hp?.anchor === 'ship' ? ship.root.position
+      : showcaseCenter.copy(ship.root.position).lerp(astronaut.root.position, 0.28);
+    const po = hp?.posOffset || [4.9, 2.35, 7.6];
+    const lo = hp?.lookOffset || [1.35, 0.62, -0.45];
+    if (isPortrait) {
+      // Portrait bottom-sheet layout: center horizontally and aim lower so the ENTIRE craft
+      // floats cleanly in the open upper 44% viewport above the sheet with zero cropping!
+      const pMul = (hp?.focus === 'rover' ? 1.38 : hp?.focus === 'astronaut' ? 1.32 : 1.48) * hZoom;
+      const dropY = hp?.focus === 'astronaut' ? -0.78 : hp?.focus === 'rover' ? -1.45 : -1.75;
+      camGoalPos.copy(hAnchor).add(tmpVec.set(po[0] * pMul * 0.72, (po[1] + 0.45) * pMul, po[2] * pMul));
+      camGoalLook.copy(hAnchor).add(tmpVec.set(0, lo[1] + dropY, 0));
+      G.fovTarget = (hp?.fov || 42) + 5;
+    } else if (typeof window !== 'undefined' && window.innerWidth <= 1180 && (hp?.focus === 'ship' || hp?.focus === 'drone')) {
+      // Compact landscape (e.g. iPad 1024x768): pull slightly back & center cleanly in the open left 60% bay
+      const lMul = 1.24 * hZoom;
+      camGoalPos.copy(hAnchor).add(tmpVec.set(po[0] * lMul, po[1] * lMul, po[2] * lMul));
+      camGoalLook.copy(hAnchor).add(tmpVec.set(lo[0] + 0.48, lo[1], lo[2] - 0.34));
+      G.fovTarget = (hp?.fov || 43) + 3;
+    } else if (typeof window !== 'undefined' && window.innerWidth <= 1180 && hp?.focus === 'all') {
+      // Compact landscape All-bay view: frame Hover-Rover, Frigate, and Astronaut 100% uncropped left of panel!
+      const aMul = 1.28 * hZoom;
+      camGoalPos.copy(hAnchor).add(tmpVec.set(po[0] * aMul, po[1] * aMul, po[2] * aMul));
+      camGoalLook.copy(hAnchor).add(tmpVec.set(lo[0] - 0.55, lo[1], lo[2] + 0.45));
+      G.fovTarget = (hp?.fov || 46) + 4;
+    } else {
+      camGoalPos.copy(hAnchor).add(tmpVec.set(po[0] * hZoom, po[1] * hZoom, po[2] * hZoom));
+      camGoalLook.copy(hAnchor).add(tmpVec.set(lo[0], lo[1], lo[2]));
+      G.fovTarget = hp?.fov || 42;
+    }
   } else if (G.state === 'run' && G.phase === 'descent') {
     const sp = ship.root.position;
     tmpVec.copy(G.descentTo).sub(sp);
@@ -1433,14 +1576,15 @@ function updateSpaceCamera(dt, t) {
       const cosEl = Math.cos(G.camEl);
       const sinEl = Math.sin(G.camEl);
       const rmCam = typeof ComfortUI !== 'undefined' && ComfortUI.isReducedMotion?.();
+      const otOrbCam = !!(window.ObjectTracker?.active && !window.ObjectTracker.viaWarp && window.ObjectTracker.phase === 'orbiting');
       // Kinesthetic dynamic spring pullback during acceleration/cruise/boost & lean-in on braking
-      const surgePull = (!warpDrive.active && !orbitPilot.active)
+      const surgePull = (!warpDrive.active && !orbitPilot.active && (!otOrbCam || G.boostT > 0))
         ? 1.0 + (G._thrustSurge || 0) * (rmCam ? 0.4 : 1.0)
         : 1.0;
       const warpPull = warpDrive.stage === 'warp' ? 1.08 : 1.0;
       const d = G.camDist * chaseDistMul * surgePull * warpPull;
       // Subtle lateral turn swing so carving turns feels weighty and dynamic
-      const isFreeChase = !warpDrive.active && !orbitPilot.active && !pointer.dragging;
+      const isFreeChase = !warpDrive.active && !orbitPilot.active && !otOrbCam && !pointer.dragging;
       const latSwayGoal = (isFreeChase && !rmCam) ? clamp(-G.bank * 0.95 * horizonSwayMul, -0.78, 0.78) : 0;
       G._latSway = damp(G._latSway || 0, latSwayGoal, 4.8, dt);
       const rightX = Math.cos(G.heading), rightZ = -Math.sin(G.heading);
@@ -1452,7 +1596,7 @@ function updateSpaceCamera(dt, t) {
       // Keep the frigate cleanly composed slightly below-center / clear of the bottom HUD arc
       camGoalLook.set(G.pos.x, G.pos.y + 0.30 + d * 0.055, G.pos.z);
       // Subtle forward look-ahead during manual chase flight (scaled to normalized speed so cislunar feels alive!)
-      if (typeof V5Flight !== 'undefined' && (V5Flight.camMode === 'chase' || V5Flight.camMode === 'cursor') && !orbitPilot.active && !warpDrive.active && !pointer.dragging) {
+      if (typeof V5Flight !== 'undefined' && (V5Flight.camMode === 'chase' || V5Flight.camMode === 'cursor') && !orbitPilot.active && !otOrbCam && !warpDrive.active && !pointer.dragging) {
         const fwdAmt = clamp((G._camSpdRatio || 0) * 0.85 + (G._camActiveThrust || 0) * 0.45, 0, 1.35);
         camGoalLook.x += Math.sin(G.heading) * fwdAmt;
         camGoalLook.z += Math.cos(G.heading) * fwdAmt;
@@ -1554,8 +1698,9 @@ function updateSpaceCamera(dt, t) {
   }
   camera.lookAt(G.camLook);
   // Subtle chase-camera horizon bank roll during active flight turns + full 3D Cockpit bridge roll
+  const otOrbShake = !!(window.ObjectTracker?.active && !window.ObjectTracker.viaWarp && window.ObjectTracker.phase === 'orbiting');
   const activeCockpit = G.state === 'run' && G.phase === 'roam' && typeof V5Flight !== 'undefined' && V5Flight.camMode === 'cockpit' && scope.state === 'idle' && !signatures.scanState && !(typeof orbitalStation !== 'undefined' && orbitalStation.inspectMode);
-  const chaseRollGoal = (!activeCockpit && !rmShake && G.state === 'run' && G.phase === 'roam' && !orbitPilot.active && !warpDrive.active && !pointer.dragging)
+  const chaseRollGoal = (!activeCockpit && !rmShake && G.state === 'run' && G.phase === 'roam' && !orbitPilot.active && !otOrbShake && !warpDrive.active && !pointer.dragging)
     ? clamp(G.bank * 0.14 * horizonSwayMul, -0.14, 0.14)
     : 0;
   G._chaseRoll = damp(G._chaseRoll || 0, chaseRollGoal, 5.2, dt);
@@ -1596,6 +1741,15 @@ function updateOverlays(dt) {
   if ((G.state !== 'run' || G.phase !== 'descent') && (_descentFX?.visible || _descentState.active)) hideDescentFX();
   let tapRet = $('tap-fly-reticle');
   if (G.state !== 'run' || G.phase !== 'roam') {
+    window.ObjectTracker?.updateUI?.(dt, {
+      G, camera, world, signatures, renderer, eveHud, warpDrive, scope,
+      orbitalStation: typeof orbitalStation !== 'undefined' ? orbitalStation : null,
+      PhotoStudio: typeof PhotoStudio !== 'undefined' ? PhotoStudio : null,
+      CameraDirector: typeof CameraDirector !== 'undefined' ? CameraDirector : null,
+      PowersOfTen: typeof PowersOfTen !== 'undefined' ? PowersOfTen : null,
+      FirstLight: typeof FirstLight !== 'undefined' ? FirstLight : null,
+      LB: typeof LB !== 'undefined' ? LB : null
+    });
     eveHud?.updateBrackets(camera);
     pip.hide();
     if (tapRet) tapRet.classList.add('hidden');
@@ -1638,6 +1792,15 @@ function updateOverlays(dt) {
 
   eveHud?.updateShipHud();
   eveHud?.updateBrackets(camera);
+  window.ObjectTracker?.updateUI?.(dt, {
+    G, camera, world, signatures, renderer, eveHud, warpDrive, scope,
+    orbitalStation: typeof orbitalStation !== 'undefined' ? orbitalStation : null,
+    PhotoStudio: typeof PhotoStudio !== 'undefined' ? PhotoStudio : null,
+    CameraDirector: typeof CameraDirector !== 'undefined' ? CameraDirector : null,
+    PowersOfTen: typeof PowersOfTen !== 'undefined' ? PowersOfTen : null,
+    FirstLight: typeof FirstLight !== 'undefined' ? FirstLight : null,
+    LB: typeof LB !== 'undefined' ? LB : null
+  });
   // Sync Orbit & Warp Banner distance AFTER world.update() & eveHud.updateShipHud() so Banner,
   // Target Chip, Speed Gauge, Bridge MFD & Tactical Bracket display exact synced values every frame.
   if (warpDrive.active && warpDrive.stage === 'warp') {

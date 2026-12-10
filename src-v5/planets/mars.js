@@ -218,20 +218,27 @@
   }
 
   function _makeMoxiePlateTex(makeCanvasTexFn) {
-    return makeCanvasTexFn(256, 128, (ctx, w, h) => {
+    return makeCanvasTexFn(512, 256, (ctx, w, h) => {
       ctx.fillStyle = '#1b202b';
       ctx.fillRect(0, 0, w, h);
       ctx.strokeStyle = '#f2bd41';
-      ctx.lineWidth = 6;
-      ctx.strokeRect(4, 4, w - 8, h - 8);
-      ctx.fillStyle = '#ffd566';
-      ctx.font = '700 32px system-ui, -apple-system, sans-serif';
+      ctx.lineWidth = 10;
+      ctx.strokeRect(8, 8, w - 16, h - 16);
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText('NASA · MOXIE', w * 0.5, 42);
-      ctx.fillStyle = '#62f5ff';
-      ctx.font = '700 20px system-ui, -apple-system, sans-serif';
-      ctx.fillText('CO₂ → O₂  800°C SOXE', w * 0.5, 86);
+      const moxKnown = !window.DiscoveryFog || window.DiscoveryFog.isExperimentDiscovered('mars', 'mars_moxie');
+      const fitDraw = (txt, maxPx, y, col) => {
+        let px = maxPx;
+        ctx.font = `700 ${px}px system-ui, -apple-system, sans-serif`;
+        while (ctx.measureText(txt).width > w - 48 && px > 18) {
+          px -= 2;
+          ctx.font = `700 ${px}px system-ui, -apple-system, sans-serif`;
+        }
+        ctx.fillStyle = col;
+        ctx.fillText(txt, w * 0.5, y, w - 48);
+      };
+      fitDraw(moxKnown ? 'NASA · MOXIE' : 'NASA · ISRU UNIT', 52, 88, '#ffd566');
+      fitDraw(moxKnown ? 'CO₂ → O₂  800°C SOXE' : 'THERMAL FIELD MODULE', 32, 174, '#62f5ff');
     });
   }
 
@@ -980,12 +987,24 @@
       }
       // Gold-plated NASA MOXIE thermal housing
       addPart(mg, GEO.box, goldFoilM, [0, 0.88, 0], { scale: [1.56, 1.18, 1.24] });
-      // Crisp custom NASA MOXIE front instrument nameplate
+      // Crisp custom NASA MOXIE front instrument nameplate (dynamically updates on discovery / Reveal All!)
       const moxiePlateMat = new THREE.MeshBasicMaterial({ map: _makeMoxiePlateTex(helpers.makeCanvasTex) });
       const moxiePlate = new THREE.Mesh(S.unitPlane, moxiePlateMat);
       moxiePlate.position.set(0, 1.18, 0.635);
       moxiePlate.scale.set(1.18, 0.44, 1);
       mg.add(moxiePlate);
+      surface._propPlates = surface._propPlates || [];
+      surface._propPlates.push({
+        bodyId: 'mars',
+        expId: 'mars_moxie',
+        shownKnown: !window.DiscoveryFog || window.DiscoveryFog.isExperimentDiscovered('mars', 'mars_moxie'),
+        redraw: (known) => {
+          const oldMap = moxiePlateMat.map;
+          moxiePlateMat.map = _makeMoxiePlateTex(helpers.makeCanvasTex);
+          moxiePlateMat.needsUpdate = true;
+          if (oldMap && oldMap !== moxiePlateMat.map && typeof oldMap.dispose === 'function') oldMap.dispose();
+        }
+      });
 
       // Slatted Martian CO2 intake louver hood (-x side) + animated scroll compressor impeller
       addPart(mg, GEO.box, darkMetalM, [-0.92, 0.86, 0], { scale: [0.34, 0.72, 0.78] });

@@ -235,7 +235,7 @@ class SpaceTriviaBeacons {
     if (typeof signatures !== 'undefined' && signatures.scanState) return false;
     if (window.CameraDirector?.busy) return false;
     if (typeof LivingCosmos !== 'undefined' && LivingCosmos?._eclipseWatch) return false;
-    if (typeof PowersOfTen !== 'undefined' && PowersOfTen?.active) return false;
+    if (typeof SeamlessCosmicZoom !== 'undefined' && SeamlessCosmicZoom?.active) return false;
     if (typeof InterstellarJump !== 'undefined' && InterstellarJump?.active) return false;
     if (typeof PhotoStudio !== 'undefined' && PhotoStudio?.active) return false;
     if (typeof FirstLight !== 'undefined' && FirstLight?.active) return false;

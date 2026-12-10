@@ -144,6 +144,13 @@ const astronaut = new AstronautModel(SAVE.look);
 astronaut.root.visible = false;
 scene.add(astronaut.root);
 
+const hangarRover = (typeof buildHangarRoverPreview === 'function') ? buildHangarRoverPreview() : null;
+if (hangarRover) {
+  hangarRover.root.visible = false;
+  scene.add(hangarRover.root);
+  window.__hangarRover = hangarRover;
+}
+
 // Hairline manual-waypoint ring (only shown when clicking open space)
 const waypointRing = new THREE.Mesh(
   new THREE.TorusGeometry(1.2, 0.03, 8, 48),
@@ -268,7 +275,12 @@ const hangar = new HangarUI({
   onGear: (g, r) => {
     if (r === 'bought') {
       ship.build(SAVE.look);
-      audio.triumph();
+      astronaut.build?.(SAVE.look);
+      astronaut.setClearVisor?.(!!SAVE.clearVisor);
+      hangarRover?.applyUpgrades?.();
+      surface?.rover?.model?.applyUpgrades?.();
+      if (typeof audio.upgradeInstall === 'function' && g?.pillarId) audio.upgradeInstall(g.pillarId, g.tier || 2);
+      else audio.triumph();
       speech.say(`${g.name} installed.`, { pitch: 1.12 });
     } else if (r === 'poor') audio.boop();
     setText($('crystal-count'), String(SAVE.crystals || 0));
@@ -276,6 +288,9 @@ const hangar = new HangarUI({
   },
   onDone: () => {
     hangar.close();
+    ship.setHangarDemo?.(null);
+    astronaut.setHangarDemo?.(null);
+    if (hangarRover) { hangarRover.setHangarDemo?.(null); hangarRover.root.visible = false; }
     persistSave();
     if (G.hangarReturnRun) resumeRunFromOverlay();
     else goHome();
@@ -383,6 +398,8 @@ function resetTransient() {
   if (typeof orbitalStation !== 'undefined') orbitalStation.exitFlyby?.(true);
   if (typeof V5Learning !== 'undefined') V5Learning.clearDescentQuiz();
   if (typeof PhotoStudio !== 'undefined' && PhotoStudio.active) PhotoStudio.close();
+  if (typeof SeamlessCosmicZoom !== 'undefined' && SeamlessCosmicZoom.active) SeamlessCosmicZoom.close({ restoreShip: false, silent: true });
+  if (typeof ObjectTracker !== 'undefined' && ObjectTracker.active) ObjectTracker.release({ reason: 'reset', silent: true });
   if (typeof PowersOfTen !== 'undefined' && PowersOfTen.active) PowersOfTen.close(false);
   if (typeof InterstellarJump !== 'undefined') InterstellarJump.cancel();
   if (typeof PhysicsSandbox !== 'undefined') PhysicsSandbox.hideAll();
@@ -414,13 +431,23 @@ function placeHomeShowcase() {
   ship.root.rotation.set(0, toEarthH + 0.65, 0);
   ship.setPilotVisible(!inHangar);
 
-  astronaut.root.visible = inHangar;
-  if (inHangar) {
+  const hFocus = inHangar ? (hangar?.activeFocus || 'all') : 'all';
+  const showAstro = inHangar && hFocus !== 'ship' && hFocus !== 'rover';
+  const showRover = inHangar && hFocus !== 'ship' && hFocus !== 'astronaut';
+  astronaut.root.visible = showAstro;
+  if (showAstro) {
     astronaut.root.position.copy(dockPos).add(new THREE.Vector3(2.9, 0.05, 1.4));
     // Face directly toward the Hangar camera (+4.8, +2.2, +6.8) with subtle turntable drag support!
     const baseFace = Math.atan2(4.8 - 1.68, 6.8 - 0.81);
     astronaut.root.rotation.set(0, baseFace + (G.hangarSpin || 0), 0);
     astronaut.setClearVisor?.(!!SAVE.clearVisor);
+  }
+  if (hangarRover) {
+    hangarRover.root.visible = showRover;
+    if (showRover) {
+      hangarRover.root.position.copy(dockPos).add(new THREE.Vector3(-2.8, -0.05, 1.75));
+      hangarRover.root.rotation.set(0, Math.atan2(4.8 + 2.8, 6.8 - 1.75) - 0.35 + (G.hangarSpin || 0), 0);
+    }
   }
 }
 
@@ -533,9 +560,14 @@ function openHangar(tab = null) {
   audio.startMusic();
   G.hangarReturnRun = G.state === 'run';
   G.codexReturnRun = false;
+  G.hangarZoom = 1;
+  G.hangarSpin = 0;
   if (G.hangarReturnRun) pauseRunForOverlay();
   show('title', false);
   G.state = 'hangar';
+  hangarRover?.applyUpgrades?.();
+  ship.applyUpgradeVisuals?.();
+  astronaut.applyUpgradeVisuals?.();
   placeHomeShowcase();
   hangar.open(typeof tab === 'string' ? tab : null);
   syncBodyClasses();

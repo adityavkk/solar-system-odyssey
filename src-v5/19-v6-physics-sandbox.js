@@ -294,6 +294,7 @@ class PhysicsSandboxSystem {
       cinBusy
       || (typeof warpDrive !== 'undefined' && warpDrive && warpDrive.active)
       || (typeof orbitPilot !== 'undefined' && orbitPilot && orbitPilot.active)
+      || (typeof window !== 'undefined' && window.ObjectTracker?.active)
       || (typeof G !== 'undefined' && G && (G.tapFlyActive || G.targetPos))
       || this.cometFollow
     );
@@ -302,6 +303,8 @@ class PhysicsSandboxSystem {
       this._orbitExitGuardT = Math.max(this._orbitExitGuardT, 1.4);
       if (typeof orbitPilot !== 'undefined' && orbitPilot?.active && orbitPilot.target?.kind === 'world' && orbitPilot.target.id) {
         if (typeof G !== 'undefined' && G) G._slingshotDepartedBodyId = orbitPilot.target.id;
+      } else if (typeof window !== 'undefined' && window.ObjectTracker?.active && window.ObjectTracker.target?.id) {
+        if (typeof G !== 'undefined' && G) G._slingshotDepartedBodyId = window.ObjectTracker.target.id;
       }
     }
 

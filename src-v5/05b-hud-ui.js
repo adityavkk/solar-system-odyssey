@@ -93,6 +93,9 @@ function updateHomeStats() {
   $('stat-crystals').textContent = SAVE.crystals || 0;
   $('stat-friends').textContent = `${countCompletedWorlds()} / ${WORLD_MISSIONS.length}`;
   if ($('stat-sigs')) $('stat-sigs').textContent = `${signatures?.scannedCount() || 0} / ${COSMIC_SIGNATURES.length} SIG`;
+  const hasUpg = !!window.RPGProgression?.hasAnyAffordableUpgrade?.();
+  $('btn-hangar')?.classList.toggle('has-upgrade', hasUpg);
+  $('btn-hud-gear')?.classList.toggle('has-upgrade', hasUpg);
 
   $('tag').textContent = SAVE.name
     ? `Captain ${SAVE.name}: explore ${WORLD_MISSIONS.length} worlds & ${COSMIC_SIGNATURES.length} deep-space discoveries.`
@@ -131,7 +134,7 @@ function showBanner(html, duration = 0) {
     const essential = /Done|Complete|Reward|Solved|Seal|Medal|Unlocked|Discovered|Touchdown|Landed|Breakthrough|Captured|Rare Field|Ring Race|Error|Warning|Signal Lost|Orbit achieved|\+\d+\s*◆/i.test(txt);
     if (!essential) return;
   }
-  if (typeof PowersOfTen !== 'undefined' && PowersOfTen.active) return;
+  if (typeof SeamlessCosmicZoom !== 'undefined' && SeamlessCosmicZoom.active) return;
   if (typeof FirstLight !== 'undefined' && FirstLight.shouldSuppressBanner?.(html)) return;
   if (typeof CameraDirector !== 'undefined' && CameraDirector.busy) return;
   const b = $('banner');
@@ -261,7 +264,6 @@ function renderNavigators() {
       `<button type="button" class="era-chip" id="sc-act-eclipse">🌒 Watch Eclipse</button>` +
       `<button type="button" class="era-chip" id="sc-act-flare">☀️ Solar Flare &amp; Auroras</button>` +
       `<button type="button" class="era-chip" id="sc-act-comet">☄ Launch Oort Comet</button>` +
-      `<button type="button" class="era-chip" id="sc-act-p10">⊕ Powers of Ten</button>` +
       `<button type="button" class="era-chip" id="sc-act-studio">📷 Photo Studio</button>`;
     sc.appendChild(sb);
     sb.querySelector('#sc-view-orrery').onclick = () => { G.starChartView = 'orrery'; renderNavigators(); audio?.tick(); };
@@ -269,7 +271,6 @@ function renderNavigators() {
     sb.querySelector('#sc-act-eclipse').onclick = () => { toggleStarChart(false); LivingCosmos?.watchEclipse?.('earth'); };
     sb.querySelector('#sc-act-flare').onclick = () => { toggleStarChart(false); LivingCosmos?.triggerSolarFlare?.(); };
     sb.querySelector('#sc-act-comet').onclick = () => { toggleStarChart(false); PhysicsSandbox?.launchOortComet?.(); PhysicsSandbox?.followComet?.(true); };
-    sb.querySelector('#sc-act-p10').onclick = () => { toggleStarChart(false); PowersOfTen?.open?.(0); };
     sb.querySelector('#sc-act-studio').onclick = () => { toggleStarChart(false); PhotoStudio?.open?.(); };
 
     // Planetary magnetic fields removed from the UI; switch off any saved overlay quietly.
@@ -1375,6 +1376,7 @@ function renderSurfaceHud() {
 
   renderSurfaceProgress();
   buildCompass();
+  window.DiscoveryFog?.applySurfaceHudFog?.(surface);
 }
 
 function renderSurfaceProgress() {
@@ -1454,7 +1456,9 @@ function buildCompass(preTargets) {
     const el = document.createElement('div');
     el.className = `cmp-mark ${tg.kind}`;
     el.style.setProperty('--c', '#' + tg.color.toString(16).padStart(6, '0'));
-    const txt = (tg.kind === 'landmark' || tg.kind === 'exp' || tg.kind === 'event') ? tg.label : tg.label.toUpperCase();
+    const txt = (tg.kind === 'landmark' || tg.kind === 'exp')
+      ? (window.DiscoveryFog?.maskCompassLabel?.(tg, surface.bodyId) || tg.label)
+      : (tg.kind === 'event' ? tg.label : tg.label.toUpperCase());
     el.innerHTML = `<i></i><span>${esc(txt)}</span>`;
     track.appendChild(el);
     return { id: tg.id, el, x: null, done: null, dist: null };
@@ -1537,6 +1541,11 @@ function updateSurfaceFrameHud() {
       else if (key.startsWith('station:')) { label = surface._worldStation?.cfg?.label || 'Run Experiment'; cls = 'accent'; }
       else if (key === 'base') { label = 'Trivia Quiz'; cls = 'accent'; }
       else label = 'Board Ship';
+      if (window.DiscoveryFog?.maskContextPromptLabel) {
+        if (key.startsWith('scan:')) label = window.DiscoveryFog.maskContextPromptLabel('scan', surface.scan.f, surface.bodyId) || label;
+        else if (key.startsWith('feat:')) label = window.DiscoveryFog.maskContextPromptLabel('feat', surface.nearFeature, surface.bodyId) || label;
+        else if (key.startsWith('act:')) label = window.DiscoveryFog.maskContextPromptLabel('act', surface.nearInteractable, surface.bodyId) || label;
+      }
       promptEl.innerHTML = `<button class="ctx-btn v52 ${cls}" id="btn-ctx-act"><b class="kbd">${pointer.touchUI ? 'Tap' : 'E'}</b><span>${esc(label)}</span></button>`;
       $('btn-ctx-act').addEventListener('click', e => { e.stopPropagation(); triggerSurfaceInteract(); });
       promptEl.classList.remove('hidden');

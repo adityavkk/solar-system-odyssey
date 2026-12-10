@@ -12,7 +12,12 @@ function worldProgress(bodyId) {
 function stampWorld(bodyId, key) {
   SAVE.worldStamps = SAVE.worldStamps || {};
   const st = SAVE.worldStamps[bodyId] = SAVE.worldStamps[bodyId] || {};
+  const hadKey = !!st[key];
   st[key] = true;
+  if (key === 'quiz') {
+    const nm = typeof getBodyMeta === 'function' ? (getBodyMeta(bodyId)?.name || bodyId) : bodyId;
+    window.RPGProgression?.awardXP?.(hadKey ? 25 : 55, `Mission Ops Quiz: ${nm}`);
+  }
   return st;
 }
 
@@ -30,6 +35,7 @@ function checkWorldComplete(bodyId) {
   persistSave();
   audio.triumph();
   const meta = getBodyMeta(bodyId);
+  window.RPGProgression?.awardXP?.(120, `${meta?.name || bodyId} Complete`);
   const at = G.phase === 'surface' && surface.astronaut
     ? surface.astronaut.root.position.clone().add(new THREE.Vector3(0, 2, 0))
     : null;
@@ -77,6 +83,9 @@ function onLandmarkScanned(def, result = { perfects: 0, misses: 0 }) {
   if (wasNew) {
     SAVE.crystals = (SAVE.crystals || 0) + 12;
     SAVE.stars = (SAVE.stars || 0) + 1;
+    window.RPGProgression?.awardXP?.(30 + (result.perfects || 0) * 5, `Landmark: ${def.name}`);
+  } else if (bonus > 0) {
+    window.RPGProgression?.awardXP?.(10, `Resonance Lock: ${def.name}`);
   }
   SAVE.crystals = (SAVE.crystals || 0) + bonus;
   persistSave();
@@ -108,6 +117,7 @@ function onLandmarkScanned(def, result = { perfects: 0, misses: 0 }) {
 
 // --- Survey routes (06h): medals per landmark, best kept in SAVE.routeMedals ---
 const MEDAL_PAY = { gold: 15, silver: 10, bronze: 6 };
+const MEDAL_XP = { gold: 50, silver: 35, bronze: 20 };
 const MEDAL_RANK = { bronze: 1, silver: 2, gold: 3 };
 function onSurveyRoute(kind, info) {
   if (kind === 'gate') return;
@@ -122,8 +132,12 @@ function onSurveyRoute(kind, info) {
   const better = !prev || MEDAL_RANK[info.medal] > MEDAL_RANK[prev.medal] || (info.medal === prev.medal && info.time < prev.time);
   if (better) log[info.featId] = { medal: info.medal, time: Math.round(info.time * 10) / 10 };
   const pay = !prev ? MEDAL_PAY[info.medal] : (MEDAL_RANK[info.medal] > MEDAL_RANK[prev.medal] ? MEDAL_PAY[info.medal] - MEDAL_PAY[prev.medal] : 0);
+  const xpGain = !prev
+    ? (MEDAL_XP[info.medal] || 20)
+    : (MEDAL_RANK[info.medal] > MEDAL_RANK[prev.medal] ? Math.max(10, (MEDAL_XP[info.medal] || 20) - (MEDAL_XP[prev.medal] || 0)) : 10);
   SAVE.crystals = (SAVE.crystals || 0) + pay;
   persistSave();
+  window.RPGProgression?.awardXP?.(xpGain, `${String(info.medal || 'bronze').toUpperCase()} Survey: ${info.name || id}`);
   updateHudReadouts();
   if (info.medal === 'gold') audio.triumph(); else audio.fanfare();
   const at = surface.astronaut?.root.position.clone().add(new THREE.Vector3(0, 2, 0));
@@ -132,3 +146,51 @@ function onSurveyRoute(kind, info) {
   showBanner(`<b>${info.medal.toUpperCase()} MEDAL</b> · ${esc(info.name)} survey in ${info.time.toFixed(1)}s (par ${info.par}s)${pay ? ` · +${pay} crystals` : ''}${best}`, 4.2);
   missionEvent('route', { bodyId: id, medal: info.medal });
 }
+
+// --- RPG XP bridges for Quiz Solves (05e) & Cosmic Signature Completion (05h/05i) ---
+if (typeof opsResolve === 'function' && !opsResolve._rpgXpWrapped) {
+  const _baseOpsResolve = opsResolve;
+  opsResolve = function(how) {
+    const prevSolved = (typeof CH !== 'undefined' && CH?.run) ? (CH.run.solved || 0) : 0;
+    const ret = _baseOpsResolve.apply(this, arguments);
+    if (how === 'solved' && typeof CH !== 'undefined' && CH?.run && (CH.run.solved || 0) > prevSolved) {
+      window.RPGProgression?.awardXP?.(15, 'Quiz Solve');
+    }
+    return ret;
+  };
+  opsResolve._rpgXpWrapped = true;
+}
+
+if (typeof _qtAnswer === 'function' && !_qtAnswer._rpgXpWrapped) {
+  const _baseQtAnswer = _qtAnswer;
+  _qtAnswer = function(i) {
+    const wasAnswered = typeof QT !== 'undefined' ? !!QT.answered : false;
+    const prevCorrect = typeof QT !== 'undefined' ? (QT.correct || 0) : 0;
+    const ret = _baseQtAnswer.apply(this, arguments);
+    if (!wasAnswered && typeof QT !== 'undefined' && QT.answered) {
+      const ok = (QT.correct || 0) > prevCorrect;
+      window.RPGProgression?.awardXP?.(ok ? 20 : 8, ok ? 'Quick Trivia Solve' : 'Quick Trivia Attempt');
+    }
+    return ret;
+  };
+  _qtAnswer._rpgXpWrapped = true;
+}
+
+// Deferred bind onto Missions.event (defined in 05i-missions.js after this file)
+// so Cosmic Signature completions, Telescope Photos, and Gravity Assists award XP cleanly.
+Promise.resolve().then(() => {
+  if (typeof Missions !== 'undefined' && Missions && typeof Missions.event === 'function' && !Missions._rpgXpWrapped) {
+    Missions._rpgXpWrapped = true;
+    const _baseMissionEvent = Missions.event.bind(Missions);
+    Missions.event = function(type, info = {}) {
+      if (type === 'signature') {
+        window.RPGProgression?.awardXP?.(65, `Cosmic Signature: ${info.sigId || 'Archived'}`);
+      } else if (type === 'photo') {
+        window.RPGProgression?.awardXP?.(25, `Telescope Capture: ${info.bodyId || 'World'}`);
+      } else if (type === 'assist') {
+        window.RPGProgression?.awardXP?.(info?.oberth ? 25 : 15, info?.oberth ? 'Oberth Slingshot' : 'Gravity Assist');
+      }
+      return _baseMissionEvent(type, info);
+    };
+  }
+});

@@ -38,7 +38,7 @@ const HUDFocus = (() => {
     ['WASD', 'Fly / Walk'], ['Q', 'Warp'], ['C', 'Orbit'], ['E', 'Land / Interact'],
     ['X', 'D-Scan Signals'], ['V', 'Camera / View'], ['T', 'Sky Time / Scope'], ['P', 'Photo Studio'],
     ['M', 'Star Chart'], ['G', 'Galaxy Explorer'], ['U', 'Stargaze Sky'], ['J', 'Interstellar Jump'],
-    ['L', 'Cosmic Journal'], ['N', 'Rocket Launch'], ['Z', 'Powers of Ten'],
+    ['L', 'Cosmic Journal'], ['N', 'Rocket Launch'], ['− / +', 'Cosmic Zoom (Solar → Galaxy)'],
     ['K', 'Mystery Board'], ['H', 'Spaceflight History'], ['F', 'Field Visor (surface)'],
     ['F2', 'Engine Tuner (Live Knobs & Sliders)'],
     ['Tab', 'Overview'], ['R', 'Rover / Throttle'], ['Esc', 'Back / Close']
@@ -92,7 +92,7 @@ const HUDFocus = (() => {
     if ((typeof PhotoStudio !== 'undefined' && PhotoStudio?.active) || window.PhotoStudio?.active || cl?.contains('v6-studio-on')) return 'photo';
     if (
       window.CameraDirector?.busy ||
-      (typeof PowersOfTen !== 'undefined' && PowersOfTen?.active) || window.PowersOfTen?.active || cl?.contains('p10-active') ||
+      (typeof SeamlessCosmicZoom !== 'undefined' && SeamlessCosmicZoom?.active) || window.SeamlessCosmicZoom?.active || cl?.contains('scz-active') ||
       (typeof InterstellarJump !== 'undefined' && InterstellarJump?.active) || window.InterstellarJump?.active ||
       ctx?.cinematic
     ) return 'cinematic';
@@ -265,7 +265,7 @@ const HUDFocus = (() => {
         () => window.CosmicHistoryLab?.openTimeline?.()));
     }
     if (v9Host && !_el('btn-v9-compare')) {
-      v9Host.appendChild(_makeQuickModeBtn('btn-v9-compare', '⚖ Scale &amp; Spectrum Lab', 'True-Scale Comparator, Live Light-Time Radio & Spectrum Lens',
+      v9Host.appendChild(_makeQuickModeBtn('btn-v9-compare', '⚖ Universe Size Comparison', 'Universe Size Comparison, Live Light-Time Radio, Spectrum & Orbital Lab',
         () => window.CosmicHistoryLab?.openCompare?.()));
     }
     if (v9Host && !_el('btn-v9-archive')) {
@@ -279,10 +279,6 @@ const HUDFocus = (() => {
       v9Host.appendChild(visorBtn);
     }
 
-    if (expHost && !_el('btn-v7-p10')) {
-      expHost.appendChild(_makeQuickModeBtn('btn-v7-p10', 'Powers of Ten <kbd>Z</kbd>', 'Continuous cosmic scale zoom (Z)',
-        () => (typeof PowersOfTen !== 'undefined' ? PowersOfTen : window.PowersOfTen)?.toggle?.()));
-    }
     if (expHost && !_el('btn-v7-photo')) {
       expHost.appendChild(_makeQuickModeBtn('btn-v7-photo', 'Photo Studio <kbd>P</kbd>', 'HUD-Free NASA Photo Studio (P)',
         () => (typeof PhotoStudio !== 'undefined' ? PhotoStudio : window.PhotoStudio)?.toggle?.()));
@@ -506,6 +502,7 @@ const HUDFocus = (() => {
     if ((typeof galaxyExplorer !== 'undefined' && galaxyExplorer?.active) || window.__cosmicGame?.galaxyExplorer?.active) return true;
     if ((typeof launchSim !== 'undefined' && (launchSim?.active || launchSim?.pickerOpen)) || window.__cosmicGame?.launchSim?.active || window.__cosmicGame?.launchSim?.pickerOpen) return true;
     if ((typeof PhotoStudio !== 'undefined' && PhotoStudio?.active) || window.PhotoStudio?.active || document.body?.classList.contains('v6-studio-on')) return true;
+    if ((typeof SeamlessCosmicZoom !== 'undefined' && SeamlessCosmicZoom?.active) || window.SeamlessCosmicZoom?.active || document.body?.classList.contains('scz-active')) return true;
     if (typeof document !== 'undefined' && document.querySelector('#starchart:not(.hidden), #hangar:not(.hidden), #codex:not(.hidden), #photo-studio:not(.hidden), #v6-studio-bar:not(.hidden), #launch-picker:not(.hidden), #station-modal:not(.hidden), #challenge-modal:not(.hidden), .v9-modal.on, #v9-nasa-theater:not(.hidden), #v9-mystery-modal.on')) return true;
     return false;
   }

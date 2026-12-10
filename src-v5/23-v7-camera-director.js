@@ -291,7 +291,7 @@ const CameraDirector = (() => {
     if (
       (g && (g.state !== 'run' || g.phase !== 'roam')) ||
       (typeof warpDrive !== 'undefined' && warpDrive?.active) ||
-      (typeof PowersOfTen !== 'undefined' && PowersOfTen?.active)
+      (typeof SeamlessCosmicZoom !== 'undefined' && SeamlessCosmicZoom?.active)
     ) { release({ reason: 'phase' }); return false; }
 
     if (_shot.elapsed > 0.16) {

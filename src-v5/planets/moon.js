@@ -382,12 +382,21 @@
       ctx.lineWidth = 2;
       ctx.strokeRect(12, 12, w - 24, h - 24);
       ctx.textAlign = 'center';
-      ctx.fillStyle = '#ffd24a';
-      ctx.font = '800 28px system-ui, -apple-system, sans-serif';
-      ctx.fillText('APOLLO 15 · GALILEO VACUUM DROP', w * 0.5, 48);
-      ctx.fillStyle = '#8ef8ff';
-      ctx.font = '700 22px monospace';
-      ctx.fillText('g = 1.62 m/s² (1/6 g)  ·  0.00 Pa AIR DRAG', w * 0.5, 92);
+      ctx.textBaseline = 'middle';
+      const maxW = w - 56;
+      const fitDraw = (txt, weight, maxPx, fam, y, col) => {
+        let px = maxPx;
+        ctx.font = `${weight} ${px}px ${fam}`;
+        while (ctx.measureText(txt).width > maxW && px > 12) {
+          px -= 1;
+          ctx.font = `${weight} ${px}px ${fam}`;
+        }
+        ctx.fillStyle = col;
+        ctx.fillText(txt, w * 0.5, y, maxW);
+      };
+      const galKnown = !window.DiscoveryFog || window.DiscoveryFog.isExperimentDiscovered('moon', 'moon_galileo_drop');
+      fitDraw(galKnown ? 'APOLLO 15 · GALILEO VACUUM DROP' : 'LUNAR GRAVITY DROP RIG', 800, 26, 'system-ui, -apple-system, sans-serif', 46, '#ffd24a');
+      fitDraw('g = 1.62 m/s² (1/6 g) · 0.00 Pa AIR DRAG', 700, 19, 'monospace', 88, '#8ef8ff');
     });
   }
 
@@ -1115,9 +1124,21 @@
     addPart(rig, GEO.box, steelM, [0, 4.40, 0], { scale: [3.96, 0.18, 0.30] });
     addPart(rig, GEO.box, goldM, [0, 4.54, 0], { scale: [3.68, 0.07, 0.22] });
 
-    // Overhead Apollo 15 Telemetry Signboard
+    // Overhead Apollo 15 Telemetry Signboard (dynamically updates on discovery / Reveal All!)
     const signTex = _makeGalileoSignTex(helpers);
     const signMat = new THREE.MeshBasicMaterial({ map: signTex, side: THREE.DoubleSide });
+    surface._propPlates = surface._propPlates || [];
+    surface._propPlates.push({
+      bodyId: 'moon',
+      expId: 'moon_galileo_drop',
+      shownKnown: !window.DiscoveryFog || window.DiscoveryFog.isExperimentDiscovered('moon', 'moon_galileo_drop'),
+      redraw: () => {
+        const oldMap = signMat.map;
+        signMat.map = _makeGalileoSignTex(helpers);
+        signMat.needsUpdate = true;
+        if (oldMap && oldMap !== signMat.map && typeof oldMap.dispose === 'function') oldMap.dispose();
+      }
+    });
     addPart(rig, GEO.box, darkM, [0, 4.98, 0], { scale: [3.08, 0.72, 0.07] });
     const signFront = new THREE.Mesh(new THREE.PlaneGeometry(2.96, 0.64), signMat);
     signFront.position.set(0, 4.98, 0.042);

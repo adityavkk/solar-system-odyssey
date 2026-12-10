@@ -1,12 +1,17 @@
 // ============================================================================
-// 17-v6-interstellar.js — Solar System Odyssey v6.0
-//   1. InterstellarJump — Relativistic Starbow Hyper-Warp from outside Sol's
-//      Oort Cloud into all 5 neighboring flyable star systems (Alpha Centauri,
-//      Barnard's Star, Sirius A & B, Epsilon Eridani, Tau Ceti) + 1-click
-//      return jump straight back to Sol's Interstellar Overlook.
-//   2. PowersOfTen      — Continuous 11-stop "Powers of Ten" Cosmic Zoom
-//      (10^0 m Frigate -> 10^15 m 3D Oort Cloud -> 10^17 m Local Stars ->
-//      10^21 m Milky Way -> 10^22 m Local Group & Andromeda M31).
+// 17-v6-interstellar.js — Solar System Odyssey Seamless Cosmic Zoom & Hyper-Warp
+//   1. InterstellarJump (alias InterstellarJourney) — Relativistic Starbow
+//      Hyper-Warp from outside Sol's Oort Cloud or Cosmic Zoom into flyable
+//      exoplanet star systems + 1-click return jump back to Sol.
+//   2. SeamlessCosmicZoom — Natural logarithmic continuous zoom continuum
+//      from active starship flight (scale 0.0) -> Local Planet & Inner Solar
+//      System (0.01..0.24) -> Outer Solar System, Kuiper Belt & Oort Cloud
+//      (0.24..0.48) -> 3D Interstellar Neighborhood (0.48..0.74) -> Milky Way
+//      Galaxy & Local Group (0.74..1.00), with 360° 1-finger/mouse orbit,
+//      interactive clickable planet/star/galactic pins, and universal
+//      "🚀 Fly Here" routing from ANY zoom level.
+//   3. Harmless PowersOfTen compatibility stub (standalone Powers of Ten UI
+//      & Z-key mode completely removed).
 // ============================================================================
 
 const INTERSTELLAR_NEIGHBOR_MAP = {
@@ -18,11 +23,19 @@ const INTERSTELLAR_NEIGHBOR_MAP = {
 };
 
 const INTERSTELLAR_META = {
-  alpha_cen: { name: 'Alpha Centauri',  distLabel: '4.37 ly', color: 0xffeec2, hex: '#ffeec2' },
-  barnards:  { name: "Barnard's Star",  distLabel: '5.96 ly', color: 0xff8d5c, hex: '#ff9a68' },
-  sirius:    { name: 'Sirius A & B',    distLabel: '8.60 ly', color: 0xb0e2ff, hex: '#b0e2ff' },
-  eps_eri:   { name: 'Epsilon Eridani', distLabel: '10.5 ly', color: 0xffcc78, hex: '#ffcc78' },
-  tau_ceti:  { name: 'Tau Ceti',        distLabel: '11.9 ly', color: 0xffe4aa, hex: '#ffe4aa' }
+  alpha_cen:  { name: 'Alpha / Proxima Centauri', distLabel: '4.24 ly', color: 0xffeec2, hex: '#ffeec2', sysId: 'proxima' },
+  proxima:    { name: 'Alpha / Proxima Centauri', distLabel: '4.24 ly', color: 0xffeec2, hex: '#ffeec2', sysId: 'proxima' },
+  barnards:   { name: "Barnard's Star",           distLabel: '5.96 ly', color: 0xff8d5c, hex: '#ff9a68', sysId: 'barnards' },
+  sirius:     { name: 'Sirius A & B',             distLabel: '8.60 ly', color: 0xb0e2ff, hex: '#b0e2ff', sysId: 'sirius' },
+  eps_eri:    { name: 'Epsilon Eridani',          distLabel: '10.5 ly', color: 0xffcc78, hex: '#ffcc78', sysId: 'eps_eri' },
+  tau_ceti:   { name: 'Tau Ceti',                 distLabel: '11.9 ly', color: 0xffe4aa, hex: '#ffe4aa', sysId: 'tau_ceti' },
+  trappist1:  { name: 'TRAPPIST-1',               distLabel: '40.7 ly', color: 0xff6e52, hex: '#ff8a6b', sysId: 'trappist1' },
+  pegasi51:   { name: '51 Pegasi',                distLabel: '50.9 ly', color: 0xffe094, hex: '#ffe094', sysId: 'pegasi51' },
+  k2_18:      { name: 'K2-18 (Hycean)',           distLabel: '124 ly',  color: 0xff6b5c, hex: '#ff8678', sysId: 'k2_18' },
+  hr_8799:    { name: 'HR 8799',                  distLabel: '133 ly',  color: 0xbce2ff, hex: '#bce2ff', sysId: 'hr_8799' },
+  betelgeuse: { name: 'Betelgeuse',               distLabel: '548 ly',  color: 0xff6d3a, hex: '#ff8c54', sysId: 'betelgeuse' },
+  kepler186:  { name: 'Kepler-186',               distLabel: '582 ly',  color: 0xff925c, hex: '#ffa678', sysId: 'kepler186' },
+  psr_b1257:  { name: 'Lich Pulsar',              distLabel: '2,300 ly', color: 0xbda4ff, hex: '#c7b2ff', sysId: 'psr_b1257' }
 };
 
 function _v6Clamp(x, a, b) { return x < a ? a : x > b ? b : x; }
@@ -35,16 +48,15 @@ function _v6ShortestAngle(a, b) {
   return d;
 }
 function _v6LerpAngle(a, b, t) { return a + _v6ShortestAngle(a, b) * t; }
+function _v6Smoothstep(e0, e1, x) {
+  const t = _v6Clamp((x - e0) / Math.max(1e-5, e1 - e0), 0, 1);
+  return t * t * (3 - 2 * t);
+}
 function _v6Esc(s) {
   if (typeof esc === 'function') return esc(s);
   return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
-function _v6El(id) { return typeof $ === 'function' ? $(id) : document.getElementById(id); }
-
-const _V6_SUP = { '0': '⁰', '1': '¹', '2': '²', '3': '³', '4': '⁴', '5': '⁵', '6': '⁶', '7': '⁷', '8': '⁸', '9': '⁹', '-': '⁻', '.': '·' };
-function _v6Sup(n) {
-  return String(n).split('').map(ch => _V6_SUP[ch] || ch).join('');
-}
+function _v6El(id) { return typeof $ === 'function' ? $(id) : (typeof document !== 'undefined' ? document.getElementById(id) : null); }
 
 function _v6AnyModalBlocking() {
   if (typeof G !== 'undefined' && (G.challengeOpen || G.starChartOpen)) return true;
@@ -132,7 +144,7 @@ const InterstellarJump = {
         background: rgba(110, 231, 255, 0.16); border: 1px solid rgba(110, 231, 255, 0.52); color: #bff4ff;
       }
       body.touch-ui #ij-prompt .ij-kbd { display: none; }
-      body.p10-active #ij-prompt { opacity: 0 !important; pointer-events: none !important; }
+      body.scz-active #ij-prompt { opacity: 0 !important; pointer-events: none !important; }
       body.ij-jumping #v56-overlook-banner,
       body.ij-jumping [data-overlook-banner],
       body.ij-jumping #banner {
@@ -212,7 +224,6 @@ const InterstellarJump = {
     for (let i = 0; i < 180; i++) {
       const ang = rnd() * Math.PI * 2;
       const band = rnd();
-      // Relativistic aberration starbow palette: blue-violet core -> crisp cyan-white mid -> subtle gold/amber rim
       let col;
       if (band < 0.36) col = '126,232,255';
       else if (band < 0.62) col = '224,248,255';
@@ -253,11 +264,17 @@ const InterstellarJump = {
     if (INTERSTELLAR_NEIGHBOR_MAP[id]) {
       return { neighborId: id, sysId: INTERSTELLAR_NEIGHBOR_MAP[id] };
     }
-    // Also accept mapped exoplanet system id (e.g. 'proxima' -> 'alpha_cen')
     for (const nbrId of Object.keys(INTERSTELLAR_NEIGHBOR_MAP)) {
       if (INTERSTELLAR_NEIGHBOR_MAP[nbrId] === id) {
         return { neighborId: nbrId, sysId: id };
       }
+    }
+    if (INTERSTELLAR_META[id]) {
+      return { neighborId: id, sysId: INTERSTELLAR_META[id].sysId || id };
+    }
+    if (typeof EXOPLANET_SYSTEMS !== 'undefined' && Array.isArray(EXOPLANET_SYSTEMS)) {
+      const hit = EXOPLANET_SYSTEMS.find(e => e.id === id);
+      if (hit) return { neighborId: id, sysId: hit.id };
     }
     return null;
   },
@@ -267,7 +284,6 @@ const InterstellarJump = {
     audio.unlock?.();
     if (!audio.running || audio.muted) return;
     if (isReturn) {
-      // Crisp 1.2s homeward resolving Lydian shimmer + soft drop whoosh
       audio.tone(146.83, { type: 'sine', dur: 0.85, vol: 0.16, slide: 73.42, attack: 0.02, lp: 420, echo: true });
       audio.tone(587.33, { type: 'sine', dur: 0.85, vol: 0.085, slide: 440.0, attack: 0.03, lp: 2800, echo: true });
       audio.tone(880.00, { type: 'triangle', dur: 0.72, vol: 0.055, at: 0.08, slide: 587.33, attack: 0.04, lp: 3000, echo: true });
@@ -275,7 +291,6 @@ const InterstellarJump = {
       audio.noise({ dur: 0.65, vol: 0.12, freq: 920, type: 'bandpass', q: 1.1 });
       return;
     }
-    // 2.0s ascending relativistic harmonic chord (D Lydian octaves & fifths + slipstream swell)
     audio.tone(55.0,   { type: 'sawtooth', dur: 1.95, vol: 0.10, slide: 146.83, attack: 0.22, lp: 280, echo: true });
     audio.tone(146.83, { type: 'sine',     dur: 1.90, vol: 0.14, slide: 293.66, attack: 0.16, lp: 1100, echo: true });
     audio.tone(220.00, { type: 'triangle', dur: 1.80, vol: 0.08, at: 0.12, slide: 440.00, attack: 0.18, lp: 1800, echo: true });
@@ -291,7 +306,6 @@ const InterstellarJump = {
       if (!this.active) { this._rafId = 0; return; }
       const dt = _v6Clamp((now - prev) * 0.001, 0.004, 0.05);
       prev = now;
-      // Only drive from fallback if main loop hasn't ticked InterstellarJump.update() recently
       if (now - this._lastTickMs > 120) {
         this._advanceJump(
           dt,
@@ -318,17 +332,16 @@ const InterstellarJump = {
     if (typeof hideBanner === 'function') hideBanner();
   },
 
-  jumpToNeighbor(neighborId) {
+  jumpToNeighbor(neighborId, opts = null) {
     const resolved = this._resolveNeighbor(neighborId);
     if (!resolved || this.active) return false;
 
     this._ensureUI();
     this._hideOverlookBanner();
-    if (typeof PowersOfTen !== 'undefined' && PowersOfTen.active) {
-      PowersOfTen.close(true);
+    if (typeof SeamlessCosmicZoom !== 'undefined' && SeamlessCosmicZoom.active) {
+      SeamlessCosmicZoom.exitToExternal();
     }
 
-    // Cleanly stop active flight automation / overlays before hyper-jump
     if (typeof warpDrive !== 'undefined' && warpDrive?.active) warpDrive.cancel();
     if (typeof orbitPilot !== 'undefined' && orbitPilot?.active) orbitPilot.stop();
     if (typeof clearAutopilot === 'function') clearAutopilot();
@@ -341,17 +354,17 @@ const InterstellarJump = {
     const liveNbr = typeof world !== 'undefined' && world?.neighborSystems
       ? world.neighborSystems.find(n => n.id === nbrId)
       : null;
-    const meta = INTERSTELLAR_META[nbrId] || { name: liveNbr?.name || sysId, distLabel: liveNbr?.distLabel || '', hex: '#6ee7ff' };
+    const meta = INTERSTELLAR_META[nbrId] || INTERSTELLAR_META[sysId] || { name: opts?.name || liveNbr?.name || sysId, distLabel: opts?.distLabel || liveNbr?.distLabel || '', hex: '#6ee7ff' };
 
     if (typeof hideBanner === 'function') hideBanner();
     this.active = true;
     this.mode = 'out';
     this.t = 0;
-    this.duration = 2.0;
+    this.duration = opts?.fast ? 1.25 : 2.0;
     this.targetNeighborId = nbrId;
     this.targetSysId = sysId;
-    this.targetName = liveNbr?.name || meta.name;
-    this.targetDist = liveNbr?.distLabel || meta.distLabel;
+    this.targetName = opts?.name || liveNbr?.name || meta.name;
+    this.targetDist = opts?.distLabel || liveNbr?.distLabel || meta.distLabel;
     this.targetHex = meta.hex || '#6ee7ff';
     this._savedFov = (typeof camera !== 'undefined' && camera?.fov) ? camera.fov : 50;
 
@@ -394,6 +407,10 @@ const InterstellarJump = {
     this._playJumpAudio(false);
     this._startFallbackRaf();
     return true;
+  },
+
+  jumpToSystem(sysId, opts = null) {
+    return this.jumpToNeighbor(sysId, { ...(opts || {}), fast: opts?.fast !== false });
   },
 
   returnToSol() {
@@ -483,7 +500,6 @@ const InterstellarJump = {
 
     if (intensity <= 0.005) return;
 
-    // Relativistic blueshift starbow apex ring glow
     const apexR = diag * (isReturn ? (0.28 + u * 0.24) : (0.14 + (1 - u) * 0.20));
     const grad = ctx.createRadialGradient(cx, cy, apexR * 0.06, cx, cy, apexR * 1.15);
     if (isReturn) {
@@ -502,7 +518,6 @@ const InterstellarJump = {
 
     if (reduced) return;
 
-    // 180 converging Doppler Starbow radial star streaks
     const rays = this._rays;
     const travel = this.t * (isReturn ? 1.35 : 2.15 + u * 1.65);
     ctx.lineCap = 'round';
@@ -510,7 +525,6 @@ const InterstellarJump = {
       const r = rays[i];
       let p = (r.phase + travel * r.speed) % 1;
       if (isReturn) p = 1 - p;
-      // Exponential radial depth perspective (stars crowd tightly toward forward apex)
       const r0 = (r.rMin + p * p * 1.05) * diag;
       const streakLen = r.len * (0.45 + p * 1.75) * (0.55 + intensity * 0.85) * diag;
       const r1 = r0 + streakLen;
@@ -532,7 +546,6 @@ const InterstellarJump = {
     const reduced = typeof PLATFORM !== 'undefined' && PLATFORM?.reducedMotion;
 
     if (this.mode === 'out') {
-      // Smoothly swing ship & camera directly toward target neighbor star
       if (this._hasTargetPos && g) {
         this._toNbr.subVectors(this._targetPos, g.pos);
         const dist = this._toNbr.length();
@@ -580,15 +593,18 @@ const InterstellarJump = {
         }
         if (typeof audio !== 'undefined') audio?.warpExit?.();
         if (typeof galaxyExplorer !== 'undefined' && galaxyExplorer) {
-          galaxyExplorer.interstellarReturn = { neighborId: nbrId, sysId };
-          galaxyExplorer.open('exoplanets', sysId);
-          galaxyExplorer.startSystemFlight(sysId, { fromInterstellar: true, neighborId: nbrId });
+          if (typeof galaxyExplorer.enterSystemFromCosmicZoom === 'function') {
+            galaxyExplorer.enterSystemFromCosmicZoom(sysId, { neighborId: nbrId, fromInterstellar: true });
+          } else {
+            galaxyExplorer.interstellarReturn = { neighborId: nbrId, sysId };
+            galaxyExplorer.open('exoplanets', sysId);
+            galaxyExplorer.startSystemFlight(sysId, { fromInterstellar: true, neighborId: nbrId });
+          }
         }
       }
       return;
     }
 
-    // mode === 'return': crisp 1.35s starbow deceleration into Sol's Interstellar Overlook
     const inv = Math.pow(_v6Clamp(1 - u, 0, 1), 1.55);
     const fovNow = _v6Lerp(50, reduced ? 56 : 74, inv);
     if (g) g.fovTarget = fovNow;
@@ -656,7 +672,7 @@ const InterstellarJump = {
     if (g.pos.length() <= 7200) return false;
     if (_v6AnyModalBlocking()) return false;
     if (typeof warpDrive !== 'undefined' && warpDrive?.active) return false;
-    if (typeof PowersOfTen !== 'undefined' && PowersOfTen.active) return false;
+    if (typeof SeamlessCosmicZoom !== 'undefined' && SeamlessCosmicZoom.active) return false;
 
     const target = this.focused || this._findBestNeighbor(w, g, cam);
     if (!target) return false;
@@ -669,6 +685,11 @@ const InterstellarJump = {
     const _g = g || (typeof G !== 'undefined' ? G : null);
     const _cam = cam || (typeof camera !== 'undefined' ? camera : null);
 
+    // Ensure SeamlessCosmicZoom ticks cleanly every frame (idempotent per-frame guard on t)
+    if (typeof SeamlessCosmicZoom !== 'undefined' && SeamlessCosmicZoom.active) {
+      SeamlessCosmicZoom.update(dt, t);
+    }
+
     if (this.active) {
       this._advanceJump(dt, _w, _g, _cam);
       return;
@@ -680,7 +701,7 @@ const InterstellarJump = {
       _g.pos.length() <= 7200 ||
       _v6AnyModalBlocking() ||
       (typeof warpDrive !== 'undefined' && warpDrive?.active) ||
-      (typeof PowersOfTen !== 'undefined' && PowersOfTen.active)
+      (typeof SeamlessCosmicZoom !== 'undefined' && SeamlessCosmicZoom.active)
     ) {
       this._hidePrompt();
       return;
@@ -710,373 +731,558 @@ const InterstellarJump = {
   }
 };
 
+const InterstellarJourney = InterstellarJump;
+if (typeof window !== 'undefined') {
+  window.InterstellarJump = InterstellarJump;
+  window.InterstellarJourney = InterstellarJourney;
+}
+
 // ============================================================================
-// 2. PowersOfTen — Continuous 11-Stop Cosmic Scale Zoom (10^0 m -> 10^22 m)
+// 2. Harmless PowersOfTen Compatibility Stub (Standalone mode removed!)
 // ============================================================================
-const POWERS_OF_TEN_STOPS = [
-  {
-    exp: 0, expStr: '10⁰ m', title: 'Explorer & Frigate', sub: 'Beside Earth',
-    caption: 'Your Exploration Frigate gleaming beside sunlit Earth — starting point of our cosmic scale journey.',
-    mode: 'sol'
-  },
-  {
-    exp: 5, expStr: '10⁵ m', title: 'Low Earth Orbit & ISS', sub: '100 km',
-    caption: 'Low Earth Orbit — where the International Space Station races at 28,000 km/h above blue cloud tops.',
-    mode: 'sol'
-  },
-  {
-    exp: 8, expStr: '10⁸ m', title: 'Earth & The Moon', sub: '384,400 km',
-    caption: '384,400 km apart in reality (30 Earth widths — closer here so both globes stay visible).',
-    mode: 'sol'
-  },
-  {
-    exp: 11, expStr: '10¹¹ m', title: 'Inner Rocky Planets', sub: '1 AU',
-    caption: 'The blazing Sun circled by Mercury, Venus, Earth, and Mars — our four compact rocky inner worlds.',
-    mode: 'sol'
-  },
-  {
-    exp: 12, expStr: '10¹² m', title: 'Inner & Middle Solar System', sub: '10¹² m · 6.7 AU span',
-    caption: '10¹² m spans 6.7 AU — from the Sun across the Asteroid Belt (2.77 AU) past Jupiter (5.2 AU).',
-    mode: 'sol'
-  },
-  {
-    exp: 13, expStr: '10¹³ m', title: 'Outer Gas & Ice Giants', sub: '30 AU',
-    caption: 'Jupiter, Saturn, Uranus, and Neptune — colossal gas and ice giants ruling the outer Solar System.',
-    mode: 'sol'
-  },
-  {
-    exp: 14, expStr: '10¹⁴ m', title: 'Kuiper Belt', sub: '50 AU',
-    caption: 'The frozen Kuiper Belt — home to Pluto, Eris, Haumea, Makemake, and billions of ancient icy worlds.',
-    mode: 'sol'
-  },
-  {
-    exp: 15, expStr: '10¹⁵ m', title: "Sol's 3D Spherical Oort Cloud", sub: '10,000 AU',
-    caption: "Sol's spherical Oort Cloud — a translucent shell of trillions of frozen comets enclosing our Solar System.",
-    mode: 'sol'
-  },
-  {
-    exp: 17, expStr: '10¹⁷ m', title: 'Alpha Centauri & Local Stars', sub: '4.4 ly',
-    caption: "Interstellar space — looking beyond Sol's Oort Cloud toward Alpha Centauri, Barnard's Star, and Sirius.",
-    mode: 'sol'
-  },
-  {
-    exp: 21, expStr: '10²¹ m', title: 'Milky Way Galaxy', sub: '100,000 ly',
-    caption: 'The Milky Way — our barred spiral home of 200 billion stars, with Sol tucked 26,670 ly out on the Orion Spur.',
-    mode: 'milkyway'
-  },
-  {
-    exp: 22, expStr: '10²² m', title: 'Local Group & Andromeda M31', sub: '2.5M ly',
-    caption: 'The Local Group — Andromeda (M31), our 1-trillion-star spiral neighbor 2.54 million light-years away.',
-    mode: 'andromeda'
-  }
+const PowersOfTen = { active: false, open() {}, close() {}, toggle() {}, update() {} };
+if (typeof window !== 'undefined') window.PowersOfTen = PowersOfTen;
+
+// ============================================================================
+// 3. SeamlessCosmicZoom — Continuous Logarithmic Zoom:
+//      Ship (0.00) -> Solar System (0.01..0.24) -> Kuiper & Oort (0.24..0.48)
+//      -> Interstellar Neighborhood (0.48..0.74) -> Milky Way Galaxy (0.74..1.00)
+// ============================================================================
+
+const SCZ_TIERS = [
+  { id: 'flight',       label: 'Starship Flight',    min: 0.00, max: 0.01 },
+  { id: 'solar',        label: 'Solar System',       min: 0.01, max: 0.24 },
+  { id: 'kuiper_oort',  label: 'Kuiper & Oort',      min: 0.24, max: 0.48 },
+  { id: 'interstellar', label: 'Interstellar',       min: 0.48, max: 0.74 },
+  { id: 'milkyway',     label: 'Milky Way',          min: 0.74, max: 1.00 }
 ];
 
-// Curated polar-cylindrical outer Solar System -> Local Group pull-out rail (Stops 3..10)
-// All stops stay strictly inside WORLD_EDGE (<= 25,200 u) so continuous zoom never fights sandbox clamps or fog!
-const _P10_SOL_RAIL = [
-  null, null, null,
-  { r: 1120,  y: 980,   azFrac: 0.08, camDist: 13.5, elBias: 0.00 }, // 3: Inner Rocky Planets (10^11 m)
-  { r: 1450,  y: 1550,  azFrac: 0.22, camDist: 15.0, elBias: 0.00 }, // 4: Inner & Middle Solar System — Asteroid Belt to Jupiter (10^12 m)
-  { r: 5400,  y: 4400,  azFrac: 0.42, camDist: 18.0, elBias: 0.00 }, // 5: Outer Gas & Ice Giants
-  { r: 8400,  y: 6600,  azFrac: 0.64, camDist: 16.0, elBias: 0.00 }, // 6: Kuiper Belt
-  { r: 12600, y: 9000,  azFrac: 0.84, camDist: 12.0, elBias: -0.04 }, // 7: Sol's 3D Oort Cloud
-  { r: 18721, y: 11200, azFrac: 1.00, thOff: 0.00, camDist: 8.5, elBias: -0.06 }, // 8: Local Stellar Neighborhood (10^17 m)
-  { r: 15800, y: 18600, azFrac: 1.00, thOff: 0.03, camDist: 8.5, elBias: 0.00 },  // 9: Milky Way Galaxy (10^21 m)
-  { r: 17600, y: 17800, azFrac: 1.00, thOff: 0.06, camDist: 8.5, elBias: 0.00 }   // 10: Local Group & Andromeda M31 (10^22 m)
-];
-const _P10_OVERLOOK_THETA = Math.atan2(14200, -12200);
-
-const _P10_NAMED_LOCAL_STARS = [
-  { name: 'ALPHA CEN · 4.4 LY', pos: [11200,  1600, -6800], col: 0xffeec2, sz: 8.4, label: true },
-  { name: "BARNARD'S STAR",     pos: [ 3400, -1400,-13800], col: 0xff8d5c, sz: 6.4, label: true },
-  { name: 'WOLF 359',           pos: [-6800,  3400,-12400], col: 0xff7050, sz: 5.2, label: false },
-  { name: 'LALANDE 21185',      pos: [-12200, 4800, -6600], col: 0xff9268, sz: 5.6, label: false },
-  { name: 'SIRIUS · 8.6 LY',    pos: [-13600,-3400, 12200], col: 0xb6e4ff, sz: 9.2, label: true },
-  { name: 'ROSS 154',           pos: [ 9200, -5200,-13200], col: 0xff8462, sz: 5.0, label: false },
-  { name: 'EPS ERIDANI',        pos: [14800,  4600, 12600], col: 0xffcc78, sz: 7.0, label: true },
-  { name: 'LACAILLE 9352',      pos: [15400, -6400,  4200], col: 0xff9f74, sz: 5.2, label: false },
-  { name: 'PROCYON · 11.5 LY',  pos: [-16800, 2200, 11400], col: 0xeef6ff, sz: 7.8, label: true },
-  { name: '61 CYGNI',           pos: [ 6200,  9400,-16600], col: 0xffba6e, sz: 6.0, label: false },
-  { name: 'TAU CETI',           pos: [-15600, 5600,-11800], col: 0xffe4aa, sz: 7.2, label: true },
-  { name: 'ALTAIR · 16.7 LY',   pos: [18200,  8600,-12400], col: 0xd8ecff, sz: 7.4, label: false },
-  { name: 'FOMALHAUT · 25 LY',  pos: [14200, -9800, 18400], col: 0xc8e6ff, sz: 7.6, label: false },
-  { name: 'VEGA · 25 LY',       pos: [-4800, 14600,-19200], col: 0xaadfff, sz: 8.6, label: true }
+// Curated 3D Local Interstellar Neighborhood catalog (positions in cosmic scene units around Sol at 0,0,0)
+const SCZ_INTERSTELLAR_STARS = [
+  { id: 'sol',        kind: 'sol',       name: 'Sol System',               distLabel: 'Home',     ly: 0,    pos: [0, 0, 0],            col: 0xffe49c, hex: '#ffd166', sz: 9.8,  priority: 10 },
+  { id: 'proxima',    kind: 'exoplanet', name: 'Alpha / Proxima Centauri', distLabel: '4.2 ly',   ly: 4.2,  pos: [6400, 1200, -4400],  col: 0xffeec2, hex: '#ffeec2', sz: 8.6,  priority: 9,  sysId: 'proxima' },
+  { id: 'barnards',   kind: 'exoplanet', name: "Barnard's Star",           distLabel: '6.0 ly',   ly: 6.0,  pos: [2400, -1400, -8200], col: 0xff8d5c, hex: '#ff9a68', sz: 6.8,  priority: 7,  sysId: 'barnards' },
+  { id: 'sirius',     kind: 'exoplanet', name: 'Sirius A & B',             distLabel: '8.6 ly',   ly: 8.6,  pos: [-7800, -2400, 6800], col: 0xb6e4ff, hex: '#b6e4ff', sz: 9.6,  priority: 9,  sysId: 'sirius' },
+  { id: 'eps_eri',    kind: 'exoplanet', name: 'Epsilon Eridani',          distLabel: '10.5 ly',  ly: 10.5, pos: [8800, 3200, 7400],   col: 0xffcc78, hex: '#ffcc78', sz: 7.4,  priority: 6,  sysId: 'eps_eri' },
+  { id: 'tau_ceti',   kind: 'exoplanet', name: 'Tau Ceti',                 distLabel: '11.9 ly',  ly: 11.9, pos: [-9600, 3800, -7200], col: 0xffe4aa, hex: '#ffe4aa', sz: 7.6,  priority: 8,  sysId: 'tau_ceti' },
+  { id: 'vega',       kind: 'exoplanet', name: 'Vega',                     distLabel: '25 ly',    ly: 25,   pos: [-3600, 9600, -11200],col: 0xaadfff, hex: '#aadfff', sz: 8.8,  priority: 7,  sysId: 'hr_8799' },
+  { id: 'trappist1',  kind: 'exoplanet', name: 'TRAPPIST-1',               distLabel: '40.7 ly',  ly: 40.7, pos: [-12600, -2800, 10800],col: 0xff6e52, hex: '#ff8a6b', sz: 8.4, priority: 10, sysId: 'trappist1' },
+  { id: 'pegasi51',   kind: 'exoplanet', name: '51 Pegasi',                distLabel: '50.9 ly',  ly: 50.9, pos: [13800, -4200, -9800],col: 0xffe094, hex: '#ffe094', sz: 7.8,  priority: 8,  sysId: 'pegasi51' },
+  { id: 'k2_18',      kind: 'exoplanet', name: 'K2-18 (Hycean)',           distLabel: '124 ly',   ly: 124,  pos: [-15800, 7600, -11400],col: 0xff7062, hex: '#ff8a7c', sz: 7.6, priority: 6,  sysId: 'k2_18' },
+  { id: 'hr_8799',    kind: 'exoplanet', name: 'HR 8799',                  distLabel: '133 ly',   ly: 133,  pos: [16400, -7800, 11800],col: 0xbce2ff, hex: '#bce2ff', sz: 8.0,  priority: 6,  sysId: 'hr_8799' },
+  { id: 'pleiades',   kind: 'exoplanet', name: 'Pleiades (M45)',           distLabel: '444 ly',   ly: 444,  pos: [15200, 9800, 14600], col: 0x8cd2ff, hex: '#8cd2ff', sz: 9.2,  priority: 8,  sysId: 'hr_8799' },
+  { id: 'betelgeuse', kind: 'exoplanet', name: 'Betelgeuse',               distLabel: '548 ly',   ly: 548,  pos: [-18400, -5400, -16200],col: 0xff6d3a, hex: '#ff8c54', sz: 10.4, priority: 9, sysId: 'betelgeuse' },
+  { id: 'kepler186',  kind: 'exoplanet', name: 'Kepler-186',               distLabel: '582 ly',   ly: 582,  pos: [19200, 6200, -15800],col: 0xff925c, hex: '#ffa678', sz: 7.8,  priority: 8,  sysId: 'kepler186' },
+  { id: 'psr_b1257',  kind: 'exoplanet', name: 'Lich Pulsar',              distLabel: '2,300 ly', ly: 2300, pos: [-21000, 11200, 14400],col: 0xc2a6ff, hex: '#c7b2ff', sz: 8.2, priority: 6,  sysId: 'psr_b1257' }
 ];
 
-const PowersOfTen = {
-  STOPS: POWERS_OF_TEN_STOPS,
+// Curated Galactic Landmarks (local coordinates inside mwGroup / lgGroup)
+const SCZ_GALAXY_LANDMARKS = [
+  { id: 'sol',       kind: 'sol',      name: 'Sol (Orion Spur)',   distLabel: '26,670 ly', localPos: [7200, 320, 3200],   hex: '#ffd166', priority: 10, group: 'mwDisc' },
+  { id: 'sgr_a',     kind: 'wonder',   name: 'Sagittarius A*',     distLabel: '26,000 ly', localPos: [0, 400, 0],         hex: '#ffba66', priority: 10, wonderId: 'sgr_a', group: 'mwDisc' },
+  { id: 'orion_neb', kind: 'wonder',   name: 'Orion Nebula (M42)', distLabel: '1,344 ly',  localPos: [8400, -280, 4800],  hex: '#ff8ac8', priority: 8,  wonderId: 'orion_neb', group: 'mwDisc' },
+  { id: 'trappist1', kind: 'exoplanet',name: 'TRAPPIST-1',         distLabel: '40.7 ly',   localPos: [6400, 120, 4100],   hex: '#ff9070', priority: 7,  sysId: 'trappist1', group: 'mwDisc' },
+  { id: 'andromeda', kind: 'wonder',   name: 'Andromeda (M31)',    distLabel: '2.54M ly',  localPos: [0, 2600, 0],        hex: '#a8dcff', priority: 9,  wonderId: 'andromeda', group: 'm31' }
+];
+
+// Curated Solar System body metadata for crisp pins & distance readouts
+const SCZ_SOLAR_PIN_META = {
+  sun:     { name: 'The Sun',  distLabel: '0 AU',     hex: '#ffd978', priority: 8,  minScale: 0.03, maxScale: 0.49 },
+  mercury: { name: 'Mercury',  distLabel: '0.39 AU',  hex: '#cbd5e1', priority: 5,  minScale: 0.03, maxScale: 0.25 },
+  venus:   { name: 'Venus',    distLabel: '0.72 AU',  hex: '#fcd34d', priority: 6,  minScale: 0.03, maxScale: 0.28 },
+  earth:   { name: 'Earth',    distLabel: '1.0 AU',   hex: '#6ee7ff', priority: 10, minScale: 0.02, maxScale: 0.44 },
+  moon:    { name: 'The Moon', distLabel: '384k km',  hex: '#e2e8f0', priority: 4,  minScale: 0.01, maxScale: 0.14 },
+  mars:    { name: 'Mars',     distLabel: '1.52 AU',  hex: '#fb923c', priority: 7,  minScale: 0.03, maxScale: 0.34 },
+  ceres:   { name: 'Ceres',    distLabel: '2.77 AU',  hex: '#cbd5e1', priority: 4,  minScale: 0.10, maxScale: 0.28 },
+  jupiter: { name: 'Jupiter',  distLabel: '5.2 AU',   hex: '#fdba74', priority: 9,  minScale: 0.08, maxScale: 0.48 },
+  saturn:  { name: 'Saturn',   distLabel: '9.5 AU',   hex: '#fde68a', priority: 9,  minScale: 0.14, maxScale: 0.49 },
+  uranus:  { name: 'Uranus',   distLabel: '19.2 AU',  hex: '#7dd3fc', priority: 7,  minScale: 0.20, maxScale: 0.49 },
+  neptune: { name: 'Neptune',  distLabel: '30.1 AU',  hex: '#60a5fa', priority: 8,  minScale: 0.22, maxScale: 0.49 },
+  pluto:   { name: 'Pluto',    distLabel: '39.5 AU',  hex: '#cbd5e1', priority: 7,  minScale: 0.26, maxScale: 0.49 },
+  eris:    { name: 'Eris',     distLabel: '68 AU',    hex: '#bae6fd', priority: 5,  minScale: 0.30, maxScale: 0.49 },
+  comet:   { name: 'Halley',   distLabel: 'Comet',    hex: '#a5f3fc', priority: 5,  minScale: 0.16, maxScale: 0.46 }
+};
+
+const SCZ_MAX_FLIGHT_CAM_DIST = 32.0;
+
+const SeamlessCosmicZoom = {
+  TIERS: SCZ_TIERS,
+  INTERSTELLAR_STARS: SCZ_INTERSTELLAR_STARS,
+  GALAXY_LANDMARKS: SCZ_GALAXY_LANDMARKS,
+  MAX_FLIGHT_CAM_DIST: SCZ_MAX_FLIGHT_CAM_DIST,
+
   active: false,
-  playing: false,
-  level: 0,
-  targetLevel: 0,
-  stopIndex: 0,
-  _sceneMode: 'sol',
+  scale: 0,
+  targetScale: 0,
+  selected: null,        // { id, kind: 'solar'|'exoplanet'|'wonder'|'sol'|'milkyway', name, distLabel, sysId?, wonderId?, bodyId?, hex? }
+  _plungeToShip: false,
   _saved: null,
-  _savedSolVis: null,
   _savedSky: null,
+  _savedSolVis: null,
   _solHidden: false,
   _flareHooked: false,
   _voidBgCol: new THREE.Color(0x010206),
-  _cosmicScaleGroup: null,
-  _cosmicLayers: null,
+  _cosmicGroup: null,
+  _layers: null,
   _glowTex: null,
-  _recordedM31: false,
   _stylesInjected: false,
   _keysWired: false,
   _barEl: null,
-  _scaleEl: null,
-  _titleEl: null,
-  _subEl: null,
-  _capEl: null,
-  _sliderEl: null,
-  _playBtn: null,
+  _badgeEl: null,
+  _selEl: null,
   _flyBtn: null,
-  _lastStopUi: -1,
-  _lastExpUi: '',
+  _sliderEl: null,
+  _pinsHost: null,
+  _pinPool: [],
+  _projectedPins: [],    // live frame projected pin list for canvas tap hit-test
+  _lastBadgeTxt: '',
+  _lastSelTxt: '',
   _lastSliderInt: -1,
+  _lastTierId: '',
   _lastT: -1,
-  _userAz: 0,
-  _userEl: 0,
-  _lastSetAz: null,
-  _lastSetEl: null,
+  _recordedGalaxy: false,
   // Reusable scratch vectors (zero per-frame allocations!)
-  _vEarth: new THREE.Vector3(),
-  _vMoon: new THREE.Vector3(),
-  _vSt: new THREE.Vector3(),
-  _vDir: new THREE.Vector3(),
-  _vMid: new THREE.Vector3(),
-  _vPerp: new THREE.Vector3(),
-  _vPosA: new THREE.Vector3(),
-  _vPosB: new THREE.Vector3(),
-  _vOutPos: new THREE.Vector3(),
-  _vLookA: new THREE.Vector3(),
-  _vLookB: new THREE.Vector3(),
-  _vOutLook: new THREE.Vector3(),
+  _vPivot: new THREE.Vector3(),
+  _vOrigin: new THREE.Vector3(0, 0, 0),
+  _vTmp: new THREE.Vector3(),
+  _vProj: new THREE.Vector3(),
 
+  // --- Pure Helpers (exported & unit-tested in Node!) ----------------------
+  getTierForScale(s) {
+    const x = _v6Clamp(Number(s) || 0, 0, 1);
+    if (x < 0.01) return SCZ_TIERS[0];
+    if (x < 0.24) return SCZ_TIERS[1];
+    if (x < 0.48) return SCZ_TIERS[2];
+    if (x < 0.74) return SCZ_TIERS[3];
+    return SCZ_TIERS[4];
+  },
+
+  computeOrbitDistForScale(s) {
+    const x = _v6Clamp(Number(s) || 0, 0, 1);
+    if (x <= 0.0001) return SCZ_MAX_FLIGHT_CAM_DIST;
+    if (x < 0.24) {
+      // Logarithmic pullout: 32 u -> 2,400 u (local planet -> Inner Solar System)
+      const u = _v6Clamp((x - 0.005) / 0.235, 0, 1);
+      return Math.exp(_v6Lerp(Math.log(SCZ_MAX_FLIGHT_CAM_DIST), Math.log(2400), u));
+    }
+    if (x < 0.48) {
+      // Logarithmic pullout: 2,400 u -> 17,800 u (Outer Solar System -> Kuiper -> Oort Cloud)
+      const u = (x - 0.24) / 0.24;
+      return Math.exp(_v6Lerp(Math.log(2400), Math.log(17800), u));
+    }
+    if (x < 0.74) {
+      // Interstellar neighborhood vantage: 17,800 u -> 22,200 u
+      const u = (x - 0.48) / 0.26;
+      return Math.exp(_v6Lerp(Math.log(17800), Math.log(22200), u));
+    }
+    // Milky Way Galaxy & Local Group vantage: 22,200 u -> 26,800 u
+    const u = (x - 0.74) / 0.26;
+    return Math.exp(_v6Lerp(Math.log(22200), Math.log(26800), u));
+  },
+
+  formatScaleReadout(s) {
+    const x = _v6Clamp(Number(s) || 0, 0, 1);
+    if (x < 0.01) return 'Starship · Local Orbit';
+    if (x < 0.24) {
+      const u = (x - 0.01) / 0.23;
+      if (u < 0.22) {
+        const km = Math.round(Math.exp(_v6Lerp(Math.log(24000), Math.log(950000), u / 0.22)));
+        return `Local Orbit · ${km >= 100000 ? (km / 1000).toFixed(0) + 'k' : km.toLocaleString()} km`;
+      }
+      const au = Math.exp(_v6Lerp(Math.log(0.15), Math.log(6.2), (u - 0.22) / 0.78));
+      return `Solar System · ${au < 1 ? au.toFixed(2) : au.toFixed(1)} AU`;
+    }
+    if (x < 0.48) {
+      const u = (x - 0.24) / 0.24;
+      const au = Math.exp(_v6Lerp(Math.log(6.2), Math.log(28000), u));
+      if (au < 42) return `Outer Solar System · ${au.toFixed(1)} AU`;
+      if (au < 160) return `Kuiper Belt · ${Math.round(au)} AU`;
+      return `Kuiper & Oort · ${Math.round(au).toLocaleString()} AU`;
+    }
+    if (x < 0.74) {
+      const u = (x - 0.48) / 0.26;
+      const ly = Math.exp(_v6Lerp(Math.log(1.2), Math.log(1400), u));
+      return `Interstellar · ${ly < 10 ? ly.toFixed(1) : Math.round(ly).toLocaleString()} ly`;
+    }
+    const u = (x - 0.74) / 0.26;
+    if (u < 0.84) {
+      const ly = Math.exp(_v6Lerp(Math.log(1500), Math.log(105000), u / 0.84));
+      return `Milky Way · ${Math.round(ly / 100) * 100 >= 1000 ? (Math.round(ly / 1000)).toLocaleString() + ',000' : Math.round(ly)} ly`;
+    }
+    const mly = _v6Lerp(0.15, 2.54, (u - 0.84) / 0.16);
+    return `Milky Way & Local Group · ${mly.toFixed(2)}M ly`;
+  },
+
+  resolveFlyHereAction(dest, scale = 0) {
+    const s = _v6Clamp(Number(scale) || 0, 0, 1);
+    if (dest && dest.kind === 'solar' && (dest.bodyId || dest.id)) {
+      return { action: 'warp_solar', id: dest.bodyId || dest.id, label: dest.name || dest.id };
+    }
+    if (dest && dest.kind === 'exoplanet' && (dest.sysId || dest.id)) {
+      return { action: 'exoplanet_flight', id: dest.sysId || dest.id, sourceId: dest.id, label: dest.name || dest.sysId || dest.id };
+    }
+    if (dest && dest.kind === 'wonder' && (dest.wonderId || dest.id)) {
+      return { action: 'galaxy_wonder', id: dest.wonderId || dest.id, label: dest.name || dest.id };
+    }
+    if (dest && dest.kind === 'sol') {
+      return { action: 'return_ship', id: 'sol', label: 'Sol System' };
+    }
+    if (dest && dest.kind === 'milkyway') {
+      return { action: 'galaxy_milkyway', id: 'milkyway', label: 'Milky Way' };
+    }
+    // Smart scale-aware defaults when nothing specific is tapped yet
+    if (s >= 0.74) return { action: 'galaxy_milkyway', id: 'milkyway', label: 'Milky Way' };
+    if (s >= 0.48) return { action: 'exoplanet_flight', id: 'proxima', sourceId: 'proxima', label: 'Alpha / Proxima Centauri' };
+    if (s >= 0.34) return { action: 'interstellar_overlook', id: 'overlook', label: 'Oort Overlook' };
+    return { action: 'return_ship', id: 'sol', label: 'Starship' };
+  },
+
+  // --- UI Construction (sleek translucent glass pill + floating pins) ------
   _ensureUI() {
     if (this._stylesInjected || typeof document === 'undefined') return;
     this._stylesInjected = true;
 
     const st = document.createElement('style');
-    st.id = 'v6-p10-styles';
+    st.id = 'v6-scz-styles';
     st.textContent = `
-      body.p10-active #ship-hud,
-      body.p10-active #eve-overview,
-      body.p10-active #btn-ov-open,
-      body.p10-active #land-prompt,
-      body.p10-active #tactical-brackets,
-      body.p10-active #galaxy-hud,
-      body.p10-active #sig-card,
-      body.p10-active #cockpit-tour-hud {
+      body.scz-active #ship-hud,
+      body.scz-active #v7-firstlight-pill,
+      body.scz-active #eve-overview,
+      body.scz-active #btn-ov-open,
+      body.scz-active #land-prompt,
+      body.scz-active #tactical-brackets,
+      body.scz-active #sig-card,
+      body.scz-active #cockpit-tour-hud,
+      body.scz-active #v7-target-chip,
+      body.scz-active #vstick,
+      body.scz-active #touch-dpad,
+      body.scz-active #btn-pad-toggle,
+      body.scz-active #space-touch-btns {
         opacity: 0 !important;
         pointer-events: none !important;
         transition: opacity 0.2s ease;
       }
-      body.p10-active #banner,
-      body.p10-active #autopilot-hud,
-      body.p10-active #v6-comet-pill,
-      body.p10-active #v56-overlook-banner,
-      body.p10-active [data-overlook-banner] {
+      body.scz-active #banner,
+      body.scz-active #autopilot-hud,
+      body.scz-active #v6-comet-pill,
+      body.scz-active #v56-overlook-banner,
+      body.scz-active [data-overlook-banner] {
         opacity: 0 !important;
         pointer-events: none !important;
         visibility: hidden !important;
       }
 
-      #p10-bar {
+      #scz-pins {
+        position: fixed; inset: 0; z-index: 28;
+        pointer-events: none; overflow: hidden;
+        display: none;
+      }
+      #scz-pins.on { display: block; }
+      .scz-pin {
+        position: fixed; left: 0; top: 0;
+        transform: translate3d(-9999px, -9999px, 0);
+        pointer-events: auto; cursor: pointer;
+        display: inline-flex; align-items: center; gap: 6px;
+        padding: 5px 10px; border-radius: 999px;
+        background: rgba(6, 13, 28, 0.72);
+        backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+        border: 1px solid rgba(110, 231, 255, 0.34);
+        color: #eaf6ff; font-family: inherit; font-size: 11.5px; font-weight: 600;
+        white-space: nowrap; user-select: none; touch-action: none;
+        box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45);
+        transition: border-color 0.14s ease, background 0.14s ease, box-shadow 0.14s ease;
+      }
+      .scz-pin::before {
+        content: ''; position: absolute; inset: -8px; border-radius: 999px;
+      }
+      body.touch-ui .scz-pin {
+        min-height: 32px; padding: 6px 11px; font-size: 12px;
+      }
+      .scz-pin:hover {
+        border-color: rgba(110, 231, 255, 0.85);
+        background: rgba(12, 26, 52, 0.88);
+      }
+      .scz-pin.sel {
+        border-color: #ffd166;
+        background: rgba(20, 34, 62, 0.92);
+        color: #fff9e6;
+        box-shadow: 0 0 18px rgba(255, 209, 102, 0.48), 0 6px 20px rgba(0, 0, 0, 0.55);
+        z-index: 30;
+      }
+      .scz-pin-dot {
+        width: 7px; height: 7px; border-radius: 50%; flex: none;
+        box-shadow: 0 0 8px currentColor;
+      }
+      .scz-pin-dist {
+        font-family: var(--font-mono, ui-monospace, monospace);
+        font-size: 10px; color: #9ad8f8; opacity: 0.9;
+      }
+      .scz-pin.sel .scz-pin-dist { color: #ffe39b; }
+
+      #scz-bar {
         position: fixed; left: 50%; bottom: calc(16px + var(--safe-b, 0px));
         transform: translateX(-50%) translateY(14px); z-index: 36;
-        width: min(720px, calc(100vw - 24px));
-        background: rgba(8, 14, 28, 0.86); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
-        border: 1px solid rgba(110, 231, 255, 0.44); border-radius: 14px;
-        padding: 11px 16px 10px; color: #eef7ff;
-        box-shadow: 0 16px 42px rgba(0, 0, 0, 0.68), 0 0 24px rgba(110, 231, 255, 0.16);
+        width: min(680px, calc(100vw - 22px));
+        background: rgba(7, 14, 28, 0.84);
+        backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+        border: 1px solid rgba(110, 231, 255, 0.42); border-radius: 18px;
+        padding: 10px 14px 9px; color: #eef7ff;
+        box-shadow: 0 16px 42px rgba(0, 0, 0, 0.65), 0 0 24px rgba(110, 231, 255, 0.14);
         opacity: 0; pointer-events: none; display: none;
         transition: opacity 0.2s ease, transform 0.2s ease;
       }
-      #p10-bar.on {
+      #scz-bar.on {
         display: block; opacity: 1; pointer-events: auto;
         transform: translateX(-50%) translateY(0);
       }
-      .p10-top {
+      .scz-row {
         display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
-        margin-bottom: 4px;
+        margin-bottom: 7px;
       }
-      .p10-scale {
+      .scz-badge {
         font-family: var(--font-mono, ui-monospace, monospace);
-        font-size: 13px; font-weight: 800; letter-spacing: 0.4px;
-        padding: 2px 9px; border-radius: 999px;
-        background: rgba(110, 231, 255, 0.16); border: 1px solid rgba(110, 231, 255, 0.56);
-        color: #7ef0ff; white-space: nowrap;
+        font-size: 11.5px; font-weight: 800; letter-spacing: 0.3px;
+        padding: 4px 10px; border-radius: 999px;
+        background: rgba(110, 231, 255, 0.15); border: 1px solid rgba(110, 231, 255, 0.52);
+        color: #82f0ff; white-space: nowrap;
       }
-      .p10-title { font-size: 13.5px; font-weight: 700; color: #f4faff; }
-      .p10-sub {
+      .scz-sel {
+        font-size: 12px; font-weight: 600; color: #dceeff;
+        white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+        max-width: 240px;
+      }
+      .scz-sel b { color: #ffe49c; font-weight: 700; }
+      .scz-acts {
+        display: flex; align-items: center; gap: 6px; margin-left: auto;
+      }
+      .scz-btn {
+        display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+        padding: 6px 12px; min-height: 36px; border-radius: 999px;
+        font-family: inherit; font-size: 12px; font-weight: 700; cursor: pointer;
+        background: rgba(16, 32, 60, 0.86); border: 1px solid rgba(110, 231, 255, 0.38);
+        color: #e4f5ff; white-space: nowrap; user-select: none;
+        transition: background 0.14s, border-color 0.14s, transform 0.1s, box-shadow 0.14s;
+      }
+      .scz-btn:hover { border-color: #6ee7ff; background: rgba(28, 62, 108, 0.92); color: #fff; }
+      .scz-btn:active { transform: scale(0.96); }
+      .scz-btn.nudge { min-width: 36px; padding: 6px 10px; font-size: 15px; line-height: 1; }
+      .scz-btn.fly {
+        min-height: 44px; padding: 8px 16px; font-size: 13px;
+        background: linear-gradient(135deg, rgba(16, 185, 129, 0.34), rgba(56, 189, 248, 0.38), rgba(255, 209, 102, 0.28));
+        border: 1.5px solid rgba(255, 209, 102, 0.82); color: #fffaf0;
+        box-shadow: 0 0 18px rgba(110, 231, 255, 0.32), 0 0 10px rgba(255, 209, 102, 0.25);
+      }
+      .scz-btn.fly:hover {
+        border-color: #ffd166;
+        box-shadow: 0 0 24px rgba(255, 209, 102, 0.55), 0 0 14px rgba(110, 231, 255, 0.45);
+      }
+      .scz-btn.ret {
+        border-color: rgba(165, 200, 235, 0.36); color: #cfe6fb;
+      }
+      body.touch-ui .scz-btn { min-height: 44px; min-width: 44px; padding: 8px 14px; }
+      body.touch-ui .scz-btn.fly { padding: 9px 18px; }
+      .scz-scrub-wrap { display: flex; flex-direction: column; gap: 3px; }
+      #scz-slider {
+        width: 100%; height: 6px; margin: 0; cursor: pointer; accent-color: #6ee7ff;
+      }
+      body.touch-ui #scz-slider {
+        height: 44px; padding: 17px 0; box-sizing: border-box;
+      }
+      @media (pointer: coarse) {
+        #scz-slider { height: 44px; padding: 17px 0; box-sizing: border-box; }
+      }
+      .scz-stops {
+        display: flex; justify-content: space-between; align-items: center; gap: 4px;
+      }
+      .scz-stop {
+        background: transparent; border: none; padding: 2px 6px; border-radius: 6px;
         font-family: var(--font-mono, ui-monospace, monospace);
-        font-size: 11px; color: #ffd166; opacity: 0.92;
-      }
-      .p10-acts { display: flex; align-items: center; gap: 6px; margin-left: auto; }
-      .p10-btn {
-        padding: 4px 11px; border-radius: 999px; font-size: 11.5px; font-weight: 700; cursor: pointer;
-        background: rgba(18, 34, 62, 0.84); border: 1px solid rgba(110, 231, 255, 0.36); color: #dff3ff;
-        transition: background 0.14s, border-color 0.14s, transform 0.1s;
-        white-space: nowrap;
-      }
-      .p10-btn:hover { border-color: #6ee7ff; background: rgba(34, 72, 118, 0.92); color: #fff; }
-      .p10-btn:active { transform: scale(0.96); }
-      .p10-btn.play.on {
-        border-color: #ffd166; color: #fff6d4;
-        background: rgba(255, 209, 102, 0.20); box-shadow: 0 0 12px rgba(255, 209, 102, 0.32);
-      }
-      .p10-btn.fly {
-        border-color: rgba(255, 209, 102, 0.55); color: #ffe7a8;
-        background: rgba(255, 209, 102, 0.12);
-      }
-      .p10-btn.fly:hover { border-color: #ffd166; background: rgba(255, 209, 102, 0.24); color: #fff; }
-      .p10-btn.done {
-        border-color: rgba(160, 195, 230, 0.34); color: #cde2f7;
-      }
-      .p10-cap {
-        margin: 0 0 8px; font-size: 11.5px; line-height: 1.35; color: #bdd8f0;
-        white-space: normal; overflow-wrap: break-word;
-      }
-      @media (max-width: 620px) {
-        .p10-cap { white-space: normal; font-size: 11px; }
-        #p10-bar { padding: 10px 12px 9px; }
-      }
-      .p10-slider-wrap { display: flex; flex-direction: column; gap: 4px; }
-      #p10-slider {
-        width: 100%; height: 6px; margin: 0; cursor: pointer;
-        accent-color: #6ee7ff;
-      }
-      .p10-ticks {
-        display: flex; justify-content: space-between; align-items: center;
-        padding: 0 1px;
-      }
-      .p10-tick {
-        background: transparent; border: none; padding: 1px 4px; border-radius: 4px;
-        font-family: var(--font-mono, ui-monospace, monospace);
-        font-size: 10px; color: #8cb2d4; cursor: pointer;
+        font-size: 10px; font-weight: 700; color: #8cb2d4; cursor: pointer;
         transition: color 0.12s, background 0.12s;
       }
-      .p10-tick:hover, .p10-tick.on { color: #6ee7ff; background: rgba(110, 231, 255, 0.14); }
+      .scz-stop:hover, .scz-stop.on { color: #7ef0ff; background: rgba(110, 231, 255, 0.14); }
+      body.touch-ui .scz-stop {
+        min-height: 44px; min-width: 44px; padding: 6px 8px;
+        display: inline-flex; align-items: center; justify-content: center; font-size: 11px;
+      }
+      @media (pointer: coarse) {
+        .scz-stop {
+          min-height: 44px; min-width: 44px; padding: 6px 8px;
+          display: inline-flex; align-items: center; justify-content: center; font-size: 11px;
+        }
+      }
+      @media (max-width: 640px) {
+        #scz-bar { padding: 9px 11px 8px; }
+        .scz-sel { max-width: 165px; font-size: 11.5px; }
+        .scz-btn.nudge { display: none; }
+      }
     `;
     document.head.appendChild(st);
 
+    const pinsHost = document.createElement('div');
+    pinsHost.id = 'scz-pins';
+    document.body.appendChild(pinsHost);
+    this._pinsHost = pinsHost;
+    pinsHost.addEventListener('wheel', e => {
+      e.preventDefault();
+      e.stopPropagation();
+      const delta = _v6Clamp(e.deltaY, -120, 120) * 0.00032;
+      this.nudgeZoom(delta, { source: 'pins' });
+    }, { passive: false });
+
+    // Pre-allocate a clean pool of 14 interactive pin buttons (zero per-frame DOM thrash!)
+    this._pinPool = [];
+    for (let i = 0; i < 14; i++) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'scz-pin';
+      btn.style.display = 'none';
+      btn.innerHTML = '<span class="scz-pin-dot"></span><span class="scz-pin-name"></span><span class="scz-pin-dist"></span>';
+      btn.addEventListener('pointerdown', e => { e.stopPropagation(); });
+      btn.addEventListener('click', e => {
+        e.stopPropagation();
+        const data = btn._sczData;
+        if (!data) return;
+        const already = this.selected && this.selected.id === data.id && this.selected.kind === data.kind;
+        const now = performance.now();
+        if (already && (now - (btn._lastClickMs || 0)) < 480) {
+          this.flyHere(data);
+          return;
+        }
+        btn._lastClickMs = now;
+        this.selectDestination(data);
+      });
+      pinsHost.appendChild(btn);
+      this._pinPool.push({
+        el: btn,
+        dot: btn.querySelector('.scz-pin-dot'),
+        name: btn.querySelector('.scz-pin-name'),
+        dist: btn.querySelector('.scz-pin-dist'),
+        lastText: ''
+      });
+    }
+
     const bar = document.createElement('div');
-    bar.id = 'p10-bar';
+    bar.id = 'scz-bar';
     bar.innerHTML = `
-      <div class="p10-top">
-        <span class="p10-scale" id="p10-scale">10⁰ m</span>
-        <span class="p10-title" id="p10-title">Explorer &amp; Frigate</span>
-        <span class="p10-sub" id="p10-sub">· Beside Earth</span>
-        <div class="p10-acts">
-          <button type="button" class="p10-btn play" id="p10-play">▶ Auto-Zoom</button>
-          <button type="button" class="p10-btn fly" id="p10-fly">🚀 Fly Here</button>
-          <button type="button" class="p10-btn done" id="p10-close" title="Close (Esc)">✕ Done</button>
+      <div class="scz-row">
+        <span class="scz-badge" id="scz-badge">Solar System · 1.0 AU</span>
+        <span class="scz-sel" id="scz-sel">Tap any planet, star, or galaxy</span>
+        <div class="scz-acts">
+          <button type="button" class="scz-btn nudge" id="scz-zoom-in" title="Zoom In (+)" aria-label="Zoom In">+</button>
+          <button type="button" class="scz-btn nudge" id="scz-zoom-out" title="Zoom Out (-)" aria-label="Zoom Out">−</button>
+          <button type="button" class="scz-btn fly" id="scz-fly">🚀 Fly Here</button>
+          <button type="button" class="scz-btn ret" id="scz-ret" title="Return to Ship (Esc)">✕ Return to Ship</button>
         </div>
       </div>
-      <p class="p10-cap" id="p10-cap"></p>
-      <div class="p10-slider-wrap">
-        <input type="range" id="p10-slider" min="0" max="1000" step="1" value="0" aria-label="Powers of Ten cosmic scale" />
-        <div class="p10-ticks">
-          <button type="button" class="p10-tick" data-p10="0">10⁰</button>
-          <button type="button" class="p10-tick" data-p10="0.2">10⁸</button>
-          <button type="button" class="p10-tick" data-p10="0.4">10¹²</button>
-          <button type="button" class="p10-tick" data-p10="0.6">10¹⁴</button>
-          <button type="button" class="p10-tick" data-p10="0.7">10¹⁵ Oort</button>
-          <button type="button" class="p10-tick" data-p10="0.8">10¹⁷ Stars</button>
-          <button type="button" class="p10-tick" data-p10="0.9">10²¹ Galaxy</button>
-          <button type="button" class="p10-tick" data-p10="1.0">10²² M31</button>
+      <div class="scz-scrub-wrap">
+        <input type="range" id="scz-slider" min="0" max="1000" step="1" value="0" aria-label="Cosmic zoom scale" />
+        <div class="scz-stops">
+          <button type="button" class="scz-stop" data-scz="0.00">Ship</button>
+          <button type="button" class="scz-stop" data-scz="0.14">Solar System</button>
+          <button type="button" class="scz-stop" data-scz="0.38">Kuiper &amp; Oort</button>
+          <button type="button" class="scz-stop" data-scz="0.60">Interstellar</button>
+          <button type="button" class="scz-stop" data-scz="0.88">Milky Way</button>
         </div>
       </div>
     `;
     document.body.appendChild(bar);
     this._barEl = bar;
-    this._scaleEl = bar.querySelector('#p10-scale');
-    this._titleEl = bar.querySelector('#p10-title');
-    this._subEl = bar.querySelector('#p10-sub');
-    this._capEl = bar.querySelector('#p10-cap');
-    this._sliderEl = bar.querySelector('#p10-slider');
-    this._playBtn = bar.querySelector('#p10-play');
-    this._flyBtn = bar.querySelector('#p10-fly');
+    this._badgeEl = bar.querySelector('#scz-badge');
+    this._selEl = bar.querySelector('#scz-sel');
+    this._flyBtn = bar.querySelector('#scz-fly');
+    this._sliderEl = bar.querySelector('#scz-slider');
 
-    bar.addEventListener('pointerdown', (e) => { e.stopPropagation(); });
-    bar.addEventListener('wheel', (e) => { e.stopPropagation(); }, { passive: true });
+    bar.addEventListener('pointerdown', e => { e.stopPropagation(); });
+    bar.addEventListener('wheel', e => {
+      e.preventDefault();
+      e.stopPropagation();
+      const delta = _v6Clamp(e.deltaY, -120, 120) * 0.00032;
+      this.nudgeZoom(delta, { source: 'bar' });
+    }, { passive: false });
 
     this._sliderEl.addEventListener('input', () => {
-      this.playing = false;
-      this._syncPlayBtn();
-      this.setLevel(parseFloat(this._sliderEl.value) / 1000, false);
+      const val = parseFloat(this._sliderEl.value) / 1000;
+      this._plungeToShip = false;
+      if (val <= 0.005) {
+        this.returnToShip();
+      } else {
+        this.setScale(val);
+      }
     });
-    this._playBtn.addEventListener('click', (e) => {
+    bar.querySelector('#scz-zoom-in').addEventListener('click', e => {
       e.stopPropagation();
-      this.setPlaying(!this.playing);
+      this._plungeToShip = false;
+      this.nudgeZoom(-0.11, { source: 'button' });
     });
-    this._flyBtn.addEventListener('click', (e) => {
+    bar.querySelector('#scz-zoom-out').addEventListener('click', e => {
       e.stopPropagation();
-      this.close(true);
+      this._plungeToShip = false;
+      this.nudgeZoom(0.11, { source: 'button' });
     });
-    bar.querySelector('#p10-close').addEventListener('click', (e) => {
+    this._flyBtn.addEventListener('click', e => {
       e.stopPropagation();
-      this.close(false);
+      this.flyHere();
     });
-    bar.querySelectorAll('[data-p10]').forEach(btn => {
-      btn.addEventListener('click', (e) => {
+    bar.querySelector('#scz-ret').addEventListener('click', e => {
+      e.stopPropagation();
+      this.returnToShip();
+    });
+    bar.querySelectorAll('[data-scz]').forEach(btn => {
+      btn.addEventListener('click', e => {
         e.stopPropagation();
-        this.playing = false;
-        this._syncPlayBtn();
-        this.setLevel(parseFloat(btn.dataset.p10), false);
+        const v = parseFloat(btn.dataset.scz);
+        this._plungeToShip = false;
+        if (v <= 0.005) this.returnToShip();
+        else this.setScale(v);
+        if (typeof audio !== 'undefined') audio?.tick?.();
       });
     });
 
     if (!this._keysWired) {
       this._keysWired = true;
-      window.addEventListener('keydown', (e) => {
-        if (!this.active) return;
+      window.addEventListener('keydown', e => {
         if (e.ctrlKey || e.metaKey || e.altKey) return;
-        if (e.key === 'Escape') {
+        if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement || e.target instanceof HTMLTextAreaElement) return;
+        if (this.active && e.key === 'Escape') {
           e.preventDefault();
           e.stopImmediatePropagation();
-          this.close(false);
-        } else if (e.key === ' ' && !(e.target instanceof HTMLButtonElement)) {
+          this.returnToShip();
+          return;
+        }
+        if (this.active && (e.key === 'Enter')) {
           e.preventDefault();
-          e.stopImmediatePropagation();
-          this.setPlaying(!this.playing);
+          this.flyHere();
+          return;
+        }
+        // '-' / '_' zooms OUT seamlessly into cosmic zoom; '=' / '+' zooms IN!
+        if ((e.key === '-' || e.key === '_') && typeof G !== 'undefined' && G.state === 'run' && G.phase === 'roam' && !_v6AnyModalBlocking()) {
+          if (typeof warpDrive !== 'undefined' && warpDrive?.active) return;
+          e.preventDefault();
+          this._plungeToShip = false;
+          if (!this.active) {
+            if ((G.camDist || 5.4) < SCZ_MAX_FLIGHT_CAM_DIST * 0.94) {
+              G.camDist = Math.min(SCZ_MAX_FLIGHT_CAM_DIST, (G.camDist || 5.4) * 1.45);
+            } else {
+              this.nudgeZoom(0.09, { source: 'key' });
+            }
+          } else {
+            this.nudgeZoom(0.09, { source: 'key' });
+          }
+        } else if ((e.key === '=' || e.key === '+') && typeof G !== 'undefined' && G.state === 'run' && G.phase === 'roam' && !_v6AnyModalBlocking()) {
+          e.preventDefault();
+          if (this.active) {
+            this._plungeToShip = false;
+            this.nudgeZoom(-0.09, { source: 'key' });
+          } else {
+            G.camDist = _v6Clamp((G.camDist || 5.4) * 0.72, 2.2, SCZ_MAX_FLIGHT_CAM_DIST);
+          }
         }
       }, true);
     }
   },
 
-  _syncPlayBtn() {
-    if (!this._playBtn) return;
-    this._playBtn.classList.toggle('on', this.playing);
-    this._playBtn.textContent = this.playing ? '⏸ Pause' : (this.level >= 0.995 ? '↻ Replay' : '▶ Auto-Zoom');
-  },
-
-  setPlaying(on) {
-    if (!this.active) return;
-    this.playing = !!on;
-    if (this.playing && this.targetLevel >= 0.99) {
-      this.targetLevel = 0;
-      this.level = 0;
-      this._userAz = 0;
-      this._userEl = 0;
-    }
-    this._syncPlayBtn();
-    if (typeof audio !== 'undefined') audio?.tick?.();
-  },
-
-  _setCosmicShipAlpha(alpha) {
-    if (typeof window !== 'undefined' && window.CameraDirector && typeof window.CameraDirector.setShipAlpha === 'function') {
-      window.CameraDirector.setShipAlpha(alpha);
-      return;
-    }
-    if (typeof ship !== 'undefined' && ship && ship.root) {
-      const vis = alpha > 0.02;
-      ship.root.visible = vis;
-      if (ship.shipBody) ship.shipBody.visible = vis;
-    }
-  },
-
+  // --- Volumetric 3D Cosmic Layers (Local Stars, Milky Way, LMC/SMC, M31) --
   _makeGlowTex() {
     if (this._glowTex) return this._glowTex;
     const cv = document.createElement('canvas');
@@ -1093,38 +1299,6 @@ const PowersOfTen = {
     tex.minFilter = tex.magFilter = THREE.LinearFilter;
     this._glowTex = tex;
     return tex;
-  },
-
-  _makeLabelSprite(text, colorHex = '#dff6ff', sx = 5400, sy = 1100) {
-    const cv = document.createElement('canvas');
-    cv.width = 512; cv.height = 96;
-    const ctx = cv.getContext('2d');
-    ctx.font = '700 30px ui-monospace, SFMono-Regular, Menlo, monospace';
-    const tw = Math.min(460, ctx.measureText(text).width + 44);
-    const rx = (512 - tw) * 0.5;
-    ctx.fillStyle = 'rgba(6, 14, 30, 0.72)';
-    ctx.beginPath();
-    ctx.roundRect ? ctx.roundRect(rx, 20, tw, 56, 28) : ctx.fillRect(rx, 20, tw, 56);
-    ctx.fill();
-    ctx.strokeStyle = colorHex;
-    ctx.globalAlpha = 0.72;
-    ctx.lineWidth = 2.5;
-    ctx.stroke();
-    ctx.globalAlpha = 1.0;
-    ctx.fillStyle = colorHex;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(text, 256, 49);
-    const tex = new THREE.CanvasTexture(cv);
-    tex.minFilter = tex.magFilter = THREE.LinearFilter;
-    const mat = new THREE.SpriteMaterial({
-      map: tex, transparent: true, opacity: 0, depthWrite: false, depthTest: false, fog: false
-    });
-    const sp = new THREE.Sprite(mat);
-    sp.scale.set(sx, sy, 1);
-    sp.frustumCulled = false;
-    sp.renderOrder = 14;
-    return { sprite: sp, mat };
   },
 
   _makeCosmicPointMat(distScale, minPx, maxPx) {
@@ -1173,8 +1347,8 @@ const PowersOfTen = {
     });
   },
 
-  _ensureCosmicScaleGroup() {
-    if (this._cosmicScaleGroup) return this._cosmicScaleGroup;
+  _ensureCosmicGroup() {
+    if (this._cosmicGroup) return this._cosmicGroup;
     const sc = typeof scene !== 'undefined' ? scene : (typeof world !== 'undefined' && world?.scene ? world.scene : null);
     if (!sc) return null;
 
@@ -1182,14 +1356,11 @@ const PowersOfTen = {
     const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
 
     const root = new THREE.Group();
-    root.name = 'p10-cosmic-scale';
+    root.name = 'scz-cosmic-scale';
     root.visible = false;
     const glowTex = this._makeGlowTex();
 
-    // ----------------------------------------------------------------------
-    // Layer 0: Deep Intergalactic Obsidian Void Dome + Faint Deep-Field Specks
-    // Smoothly fades out Sol's bright in-galaxy nebula skybox above stop 7.2!
-    // ----------------------------------------------------------------------
+    // Layer 0: Deep Intergalactic Obsidian Void Dome + Distant Deep-Field Specks
     const voidMat = new THREE.MeshBasicMaterial({
       color: 0x010206, side: THREE.BackSide, transparent: true, opacity: 0,
       depthWrite: false, depthTest: false, fog: false
@@ -1200,7 +1371,7 @@ const PowersOfTen = {
     voidDome.renderOrder = 1;
     root.add(voidDome);
 
-    const speckCount = 340;
+    const speckCount = 360;
     const spPos = new Float32Array(speckCount * 3);
     const spCol = new Float32Array(speckCount * 3);
     const spSz = new Float32Array(speckCount);
@@ -1231,99 +1402,84 @@ const PowersOfTen = {
     voidSpecks.renderOrder = 2;
     root.add(voidSpecks);
 
-    // ----------------------------------------------------------------------
-    // Layer 1: Local Stellar Neighborhood (~280 nearby stars within 35 ly)
-    // ----------------------------------------------------------------------
+    // Layer 1: 3D Interstellar Neighborhood (Real Catalog Stars + 300 Local Bubble Stars + Distance Guide Rings)
     const localGroup = new THREE.Group();
-    const localCount = 280;
+    const localCount = 300 + SCZ_INTERSTELLAR_STARS.length;
     const lPos = new Float32Array(localCount * 3);
     const lCol = new Float32Array(localCount * 3);
     const lSz = new Float32Array(localCount);
     const specPal = [
-      new THREE.Color(0xa6d8ff), // A blue-white
-      new THREE.Color(0xeef6ff), // F crisp white
-      new THREE.Color(0xffecc2), // G golden Sol-like
-      new THREE.Color(0xffc074), // K warm orange
-      new THREE.Color(0xff8e64), // M red-orange dwarf
-      new THREE.Color(0xff7458)  // M cool ruby dwarf
+      new THREE.Color(0xa6d8ff),
+      new THREE.Color(0xeef6ff),
+      new THREE.Color(0xffecc2),
+      new THREE.Color(0xffc074),
+      new THREE.Color(0xff8e64),
+      new THREE.Color(0xff7458)
     ];
     const localSprites = [];
-    const localLabels = [];
 
-    // Crisp golden pinpoint Sol star at the center of the local stellar neighborhood (10^17 m)
-    const solLocMat = new THREE.SpriteMaterial({
-      map: glowTex, color: 0xffe49c, transparent: true, opacity: 0,
+    // Subtle concentric galactic-plane reference rings (10 ly & 100 ly visual parallax anchors)
+    const ringMat1 = new THREE.MeshBasicMaterial({
+      color: 0x6ee7ff, transparent: true, opacity: 0, side: THREE.DoubleSide,
       blending: THREE.AdditiveBlending, depthWrite: false, fog: false
     });
-    const solLocSp = new THREE.Sprite(solLocMat);
-    solLocSp.position.set(0, 0, 0);
-    solLocSp.scale.setScalar(1850);
-    solLocSp.frustumCulled = false;
-    solLocSp.renderOrder = 5;
-    localGroup.add(solLocSp);
-    localSprites.push({ mat: solLocMat, baseOp: 0.92 });
-    const solLocLbl = this._makeLabelSprite('☀ SOL', '#ffd166', 3600, 720);
-    solLocLbl.sprite.position.set(0, 1450, 0);
-    localGroup.add(solLocLbl.sprite);
-    localLabels.push(solLocLbl);
+    const ring1 = new THREE.Mesh(new THREE.RingGeometry(9400, 9560, 72), ringMat1);
+    ring1.rotation.x = Math.PI * 0.5;
+    ring1.renderOrder = 4;
+    const ringMat2 = new THREE.MeshBasicMaterial({
+      color: 0xffd166, transparent: true, opacity: 0, side: THREE.DoubleSide,
+      blending: THREE.AdditiveBlending, depthWrite: false, fog: false
+    });
+    const ring2 = new THREE.Mesh(new THREE.RingGeometry(16800, 16980, 96), ringMat2);
+    ring2.rotation.x = Math.PI * 0.5;
+    ring2.renderOrder = 4;
+    localGroup.add(ring1, ring2);
 
     for (let i = 0; i < localCount; i++) {
-      if (i < _P10_NAMED_LOCAL_STARS.length) {
-        const st = _P10_NAMED_LOCAL_STARS[i];
-        lPos[i * 3] = st.pos[0]; lPos[i * 3 + 1] = st.pos[1]; lPos[i * 3 + 2] = st.pos[2];
-        tmpC.setHex(st.col);
-        lCol[i * 3] = tmpC.r * 1.25; lCol[i * 3 + 1] = tmpC.g * 1.25; lCol[i * 3 + 2] = tmpC.b * 1.25;
-        lSz[i] = st.sz;
+      if (i < SCZ_INTERSTELLAR_STARS.length) {
+        const star = SCZ_INTERSTELLAR_STARS[i];
+        lPos[i * 3] = star.pos[0]; lPos[i * 3 + 1] = star.pos[1]; lPos[i * 3 + 2] = star.pos[2];
+        tmpC.setHex(star.col);
+        lCol[i * 3] = tmpC.r * 1.28; lCol[i * 3 + 1] = tmpC.g * 1.28; lCol[i * 3 + 2] = tmpC.b * 1.28;
+        lSz[i] = star.sz;
         const sm = new THREE.SpriteMaterial({
-          map: glowTex, color: st.col, transparent: true, opacity: 0,
+          map: glowTex, color: star.col, transparent: true, opacity: 0,
           blending: THREE.AdditiveBlending, depthWrite: false, fog: false
         });
         const sp = new THREE.Sprite(sm);
-        sp.position.set(st.pos[0], st.pos[1], st.pos[2]);
-        sp.scale.setScalar(st.sz * 240);
+        sp.position.set(star.pos[0], star.pos[1], star.pos[2]);
+        sp.scale.setScalar(star.sz * 240);
         sp.frustumCulled = false;
         sp.renderOrder = 5;
         localGroup.add(sp);
-        localSprites.push({ mat: sm, baseOp: 0.82 });
-        if (st.label) {
-          const hex = '#' + (st.col & 0xffffff).toString(16).padStart(6, '0');
-          const lbl = this._makeLabelSprite(st.name, hex, 4600, 880);
-          lbl.sprite.position.set(st.pos[0], st.pos[1] + st.sz * 155 + 520, st.pos[2]);
-          localGroup.add(lbl.sprite);
-          localLabels.push(lbl);
-        }
+        localSprites.push({ mat: sm, baseOp: star.id === 'sol' ? 0.96 : 0.85, starId: star.id, sprite: sp });
       } else {
-        // Uniform 3D spherical local bubble (7,000 -> 28,500 u ~ 3 -> 35 ly)
         const u = rnd() * 2 - 1;
         const th = rnd() * Math.PI * 2;
-        const rad = 7400 + Math.pow(rnd(), 0.55) * 21500;
+        const rad = 5200 + Math.pow(rnd(), 0.58) * 24500;
         const sr = Math.sqrt(Math.max(0, 1 - u * u)) * rad;
         lPos[i * 3] = Math.cos(th) * sr;
-        lPos[i * 3 + 1] = u * rad * 0.72;
+        lPos[i * 3 + 1] = u * rad * 0.68;
         lPos[i * 3 + 2] = Math.sin(th) * sr;
         const palIdx = Math.min(specPal.length - 1, Math.floor(Math.pow(rnd(), 0.65) * specPal.length));
-        const br = 0.58 + Math.pow(rnd(), 1.8) * 0.65;
+        const br = 0.55 + Math.pow(rnd(), 1.8) * 0.65;
         tmpC.copy(specPal[palIdx]).multiplyScalar(br);
         lCol[i * 3] = tmpC.r; lCol[i * 3 + 1] = tmpC.g; lCol[i * 3 + 2] = tmpC.b;
-        lSz[i] = 2.4 + Math.pow(rnd(), 2.2) * 4.4;
+        lSz[i] = 2.2 + Math.pow(rnd(), 2.2) * 4.2;
       }
     }
     const localGeo = new THREE.BufferGeometry();
     localGeo.setAttribute('position', new THREE.Float32BufferAttribute(lPos, 3));
     localGeo.setAttribute('color', new THREE.Float32BufferAttribute(lCol, 3));
     localGeo.setAttribute('aSize', new THREE.Float32BufferAttribute(lSz, 1));
-    const localMat = this._makeCosmicPointMat(24000, 1.8, 22.0);
+    const localMat = this._makeCosmicPointMat(26000, 1.8, 22.0);
     const localPts = new THREE.Points(localGeo, localMat);
     localPts.frustumCulled = false;
     localPts.renderOrder = 5;
     localGroup.add(localPts);
     root.add(localGroup);
 
-    // ----------------------------------------------------------------------
-    // Layer 2: 4-Arm Logarithmic Spiral Milky Way (~6,500 GPU particles)
-    //          + Golden Central Bar + Cyan/Blue Arms + Pink H-II Knots
-    //          + Crisp ☀ SOL (Orion Spur) Ring + Magellanic Clouds (LMC/SMC)
-    // ----------------------------------------------------------------------
+    // Layer 2: 4-Arm Barred-Spiral Milky Way (~6,500 GPU stars + Sgr A* + Orion Spur Sol Pin + Magellanic Clouds)
     const mwGroup = new THREE.Group();
     const mwDisc = new THREE.Group();
     mwGroup.add(mwDisc);
@@ -1344,7 +1500,6 @@ const PowersOfTen = {
     for (let i = 0; i < mwCount; i++) {
       let x = 0, y = 0, z = 0, s = 2.0;
       if (i < 1450) {
-        // Glowing golden central galactic bar & elliptical bulge
         const t = Math.pow(rnd(), 1.75);
         const bx = (rnd() + rnd() - 1) * (4200 * (0.25 + 0.75 * t));
         const bz = (rnd() + rnd() - 1) * (1650 * (0.35 + 0.65 * t));
@@ -1352,11 +1507,9 @@ const PowersOfTen = {
         z = bx * barSin + bz * barCos;
         y = (rnd() + rnd() - 1) * 1050 * (1 - t * 0.55);
         tmpC.copy(cCore).lerp(cGold, _v6Clamp(t * 1.15, 0, 1)).lerp(cWarm, Math.max(0, t - 0.55));
-        const br = 0.68 + Math.pow(rnd(), 1.9) * 0.62;
-        tmpC.multiplyScalar(br);
+        tmpC.multiplyScalar(0.68 + Math.pow(rnd(), 1.9) * 0.62);
         s = 1.8 + Math.pow(rnd(), 2.2) * 3.4;
       } else if (i < 5700) {
-        // 4 logarithmic spiral arms + Orion Spur local filament
         const isSpur = i >= 5320;
         const arm = i % 4;
         const t = isSpur ? (0.38 + rnd() * 0.24) : Math.pow(rnd(), 0.76);
@@ -1370,11 +1523,9 @@ const PowersOfTen = {
         y = (rnd() + rnd() - 1) * (620 * (1 - t * 0.55));
         if (rnd() < 0.22) tmpC.copy(cIce).lerp(cCyan, 0.35 + rnd() * 0.55);
         else tmpC.copy(cCyan).lerp(cGold, _v6Clamp((1 - t) * 0.68, 0, 0.72));
-        const br = 0.50 + Math.pow(rnd(), 1.9) * 0.75;
-        tmpC.multiplyScalar(br);
+        tmpC.multiplyScalar(0.50 + Math.pow(rnd(), 1.9) * 0.75);
         s = 1.45 + Math.pow(rnd(), 2.2) * 2.8;
       } else if (i < 6180) {
-        // 480 rose-pink H-II star-forming nebular knots beaded along the 4 arms
         const arm = i % 4;
         const t = 0.14 + Math.pow(rnd(), 0.85) * 0.76;
         const r = 2400 + t * 12000;
@@ -1385,7 +1536,6 @@ const PowersOfTen = {
         tmpC.copy(cHii).lerp(cIce, rnd() * 0.28).multiplyScalar(0.85 + rnd() * 0.45);
         s = 2.6 + Math.pow(rnd(), 1.8) * 3.4;
       } else {
-        // Outer halo & globular clusters
         const r = 4000 + rnd() * 13500;
         const ang = rnd() * Math.PI * 2;
         x = Math.cos(ang) * r;
@@ -1402,13 +1552,12 @@ const PowersOfTen = {
     mwGeo.setAttribute('position', new THREE.Float32BufferAttribute(mwPos, 3));
     mwGeo.setAttribute('color', new THREE.Float32BufferAttribute(mwCol, 3));
     mwGeo.setAttribute('aSize', new THREE.Float32BufferAttribute(mwSz, 1));
-    const mwMat = this._makeCosmicPointMat(28000, 1.35, 16.0);
+    const mwMat = this._makeCosmicPointMat(30000, 1.35, 16.0);
     const mwPts = new THREE.Points(mwGeo, mwMat);
     mwPts.frustumCulled = false;
     mwPts.renderOrder = 5;
     mwDisc.add(mwPts);
 
-    // Warm golden galactic core glow sprite
     const mwCoreMat = new THREE.SpriteMaterial({
       map: glowTex, color: 0xffd584, transparent: true, opacity: 0,
       blending: THREE.AdditiveBlending, depthWrite: false, fog: false
@@ -1419,7 +1568,6 @@ const PowersOfTen = {
     mwCoreSprite.renderOrder = 5;
     mwDisc.add(mwCoreSprite);
 
-    // Crisp ☀ SOL (Orion Spur) marker ring & label at 26,670 ly out on Orion Spur
     const solLocalPos = new THREE.Vector3(7200, 0, 3200);
     const solRingMat = new THREE.MeshBasicMaterial({
       color: 0xffd166, transparent: true, opacity: 0, side: THREE.DoubleSide,
@@ -1439,15 +1587,9 @@ const PowersOfTen = {
     solDot.scale.setScalar(1350);
     solDot.frustumCulled = false;
     solDot.renderOrder = 5;
-    const solLabel = this._makeLabelSprite('☀ SOL (ORION SPUR)', '#ffd166', 6200, 1120);
-    solLabel.sprite.position.set(solLocalPos.x, 1550, solLocalPos.z);
-    mwDisc.add(solRing, solDot, solLabel.sprite);
+    mwDisc.add(solRing, solDot);
 
-    const mwLabel = this._makeLabelSprite('MILKY WAY · 100,000 LY', '#7ee8ff', 6800, 1220);
-    mwLabel.sprite.position.set(0, 6200, 0);
-    mwGroup.add(mwLabel.sprite);
-
-    // Magellanic Clouds (LMC & SMC) orbiting beneath the Milky Way's southern halo
+    // Magellanic Clouds (LMC & SMC) orbiting beneath the southern halo
     const magCount = 340;
     const magPos = new Float32Array(magCount * 3);
     const magCol = new Float32Array(magCount * 3);
@@ -1477,46 +1619,29 @@ const PowersOfTen = {
     const magPts = new THREE.Points(magGeo, magMat);
     magPts.frustumCulled = false;
     magPts.renderOrder = 5;
-    const magLabel = this._makeLabelSprite('LMC / SMC', '#a6d8ff', 4200, 780);
-    magLabel.sprite.position.set(-7200, -7600, 4800);
-    mwGroup.add(magPts, magLabel.sprite);
+    mwGroup.add(magPts);
     root.add(mwGroup);
 
-    // ----------------------------------------------------------------------
-    // Layer 3: True-Scale Local Group — Andromeda M31 (1.45x Milky Way!) + M33
-    // Framed obliquely across ~4.07x Milky Way diameters of obsidian void:
-    //   • Milky Way (lower-left third, scaled 0.20x => radius 3,040 u, diam 6,080 u)
-    //   • Andromeda M31 (upper-right third, radius 4,408 u = 1.45x MW, 24,723 u away!)
-    //   • Triangulum M33 (upper-far-right beside M31, radius ~1,800 u)
-    // ----------------------------------------------------------------------
-    const th10 = _P10_OVERLOOK_THETA + 0.06;
-    const cam10 = new THREE.Vector3(Math.cos(th10) * 17600, 17800, Math.sin(th10) * 17600);
-    const f10 = cam10.clone().negate().normalize();
-    const r10 = new THREE.Vector3().crossVectors(f10, new THREE.Vector3(0, 1, 0)).normalize();
-    const u10 = new THREE.Vector3().crossVectors(r10, f10).normalize();
-    const pMid = f10.clone().multiplyScalar(5000);
-    const mwLgPos = pMid.clone().addScaledVector(r10, -11600).addScaledVector(u10, -3600).addScaledVector(f10, 1400);
-    const m31Pos  = pMid.clone().addScaledVector(r10,  11600).addScaledVector(u10,  4600).addScaledVector(f10, -1000);
-    const m33Pos  = m31Pos.clone().addScaledVector(r10, 5200).addScaledVector(u10, -2600).addScaledVector(f10, 1800);
-
+    // Layer 3: Andromeda M31 & Triangulum M33 in the deep Local Group background
     const lgGroup = new THREE.Group();
+    const m31Pos = new THREE.Vector3(24500, 13800, -28500);
+    const m33Pos = new THREE.Vector3(33800, 8200, -23400);
+
     const m31Tilt = new THREE.Group();
     m31Tilt.position.copy(m31Pos);
-    m31Tilt.rotation.set(0.32, 0.28, -0.36);
+    m31Tilt.rotation.set(0.38, 0.42, -0.34);
     const m31Spin = new THREE.Group();
     m31Tilt.add(m31Spin);
 
-    // True 1.45x Milky Way scale: MW at Stop 10 has R = 3,040 u -> M31 spans R = 4,408 u!
-    const m31Count = 4200;
+    const m31Count = 3800;
     const aPos = new Float32Array(m31Count * 3);
     const aCol = new Float32Array(m31Count * 3);
     const aSz = new Float32Array(m31Count);
     for (let i = 0; i < m31Count; i++) {
       let x = 0, y = 0, z = 0, s = 2.0;
-      if (i < 1050) {
-        // Warm luminous golden-cream elliptical Andromeda bulge
+      if (i < 950) {
         const t = Math.pow(rnd(), 1.85);
-        const r = t * 1480;
+        const r = t * 2400;
         const a = rnd() * Math.PI * 2;
         const u = rnd() * 2 - 1;
         const sr = Math.sqrt(Math.max(0, 1 - u * u)) * r;
@@ -1524,22 +1649,21 @@ const PowersOfTen = {
         z = Math.sin(a) * sr * 0.90;
         y = u * r * 0.42;
         tmpC.copy(cCore).lerp(cGold, _v6Clamp(t * 1.15, 0, 1)).multiplyScalar(0.74 + rnd() * 0.56);
-        s = 1.95 + Math.pow(rnd(), 2.2) * 3.4;
+        s = 2.1 + Math.pow(rnd(), 2.2) * 3.5;
       } else {
-        // Two sweeping grand-design spiral arms extending to true 1.45x MW radius (4,408 u)
         const arm = i % 2;
         const t = Math.pow(rnd(), 0.78);
-        const r = 680 + t * 3728;
-        const twist = Math.log(1 + r / 600) * 3.10;
+        const r = 1100 + t * 6200;
+        const twist = Math.log(1 + r / 980) * 3.10;
         const spread = (rnd() + rnd() - 1) * (0.20 + t * 0.28);
         const ang = arm * Math.PI + twist + spread;
         x = Math.cos(ang) * r;
         z = Math.sin(ang) * r;
-        y = (rnd() + rnd() - 1) * 210 * (1 - t * 0.55);
+        y = (rnd() + rnd() - 1) * 320 * (1 - t * 0.55);
         if (rnd() < 0.09 && t > 0.16) tmpC.copy(cHii).multiplyScalar(0.95);
         else tmpC.copy(cIce).lerp(cCyan, 0.34 + t * 0.46).lerp(cGold, (1 - t) * 0.36);
         tmpC.multiplyScalar(0.58 + Math.pow(rnd(), 1.8) * 0.72);
-        s = 1.55 + Math.pow(rnd(), 2.2) * 2.9;
+        s = 1.65 + Math.pow(rnd(), 2.2) * 3.0;
       }
       aPos[i * 3] = x; aPos[i * 3 + 1] = y; aPos[i * 3 + 2] = z;
       aCol[i * 3] = tmpC.r; aCol[i * 3 + 1] = tmpC.g; aCol[i * 3 + 2] = tmpC.b;
@@ -1549,7 +1673,7 @@ const PowersOfTen = {
     m31Geo.setAttribute('position', new THREE.Float32BufferAttribute(aPos, 3));
     m31Geo.setAttribute('color', new THREE.Float32BufferAttribute(aCol, 3));
     m31Geo.setAttribute('aSize', new THREE.Float32BufferAttribute(aSz, 1));
-    const m31Mat = this._makeCosmicPointMat(34000, 1.45, 16.5);
+    const m31Mat = this._makeCosmicPointMat(42000, 1.45, 16.5);
     const m31Pts = new THREE.Points(m31Geo, m31Mat);
     m31Pts.frustumCulled = false;
     m31Pts.renderOrder = 5;
@@ -1560,40 +1684,26 @@ const PowersOfTen = {
       blending: THREE.AdditiveBlending, depthWrite: false, fog: false
     });
     const m31Core = new THREE.Sprite(m31CoreMat);
-    m31Core.scale.set(3600, 2400, 1);
+    m31Core.scale.set(5800, 3800, 1);
     m31Core.frustumCulled = false;
     m31Core.renderOrder = 5;
-    // Companion dwarfs M32 & M110 beside Andromeda
-    const m32Mat = new THREE.SpriteMaterial({
-      map: glowTex, color: 0xffebc2, transparent: true, opacity: 0,
-      blending: THREE.AdditiveBlending, depthWrite: false, fog: false
-    });
-    const m32 = new THREE.Sprite(m32Mat);
-    m32.position.set(1450, 720, 1550);
-    m32.scale.setScalar(1150);
-    m32.renderOrder = 5;
-    const m110 = new THREE.Sprite(m32Mat);
-    m110.position.set(-2400, -1050, -1900);
-    m110.scale.setScalar(1600);
-    m110.renderOrder = 5;
-    m31Spin.add(m31Core, m32, m110);
+    m31Spin.add(m31Core);
     lgGroup.add(m31Tilt);
 
-    // Triangulum Galaxy (M33 — ~60,000 ly diameter, ~0.60x Milky Way)
     const m33Grp = new THREE.Group();
     m33Grp.position.copy(m33Pos);
     m33Grp.rotation.set(0.32, -0.40, 0.18);
-    const m33Count = 680;
+    const m33Count = 560;
     const tPos = new Float32Array(m33Count * 3);
     const tCol = new Float32Array(m33Count * 3);
     const tSz = new Float32Array(m33Count);
     for (let i = 0; i < m33Count; i++) {
       const arm = i % 2;
       const t = Math.pow(rnd(), 0.80);
-      const r = 180 + t * 1640;
-      const ang = arm * Math.PI + Math.log(1 + r / 340) * 2.25 + (rnd() - 0.5) * 0.42;
+      const r = 280 + t * 2500;
+      const ang = arm * Math.PI + Math.log(1 + r / 520) * 2.25 + (rnd() - 0.5) * 0.42;
       tPos[i * 3] = Math.cos(ang) * r;
-      tPos[i * 3 + 1] = (rnd() - 0.5) * 130;
+      tPos[i * 3 + 1] = (rnd() - 0.5) * 180;
       tPos[i * 3 + 2] = Math.sin(ang) * r;
       if (rnd() < 0.12) tmpC.copy(cHii);
       else tmpC.copy(cCyan).lerp(cIce, 0.45 + rnd() * 0.4);
@@ -1605,70 +1715,75 @@ const PowersOfTen = {
     m33Geo.setAttribute('position', new THREE.Float32BufferAttribute(tPos, 3));
     m33Geo.setAttribute('color', new THREE.Float32BufferAttribute(tCol, 3));
     m33Geo.setAttribute('aSize', new THREE.Float32BufferAttribute(tSz, 1));
-    const m33Mat = this._makeCosmicPointMat(32000, 1.35, 14.0);
+    const m33Mat = this._makeCosmicPointMat(40000, 1.35, 14.0);
     const m33Pts = new THREE.Points(m33Geo, m33Mat);
     m33Pts.frustumCulled = false;
     m33Pts.renderOrder = 5;
     m33Grp.add(m33Pts);
     lgGroup.add(m33Grp);
-
-    // Subtle intergalactic distance span line & clear "2.54 Million ly" caption between MW and M31
-    const spanDir = m31Pos.clone().sub(mwLgPos).normalize();
-    const spanStart = mwLgPos.clone().addScaledVector(spanDir, 3900);
-    const spanEnd = m31Pos.clone().addScaledVector(spanDir, -5300);
-    const spanPts = [];
-    const segs = 28;
-    for (let i = 0; i <= segs; i++) {
-      spanPts.push(new THREE.Vector3().lerpVectors(spanStart, spanEnd, i / segs));
-    }
-    const spanGeo = new THREE.BufferGeometry().setFromPoints(spanPts);
-    const spanMat = new THREE.PointsMaterial({
-      color: 0x8ad8ff, size: 360, sizeAttenuation: true, transparent: true, opacity: 0, depthWrite: false, fog: false
-    });
-    const spanLine = new THREE.Points(spanGeo, spanMat);
-    spanLine.frustumCulled = false;
-    spanLine.renderOrder = 5;
-    lgGroup.add(spanLine);
-
-    const distMid = spanStart.clone().lerp(spanEnd, 0.5).addScaledVector(u10, 1300);
-    const distLabel = this._makeLabelSprite('← 2.54 Million ly →', '#9ef0ff', 7200, 1260);
-    distLabel.sprite.position.copy(distMid);
-    const m31Label = this._makeLabelSprite('ANDROMEDA · M31 (152k LY)', '#ffe2a4', 8600, 1380);
-    m31Label.sprite.position.copy(m31Pos).addScaledVector(u10, 3900);
-    const m33Label = this._makeLabelSprite('TRIANGULUM · M33', '#9ae4ff', 5800, 1020);
-    m33Label.sprite.position.copy(m33Pos).addScaledVector(u10, -2300);
-    lgGroup.add(distLabel.sprite, m31Label.sprite, m33Label.sprite);
     root.add(lgGroup);
 
     sc.add(root);
-    this._cosmicScaleGroup = root;
-    this._cosmicLayers = {
+    this._cosmicGroup = root;
+    this._layers = {
       voidDome, voidMat, voidSpecks, speckMat,
-      localGroup, localMat, localSprites, localLabels,
-      mwGroup, mwDisc, mwMat, mwCoreMat, solRingMat, solDotMat, solLabel, mwLabel, solLocalPos,
-      mwLgPos, u10,
-      magMat, magLabel,
-      lgGroup, m31Spin, m31Mat, m31CoreMat, m32Mat, m33Grp, m33Mat, spanMat, distLabel, m31Label, m33Label
+      localGroup, localMat, localSprites, ringMat1, ringMat2,
+      mwGroup, mwDisc, mwMat, mwCoreMat, solRingMat, solDotMat, solLocalPos, magMat,
+      lgGroup, m31Tilt, m31Spin, m31Mat, m31CoreMat, m33Grp, m33Mat
     };
     return root;
+  },
+
+  _disposeCosmicGroup() {
+    const grp = this._cosmicGroup;
+    if (!grp) return;
+    const sharedGlow = this._glowTex;
+    grp.traverse(obj => {
+      if (obj.geometry && typeof obj.geometry.dispose === 'function') obj.geometry.dispose();
+      const mats = obj.material ? (Array.isArray(obj.material) ? obj.material : [obj.material]) : [];
+      for (let i = 0; i < mats.length; i++) {
+        const m = mats[i];
+        if (!m) continue;
+        if (m.map && m.map !== sharedGlow && typeof m.map.dispose === 'function') m.map.dispose();
+        if (typeof m.dispose === 'function') m.dispose();
+      }
+    });
+    if (grp.parent) grp.parent.remove(grp);
+    if (sharedGlow && typeof sharedGlow.dispose === 'function') sharedGlow.dispose();
+    this._glowTex = null;
+    this._cosmicGroup = null;
+    this._layers = null;
   },
 
   _installFlareSuppressHook() {
     if (this._flareHooked || typeof composer === 'undefined' || !composer || typeof composer.render !== 'function') return;
     this._flareHooked = true;
     const orig = composer.render;
-    composer.render = function p10FlareSuppressRender(scn, cam) {
-      if (PowersOfTen.active) {
-        const stopF = (PowersOfTen.level || 0) * 10;
-        if (stopF >= 7.2 || (PowersOfTen.level || 0) >= 7.2) {
+    composer.render = function sczFlareSuppressRender(scn, cam) {
+      if (SeamlessCosmicZoom.active) {
+        if (SeamlessCosmicZoom.scale >= 0.48) {
           this.flare = 0;
           this.sunVis = 0;
           if (typeof this.setSunBlocked === 'function') this.setSunBlocked(1.0);
           else this.sunBlocked = 1.0;
         }
+        // Project interactive pins with exact post-updateSpaceCamera matrix for 0-px lag
+        if (cam) SeamlessCosmicZoom._updateInteractivePins(cam);
       }
       return orig.call(this, scn, cam);
     };
+  },
+
+  _setCosmicShipAlpha(alpha) {
+    if (typeof window !== 'undefined' && window.CameraDirector && typeof window.CameraDirector.setShipAlpha === 'function') {
+      window.CameraDirector.setShipAlpha(alpha);
+      return;
+    }
+    if (typeof ship !== 'undefined' && ship && ship.root) {
+      const vis = alpha > 0.02;
+      ship.root.visible = vis;
+      if (ship.shipBody) ship.shipBody.visible = vis;
+    }
   },
 
   _saveSkyOnce() {
@@ -1696,31 +1811,6 @@ const PowersOfTen = {
     if (w?.stars && sk.starsVis !== null) w.stars.visible = sk.starsVis;
     if (sc?.background?.isColor && sk.bg) sc.background.copy(sk.bg);
     if (sc?.fog?.color?.isColor && sk.fogCol) sc.fog.color.copy(sk.fogCol);
-  },
-
-  _disposeCosmicScaleGroup() {
-    const grp = this._cosmicScaleGroup;
-    if (!grp) return;
-    const sharedGlow = this._glowTex;
-    grp.traverse((obj) => {
-      if (obj.geometry && typeof obj.geometry.dispose === 'function') {
-        obj.geometry.dispose();
-      }
-      const mats = obj.material ? (Array.isArray(obj.material) ? obj.material : [obj.material]) : [];
-      for (let i = 0; i < mats.length; i++) {
-        const m = mats[i];
-        if (!m) continue;
-        if (m.map && m.map !== sharedGlow && typeof m.map.dispose === 'function') {
-          m.map.dispose();
-        }
-        if (typeof m.dispose === 'function') m.dispose();
-      }
-    });
-    if (grp.parent) grp.parent.remove(grp);
-    if (sharedGlow && typeof sharedGlow.dispose === 'function') sharedGlow.dispose();
-    this._glowTex = null;
-    this._cosmicScaleGroup = null;
-    this._cosmicLayers = null;
   },
 
   _setSolObjectsHidden(hide) {
@@ -1756,16 +1846,16 @@ const PowersOfTen = {
       stash(w.neighborGroup);
       stash(w.dynamicGroup);
       stash(w.orbitLines);
-      if (w.bodies) w.bodies.forEach((rec) => { if (rec && rec.group) stash(rec.group); });
-      if (Array.isArray(w.orbitRings)) w.orbitRings.forEach((r) => stash(r));
-      if (Array.isArray(w.moonOrbitRings)) w.moonOrbitRings.forEach((r) => stash(r));
-      if (Array.isArray(w.neighborSystems)) w.neighborSystems.forEach((n) => { if (n && n.group) stash(n.group); });
+      if (w.bodies) w.bodies.forEach(rec => { if (rec && rec.group) stash(rec.group); });
+      if (Array.isArray(w.orbitRings)) w.orbitRings.forEach(r => stash(r));
+      if (Array.isArray(w.moonOrbitRings)) w.moonOrbitRings.forEach(r => stash(r));
+      if (Array.isArray(w.neighborSystems)) w.neighborSystems.forEach(n => { if (n && n.group) stash(n.group); });
       if (typeof signatures !== 'undefined' && signatures) {
         stash(signatures.group);
         stash(signatures.pulseGroup);
       }
       if (typeof orbitalStation !== 'undefined' && orbitalStation?.root) stash(orbitalStation.root);
-      if (typeof G !== 'undefined' && Array.isArray(G.bases)) G.bases.forEach((b) => { if (b && b.root) stash(b.root); });
+      if (typeof G !== 'undefined' && Array.isArray(G.bases)) G.bases.forEach(b => { if (b && b.root) stash(b.root); });
       if (typeof waypointRing !== 'undefined') stash(waypointRing);
       if (typeof constellationSky !== 'undefined' && constellationSky?.group) stash(constellationSky.group);
       if (typeof solarExtras !== 'undefined' && solarExtras?.lagGroup) stash(solarExtras.lagGroup);
@@ -1788,35 +1878,301 @@ const PowersOfTen = {
     }
   },
 
-  _smoothstep(e0, e1, x) {
-    const t = _v6Clamp((x - e0) / Math.max(1e-5, e1 - e0), 0, 1);
-    return t * t * (3 - 2 * t);
-  },
+  // --- Lifecycle: Seamless Enter / Nudge / Return / Exit -------------------
+  enter(initialScale = 0.02) {
+    if (this.active) {
+      if (typeof initialScale === 'number') this.setScale(initialScale);
+      return true;
+    }
+    const g = typeof G !== 'undefined' ? G : null;
+    const w = typeof world !== 'undefined' ? world : null;
+    if (g && (g.state !== 'run' || g.phase !== 'roam')) return false;
+    if (_v6AnyModalBlocking()) return false;
+    if (typeof warpDrive !== 'undefined' && warpDrive?.active) return false;
+    if (typeof InterstellarJump !== 'undefined' && InterstellarJump.active) return false;
 
-  _getContinuousExp(lvl) {
-    const stopF = _v6Clamp(lvl * (POWERS_OF_TEN_STOPS.length - 1), 0, POWERS_OF_TEN_STOPS.length - 1);
-    const i0 = Math.floor(stopF);
-    const i1 = Math.min(POWERS_OF_TEN_STOPS.length - 1, i0 + 1);
-    const frac = stopF - i0;
-    return _v6Lerp(POWERS_OF_TEN_STOPS[i0].exp, POWERS_OF_TEN_STOPS[i1].exp, frac);
-  },
+    this._ensureUI();
+    if (typeof window !== 'undefined' && window.CameraDirector?.busy) {
+      window.CameraDirector.release?.({ reason: 'cosmic_zoom' });
+    }
+    if (typeof clearAutopilot === 'function') clearAutopilot();
+    if (typeof clearTapFly === 'function') clearTapFly();
+    if (typeof orbitPilot !== 'undefined' && orbitPilot?.active) orbitPilot.stop();
+    if (typeof hideBanner === 'function') hideBanner();
 
-  _updateCosmicScale(lvl, dt) {
-    const stopF = _v6Clamp(lvl * 10, 0, 10);
-    // Hide player ship cleanly at all cosmic scales >= 10^8 m (Stop 2+), restore at Astronaut/LEO!
-    const shipAlpha = stopF < 1.55 ? 1 : stopF >= 1.85 ? 0 : 1 - (stopF - 1.55) / 0.30;
-    this._setCosmicShipAlpha(shipAlpha);
+    this._saved = {
+      pos: g ? g.pos.clone() : new THREE.Vector3(814, 0, 0),
+      heading: g ? g.heading : 0,
+      alt: g ? g.alt : 0,
+      camAz: g ? g.camAz : 0,
+      camEl: g ? g.camEl : 0.24,
+      camDist: g ? g.camDist : SCZ_MAX_FLIGHT_CAM_DIST,
+      fovTarget: g ? g.fovTarget : 50,
+      orbitsOn: w ? w.orbitsEnabled : true
+    };
 
-    const expF = this._getContinuousExp(lvl);
-    // Clean intergalactic transition: hide Sol clutter above stop 7.2, restore cleanly below 7.05 (Stop 7 Oort)!
-    if (stopF >= 7.2) {
-      this._setSolObjectsHidden(true);
-    } else if (stopF <= 7.05) {
-      this._setSolObjectsHidden(false);
+    if (w && typeof w.setOrbitsEnabled === 'function') {
+      w.setOrbitsEnabled(true);
     }
 
-    // Smoothly fade Sol's in-galaxy nebula skybox down to deep intergalactic obsidian void black (0x010206)
-    const voidFade = this._smoothstep(7.2, 8.5, stopF);
+    const startS = _v6Clamp(Number(initialScale) || 0.02, 0.01, 1);
+    this.active = true;
+    this.scale = 0.01;
+    this.targetScale = startS;
+    this._plungeToShip = false;
+    this.selected = null;
+    this._lastBadgeTxt = '';
+    this._lastSelTxt = '';
+    this._lastSliderInt = -1;
+    this._lastTierId = '';
+    this._lastT = -1;
+    this._recordedGalaxy = false;
+
+    this._saveSkyOnce();
+    this._installFlareSuppressHook();
+    this._ensureCosmicGroup();
+
+    if (typeof document !== 'undefined' && document.body) {
+      document.body.classList.add('scz-active');
+    }
+    if (this._pinsHost) this._pinsHost.classList.add('on');
+    if (typeof pointer !== 'undefined') pointer?.syncControlsVisibility?.();
+
+    this._syncBarUI();
+    return true;
+  },
+
+  setScale(s) {
+    const clamped = _v6Clamp(Number(s) || 0, 0, 1);
+    if (!this.active && clamped > 0.005) {
+      this.enter(clamped);
+      return;
+    }
+    this.targetScale = clamped;
+    this._syncBarUI();
+  },
+
+  // Driven naturally by mouse wheel, iPad 2-finger pinch, or +/- keys
+  nudgeZoom(delta, opts = null) {
+    const d = Number(delta) || 0;
+    if (Math.abs(d) < 1e-6) return { active: this.active, scale: this.scale, exitedToFlight: false, residualZoom: 1 };
+
+    this._plungeToShip = false;
+    if (!this.active) {
+      if (d > 0) {
+        const startS = _v6Clamp(0.012 + d * 0.85, 0.012, 0.14);
+        this.enter(startS);
+        return { active: this.active, scale: this.scale, targetScale: this.targetScale, exitedToFlight: false, residualZoom: 1 };
+      }
+      return { active: false, scale: 0, exitedToFlight: false, residualZoom: 1 };
+    }
+
+    const nextTarget = this.targetScale + d;
+    // Smooth handoff back to starship chase camera the moment zooming IN crosses <= 0.005!
+    if (nextTarget <= 0.005 && d < 0) {
+      const overshoot = Math.max(0, 0.005 - nextTarget);
+      const residualZoom = _v6Clamp(Math.exp(-overshoot * 3.8), 0.72, 1.0);
+      this.close({ restoreShip: true, camDist: SCZ_MAX_FLIGHT_CAM_DIST * 0.92, silent: true });
+      return { active: false, scale: 0, exitedToFlight: true, residualZoom };
+    }
+
+    this.targetScale = _v6Clamp(nextTarget, 0.006, 1.0);
+    return { active: true, scale: this.scale, targetScale: this.targetScale, exitedToFlight: false, residualZoom: 1 };
+  },
+
+  returnToShip({ instant = false } = {}) {
+    if (!this.active) return;
+    if (instant) {
+      this.close({ restoreShip: true, camDist: this._saved?.camDist ? Math.min(this._saved.camDist, 12.0) : 6.4 });
+      return;
+    }
+    this._plungeToShip = true;
+    this.targetScale = 0;
+    if (typeof audio !== 'undefined') audio?.tone?.(420, { type: 'sine', dur: 0.22, vol: 0.07, slide: 280 });
+  },
+
+  // Cleanly tear down cosmic layers & restore Sol state before entering Galaxy Explorer / exoplanet flight
+  exitToExternal() {
+    this.close({ restoreShip: true, silent: true, preserveExternalPhase: true });
+  },
+
+  close({ restoreShip = true, camDist = null, silent = false, preserveExternalPhase = false } = {}) {
+    const wasActive = this.active;
+    this.active = false;
+    this._plungeToShip = false;
+    this.scale = 0;
+    this.targetScale = 0;
+    this.selected = null;
+    this._projectedPins = [];
+
+    this._setSolObjectsHidden(false);
+    this._restoreSavedSky();
+    this._savedSky = null;
+    this._disposeCosmicGroup();
+    this._setCosmicShipAlpha(1);
+
+    if (typeof document !== 'undefined' && document.body) {
+      document.body.classList.remove('scz-active');
+    }
+    if (this._barEl) this._barEl.classList.remove('on');
+    if (this._pinsHost) this._pinsHost.classList.remove('on');
+    for (let i = 0; i < this._pinPool.length; i++) {
+      this._pinPool[i].el.style.display = 'none';
+      this._pinPool[i].el._sczData = null;
+    }
+
+    const g = typeof G !== 'undefined' ? G : null;
+    const w = typeof world !== 'undefined' ? world : null;
+    const saved = this._saved;
+
+    if (saved && w && typeof w.setOrbitsEnabled === 'function') {
+      w.setOrbitsEnabled(saved.orbitsOn !== false);
+    }
+
+    if (restoreShip && saved && g) {
+      g.pos.copy(saved.pos);
+      g.alt = saved.alt;
+      g.heading = saved.heading;
+      g.speed = 0;
+      g.yawVel = 0;
+      if (typeof V5Flight !== 'undefined' && V5Flight.vel3) {
+        V5Flight.vel3.set(0, 0, 0);
+        V5Flight.climbRate = 0;
+      }
+      g.camDist = camDist !== null ? camDist : _v6Clamp(saved.camDist || 6.0, 2.2, SCZ_MAX_FLIGHT_CAM_DIST);
+      g.fovTarget = saved.fovTarget || 50;
+      // Only snap camera when returning from deep scale or external restore; smooth pinch exit keeps continuity!
+      if (!silent) g.camReady = false;
+      if (typeof ship !== 'undefined' && ship?.root) {
+        ship.root.position.copy(g.pos);
+        ship.root.rotation.set(0, g.heading, 0);
+      }
+    }
+    this._saved = null;
+
+    if (wasActive && !preserveExternalPhase) {
+      if (typeof pointer !== 'undefined') pointer?.syncControlsVisibility?.();
+      if (typeof updateControlVisibility === 'function') updateControlVisibility();
+      if (!silent && typeof audio !== 'undefined') audio?.tick?.();
+    }
+  },
+
+  // --- Interactive Selection & Universal "🚀 Fly Here" Routing -------------
+  selectDestination(dest) {
+    if (!dest) return;
+    this.selected = dest;
+    this._lastSelTxt = '';
+    this._syncBarUI();
+    if (typeof audio !== 'undefined') audio?.tick?.();
+  },
+
+  handleTap(x, y) {
+    if (!this.active) return false;
+    let best = null;
+    let bestD = 46;
+    for (let i = 0; i < this._projectedPins.length; i++) {
+      const p = this._projectedPins[i];
+      const d = Math.hypot(x - p.sx, y - p.sy);
+      if (d < bestD) {
+        bestD = d;
+        best = p.data;
+      }
+    }
+    if (best) {
+      this.selectDestination(best);
+      return true;
+    }
+    // Swallow stray taps while zoomed out so ship tap-to-fly never fires under cosmic view
+    return true;
+  },
+
+  handleDoubleTap(x, y) {
+    if (!this.active) return false;
+    let best = null;
+    let bestD = 52;
+    for (let i = 0; i < this._projectedPins.length; i++) {
+      const p = this._projectedPins[i];
+      const d = Math.hypot(x - p.sx, y - p.sy);
+      if (d < bestD) {
+        bestD = d;
+        best = p.data;
+      }
+    }
+    if (best) {
+      this.selectDestination(best);
+      this.flyHere(best);
+      return true;
+    }
+    return false;
+  },
+
+  flyHere(destOverride = null) {
+    const dest = destOverride || this.selected;
+    const plan = this.resolveFlyHereAction(dest, this.scale);
+
+    if (plan.action === 'warp_solar') {
+      this.close({ restoreShip: true, camDist: 5.8, silent: false });
+      if (typeof selectTarget === 'function') selectTarget('world', plan.id, true);
+      if (typeof beginWarpTo === 'function') {
+        beginWarpTo({ kind: 'world', id: plan.id }, { autoLand: false, autoOrbit: true });
+      }
+      return plan;
+    }
+
+    if (plan.action === 'exoplanet_flight') {
+      const sysId = plan.id;
+      const destLabel = plan.label;
+      if (typeof galaxyExplorer !== 'undefined' && typeof galaxyExplorer.enterSystemFromCosmicZoom === 'function') {
+        galaxyExplorer.enterSystemFromCosmicZoom(sysId, { fromCosmicZoom: true, label: destLabel });
+      } else if (typeof InterstellarJump !== 'undefined' && typeof InterstellarJump.jumpToSystem === 'function') {
+        InterstellarJump.jumpToSystem(sysId, { name: destLabel });
+      } else if (typeof galaxyExplorer !== 'undefined' && galaxyExplorer) {
+        this.exitToExternal();
+        galaxyExplorer.startSystemFlight(sysId, { fromInterstellar: true, neighborId: sysId });
+      }
+      return plan;
+    }
+
+    if (plan.action === 'galaxy_wonder') {
+      this.exitToExternal();
+      if (typeof galaxyExplorer !== 'undefined' && galaxyExplorer) {
+        galaxyExplorer.open('wonders', plan.id);
+      }
+      return plan;
+    }
+
+    if (plan.action === 'galaxy_milkyway') {
+      this.exitToExternal();
+      if (typeof galaxyExplorer !== 'undefined' && galaxyExplorer) {
+        galaxyExplorer.open('milkyway');
+      }
+      return plan;
+    }
+
+    if (plan.action === 'interstellar_overlook') {
+      this.close({ restoreShip: true, camDist: 5.8, silent: false });
+      if (typeof flyToInterstellarVantage === 'function') {
+        flyToInterstellarVantage();
+      }
+      return plan;
+    }
+
+    // Default: smooth plunge straight back to ship in Sol System
+    this.returnToShip();
+    return plan;
+  },
+
+  // --- Per-Frame Visual Cross-Fade, Camera Framing & Interactive Pins ------
+  _updateLayers(s, dt) {
+    const shipAlpha = s < 0.06 ? 1 : s >= 0.14 ? 0 : 1 - (s - 0.06) / 0.08;
+    this._setCosmicShipAlpha(shipAlpha);
+
+    // Hide Sol planets/Oort smoothly as Solar System contracts into the golden Sol beacon
+    if (s >= 0.54) this._setSolObjectsHidden(true);
+    else if (s <= 0.50) this._setSolObjectsHidden(false);
+
+    // Smoothly darken Sol's bright in-system nebula skybox to crisp deep-space obsidian
+    const voidFade = _v6Smoothstep(0.46, 0.62, s);
     const w = typeof world !== 'undefined' ? world : null;
     const sc = typeof scene !== 'undefined' ? scene : w?.scene || null;
     const sk = this._savedSky;
@@ -1824,12 +2180,8 @@ const PowersOfTen = {
       if (voidFade <= 0.004) {
         this._restoreSavedSky();
       } else {
-        if (sc?.background?.isColor && sk.bg) {
-          sc.background.copy(sk.bg).lerp(this._voidBgCol, voidFade);
-        }
-        if (sc?.fog?.color?.isColor && sk.fogCol) {
-          sc.fog.color.copy(sk.fogCol).lerp(this._voidBgCol, voidFade);
-        }
+        if (sc?.background?.isColor && sk.bg) sc.background.copy(sk.bg).lerp(this._voidBgCol, voidFade);
+        if (sc?.fog?.color?.isColor && sk.fogCol) sc.fog.color.copy(sk.fogCol).lerp(this._voidBgCol, voidFade);
         const hideSky = voidFade >= 0.96;
         if (w?.nebulaDome && sk.nebulaVis !== null) w.nebulaDome.visible = hideSky ? false : sk.nebulaVis;
         if (w?.skyDome && sk.skyDomeVis !== null) {
@@ -1842,8 +2194,8 @@ const PowersOfTen = {
       }
     }
 
-    const grp = this._cosmicScaleGroup;
-    const L = this._cosmicLayers;
+    const grp = this._cosmicGroup;
+    const L = this._layers;
     if (!grp || !L) return;
 
     const anchorPos = (typeof camera !== 'undefined' && camera?.position)
@@ -1856,508 +2208,243 @@ const PowersOfTen = {
     L.voidDome.visible = voidFade > 0.004;
     L.voidMat.opacity = voidFade;
     L.voidSpecks.visible = voidFade > 0.01;
-    L.speckMat.uniforms.uOpacity.value = voidFade * 0.48;
+    L.speckMat.uniforms.uOpacity.value = voidFade * 0.52;
 
-    if (expF < 15.2 && voidFade <= 0.004) {
+    if (s < 0.43 && voidFade <= 0.004) {
       grp.visible = false;
       return;
     }
     grp.visible = true;
 
-    // Layer 1: Local Stellar Neighborhood (fades in 10^15.5..10^16.8 m, fades out 10^18.2..10^19.4 m)
-    const locIn = this._smoothstep(15.5, 16.8, expF);
-    const locOut = 1 - this._smoothstep(18.2, 19.4, expF);
+    // Layer 1: 3D Interstellar Neighborhood (fades in 0.45..0.56, fades out 0.71..0.80)
+    const locIn = _v6Smoothstep(0.45, 0.56, s);
+    const locOut = 1 - _v6Smoothstep(0.71, 0.80, s);
     const locOp = locIn * locOut;
     L.localGroup.visible = locOp > 0.005;
     if (L.localGroup.visible) {
-      const locScale = _v6Lerp(1.22, 0.34, this._smoothstep(16.0, 19.2, expF));
+      const locScale = _v6Lerp(1.38, 0.46, _v6Smoothstep(0.48, 0.78, s));
       L.localGroup.scale.setScalar(locScale);
       L.localMat.uniforms.uOpacity.value = locOp;
+      L.ringMat1.opacity = locOp * 0.14;
+      L.ringMat2.opacity = locOp * 0.11;
       for (let i = 0; i < L.localSprites.length; i++) {
-        L.localSprites[i].mat.opacity = locOp * L.localSprites[i].baseOp;
-      }
-      const lblOp = locOp * this._smoothstep(16.2, 17.0, expF);
-      for (let i = 0; i < L.localLabels.length; i++) {
-        L.localLabels[i].mat.opacity = lblOp * 0.92;
+        const it = L.localSprites[i];
+        const selBoost = (this.selected && this.selected.id === it.starId) ? 1.35 : 1.0;
+        it.mat.opacity = _v6Clamp(locOp * it.baseOp * selBoost, 0, 1);
       }
     }
 
-    // Layer 2: 4-Arm Logarithmic Spiral Milky Way (fades in 10^18.0..10^19.4 m -> full at 10^19..10^21 m -> contracts to 0.20x at 10^22 m)
-    const mwIn = this._smoothstep(18.0, 19.4, expF);
+    // Layer 2: Volumetric 4-Arm Barred-Spiral Milky Way (fades in 0.70..0.80, full through 1.00)
+    const mwIn = _v6Smoothstep(0.70, 0.80, s);
     L.mwGroup.visible = mwIn > 0.005;
     if (L.mwGroup.visible) {
-      const uMw = this._smoothstep(18.5, 21.0, expF);
-      const uLg = this._smoothstep(21.05, 22.0, expF);
-      const baseScale = _v6Lerp(1.55, 1.0, uMw);
-      const finalScale = _v6Lerp(baseScale, 0.20, uLg);
-      L.mwGroup.scale.setScalar(finalScale);
-
-      // Anchor Sol at (0,0,0) as Milky Way blooms around it, center galaxy at 10^21 m, then glide cleanly to lower-left third at 10^22 m
+      const uMw = _v6Smoothstep(0.72, 0.88, s);
+      const uLg = _v6Smoothstep(0.88, 1.00, s);
+      const mwScale = _v6Lerp(_v6Lerp(1.42, 0.96, uMw), 0.76, uLg);
+      L.mwGroup.scale.setScalar(mwScale);
+      // Anchor Orion Spur (Sol) at origin as Milky Way blooms, then glide galactic core cleanly to center!
       const solShift = 1 - uMw;
-      const sx = -L.solLocalPos.x * finalScale * solShift;
-      const sz = -L.solLocalPos.z * finalScale * solShift;
       L.mwGroup.position.set(
-        _v6Lerp(sx, L.mwLgPos.x, uLg),
-        _v6Lerp(0, L.mwLgPos.y, uLg),
-        _v6Lerp(sz, L.mwLgPos.z, uLg)
+        -L.solLocalPos.x * mwScale * solShift,
+        0,
+        -L.solLocalPos.z * mwScale * solShift
       );
-      L.mwDisc.rotation.y += dt * 0.024;
+      L.mwDisc.rotation.y += dt * 0.020;
       L.mwMat.uniforms.uOpacity.value = mwIn;
-      L.mwCoreMat.opacity = mwIn * 0.62;
-
-      const solRingOp = mwIn * (1 - uLg * 0.95);
-      L.solRingMat.opacity = solRingOp * 0.92;
-      L.solDotMat.opacity = solRingOp * 0.95;
-      L.solLabel.mat.opacity = solRingOp * 0.94;
-      const invS = 1 / Math.max(0.18, finalScale);
-      const mwLblW = _v6Lerp(6400, 7400, uLg);
-      const mwLblH = _v6Lerp(1140, 1260, uLg);
-      L.mwLabel.sprite.scale.set(mwLblW * invS, mwLblH * invS, 1);
-      L.mwLabel.sprite.position.set(
-        _v6Lerp(0, L.u10.x * 3200 * invS, uLg),
-        _v6Lerp(4600 * invS, L.u10.y * 3200 * invS, uLg),
-        _v6Lerp(0, L.u10.z * 3200 * invS, uLg)
-      );
-      L.mwLabel.mat.opacity = this._smoothstep(20.4, 21.2, expF) * 0.94;
-
-      // Magellanic Clouds (LMC / SMC) appear at 10^21.1..10^22 m
-      const magOp = this._smoothstep(21.1, 21.75, expF);
-      L.magMat.uniforms.uOpacity.value = magOp;
-      L.magLabel.sprite.scale.set(3600 * invS, 680 * invS, 1);
-      L.magLabel.mat.opacity = magOp * 0.82;
+      L.mwCoreMat.opacity = mwIn * 0.68;
+      L.solRingMat.opacity = mwIn * 0.92;
+      L.solDotMat.opacity = mwIn * 0.95;
+      L.magMat.uniforms.uOpacity.value = _v6Smoothstep(0.79, 0.88, s);
     }
 
-    // Layer 3: True-Scale Local Group — Majestic Andromeda M31 (1.45x MW!) + Triangulum M33 (10^21.15..10^22 m)
-    const m31Op = this._smoothstep(21.15, 21.85, expF);
+    // Layer 3: Andromeda M31 & Triangulum M33 gleaming in the deep background (0.82..1.00)
+    const m31Op = _v6Smoothstep(0.82, 0.94, s);
     L.lgGroup.visible = m31Op > 0.005;
     if (L.lgGroup.visible) {
-      L.m31Spin.rotation.y += dt * 0.018;
-      L.m33Grp.rotation.y -= dt * 0.022;
+      L.m31Spin.rotation.y += dt * 0.016;
+      L.m33Grp.rotation.y -= dt * 0.020;
       L.m31Mat.uniforms.uOpacity.value = m31Op;
       L.m31CoreMat.opacity = m31Op * 0.68;
-      L.m32Mat.opacity = m31Op * 0.56;
-      L.m33Mat.uniforms.uOpacity.value = m31Op * 0.95;
-      L.spanMat.opacity = m31Op * 0.34;
-      L.distLabel.mat.opacity = m31Op * 0.94;
-      L.m31Label.mat.opacity = m31Op * 0.96;
-      L.m33Label.mat.opacity = m31Op * 0.88;
+      L.m33Mat.uniforms.uOpacity.value = m31Op * 0.92;
     }
 
-    if (expF >= 21.8 && !this._recordedM31) {
-      this._recordedM31 = true;
+    if (s >= 0.86 && !this._recordedGalaxy) {
+      this._recordedGalaxy = true;
       try {
         window.CosmicJournal?.record?.({
           kind: 'milestone',
-          id: 'powers10',
-          title: 'Powers of Ten · 10⁰ to 10²² m',
-          subtitle: 'Zoomed continuously from Earth to the Milky Way & Andromeda M31',
+          id: 'cosmic_zoom_galaxy',
+          title: 'Seamless Cosmic Zoom · Milky Way',
+          subtitle: 'Zoomed continuously from starship flight to the Milky Way & Andromeda',
           worldId: 'earth'
         });
       } catch {}
     }
   },
 
-  open(initialLevel = 0) {
-    if (typeof hideBanner === 'function') hideBanner();
-    if (this.active) {
-      if (typeof initialLevel === 'number') this.setLevel(initialLevel, false);
+  _updateInteractivePins(camArg = null) {
+    const cam = camArg || (typeof camera !== 'undefined' ? camera : null);
+    if (!this._pinsHost || !cam) return;
+    const s = this.scale;
+    const showPins = this.active && s > 0.035;
+    if (!showPins) {
+      for (let i = 0; i < this._pinPool.length; i++) this._pinPool[i].el.style.display = 'none';
+      this._projectedPins = [];
       return;
     }
-    this._ensureUI();
 
-    if (typeof window !== 'undefined' && window.CameraDirector && window.CameraDirector.busy) {
-      window.CameraDirector.release({ reason: 'powers10' });
-    }
-    if (typeof InterstellarJump !== 'undefined' && InterstellarJump.active) {
-      InterstellarJump.cancel();
-    }
-    if (typeof G !== 'undefined' && G.state !== 'run' && typeof startVoyage === 'function') {
-      startVoyage(G.diff || 'medium');
-    }
-    if (typeof G !== 'undefined' && G.phase === 'surface' && typeof leaveSurfaceToSpace === 'function') {
-      leaveSurfaceToSpace(true);
-    }
-    if (typeof launchSim !== 'undefined' && launchSim?.active) launchSim.exit(true);
-    if (typeof G !== 'undefined' && G.phase === 'stargaze' && typeof StargazeMode !== 'undefined') {
-      StargazeMode.exit?.();
-    }
-    if (typeof G !== 'undefined' && G.starChartOpen && typeof toggleStarChart === 'function') {
-      toggleStarChart(false);
-    }
-    if (typeof warpDrive !== 'undefined' && warpDrive?.active) warpDrive.cancel();
-    if (typeof orbitPilot !== 'undefined' && orbitPilot?.active) orbitPilot.stop();
-    if (typeof clearAutopilot === 'function') clearAutopilot();
-    if (typeof clearTapFly === 'function') clearTapFly();
-    if (typeof orbitalStation !== 'undefined' && orbitalStation?.inspectMode) orbitalStation.exitFlyby?.(true);
+    const W = window.innerWidth || 1280;
+    const H = window.innerHeight || 720;
+    const candidates = [];
 
-    const g = typeof G !== 'undefined' ? G : null;
-    const w = typeof world !== 'undefined' ? world : null;
-    const gx = typeof galaxyExplorer !== 'undefined' ? galaxyExplorer : null;
-
-    this._saved = {
-      pos: g ? g.pos.clone() : new THREE.Vector3(64, 0, -48),
-      heading: g ? g.heading : 0,
-      alt: g ? g.alt : 0,
-      camAz: g ? g.camAz : 0,
-      camEl: g ? g.camEl : 0.22,
-      camDist: g ? g.camDist : 5.4,
-      fovTarget: g ? g.fovTarget : 50,
-      camMode: typeof V5Flight !== 'undefined' ? V5Flight.camMode : null,
-      orbitsOn: w ? w.orbitsEnabled : true,
-      wasGalaxy: !!(gx && gx.active),
-      galaxyView: gx ? gx.view : 'milkyway',
-      galaxySubId: gx ? gx.subId : null
-    };
-
-    if (typeof V5Flight !== 'undefined' && V5Flight.camMode === 'cockpit') {
-      V5Flight.camMode = 'chase';
-      if (typeof CockpitRide !== 'undefined' && CockpitRide?.rig?.hide) CockpitRide.rig.hide();
-    }
-    if (w && typeof w.setOrbitsEnabled === 'function') {
-      w.setOrbitsEnabled(true);
-    }
-    // Always stay in ONE seamless continuous main-scene zoom (zero hard-cut to Galaxy Explorer!)
-    if (gx && gx.active) {
-      gx.exit(true);
-      if (g) { g.phase = 'roam'; g.phaseT = 0; }
-    }
-
-    const startLvl = _v6Clamp(Number(initialLevel) || 0, 0, 1);
-    if (typeof hideBanner === 'function') hideBanner();
-    this.active = true;
-    this.playing = false;
-    this.level = startLvl;
-    this.targetLevel = startLvl;
-    this._sceneMode = 'sol';
-    this._recordedM31 = false;
-    this._userAz = 0;
-    this._userEl = 0;
-    this._lastSetAz = null;
-    this._lastSetEl = null;
-    this._lastStopUi = -1;
-    this._lastExpUi = '';
-    this._lastSliderInt = -1;
-    this._lastT = -1;
-
-    this._saveSkyOnce();
-    this._installFlareSuppressHook();
-    this._ensureCosmicScaleGroup();
-
-    document.body.classList.add('p10-active');
-    if (this._barEl) this._barEl.classList.add('on');
-    this._syncPlayBtn();
-    this._syncHud();
-
-    if (g) {
-      g.camReady = false;
-      this._applySolPose(this.level, 0.016, true);
-    }
-    this._updateCosmicScale(this.level, 0.016);
-
-    if (typeof audio !== 'undefined') {
-      audio?.unlock?.();
-      audio?.tone?.(330, { type: 'sine', dur: 0.28, vol: 0.08, slide: 494, echo: true });
-    }
-  },
-
-  exit(keepCurrent = false) {
-    return this.close(keepCurrent);
-  },
-
-  close(keepCurrent = false) {
-    if (!this.active) {
-      this._setSolObjectsHidden(false);
-      this._restoreSavedSky();
-      this._savedSky = null;
-      this._disposeCosmicScaleGroup();
-      return;
-    }
-    const exitStop = this.stopIndex;
-    this.active = false;
-    this.playing = false;
-    this._lastSetAz = null;
-    this._lastSetEl = null;
-
-    // Zero GPU leaks: restore Sol objects, skybox/void, ship visibility, and dispose _cosmicScaleGroup cleanly!
-    this._setSolObjectsHidden(false);
-    this._restoreSavedSky();
-    this._savedSky = null;
-    this._disposeCosmicScaleGroup();
-    this._setCosmicShipAlpha(1);
-
-    document.body.classList.remove('p10-active');
-    if (this._barEl) this._barEl.classList.remove('on');
-
-    const g = typeof G !== 'undefined' ? G : null;
-    const w = typeof world !== 'undefined' ? world : null;
-    const gx = typeof galaxyExplorer !== 'undefined' ? galaxyExplorer : null;
-    const saved = this._saved;
-
-    if (saved && w && typeof w.setOrbitsEnabled === 'function') {
-      w.setOrbitsEnabled(saved.orbitsOn !== false);
-    }
-    if (saved && saved.camMode && typeof V5Flight !== 'undefined') {
-      V5Flight.camMode = saved.camMode;
-    }
-
-    if (keepCurrent) {
-      // Explicit "Fly Here / Explore Here" click: launch Milky Way / Andromeda explorer if at Stops 9-10, else fly freely in Sol!
-      if (exitStop >= 9 && gx) {
-        if (exitStop === 9) gx.open('milkyway');
-        else gx.open('wonders', 'andromeda');
-      } else if (g) {
-        if (gx && gx.active) gx.exit(false);
-        const rNow = g.pos.length();
-        const maxR = (typeof WORLD_EDGE !== 'undefined' ? WORLD_EDGE : 26000) - 250;
-        if (rNow > maxR) g.pos.multiplyScalar(maxR / rNow);
-        g.alt = g.pos.y;
-        g.speed = 0;
-        g.yawVel = 0;
-        if (typeof V5Flight !== 'undefined' && V5Flight.vel3) {
-          V5Flight.vel3.set(0, 0, 0);
-          V5Flight.climbRate = 0;
-        }
-        g.camDist = _v6Clamp(g.camDist, 4.2, 12.0);
-        g.fovTarget = 50;
-        if (typeof updateControlVisibility === 'function') updateControlVisibility();
-        const st = POWERS_OF_TEN_STOPS[exitStop];
-        if (typeof showBanner === 'function' && st) {
-          showBanner(`<b>Powers of Ten · ${_v6Esc(st.expStr)}</b> · Now flying freely at ${_v6Esc(st.title)}!`, 3.6);
+    // Collect scale-appropriate 3D targets
+    if (s < 0.50) {
+      const w = typeof world !== 'undefined' ? world : null;
+      if (w?.bodies) {
+        for (const [id, meta] of Object.entries(SCZ_SOLAR_PIN_META)) {
+          if (s < meta.minScale || s > meta.maxScale) continue;
+          const rec = w.bodies.get(id);
+          if (!rec?.worldPos) continue;
+          candidates.push({
+            worldPos: rec.worldPos,
+            priority: meta.priority + (this.selected?.id === id && this.selected?.kind === 'solar' ? 20 : 0),
+            data: { id, bodyId: id, kind: 'solar', name: meta.name, distLabel: meta.distLabel, hex: meta.hex }
+          });
         }
       }
-      if (typeof audio !== 'undefined') audio?.tone?.(520, { type: 'sine', dur: 0.2, vol: 0.08, slide: 740 });
+    } else if (s < 0.76) {
+      const locGrp = this._layers?.localGroup;
+      if (locGrp) {
+        locGrp.updateMatrixWorld(true);
+        for (let i = 0; i < SCZ_INTERSTELLAR_STARS.length; i++) {
+          const st = SCZ_INTERSTELLAR_STARS[i];
+          // Progressive reveal: inner neighbors at 0.50+, deep stars at 0.58+
+          if (st.ly > 100 && s < 0.56) continue;
+          const wp = new THREE.Vector3(st.pos[0], st.pos[1], st.pos[2]).applyMatrix4(locGrp.matrixWorld);
+          candidates.push({
+            worldPos: wp,
+            priority: st.priority + (this.selected?.id === st.id ? 20 : 0),
+            data: {
+              id: st.id, kind: st.kind, name: st.name, distLabel: st.distLabel,
+              sysId: st.sysId, hex: st.hex
+            }
+          });
+        }
+      }
     } else {
-      if (gx && gx.active && !(saved && saved.wasGalaxy)) {
-        gx.exit(false);
-      }
-      if (saved && g) {
-        g.pos.copy(saved.pos);
-        g.alt = saved.alt;
-        g.heading = saved.heading;
-        g.speed = 0;
-        g.yawVel = 0;
-        g.camAz = saved.camAz;
-        g.camEl = saved.camEl;
-        g.camDist = saved.camDist;
-        g.fovTarget = saved.fovTarget || 50;
-        g.camReady = false;
-        if (typeof V5Flight !== 'undefined' && V5Flight.vel3) {
-          V5Flight.vel3.set(0, 0, 0);
-          V5Flight.climbRate = 0;
-        }
-        if (typeof ship !== 'undefined' && ship?.root) {
-          ship.root.position.copy(g.pos);
-          ship.root.rotation.set(0, g.heading, 0);
+      const L = this._layers;
+      if (L) {
+        L.mwDisc.updateMatrixWorld(true);
+        L.m31Tilt.updateMatrixWorld(true);
+        for (let i = 0; i < SCZ_GALAXY_LANDMARKS.length; i++) {
+          const lm = SCZ_GALAXY_LANDMARKS[i];
+          if (lm.group === 'm31' && s < 0.84) continue;
+          const grp = lm.group === 'm31' ? L.m31Tilt : L.mwDisc;
+          const wp = new THREE.Vector3(lm.localPos[0], lm.localPos[1], lm.localPos[2]).applyMatrix4(grp.matrixWorld);
+          candidates.push({
+            worldPos: wp,
+            priority: lm.priority + (this.selected?.id === lm.id ? 20 : 0),
+            data: {
+              id: lm.id, kind: lm.kind, name: lm.name, distLabel: lm.distLabel,
+              sysId: lm.sysId, wonderId: lm.wonderId, hex: lm.hex
+            }
+          });
         }
       }
-      if (saved && saved.wasGalaxy && gx) {
-        gx.open(saved.galaxyView || 'milkyway', saved.galaxySubId || null);
-      } else if (typeof updateControlVisibility === 'function') {
-        updateControlVisibility();
+    }
+
+    // Project to screen & declutter cleanly (zero overlapping pins!)
+    candidates.sort((a, b) => b.priority - a.priority);
+    cam.updateMatrixWorld();
+    const placed = [];
+    const topSafe = 68;
+    const botSafe = H - 148;
+    const sideSafe = 54;
+
+    for (let i = 0; i < candidates.length && placed.length < this._pinPool.length; i++) {
+      const c = candidates[i];
+      this._vProj.copy(c.worldPos).project(cam);
+      if (this._vProj.z < -1 || this._vProj.z > 1) continue;
+      const sx = (this._vProj.x * 0.5 + 0.5) * W;
+      const sy = (-this._vProj.y * 0.5 + 0.5) * H;
+      if (sx < sideSafe || sx > W - sideSafe || sy < topSafe || sy > botSafe) continue;
+
+      let overlaps = false;
+      for (let j = 0; j < placed.length; j++) {
+        const q = placed[j];
+        if (Math.abs(sx - q.sx) < 116 && Math.abs(sy - q.sy) < 34) {
+          overlaps = true;
+          break;
+        }
       }
-      if (typeof audio !== 'undefined') audio?.tick?.();
-    }
-    this._saved = null;
-  },
-
-  toggle() {
-    if (this.active) this.close(false);
-    else this.open(0);
-  },
-
-  setLevel(t01, snap = false) {
-    this.targetLevel = _v6Clamp(Number(t01) || 0, 0, 1);
-    if (snap) this.level = this.targetLevel;
-    this._syncHud();
-  },
-
-  // Computes exact live 3D framing for any Sol stop k in [0..8] into (outPos, outLook), returns { camDist, elBias }
-  _evalSolStop(k, w, outPos, outLook) {
-    const earthRec = w?.bodies?.get?.('earth');
-    const rE = earthRec?.radius || 12.07;
-    if (w?.getBodyWorldPos) w.getBodyWorldPos('earth', this._vEarth);
-    else this._vEarth.set(814, 0, 0);
-
-    // Direction anchored cleanly to Earth's live orbital station (ISS) when present
-    if (typeof orbitalStation !== 'undefined' && orbitalStation?.worldPos && orbitalStation.worldPos.lengthSq() > 1) {
-      this._vSt.copy(orbitalStation.worldPos);
-      this._vDir.subVectors(this._vSt, this._vEarth);
-      if (this._vDir.lengthSq() < 1e-4) this._vDir.set(1, 0.15, 0);
-      this._vDir.normalize();
-    } else {
-      this._vDir.copy(this._vEarth).normalize();
-      this._vSt.copy(this._vEarth).addScaledVector(this._vDir, rE + 4.8);
-      this._vSt.y += 2.4;
+      if (overlaps) continue;
+      placed.push({ sx, sy, data: c.data });
     }
 
-    if (k === 0) {
-      // 10^0 m: Close-up on Frigate gleaming beside sunlit Earth
-      outPos.copy(this._vEarth).addScaledVector(this._vDir, rE + 6.2);
-      outPos.y += 1.8;
-      outLook.copy(this._vEarth);
-      return { camDist: 2.6, elBias: 0.08 };
-    }
-    if (k === 1) {
-      // 10^5 m: Low Earth Orbit & ISS
-      outPos.copy(this._vSt).addScaledVector(this._vDir, 5.8);
-      outPos.y += 2.2;
-      outLook.copy(this._vEarth).lerp(this._vSt, 0.35);
-      return { camDist: 7.4, elBias: 0.12 };
-    }
-    if (k === 2) {
-      // 10^8 m: Earth & The Moon (384,000 km) — sunward oblique flank looking OUTWARD away from the Sun
-      // so Earth + the Moon's entire orbit fill the frame cleanly with ZERO Sun photobombing!
-      if (w?.getBodyWorldPos) w.getBodyWorldPos('moon', this._vMoon);
-      else this._vMoon.copy(this._vEarth).add(this._vPerp.set(63, 0, 0));
-      this._vMid.copy(this._vEarth).lerp(this._vMoon, 0.32);
-      const ex = this._vEarth.x, ez = this._vEarth.z;
-      const elen = Math.hypot(ex, ez) || 1;
-      const rx = ex / elen, rz = ez / elen;
-      const tx = -rz, tz = rx;
-      // Camera on sunward oblique side (-rx, +tx) looking outward (+rx, -tx) -> Sun is ~147 deg behind camera!
-      const sx = -rx * 0.84 + tx * 0.54;
-      const sz = -rz * 0.84 + tz * 0.54;
-      outPos.set(this._vMid.x + sx * 132, this._vMid.y + 52, this._vMid.z + sz * 132);
-      outLook.copy(this._vMid);
-      return { camDist: 14.5, elBias: 0.03 };
-    }
-
-    // Stops 3..10: Continuous logarithmic spiral rising smoothly from Inner Planets -> Oort -> Local Stars -> Milky Way -> Local Group M31
-    const rail = _P10_SOL_RAIL[_v6Clamp(k, 3, 10)];
-    const earthTheta = Math.atan2(this._vEarth.z, this._vEarth.x);
-    const dTheta = _v6ShortestAngle(earthTheta, _P10_OVERLOOK_THETA);
-    const th = earthTheta + dTheta * rail.azFrac + (rail.thOff || 0);
-    outPos.set(Math.cos(th) * rail.r, rail.y, Math.sin(th) * rail.r);
-    outLook.set(0, 0, 0);
-    return { camDist: rail.camDist, elBias: rail.elBias };
-  },
-
-  _applySolPose(lvl, dt, snap) {
-    const g = typeof G !== 'undefined' ? G : null;
-    const w = typeof world !== 'undefined' ? world : null;
-    if (!g || !w) return;
-
-    // Preserve any subtle user drag-orbit while paused; recenter smoothly when scrubbing or playing
-    if (!snap && this._lastSetAz !== null && this._lastSetEl !== null) {
-      const dAz = _v6ShortestAngle(this._lastSetAz, g.camAz);
-      const dEl = g.camEl - this._lastSetEl;
-      if (Math.abs(dAz) > 1e-4) this._userAz += dAz;
-      if (Math.abs(dEl) > 1e-4) this._userEl = _v6Clamp(this._userEl + dEl, -0.9, 0.9);
-    }
-    const moving = this.playing || Math.abs(this.level - this.targetLevel) > 0.0008;
-    if (moving || snap) {
-      this._userAz = snap ? 0 : _v6Damp(this._userAz, 0, 5.5, dt);
-      this._userEl = snap ? 0 : _v6Damp(this._userEl, 0, 5.5, dt);
-    }
-
-    // Continuous smooth mapping across ALL 11 stops (0..10: 10^0 m Frigate -> 10^22 m Andromeda M31)
-    const stopF = _v6Clamp(lvl * 10, 0, 10);
-    const i0 = Math.min(9, Math.floor(stopF));
-    const i1 = Math.min(10, i0 + 1);
-    const frac = stopF - i0;
-    const smooth = frac * frac * (3 - 2 * frac);
-
-    const m0 = this._evalSolStop(i0, w, this._vPosA, this._vLookA);
-    const m1 = this._evalSolStop(i1, w, this._vPosB, this._vLookB);
-
-    if (i0 >= 3 && i1 <= 10) {
-      // True logarithmic polar interpolation across Sol -> Oort -> Local Stars -> Milky Way -> Local Group!
-      const r0 = Math.max(1, Math.hypot(this._vPosA.x, this._vPosA.z));
-      const r1 = Math.max(1, Math.hypot(this._vPosB.x, this._vPosB.z));
-      const th0 = Math.atan2(this._vPosA.z, this._vPosA.x);
-      const th1 = Math.atan2(this._vPosB.z, this._vPosB.x);
-      const r = Math.exp(_v6Lerp(Math.log(r0), Math.log(r1), smooth));
-      const y = Math.exp(_v6Lerp(Math.log(Math.max(1, this._vPosA.y)), Math.log(Math.max(1, this._vPosB.y)), smooth));
-      const th = _v6LerpAngle(th0, th1, smooth);
-      this._vOutPos.set(Math.cos(th) * r, y, Math.sin(th) * r);
-    } else if (i0 < 2 && i1 <= 2) {
-      // Earth-anchored logarithmic radial pull-out (Frigate -> ISS -> Earth & Moon)
-      const dA = this._vPosA.distanceTo(this._vEarth);
-      const dB = this._vPosB.distanceTo(this._vEarth);
-      this._vPosA.sub(this._vEarth).normalize();
-      this._vPosB.sub(this._vEarth).normalize();
-      this._vDir.copy(this._vPosA).lerp(this._vPosB, smooth);
-      if (this._vDir.lengthSq() < 1e-4) this._vDir.set(0, 1, 0);
-      else this._vDir.normalize();
-      const rad = Math.exp(_v6Lerp(Math.log(Math.max(1, dA)), Math.log(Math.max(1, dB)), smooth));
-      this._vOutPos.copy(this._vEarth).addScaledVector(this._vDir, rad);
-    } else {
-      // Stop 2 -> Stop 3: clean lift upward from Earth-Moon into Inner Rocky Planets vista
-      this._vOutPos.lerpVectors(this._vPosA, this._vPosB, smooth);
-    }
-
-    this._vOutLook.lerpVectors(this._vLookA, this._vLookB, smooth);
-    const camDist = Math.exp(_v6Lerp(Math.log(Math.max(1, m0.camDist)), Math.log(Math.max(1, m1.camDist)), smooth));
-    const elBias = _v6Lerp(m0.elBias, m1.elBias, smooth);
-
-    // Clamp cleanly inside interstellar sandbox boundary
-    const rNow = this._vOutPos.length();
-    const maxR = (typeof WORLD_EDGE !== 'undefined' ? WORLD_EDGE : 26000) - 200;
-    if (rNow > maxR) this._vOutPos.multiplyScalar(maxR / rNow);
-
-    g.pos.copy(this._vOutPos);
-    g.alt = g.pos.y;
-    g.speed = 0;
-    g.yawVel = 0;
-    g.bank = 0;
-    g.pitch = 0;
-    g.targetPos = null;
-    g.tapFlyActive = false;
-    if (typeof V5Flight !== 'undefined' && V5Flight.vel3) {
-      V5Flight.vel3.set(0, 0, 0);
-      V5Flight.climbRate = 0;
-    }
-
-    // Compute camera behind ship along (pos - lookAt) so camera looks past frigate right onto the target
-    this._vDir.subVectors(this._vOutPos, this._vOutLook);
-    const hDist = Math.max(0.001, Math.hypot(this._vDir.x, this._vDir.z));
-    const baseAz = Math.atan2(this._vDir.x, this._vDir.z);
-    const baseEl = _v6Clamp(Math.atan2(this._vDir.y, hDist) + elBias, -1.12, 1.12);
-
-    g.heading = baseAz + Math.PI;
-    g.camAz = baseAz + this._userAz;
-    g.camEl = _v6Clamp(baseEl + this._userEl, -1.14, 1.14);
-    g.camDist = camDist;
-    g.fovTarget = 50;
-    this._lastSetAz = g.camAz;
-    this._lastSetEl = g.camEl;
-
-    if (typeof ship !== 'undefined' && ship?.root) {
-      ship.root.position.copy(g.pos);
-      ship.root.rotation.set(0, g.heading, 0);
+    this._projectedPins = placed;
+    for (let i = 0; i < this._pinPool.length; i++) {
+      const slot = this._pinPool[i];
+      const p = placed[i];
+      if (!p) {
+        slot.el.style.display = 'none';
+        slot.el._sczData = null;
+        continue;
+      }
+      const d = p.data;
+      slot.el._sczData = d;
+      slot.el.style.display = 'inline-flex';
+      slot.el.style.transform = `translate3d(${Math.round(p.sx)}px, ${Math.round(p.sy - 20)}px, 0) translate(-50%, -50%)`;
+      const isSel = !!(this.selected && this.selected.id === d.id && this.selected.kind === d.kind);
+      slot.el.classList.toggle('sel', isSel);
+      const txtKey = `${d.name}|${d.distLabel}|${d.hex}`;
+      if (slot.lastText !== txtKey) {
+        slot.lastText = txtKey;
+        slot.dot.style.background = d.hex || '#6ee7ff';
+        slot.dot.style.color = d.hex || '#6ee7ff';
+        slot.name.textContent = d.name;
+        slot.dist.textContent = d.distLabel ? `· ${d.distLabel}` : '';
+      }
     }
   },
 
-  _syncHud() {
+  _syncBarUI() {
     if (!this._barEl) return;
-    const stopF = _v6Clamp(this.level * (POWERS_OF_TEN_STOPS.length - 1), 0, POWERS_OF_TEN_STOPS.length - 1);
-    const nearest = Math.round(stopF);
-    const i0 = Math.floor(stopF);
-    const i1 = Math.min(POWERS_OF_TEN_STOPS.length - 1, i0 + 1);
-    const frac = stopF - i0;
-    const expNow = Math.round(_v6Lerp(POWERS_OF_TEN_STOPS[i0].exp, POWERS_OF_TEN_STOPS[i1].exp, frac));
-    const expTxt = `10${_v6Sup(expNow)} m`;
+    const showBar = this.active && this.scale > 0.04;
+    this._barEl.classList.toggle('on', showBar);
+    if (!showBar) return;
 
-    this.stopIndex = nearest;
-    if (this._lastExpUi !== expTxt) {
-      this._lastExpUi = expTxt;
-      if (this._scaleEl) this._scaleEl.textContent = expTxt;
+    const badgeTxt = this.formatScaleReadout(this.scale);
+    if (this._lastBadgeTxt !== badgeTxt) {
+      this._lastBadgeTxt = badgeTxt;
+      if (this._badgeEl) this._badgeEl.textContent = badgeTxt;
     }
-    if (this._lastStopUi !== nearest) {
-      this._lastStopUi = nearest;
-      const st = POWERS_OF_TEN_STOPS[nearest];
-      if (this._titleEl) this._titleEl.textContent = st.title;
-      if (this._subEl) this._subEl.textContent = `· ${st.sub}`;
-      if (this._capEl) this._capEl.textContent = st.caption;
+
+    const plan = this.resolveFlyHereAction(this.selected, this.scale);
+    const selTxt = this.selected
+      ? `Selected: <b>${_v6Esc(this.selected.name)}</b>${this.selected.distLabel ? ' · ' + _v6Esc(this.selected.distLabel) : ''}`
+      : `Tap any ${this.scale < 0.48 ? 'planet' : this.scale < 0.74 ? 'star system' : 'galactic landmark'}`;
+    if (this._lastSelTxt !== selTxt) {
+      this._lastSelTxt = selTxt;
+      if (this._selEl) this._selEl.innerHTML = selTxt;
       if (this._flyBtn) {
-        this._flyBtn.textContent = nearest <= 8 ? '🚀 Fly Here' : '✦ Explore Here';
+        this._flyBtn.textContent = this.selected
+          ? `🚀 Fly to ${this.selected.name}`
+          : (plan.action === 'return_ship' ? '🚀 Fly Here' : `🚀 Fly to ${plan.label}`);
       }
-      this._barEl.querySelectorAll('.p10-tick').forEach(btn => {
-        const v = parseFloat(btn.dataset.p10);
-        btn.classList.toggle('on', Math.abs(v - nearest / 10) < 0.055);
+    }
+
+    const tier = this.getTierForScale(this.scale);
+    if (this._lastTierId !== tier.id) {
+      this._lastTierId = tier.id;
+      const tierMap = { flight: 0.0, solar: 0.14, kuiper_oort: 0.38, interstellar: 0.60, milkyway: 0.88 };
+      const curStop = tierMap[tier.id] ?? 0;
+      this._barEl.querySelectorAll('.scz-stop').forEach(btn => {
+        const v = parseFloat(btn.dataset.scz);
+        btn.classList.toggle('on', Math.abs(v - curStop) < 0.02);
       });
     }
-    const sliderInt = Math.round(this.targetLevel * 1000);
+
+    const sliderInt = Math.round(this.targetScale * 1000);
     if (this._lastSliderInt !== sliderInt && this._sliderEl) {
       this._lastSliderInt = sliderInt;
       if (document.activeElement !== this._sliderEl) {
@@ -2372,20 +2459,74 @@ const PowersOfTen = {
     this._lastT = t;
 
     const stepDt = _v6Clamp(dt || 0.016, 0.001, 0.05);
-    if (this.playing) {
-      this.targetLevel = Math.min(1, this.targetLevel + stepDt * 0.042);
-      if (this.targetLevel >= 1) {
-        this.playing = false;
-        this._syncPlayBtn();
+    const dampRate = this._plungeToShip ? 9.5 : 8.2;
+    this.scale = _v6Damp(this.scale, this.targetScale, dampRate, stepDt);
+    if (Math.abs(this.scale - this.targetScale) < 0.0005) this.scale = this.targetScale;
+
+    if (this.scale >= 0.80 && typeof SAVE !== 'undefined' && !SAVE.cosmicMilkyWayVisited) {
+      SAVE.cosmicMilkyWayVisited = true;
+      if (typeof persistSave === 'function') persistSave();
+      try {
+        window.CosmicJournal?.record?.({
+          kind: 'milestone', key: 'milestone:cosmic_zoom_mw',
+          title: 'Zoomed Seamlessly to the Milky Way',
+          subtitle: 'Pulled back continuously from Earth orbit across the Oort Cloud and local stars to the 4-arm Milky Way.'
+        });
+      } catch {}
+    }
+
+    // Auto-complete return-to-ship plunge once smoothly descended back to starship
+    if (this.scale <= 0.005 && this.targetScale <= 0.005) {
+      this.close({
+        restoreShip: true,
+        camDist: this._plungeToShip ? Math.min(this._saved?.camDist || 6.0, 9.0) : SCZ_MAX_FLIGHT_CAM_DIST * 0.92,
+        silent: !this._plungeToShip
+      });
+      return;
+    }
+
+    const g = typeof G !== 'undefined' ? G : null;
+    if (g && this._saved) {
+      // Blend focus pivot seamlessly from parked starship -> Solar System / Galactic origin (0,0,0)
+      const pivotBlend = _v6Smoothstep(0.01, 0.14, this.scale);
+      this._vPivot.copy(this._saved.pos).lerp(this._vOrigin, pivotBlend);
+      g.pos.copy(this._vPivot);
+      g.alt = g.pos.y;
+      g.speed = 0;
+      g.yawVel = 0;
+      g.bank = 0;
+      g.pitch = 0;
+      g.targetPos = null;
+      g.tapFlyActive = false;
+      if (typeof V5Flight !== 'undefined' && V5Flight.vel3) {
+        V5Flight.vel3.set(0, 0, 0);
+        V5Flight.climbRate = 0;
+      }
+
+      // Logarithmic orbit distance driven continuously by scale (1-finger/mouse drag freely rotates G.camAz / G.camEl!)
+      g.camDist = this.computeOrbitDistForScale(this.scale);
+      g.fovTarget = _v6Lerp(50, 54, _v6Smoothstep(0.45, 0.95, this.scale));
+
+      // Gently lift elevation toward a scenic oblique vantage when first pulling out (never fights manual drag!)
+      const userDragging = typeof pointer !== 'undefined' && pointer?.dragging;
+      if (!userDragging && this.scale > 0.02 && this.scale < 0.28 && g.camEl < 0.42) {
+        const goalEl = _v6Lerp(0.24, 0.56, _v6Smoothstep(0.02, 0.24, this.scale));
+        if (g.camEl < goalEl) g.camEl = _v6Damp(g.camEl, goalEl, 2.2, stepDt);
+      }
+
+      // Keep the real frigate mesh parked where you left it until it fades out smoothly!
+      if (typeof ship !== 'undefined' && ship?.root) {
+        ship.root.position.copy(this._saved.pos);
+        ship.root.rotation.set(0, this._saved.heading, 0);
       }
     }
 
-    this.level = _v6Damp(this.level, this.targetLevel, 7.5, stepDt);
-    if (Math.abs(this.level - this.targetLevel) < 0.00025) this.level = this.targetLevel;
-
-    // Seamless continuous 10^0 -> 10^22 m zoom inside the main 3D scene (zero hard-cuts!)
-    this._applySolPose(this.level, stepDt, false);
-    this._updateCosmicScale(this.level, stepDt);
-    this._syncHud();
+    this._updateLayers(this.scale, stepDt);
+    if (!this._flareHooked) this._updateInteractivePins();
+    this._syncBarUI();
   }
 };
+
+if (typeof window !== 'undefined') {
+  window.SeamlessCosmicZoom = SeamlessCosmicZoom;
+}

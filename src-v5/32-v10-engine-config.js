@@ -20,7 +20,14 @@ const EngineConfig = (() => {
     { id: 'camera',  label: 'Camera',  icon: '◎' },
     { id: 'visuals', label: 'Visuals', icon: '✦' },
     { id: 'cosmos',  label: 'Cosmos',  icon: '🪐' },
-    { id: 'hud',     label: 'HUD',     icon: '♪' }
+    { id: 'hud',     label: 'HUD',     icon: '♪' },
+    { id: 'sandbox', label: 'Sandbox', icon: '🎁' }
+  ];
+
+  const SANDBOX_SEARCH_KEYWORDS = [
+    'sandbox', 'educator', 'currency', 'crystals', 'crystal', 'stars', 'star',
+    'xp', 'explorer', 'level', 'reveal', 'fog', 'quest', 'log', 'landmark',
+    'unlock', 'grant', 'cheat', 'money', 'coins', 'teacher', 'gatekeeping'
   ];
 
   const TIME_STEPS = [0, 0.25, 1, 5, 20, 100, 250, 1000, 2000];
@@ -673,6 +680,14 @@ const EngineConfig = (() => {
   }
 
   function resetCategory(tabId) {
+    if (tabId === 'sandbox') {
+      const cur = _isEducatorRevealOn();
+      if (cur) _setEducatorReveal(false);
+      _syncGlobalBadges();
+      if (_open) { _refreshSandboxUI(); _updateTelemetry(); }
+      if (cur) _rt().audio?.tick?.();
+      return;
+    }
     let changed = false;
     for (let i = 0; i < SCHEMA_LIST.length; i++) {
       const def = SCHEMA_LIST[i];
@@ -1011,11 +1026,11 @@ body[data-hud="photo"] #v10-engine-config {
   box-shadow: 0 0 10px rgba(110, 231, 255, 0.22);
 }
 
-/* 6 Category Tabs */
+/* Category Tabs (6 Engine Tabs + Gold Sandbox Tab) */
 .v10-tabs {
   flex-shrink: 0;
   display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 3px;
   padding: 6px 9px 5px;
   border-bottom: 1px solid rgba(132, 188, 226, 0.14);
@@ -1035,6 +1050,7 @@ body[data-hud="photo"] #v10-engine-config {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  gap: 4px;
   transition: all 0.13s ease;
 }
 .v10-tab:hover { color: #e8f5ff; background: rgba(20, 40, 72, 0.72); }
@@ -1042,6 +1058,19 @@ body[data-hud="photo"] #v10-engine-config {
   color: #6ee7ff;
   background: rgba(110, 231, 255, 0.15);
   border-color: rgba(110, 231, 255, 0.45);
+}
+.v10-tab[data-cat="sandbox"] {
+  grid-column: span 2;
+  color: #ffe29a;
+  background: rgba(36, 28, 14, 0.62);
+  border-color: rgba(255, 209, 102, 0.32);
+}
+.v10-tab[data-cat="sandbox"]:hover,
+.v10-tab[data-cat="sandbox"].on {
+  color: #ffffff;
+  background: rgba(255, 209, 102, 0.22);
+  border-color: #ffd166;
+  box-shadow: 0 0 10px rgba(255, 209, 102, 0.18);
 }
 .v10-tab.has-mod::after {
   content: '';
@@ -1530,6 +1559,121 @@ body[data-hud="photo"] #v10-engine-config {
 }
 .v10-empty b { color: #6ee7ff; display: block; margin-bottom: 4px; font-family: var(--font-mono, ui-monospace, monospace); }
 
+/* Sandbox & Educator Currency / Fog Control Card */
+.v10-sandbox-card {
+  padding: 10px;
+  border-radius: 10px;
+  background: linear-gradient(165deg, rgba(18, 32, 58, 0.86), rgba(28, 22, 16, 0.74));
+  border: 1px solid rgba(255, 209, 102, 0.40);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.v10-sb-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.v10-sb-title {
+  font: 800 10.5px/1.2 var(--font-mono, ui-monospace, monospace);
+  letter-spacing: 0.9px;
+  color: #ffd982;
+  text-transform: uppercase;
+}
+.v10-sb-flash {
+  font: 700 10px/1 var(--font-mono, ui-monospace, monospace);
+  color: #5ae6a8;
+  min-height: 12px;
+}
+.v10-sb-desc {
+  margin: 0;
+  font-size: 11px;
+  line-height: 1.38;
+  color: #c2ddf4;
+}
+.v10-sb-readout {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+  padding: 7px 9px;
+  border-radius: 8px;
+  background: rgba(4, 10, 22, 0.78);
+  border: 1px solid rgba(110, 231, 255, 0.24);
+  font: 700 11.5px/1.2 var(--font-mono, ui-monospace, monospace);
+  font-variant-numeric: tabular-nums;
+  color: #eaf7ff;
+}
+.v10-sb-readout .sb-cr { color: #7ef0ff; }
+.v10-sb-readout .sb-st { color: #ffd166; }
+.v10-sb-readout .sb-lv { color: #a7f3d0; }
+.v10-sb-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+.v10-sb-btn {
+  min-height: 44px;
+  min-width: 44px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 209, 102, 0.44);
+  background: linear-gradient(180deg, rgba(255, 209, 102, 0.16), rgba(245, 158, 11, 0.10));
+  color: #fff6db;
+  font: 700 11.5px/1.15 var(--font-mono, ui-monospace, monospace);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  transition: transform 0.1s ease, background 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
+}
+.v10-sb-btn:hover {
+  border-color: #ffd166;
+  background: rgba(255, 209, 102, 0.26);
+  color: #ffffff;
+  box-shadow: 0 0 12px rgba(255, 209, 102, 0.22);
+}
+.v10-sb-btn:active { transform: scale(0.97); }
+.v10-sb-btn.xp {
+  border-color: rgba(90, 230, 168, 0.46);
+  background: linear-gradient(180deg, rgba(76, 227, 160, 0.18), rgba(16, 185, 129, 0.10));
+  color: #e4fff4;
+}
+.v10-sb-btn.xp:hover { border-color: #5ae6a8; background: rgba(76, 227, 160, 0.28); }
+.v10-sb-fog {
+  width: 100%;
+  min-height: 46px;
+  padding: 8px 10px;
+  border-radius: 9px;
+  border: 1px solid rgba(110, 231, 255, 0.42);
+  background: rgba(12, 30, 56, 0.80);
+  color: #e6f6ff;
+  font: 700 11.5px/1.25 var(--font-ui, system-ui, sans-serif);
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  text-align: center;
+  transition: all 0.14s ease;
+}
+.v10-sb-fog small {
+  font: 600 9.5px/1.2 var(--font-mono, ui-monospace, monospace);
+  color: #9ac4e2;
+}
+.v10-sb-fog:hover { border-color: #7ef0ff; background: rgba(22, 52, 92, 0.90); }
+.v10-sb-fog.on {
+  border-color: #c084fc;
+  background: linear-gradient(135deg, rgba(147, 51, 234, 0.28), rgba(59, 130, 246, 0.22));
+  color: #ffffff;
+  box-shadow: 0 0 14px rgba(192, 132, 252, 0.24);
+}
+.v10-sb-fog.on small { color: #e9d5ff; }
+
 /* Live Telemetry Footer */
 .v10-foot {
   flex-shrink: 0;
@@ -1654,6 +1798,9 @@ body.touch-ui #btn-v10-tune {
   }
   #v10-engine-config .v10-tabs {
     grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  #v10-engine-config .v10-tab[data-cat="sandbox"] {
+    grid-column: span 3;
   }
   #v10-engine-config .v10-presets {
     grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -1998,6 +2145,192 @@ body.touch-ui #btn-v10-tune {
     }
   }
 
+  // --- Sandbox & Educator Currency / Fog Helpers ---------------------------
+  function _isEducatorRevealOn() {
+    if (typeof window !== 'undefined' && window.DiscoveryFog?.isEducatorRevealAll) {
+      return !!window.DiscoveryFog.isEducatorRevealAll();
+    }
+    return !!(typeof SAVE !== 'undefined' && SAVE && SAVE.educatorRevealAll);
+  }
+
+  function _setEducatorReveal(on) {
+    const next = !!on;
+    if (typeof window !== 'undefined' && window.DiscoveryFog?.setEducatorRevealAll) {
+      window.DiscoveryFog.setEducatorRevealAll(next);
+    } else if (typeof SAVE !== 'undefined' && SAVE) {
+      SAVE.educatorRevealAll = next;
+      if (typeof persistSave === 'function') persistSave();
+      try {
+        window.dispatchEvent(new CustomEvent('sso:discovery-fog-changed', {
+          detail: { educatorRevealAll: next }
+        }));
+      } catch {}
+    }
+    _syncGlobalBadges();
+    _refreshSandboxUI(next ? 'Quest Log Fog Revealed!' : 'Quest Log Fog Restored');
+    _rt().audio?.tick?.();
+    return next;
+  }
+
+  function _getSandboxReadout() {
+    const s = (typeof SAVE !== 'undefined' && SAVE) ? SAVE : {};
+    const crystals = Number(s.crystals) || 0;
+    const stars = Number(s.stars) || 0;
+    let level = 1;
+    let rankName = '';
+    let xp = Number(s.xp ?? s.rpg?.xp ?? s.explorerXP ?? 0) || 0;
+    try {
+      const rp = typeof window !== 'undefined' ? window.RPGProgression : null;
+      if (rp) {
+        const info = (typeof rp.getLevelInfo === 'function' ? rp.getLevelInfo() : null)
+          || (typeof rp.getState === 'function' ? rp.getState() : null);
+        if (info) {
+          if (typeof info.level === 'number' && isFinite(info.level)) level = info.level;
+          if (typeof info.xp === 'number' && isFinite(info.xp)) xp = info.xp;
+          else if (typeof info.totalXP === 'number' && isFinite(info.totalXP)) xp = info.totalXP;
+          if (info.rank?.name) rankName = info.rank.name;
+        } else if (typeof rp.level === 'number' && isFinite(rp.level)) {
+          level = rp.level;
+        }
+      }
+    } catch {}
+    if (level <= 1 && xp > 0) {
+      level = Math.max(1, Math.floor(xp / 100) + 1);
+    }
+    return { crystals, stars, level, xp, rankName };
+  }
+
+  function _grantSandbox({ crystals = 0, stars = 0, xp = 0 } = {}, label = '') {
+    const c = Math.max(0, Math.round(Number(crystals) || 0));
+    const st = Math.max(0, Math.round(Number(stars) || 0));
+    const x = Math.max(0, Math.round(Number(xp) || 0));
+    const s = (typeof SAVE !== 'undefined' && SAVE) ? SAVE : null;
+    const beforeC = Number(s?.crystals) || 0;
+    const beforeS = Number(s?.stars) || 0;
+    const beforeXP = _getSandboxReadout().xp;
+
+    if (typeof window !== 'undefined' && window.RPGProgression?.grantSandboxCurrency) {
+      try { window.RPGProgression.grantSandboxCurrency({ crystals: c, stars: st, xp: x }); } catch {}
+    } else if (typeof window !== 'undefined' && window.DiscoveryFog?.grantSandboxCurrency) {
+      window.DiscoveryFog.grantSandboxCurrency({ crystals: c, stars: st, xp: x });
+    }
+
+    // Bulletproof fallback if RPGProgression isn't loaded or handled only a subset
+    if (s) {
+      if (c > 0 && (Number(s.crystals) || 0) === beforeC) s.crystals = beforeC + c;
+      if (st > 0 && (Number(s.stars) || 0) === beforeS) s.stars = beforeS + st;
+    }
+    if (x > 0 && _getSandboxReadout().xp === beforeXP) {
+      if (typeof window !== 'undefined' && window.RPGProgression?.awardXP) {
+        try { window.RPGProgression.awardXP(x, 'Sandbox Grant'); } catch {}
+      } else if (s) {
+        s.xp = (Number(s.xp) || 0) + x;
+      }
+    }
+
+    if (typeof persistSave === 'function') persistSave();
+    try { if (typeof updateHudReadouts === 'function') updateHudReadouts(); } catch {}
+    try { if (typeof updateHomeStats === 'function') updateHomeStats(); } catch {}
+    try {
+      const hc = document.getElementById('hangar-crystals');
+      if (hc && s) hc.textContent = String(s.crystals || 0);
+    } catch {}
+    try {
+      const a = _rt().audio;
+      if (a && typeof a.crystal === 'function') a.crystal(true);
+      else a?.tick?.();
+    } catch {}
+    try {
+      window.dispatchEvent(new CustomEvent('sso:sandbox-currency', {
+        detail: { crystals: c, stars: st, xp: x }
+      }));
+    } catch {}
+
+    const msg = label || (c ? `+${c} ◆ Added!` : st ? `+${st} ★ Added!` : x ? `+${x} XP Added!` : 'Granted!');
+    _refreshSandboxUI(msg);
+    return _getSandboxReadout();
+  }
+
+  let _sbFlashTimer = 0;
+  function _refreshSandboxUI(flashText = '') {
+    if (!_panelEl) return;
+    const roEl = _panelEl.querySelector('#v10-sb-readout');
+    if (roEl) {
+      const r = _getSandboxReadout();
+      roEl.innerHTML =
+        `<span class="sb-cr">◆ ${r.crystals.toLocaleString()}</span>` +
+        `<span class="sb-st">★ ${r.stars.toLocaleString()}</span>` +
+        `<span class="sb-lv" title="${_escHtml(r.rankName ? r.rankName + ' · ' : '')}${r.xp.toLocaleString()} Explorer XP">Lv ${r.level}${r.rankName ? ' · ' + _escHtml(r.rankName.split(' ').pop()) : ''}</span>`;
+    }
+    const fogBtn = _panelEl.querySelector('#v10-sb-fog-btn');
+    if (fogBtn) {
+      const on = _isEducatorRevealOn();
+      const gSum = (typeof window !== 'undefined' && window.DiscoveryFog?.getGlobalDiscoverySummary)
+        ? window.DiscoveryFog.getGlobalDiscoverySummary()
+        : null;
+      const progNote = gSum ? `${gSum.discoveredFeatures}/${gSum.totalFeatures} charted · ${gSum.unexploredFeatures} unexplored` : 'Toggle Quest Log & Surface Fog';
+      fogBtn.classList.toggle('on', on);
+      fogBtn.setAttribute('aria-pressed', String(on));
+      fogBtn.innerHTML = on
+        ? `<span>🔓 Quest Log Fog: REVEALED (Tap to Restore)</span><small>Educator Preview ON · ${progNote}</small>`
+        : `<span>🔓 Reveal All Quest Log Fog</span><small>Currently Hidden · ${progNote}</small>`;
+    }
+    const flashEl = _panelEl.querySelector('#v10-sb-flash');
+    if (flashEl && flashText) {
+      flashEl.textContent = flashText;
+      if (_sbFlashTimer) clearTimeout(_sbFlashTimer);
+      _sbFlashTimer = setTimeout(() => {
+        _sbFlashTimer = 0;
+        if (flashEl.isConnected) flashEl.textContent = '';
+      }, 2200);
+    }
+  }
+
+  function _matchesSandboxSearch(q) {
+    if (!q) return false;
+    if (q.length === 1) return SANDBOX_SEARCH_KEYWORDS.some(k => k.startsWith(q));
+    return SANDBOX_SEARCH_KEYWORDS.some(k => k.includes(q) || q.includes(k));
+  }
+
+  function _buildSandboxSection() {
+    const card = document.createElement('section');
+    card.className = 'v10-sandbox-card';
+    card.id = 'v10-sandbox-section';
+    card.setAttribute('aria-label', 'Sandbox and Educator Controls');
+    card.innerHTML =
+      `<div class="v10-sb-head">` +
+        `<span class="v10-sb-title">🎁 Sandbox &amp; Educator</span>` +
+        `<span class="v10-sb-flash" id="v10-sb-flash"></span>` +
+      `</div>` +
+      `<p class="v10-sb-desc">Built for curiosity &amp; learning — zero gatekeeping. Grant yourself currency or reveal Quest Log fog anytime.</p>` +
+      `<div class="v10-sb-readout" id="v10-sb-readout"></div>` +
+      `<div class="v10-sb-grid">` +
+        `<button type="button" class="v10-sb-btn" data-sb-grant="crystals:100">+100 ◆ Crystals</button>` +
+        `<button type="button" class="v10-sb-btn" data-sb-grant="crystals:500">+500 ◆ Crystals</button>` +
+        `<button type="button" class="v10-sb-btn" data-sb-grant="stars:15">+15 ★ Stars</button>` +
+        `<button type="button" class="v10-sb-btn xp" data-sb-grant="xp:500">+500 Explorer XP</button>` +
+      `</div>` +
+      `<button type="button" class="v10-sb-fog" id="v10-sb-fog-btn" aria-pressed="false"></button>`;
+
+    card.addEventListener('click', e => {
+      const gBtn = e.target.closest('[data-sb-grant]');
+      if (gBtn) {
+        e.stopPropagation();
+        const [kind, rawAmt] = String(gBtn.getAttribute('data-sb-grant') || '').split(':');
+        const amt = Number(rawAmt) || 0;
+        if (kind === 'crystals') _grantSandbox({ crystals: amt }, `+${amt} ◆ Crystals!`);
+        else if (kind === 'stars') _grantSandbox({ stars: amt }, `+${amt} ★ Stars!`);
+        else if (kind === 'xp') _grantSandbox({ xp: amt }, `+${amt} Explorer XP!`);
+        return;
+      }
+      if (e.target.closest('#v10-sb-fog-btn')) {
+        e.stopPropagation();
+        _setEducatorReveal(!_isEducatorRevealOn());
+      }
+    });
+    return card;
+  }
+
   function _syncGlobalBadges() {
     const mods = getModifiedKeys();
     const count = mods.length;
@@ -2018,7 +2351,9 @@ body.touch-ui #btn-v10-tune {
     }
     const resetAllBtn = _panelEl.querySelector('#v10-btn-reset-all');
     if (resetAllBtn) resetAllBtn.disabled = count === 0;
-    const tabMods = mods.filter(k => SCHEMA[k]?.cat === _activeTab).length;
+    const tabMods = _activeTab === 'sandbox'
+      ? (_isEducatorRevealOn() ? 1 : 0)
+      : mods.filter(k => SCHEMA[k]?.cat === _activeTab).length;
     const resetTabBtn = _panelEl.querySelector('#v10-btn-reset-tab');
     if (resetTabBtn) resetTabBtn.disabled = tabMods === 0;
 
@@ -2028,7 +2363,7 @@ body.touch-ui #btn-v10-tune {
       const b = tabBtns[i];
       const cid = b.dataset.cat;
       b.classList.toggle('on', cid === _activeTab && !_searchQuery && !_diffOnly);
-      b.classList.toggle('has-mod', mods.some(k => SCHEMA[k]?.cat === cid));
+      b.classList.toggle('has-mod', cid === 'sandbox' ? _isEducatorRevealOn() : mods.some(k => SCHEMA[k]?.cat === cid));
     }
     // Preset active state
     const activePreset = _detectActivePreset();
@@ -2076,6 +2411,10 @@ body.touch-ui #btn-v10-tune {
 
     const q = _searchQuery.trim().toLowerCase();
     const crossCat = !!q || _diffOnly;
+    const showSandbox = (_activeTab === 'sandbox' && !crossCat)
+      || (!!q && _matchesSandboxSearch(q))
+      || (_diffOnly && _isEducatorRevealOn());
+
     const items = SCHEMA_LIST.filter(def => {
       if (_diffOnly && !_isModified(def.key)) return false;
       if (q) {
@@ -2087,7 +2426,12 @@ body.touch-ui #btn-v10-tune {
       return crossCat ? true : def.cat === _activeTab;
     });
 
-    if (!items.length) {
+    if (showSandbox) {
+      _bodyEl.appendChild(_buildSandboxSection());
+      _refreshSandboxUI();
+    }
+
+    if (!items.length && !showSandbox) {
       const empty = document.createElement('div');
       empty.className = 'v10-empty';
       empty.innerHTML = _diffOnly
@@ -2132,7 +2476,7 @@ body.touch-ui #btn-v10-tune {
     }).join('');
 
     const tabsHtml = CATEGORIES.map(c =>
-      `<button type="button" class="v10-tab" data-cat="${c.id}" role="tab">${_escHtml(c.label)}</button>`
+      `<button type="button" class="v10-tab" data-cat="${c.id}" role="tab">${c.id === 'sandbox' ? `${c.icon} ` : ''}${_escHtml(c.label)}</button>`
     ).join('');
 
     el.innerHTML =
@@ -2153,7 +2497,7 @@ body.touch-ui #btn-v10-tune {
       `<div class="v10-presets" aria-label="Quick Presets">${presetsHtml}</div>` +
       `<div class="v10-tabs" role="tablist">${tabsHtml}</div>` +
       `<div class="v10-toolbar">` +
-        `<input type="search" class="v10-search" id="v10-search" placeholder="Search 50 engine params…" aria-label="Search engine parameters" />` +
+        `<input type="search" class="v10-search" id="v10-search" placeholder="Search params, currency, sandbox, fog…" aria-label="Search engine parameters and sandbox tools" />` +
         `<button type="button" class="v10-diff-btn" id="v10-btn-diff" title="Show modified parameters only">Diff</button>` +
       `</div>` +
       `<div class="v10-json-tray hidden" id="v10-json-tray">` +
@@ -2360,6 +2704,14 @@ body.touch-ui #btn-v10-tune {
         }
       });
       window.addEventListener('resize', () => { if (_open) _updateTelemetry(); }, { passive: true });
+      const syncSbLive = () => { if (_open) { _refreshSandboxUI(); _syncGlobalBadges(); } };
+      window.addEventListener('sso:sandbox-currency', syncSbLive);
+      window.addEventListener('sso:currency-granted', syncSbLive);
+      window.addEventListener('sso:upgrade-changed', syncSbLive);
+      window.addEventListener('sso:feature-discovered', syncSbLive);
+      window.addEventListener('sso:xp-changed', syncSbLive);
+      window.addEventListener('sso:level-up', syncSbLive);
+      window.addEventListener('sso:discovery-fog-changed', syncSbLive);
     }
 
     _syncGlobalBadges();
@@ -2420,7 +2772,6 @@ body.touch-ui #btn-v10-tune {
   _loadFromSave();
 
   const api = {
-    v,
     SCHEMA,
     PRESETS,
     get,
@@ -2433,12 +2784,15 @@ body.touch-ui #btn-v10-tune {
     exportJSON,
     importJSON,
     onChange,
+    grantSandboxCurrency: _grantSandbox,
+    setEducatorRevealAll: _setEducatorReveal,
     bindRuntime,
     open,
     close,
     toggle,
     get isOpen() { return _open; }
   };
+  Object.defineProperty(api, 'v', { value: v, writable: false, configurable: false, enumerable: true });
 
   if (typeof window !== 'undefined') {
     window.EngineConfig = api;

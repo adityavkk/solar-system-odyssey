@@ -17,8 +17,9 @@ const pointer = new PointerRouter({
   el: renderer.domElement,
   stickEl: $('vstick') || $('stick'),
   knobEl: $('vstick-knob') || $('knob'),
-  canUseStick: () => G.state === 'run' && (G.phase === 'roam' || G.phase === 'surface' || (G.phase === 'galaxy' && typeof galaxyExplorer !== 'undefined' && !!galaxyExplorer?.flyMode)) && !G.challengeOpen && !G.starChartOpen && !LB.open,
+  canUseStick: () => G.state === 'run' && (G.phase === 'roam' || G.phase === 'surface' || (G.phase === 'galaxy' && typeof galaxyExplorer !== 'undefined' && !!galaxyExplorer?.flyMode)) && !G.challengeOpen && !G.starChartOpen && !LB.open && !(typeof SeamlessCosmicZoom !== 'undefined' && SeamlessCosmicZoom.active),
   onTap: handleTap,
+  onDoubleTap: (x, y, meta) => !!window.ObjectTracker?.handleDoubleTap?.(x, y, meta?.firstPick ? { preferredHit: meta.firstPick } : undefined),
   onDown: handlePointerDown
 });
 
@@ -449,7 +450,6 @@ window.addEventListener('keydown', e => {
       showBanner(on ? '<b>Sky Constellations ON</b> · Press <b>G</b> for 3D Hipparcos Depth Lab' : 'Sky Constellations OFF', 2.2);
     }
     else if (k === 'j') { e.preventDefault(); if (typeof InterstellarJump !== 'undefined') InterstellarJump.jumpFocused(); }
-    else if (k === 'z') { e.preventDefault(); if (typeof PowersOfTen !== 'undefined') PowersOfTen.toggle(); }
     else if (k === 'p') { e.preventDefault(); if (typeof PhotoStudio !== 'undefined') PhotoStudio.toggle(); }
     else if (k === 'e') { e.preventDefault(); triggerLandOrWarp(); }
     else if (k === 'r') { e.preventDefault(); toggleSpeedMode(); }
@@ -472,11 +472,16 @@ window.addEventListener('keydown', e => {
         hideSignatureCard();
         return;
       }
-      if (typeof CockpitRide !== 'undefined' && CockpitRide.active) {
+      if (typeof SeamlessCosmicZoom !== 'undefined' && SeamlessCosmicZoom.active) {
+        e.preventDefault();
+        SeamlessCosmicZoom.close();
+      }
+      else if (typeof CockpitRide !== 'undefined' && CockpitRide.active) {
         e.preventDefault();
         CockpitRide.stop(true);
       }
       else if (warpDrive.active) cancelWarpDrive();
+      else if (window.ObjectTracker?.active) window.ObjectTracker.release({ reason: 'escape' });
       else if (orbitPilot.active) stopOrbit();
       else if (G.tapFlyActive) clearTapFly();
       else if (G.targetPos) clearAutopilot();
@@ -622,7 +627,13 @@ $('set-touch-mode')?.addEventListener('change', e => {
 $('set-descent-quiz')?.addEventListener('change', e => {
   SAVE.descentQuizOn = !!e.target.checked; persistSave();
 });
-renderer.domElement.addEventListener('dblclick', () => {
+renderer.domElement.addEventListener('dblclick', e => {
+  pointer?.cancelPendingTap?.();
+  // Avoid redundant re-pick right after PointerRouter's native touch onDoubleTap just locked
+  const ot = window.ObjectTracker;
+  const nowMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
+  if (ot?.active && ot._lastLockAt && (nowMs - ot._lastLockAt) < 280) return;
+  if (ot?.handleDoubleTap?.(e.clientX, e.clientY)) return;
   if (G.phase === 'roam' && V5Flight.camMode === 'cockpit') CockpitRide?.rig?.centerLook?.();
 });
 $('set-quality')?.addEventListener('change', e => {
@@ -744,6 +755,12 @@ function tick() {
     GLOBAL_GROUND_COL.value.setHex(0x101828);
     ship.update(simTime, { thrust: 0.14, landed: G.state === 'hangar' });
     astronaut.update(simTime, G.cheerT > 0 ? 'happy' : 'idle');
+    const hDemo = G.state === 'hangar' ? hangar.activeDemo : null;
+    ship.setHangarDemo?.(hDemo?.pillar || null, hDemo?.tier || 2, dt, simTime);
+    astronaut.setHangarDemo?.(hDemo?.pillar || null, hDemo?.tier || 2, dt, simTime);
+    if (typeof hangarRover !== 'undefined' && hangarRover && G.state === 'hangar') {
+      hangarRover.setHangarDemo((hDemo && (hDemo.pillar === 'rover' || hDemo.pillar === 'all')) ? hDemo.tier : null, dt, simTime);
+    }
     audio.updateEngineHum({ active: false });
   }
 
@@ -782,9 +799,9 @@ function tick() {
     if (world.sunCorona?.material?.uniforms?.uStrength) {
       world.sunCorona.material.uniforms.uStrength.value = lerp(0.32, 0.88, sunFar);
     }
-    const p10Deep = typeof PowersOfTen !== 'undefined' && PowersOfTen.active && (PowersOfTen.level || 0) >= 7.2;
-    const flareStr = p10Deep ? 0.0 : (warpDrive.stage === 'warp' ? 0.08 : lerp(0.10, 0.78, sunFar));
-    composer.setSunBlocked?.(p10Deep ? 1.0 : computeSunBlockedFactor(camera.position));
+    const sczDeep = typeof SeamlessCosmicZoom !== 'undefined' && SeamlessCosmicZoom.active && SeamlessCosmicZoom.scale >= 0.48;
+    const flareStr = sczDeep ? 0.0 : (warpDrive.stage === 'warp' ? 0.08 : lerp(0.10, 0.78, sunFar));
+    composer.setSunBlocked?.(sczDeep ? 1.0 : computeSunBlockedFactor(camera.position));
     composer.updateFlare(camera, FLARE_SUN_POS, false, flareStr, spaceSunVisibility, dt);
     composer.render(scene, camera);
     updateOverlays(dt);
@@ -836,8 +853,14 @@ window.__cosmicGame = {
   ComfortUI: typeof ComfortUI !== 'undefined' ? ComfortUI : null,
   CosmicJournal: typeof CosmicJournal !== 'undefined' ? CosmicJournal : null,
   ScaleUnits: typeof ScaleUnits !== 'undefined' ? ScaleUnits : null,
-  // v10 systems
-  EngineConfig: typeof EngineConfig !== 'undefined' ? EngineConfig : (typeof window !== 'undefined' && window.EngineConfig ? window.EngineConfig : null)
+  // v10 & v11 systems
+  EngineConfig: typeof EngineConfig !== 'undefined' ? EngineConfig : (typeof window !== 'undefined' && window.EngineConfig ? window.EngineConfig : null),
+  RPGProgression: typeof RPGProgression !== 'undefined' ? RPGProgression : (typeof window !== 'undefined' ? window.RPGProgression : null),
+  DiscoveryFog: typeof DiscoveryFog !== 'undefined' ? DiscoveryFog : (typeof window !== 'undefined' ? window.DiscoveryFog : null),
+  SeamlessCosmicZoom: typeof SeamlessCosmicZoom !== 'undefined' ? SeamlessCosmicZoom : (typeof window !== 'undefined' ? window.SeamlessCosmicZoom : null),
+  ObjectTracker: typeof ObjectTracker !== 'undefined' ? ObjectTracker : (typeof window !== 'undefined' ? window.ObjectTracker : null),
+  hangarRover: typeof hangarRover !== 'undefined' ? hangarRover : null,
+  hangar
 };
 
 window.EngineConfig?.bindRuntime?.();

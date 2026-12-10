@@ -1504,76 +1504,88 @@ const COSMIC_FRIENDS = WORLD_MISSIONS.map(m => {
 });
 
 // ============================================================================
-// Expanded Hangar Customization Catalog — MOST UPGRADES UNLOCKED FROM START!
-// (Items marked starter: true are immediately available without grinding!)
+// Aerospace Hangar Cosmetic Catalog — Purely Cosmetic Finishes, Silhouettes
+// & Optical Modules (100% backward-compatible with existing saved IDs!)
 // ============================================================================
 const CATALOG = {
-  suit: {
-    label: 'Suit', icon: '🧑‍🚀',
-    items: [
-      { id: 'apollo', name: 'Apollo White', color: 0xf4f7fc, starter: true },
-      { id: 'mars', name: 'Mars Orange', color: 0xff7b42, starter: true },
-      { id: 'cyan', name: 'Comet Cyan', color: 0x55d8ff, starter: true },
-      { id: 'nebula', name: 'Nebula Pink', color: 0xff7ec8, starter: true },
-      { id: 'emerald', name: 'Emerald Nova', color: 0x52de97, starter: true },
-      { id: 'violet', name: 'Solar Violet', color: 0xa378ff, starter: true },
-      { id: 'midnight', name: 'Starlight Gold', color: 0x283154, trim: 0xffd24a, starter: false },
-      { id: 'crimson', name: 'Supernova Red', color: 0xff4769, trim: 0xffe066, starter: false }
-    ]
-  },
-  visor: {
-    label: 'Visor', icon: '🥽',
-    items: [
-      { id: 'gold', name: 'Apollo Gold', color: 0xffc83d, starter: true },
-      { id: 'cyan', name: 'Holo Cyan', color: 0x45e6ff, starter: true },
-      { id: 'rose', name: 'Starlight Rose', color: 0xff7eb6, starter: true },
-      { id: 'amber', name: 'Titan Amber', color: 0xff9233, starter: true },
-      { id: 'violet', name: 'Deep Violet', color: 0x8b6eff, starter: true },
-      { id: 'prism', name: 'Prism Nova', color: 0x70ffdd, prism: true, starter: true }
-    ]
-  },
   hull: {
-    label: 'Ship', icon: '▲',
+    label: 'Hull', sub: 'Frigate Finish', icon: '▲', cosmetic: true, focus: 'ship',
     items: [
-      { id: 'white', name: 'Star Shuttle', color: 0xedf2f7, accent: 0x3bc8e8, stripe: 0xb8323e, starter: true },
-      { id: 'crimson', name: 'Mars Rocket', color: 0xc9424d, accent: 0xe9b44c, starter: true },
-      { id: 'cobalt', name: 'Neptune Jet', color: 0x2d5fb8, accent: 0x6ee7ff, starter: true },
-      { id: 'gold', name: 'Solar Cruiser', color: 0xd9a848, accent: 0x263246, starter: true },
-      { id: 'mint', name: 'Europa Glider', color: 0x45b89a, accent: 0x2a5680, starter: true },
-      { id: 'galaxy', name: 'Galaxy Wing', color: 0x6048b8, accent: 0x6ee7ff, starter: true },
-      { id: 'obsidian', name: 'Quantum Stealth', color: 0x1a2232, accent: 0x55e6ff, starter: true }
+      { id: 'white',    name: 'Orbital Ceramic',   color: 0xedf2f8, accent: 0x3bc8e8, stripe: 0xb8323e, finish: 'Ceramic',    starter: true },
+      { id: 'obsidian', name: 'Stealth Graphite',  color: 0x1c2433, accent: 0x55e6ff, stripe: 0x2c3c54, finish: 'Graphite',   starter: true },
+      { id: 'titanium', name: 'Brushed Titanium',  color: 0x9aa8b8, accent: 0x4bc5e8, stripe: 0x2a3548, finish: 'Brushed',    starter: true },
+      { id: 'cobalt',   name: 'Deep-Space Navy',   color: 0x21498f, accent: 0x6ee7ff, stripe: 0xd9a848, finish: 'Naval',      starter: true },
+      { id: 'heritage', name: 'Heritage Orange',   color: 0xd96832, accent: 0xf4f7fc, stripe: 0x1e293b, finish: 'NASA-Spec',  starter: true },
+      { id: 'mint',     name: 'Research Emerald',  color: 0x2c9c7c, accent: 0x7ef5d8, stripe: 0x173b3a, finish: 'Survey',     starter: true },
+      { id: 'gold',     name: 'Solar Gold',        color: 0xd9a848, accent: 0x1f2b3f, stripe: 0xfff0b5, finish: 'Kapton',     starter: true },
+      { id: 'galaxy',   name: 'Nebula Iridescent', color: 0x5a46b8, accent: 0x6ee7ff, stripe: 0xd478ff, prism: true, finish: 'Iridescent', starter: true },
+      { id: 'carbon',   name: 'Obsidian Carbon',   color: 0x121722, accent: 0xe9b44c, stripe: 0x6ee7ff, finish: 'Prestige',   starter: false },
+      { id: 'crimson',  name: 'Vanguard Crimson',  color: 0xb82c3e, accent: 0xf0be52, stripe: 0xf4f7fc, finish: 'Prestige',   starter: false }
     ]
   },
   wings: {
-    label: 'Wings', icon: '🛸',
+    label: 'Wings', sub: 'Airframe Silhouette', icon: '⟐', cosmetic: true, focus: 'ship',
     items: [
-      { id: 'delta', name: 'Classic Delta', emoji: '🔺', starter: true },
-      { id: 'dart', name: 'Comet Dart', emoji: '⚡', starter: true },
-      { id: 'solar', name: 'Solar Arrays', emoji: '☀️', starter: true },
-      { id: 'ring', name: 'Warp Ring', emoji: '🪐', starter: true },
-      { id: 'cruiser', name: 'Star Cruiser', emoji: '✨', starter: true }
-    ]
-  },
-  hat: {
-    label: 'Helmet', icon: '👑',
-    items: [
-      { id: 'none', name: 'Clean Dome', emoji: '⭕', starter: true },
-      { id: 'antenna', name: 'Comm Dish', emoji: '📡', starter: true },
-      { id: 'catears', name: 'Astro Ears', emoji: '🐱', starter: true },
-      { id: 'crown', name: 'Star Crown', emoji: '👑', starter: true },
-      { id: 'halo', name: 'Saturn Halo', emoji: '🪐', starter: true },
-      { id: 'radar', name: 'Exo-Scanner', emoji: '🔭', starter: false }
+      { id: 'delta',    name: 'Delta Interceptor',   glyph: '△', code: 'DLT-01', starter: true },
+      { id: 'dart',     name: 'Forward-Swept Dart',  glyph: '⟐', code: 'FSD-02', starter: true },
+      { id: 'cruiser',  name: 'Twin-Boom Explorer',  glyph: '╬', code: 'TBE-03', starter: true },
+      { id: 'gull',     name: 'Gull-Wing Voyager',   glyph: '⋈', code: 'GWV-04', starter: true },
+      { id: 'ring',     name: 'Ring-Shroud Orbital', glyph: '◎', code: 'RSO-05', starter: true },
+      { id: 'canard',   name: 'Swept-Canard Recon',  glyph: '❖', code: 'SCR-06', starter: true },
+      { id: 'vanguard', name: 'Split-Fin Vanguard',  glyph: '⧗', code: 'SFV-07', starter: true }
     ]
   },
   thruster: {
-    label: 'Flame', icon: '🔥',
+    label: 'Plasma', sub: 'Exhaust Spectrum', icon: '◈', cosmetic: true, focus: 'ship',
     items: [
-      { id: 'ion', name: 'Blue Ion', emoji: '💙', colors: [0x55d8ff, 0x70a8ff, 0xffffff], shape: 'dot', starter: true },
-      { id: 'solar', name: 'Solar Plasma', emoji: '🔥', colors: [0xffd24a, 0xff8833, 0xffffff], shape: 'star', starter: true },
-      { id: 'nebula', name: 'Pink Nebula', emoji: '💖', colors: [0xff7ec8, 0xb37cff, 0xffffff], shape: 'star', starter: true },
-      { id: 'comet', name: 'Comet Ice', emoji: '❄️', colors: [0x99f3ff, 0x5fc4ff, 0xe8ffff], shape: 'dot', starter: true },
-      { id: 'emerald', name: 'Warp Green', emoji: '💚', colors: [0x52de97, 0x9bff70, 0xffffff], shape: 'star', starter: true },
-      { id: 'rainbow', name: 'Supernova', emoji: '🌈', colors: [0xff6b9d, 0xffd24a, 0x5fd68b, 0x5fc4ff, 0xb08cff], shape: 'star', starter: true }
+      { id: 'ion',     name: 'Cryo-Ion Cyan',       colors: [0x55d8ff, 0x70a8ff, 0xffffff], shape: 'dot',  starter: true },
+      { id: 'violet',  name: 'Hall-Effect Violet',  colors: [0x9c6bff, 0x61d2ff, 0xf2e8ff], shape: 'dot',  starter: true },
+      { id: 'comet',   name: 'Methalox Blue-Gold',  colors: [0x5cc8ff, 0xf6c85f, 0xffffff], shape: 'dot',  starter: true },
+      { id: 'solar',   name: 'Solar Amber',         colors: [0xffb83d, 0xff7828, 0xfff4c4], shape: 'star', starter: true },
+      { id: 'emerald', name: 'Fusion Emerald',      colors: [0x42e098, 0x8dff7a, 0xe8fff5], shape: 'star', starter: true },
+      { id: 'nebula',  name: 'Antimatter Rose',     colors: [0xff5ca8, 0xb26bff, 0xffe4f5], shape: 'star', starter: true },
+      { id: 'cobalt',  name: 'Deep Cobalt',         colors: [0x3378ff, 0x62d2ff, 0xd8ecff], shape: 'dot',  starter: true },
+      { id: 'rainbow', name: 'Starlight Prismatic', colors: [0x58dcff, 0xffd24a, 0x52de97, 0xff6fa8, 0xa378ff], shape: 'star', prism: true, starter: true }
+    ]
+  },
+  suit: {
+    label: 'Suit', sub: 'EVA Chassis Livery', icon: '⬡', cosmetic: true, focus: 'astronaut',
+    items: [
+      { id: 'apollo',   name: 'Artemis Ceramic',   color: 0xf2f5fa, trim: 0x55d8ff, finish: 'Ceramic',    starter: true },
+      { id: 'stealth',  name: 'Carbon Stealth',    color: 0x1e2534, trim: 0x58e2ff, finish: 'Carbon',     starter: true },
+      { id: 'titanium', name: 'Titanium Alloy',    color: 0x9aa9bc, trim: 0xd8ecff, finish: 'Alloy',      starter: true },
+      { id: 'cobalt',   name: 'Deep-Sea Cobalt',   color: 0x2254a8, trim: 0x6ee7ff, finish: 'Anodized',   starter: true },
+      { id: 'solar',    name: 'Solar Flare',       color: 0xf09632, trim: 0xffe37d, finish: 'Thermal',    starter: true },
+      { id: 'mars',     name: 'Martian Ochre',     color: 0xc95f3a, trim: 0xf0be78, finish: 'Regolith',   starter: true },
+      { id: 'emerald',  name: 'Cryo-Mint',         color: 0x4cd4b0, trim: 0xb6fff0, finish: 'Cryo-Coat',  starter: true },
+      { id: 'nebula',   name: 'Nebula Iridescent', color: 0x7e68ff, trim: 0x6ee7ff, prism: true, finish: 'Iridescent', starter: true },
+      { id: 'midnight', name: 'Midnight Obsidian', color: 0x121826, trim: 0xf2c652, finish: 'Prestige',   starter: false },
+      { id: 'crimson',  name: 'Supernova Crimson', color: 0xc82848, trim: 0xffda6b, finish: 'Prestige',   starter: false }
+    ]
+  },
+  visor: {
+    label: 'Visor', sub: 'Optical Coating', icon: '◐', cosmetic: true, focus: 'astronaut',
+    items: [
+      { id: 'gold',     name: 'Kapton Gold',           color: 0xf2be42, finish: 'Thermal Foil', starter: true },
+      { id: 'cyan',     name: 'Sapphire AR',           color: 0x38b6ff, finish: 'Anti-Glare',   starter: true },
+      { id: 'emerald',  name: 'Emerald Lidar',         color: 0x3de09a, finish: 'Lidar Tint',   starter: true },
+      { id: 'amber',    name: 'Amber Solar-Filter',    color: 0xf28d2b, finish: 'UV-Cut',       starter: true },
+      { id: 'obsidian', name: 'Smoked Obsidian',       color: 0x1d2638, finish: 'Stealth ND',   starter: true },
+      { id: 'prism',    name: 'Spectral Prism',        color: 0x70ffdd, prism: true, finish: 'Dichroic', starter: true },
+      { id: 'rose',     name: 'Polarized Rose-Quartz', color: 0xe66fa8, finish: 'Polarized',    starter: true }
+    ]
+  },
+  hat: {
+    label: 'Helmet', sub: 'Optics & Modules', icon: '⌖', cosmetic: true, focus: 'astronaut',
+    items: [
+      { id: 'none',       name: 'Clean Standard',             glyph: '◯', code: 'STD-00', starter: true },
+      { id: 'floodlight', name: 'Dual-Beam Floodlight Array', glyph: '◫', code: 'OPT-02', starter: true },
+      { id: 'monocle',    name: 'HUD Tactical Monocle',       glyph: '◉', code: 'HUD-03', starter: true },
+      { id: 'antenna',    name: 'Twin Deep-Space Comms',      glyph: '☍', code: 'COM-04', starter: true },
+      { id: 'sunvisor',   name: 'Solar Rim-Visor',            glyph: '◠', code: 'SLR-05', starter: true },
+      { id: 'halo',       name: 'Bio-Lidar Halo',             glyph: '◎', code: 'LDR-06', starter: true },
+      { id: 'radar',      name: 'Orbital Telemetry Fin',      glyph: '⊿', code: 'TLM-07', starter: true },
+      { id: 'crown',      name: 'Starlight Crown',            glyph: '✦', code: 'PRG-08', starter: false }
     ]
   }
 };

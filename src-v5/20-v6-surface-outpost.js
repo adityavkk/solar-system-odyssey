@@ -137,7 +137,8 @@ const SurfaceOutpost = {
     const elapsedSec = Math.max(0, (Date.now() - SAVE.outpostYieldAt) / 1000);
     const ticks = Math.floor(elapsedSec / this.SOLAR_INTERVAL_SEC);
     if (ticks <= 0) return 0;
-    return Math.min(this.SOLAR_CLAIM_CAP, ticks * this.SOLAR_STEP_CRYSTALS * Math.min(solarCount, 4));
+    const cap = (typeof window !== 'undefined' && window.RPGProgression?.tuning?.().outpostSolarCap) || this.SOLAR_CLAIM_CAP;
+    return Math.min(cap, ticks * this.SOLAR_STEP_CRYSTALS * Math.min(solarCount, 4));
   },
 
   claimSolarYield(quiet = false) {

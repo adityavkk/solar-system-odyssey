@@ -173,6 +173,21 @@ function makeSurfaceBadgeSprite(text, bg = 'rgba(7,13,28,0.84)', accent = '#55d8
   return sp;
 }
 
+function updateSurfaceBadgeSprite(sp, text, bg = 'rgba(7,13,28,0.84)', accent = '#55d8ff', worldH = 0.86, kind = 'landmark') {
+  if (!sp || !sp.material) return sp;
+  const fresh = makeSurfaceBadgeSprite(text, bg, accent, worldH, kind);
+  const oldMap = sp.material.map;
+  sp.material.map = fresh.material.map;
+  sp.material.needsUpdate = true;
+  if (oldMap && oldMap !== fresh.material.map && typeof oldMap.dispose === 'function') oldMap.dispose();
+  fresh.material.map = null;
+  fresh.material.dispose();
+  sp.scale.copy(fresh.scale);
+  sp.userData.badgeAspect = fresh.userData.badgeAspect;
+  sp.userData.baseWorldH = fresh.userData.baseWorldH;
+  return sp;
+}
+
 function surfaceTerrainSegs() {
   const forced = PLATFORM.params.get('q') || (SAVE.quality && SAVE.quality !== 'auto' ? SAVE.quality : null);
   const id = forced || (PLATFORM.touchPrimary || PLATFORM.iOS ? 'medium' : 'high');
@@ -1617,7 +1632,20 @@ Object.assign(PlanetSurfaceWorld.prototype, {
       const ringScale = scanned ? 1.55 : 2.1;
       const ringY = this._isTitanSea?.(f) ? (this._lakeMetrics(f).waterY - y + 0.12) : 0.22;
       const ring = addPart(g, GEO.torusThin, ringM, [0, ringY, 0], { scale: ringScale, rot: [Math.PI / 2, 0, 0] });
-      const tag = makeSurfaceBadgeSprite(f.name, 'rgba(7,13,28,0.84)', '#' + f.glow.toString(16).padStart(6, '0'), 0.86, 'landmark');
+      const fogKnown = !window.DiscoveryFog || window.DiscoveryFog.isFeatureDiscovered(this.bodyId, f);
+      const tagAccent = '#' + f.glow.toString(16).padStart(6, '0');
+      const initTagText = fogKnown ? f.name : '◌ Uncharted Signal';
+      const tag = makeSurfaceBadgeSprite(initTagText, 'rgba(7,13,28,0.84)', tagAccent, 0.86, 'landmark');
+      tag.userData._fogMeta = {
+        kind: 'landmark',
+        realText: f.name,
+        maskedText: '◌ Uncharted Signal',
+        bg: 'rgba(7,13,28,0.84)',
+        accent: tagAccent,
+        worldH: 0.86,
+        badgeKind: 'landmark',
+        shownText: initTagText
+      };
       tag.position.set(0, tagY, 0);
       g.add(tag);
       this._trackSurfaceTag?.(tag);

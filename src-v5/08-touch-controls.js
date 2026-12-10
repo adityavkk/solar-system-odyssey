@@ -1,24 +1,34 @@
 // ============================================================================
-// 08-touch-controls.js — Unified pointer router for the 3D canvas (v5.2).
+// 08-touch-controls.js — Unified pointer router for the 3D canvas (v6.5+).
 //
 //  - Reliable iPad / iPadOS / tablet detection (maxTouchPoints, ontouchstart,
 //    any-pointer: coarse, plus instant flip on first touch/pen pointerdown).
 //  - touchMode: 'auto' | 'stick' | 'arrows' | 'off' (persisted to SAVE.touchMode).
-//  - Visible resting semi-translucent virtual joystick in bottom-left safe area
-//    that smoothly snaps under the thumb when dragging in the left 40% zone
-//    and glides back on release. Quick taps (<300ms, <14px) anywhere on canvas
-//    ALWAYS fire onTap(x, y) — even inside the left 40% zone!
-//  - Ergonomic 4-way Arrow D-Pad (#touch-dpad) with smooth thumb-slide &
-//    diagonal support, plus quick Joystick <-> Arrows pill (#btn-pad-toggle).
-//  - Vertical flight / drone touch buttons (#space-touch-btns: #tb-up,
-//    #tb-down, #tb-boost) exposing pointer.climbInput & pointer.boostHeld.
-//  - Smooth two-finger pinch-to-zoom with lift-drift suppression.
+//  - Unified `_touches` Map across the entire canvas + resting stick so the
+//    instant 2+ fingers touch ANYWHERE (including the left 40% zone), active
+//    stick/look drags cancel cleanly with zero jump/drift and enter silky
+//    logarithmic Apple Maps-style two-finger pinch zoom with subtle damping,
+//    coasting inertia, and a 180ms post-pinch lift guard.
+//  - Global document-level non-passive touch listener dispatching `sso:pinch`
+//    over any zoomable 3D canvas/modal (`#v9-scale-canvas`, `#galaxy-hud`,
+//    `#hangar`, main canvas) while preserving native scrolling in text panels.
+//  - Clean double-tap detection (`onDoubleTap` callback + `sso:doubletap`
+//    event, < 340ms and < 28px apart without pinching) for Object Tracking.
+//  - Ergonomic 4-way Arrow D-Pad (#touch-dpad), quick Stick/Arrows pill, and
+//    vertical flight/boost buttons (#space-touch-btns).
 // ============================================================================
 const STICK_RADIUS = 58;
 const STICK_DEADZONE = 0.08;
 const STICK_ACTIVATE_SLOP = 10;
 const TAP_MS = 300;
 const TAP_SLOP = 14;
+const DOUBLE_TAP_MS = 340;
+const DOUBLE_TAP_PX = 42;
+const PINCH_RELEASE_GUARD_MS = 180;
+
+function _ptClamp(v, lo, hi) {
+  return v < lo ? lo : v > hi ? hi : v;
+}
 
 function detectTouchDevice() {
   try {
@@ -29,14 +39,33 @@ function detectTouchDevice() {
   return false;
 }
 
+// Pure logarithmic pinch step helper (testable & reused across main + global pinch)
+function computePinchStep(prevDist, curDist, prevSmoothLog = 0) {
+  if (!(prevDist > 4) || !(curDist > 4)) {
+    return { ratio: 1, scaleDelta: 0, smoothLog: 0 };
+  }
+  // Pinch fingers closer (curDist < prevDist) => ratio > 1 => zoom OUT
+  // Spread fingers apart (curDist > prevDist) => ratio < 1 => zoom IN
+  const rawRatio = prevDist / curDist;
+  const rawLog = _ptClamp(Math.log(rawRatio), -0.24, 0.24);
+  // Gentle 1-pole damping suppresses touch digitizer micro-jitter without lag
+  const smoothLog = prevSmoothLog * 0.22 + rawLog * 0.78;
+  return {
+    ratio: Math.exp(smoothLog),
+    scaleDelta: smoothLog,
+    smoothLog
+  };
+}
+
 class PointerRouter {
-  constructor({ el, stickEl, knobEl, canUseStick, onTap, onDown = null }) {
+  constructor({ el, stickEl, knobEl, canUseStick, onTap, onDown = null, onDoubleTap = null }) {
     this.el = el;
-    this.stickEl = stickEl || $('vstick') || $('stick');
-    this.knobEl = knobEl || $('vstick-knob') || $('knob');
+    this.stickEl = stickEl || (typeof $ === 'function' ? ($('vstick') || $('stick')) : null);
+    this.knobEl = knobEl || (typeof $ === 'function' ? ($('vstick-knob') || $('knob')) : null);
     this.canUseStick = canUseStick;
     this.onTap = onTap;
     this.onDown = onDown;
+    this.onDoubleTap = onDoubleTap;
 
     this.isTouchDevice = detectTouchDevice();
     this.touchUI = false;
@@ -51,17 +80,38 @@ class PointerRouter {
     this._upHeld = false;
     this._downHeld = false;
 
-    this.looks = new Map(); // pointerId -> { x, y, sx, sy, t0, moved, pinched }
+    // Unified active canvas touch tracker (pointerId -> { x, y, sx, sy, t0, pointerType })
+    this._touches = new Map();
+    this.looks = new Map();  // pointerId -> { x, y, sx, sy, t0, moved, pinched }
     this.lookDX = 0;
     this.lookDY = 0;
-    this.zoom = 1;          // multiplicative, consumed per frame
+    this.zoom = 1;           // multiplicative, consumed per frame
     this.lastLookAt = 0;
+
+    // Universal inertial pinch state
+    this._pinchActive = false;
     this._pinchDist = 0;
+    this._pinchSmoothLog = 0;
+    this._pinchVel = 0;      // log-zoom units / sec for subtle post-pinch inertia
+    this._pinchLastMs = 0;
+    this._pinchConsumeMs = 0;
     this._pinchReleaseUntil = 0;
+    this._pinchCenter = { x: 0, y: 0 };
+
+    // Global secondary-canvas pinch tracking
+    this._globalPinchDist = 0;
+    this._globalPinchSmooth = 0;
+    this._globalPinchTarget = null;
+
+    // Double-tap tracker (for Object Tracking / instant Cosmic Zoom fly-here)
+    this._lastTap = { x: 0, y: 0, t: 0, pick: null };
+    this._pendingTapTimer = null;
+
     this._moveOut = { x: 0, y: 0, mag: 0 };
 
     this._ensureTouchDOM();
     this._bindCanvas();
+    this._bindGlobalPinch();
     this._bindStickResting();
     this._bindDpad();
     this._bindPadToggle();
@@ -70,9 +120,15 @@ class PointerRouter {
     this.setTouchMode(typeof SAVE !== 'undefined' ? (SAVE.touchMode || 'auto') : 'auto', { persist: false });
   }
 
+  _inCosmicZoom() {
+    return typeof window !== 'undefined' && !!window.SeamlessCosmicZoom?.active;
+  }
+
   // Provide clean fallback DOM + styles if template.html doesn't include them yet.
   _ensureTouchDOM() {
-    const hasTemplateDpad = !!$('touch-dpad');
+    if (typeof document === 'undefined') return;
+    const _get = id => (typeof $ === 'function' ? $(id) : document.getElementById(id));
+    const hasTemplateDpad = !!_get('touch-dpad');
     if (!document.getElementById('v52-tap-fx-css')) {
       const st = document.createElement('style');
       st.id = 'v52-tap-fx-css';
@@ -129,7 +185,7 @@ class PointerRouter {
     }
 
     // Fallback 4-way Arrow D-Pad
-    this.dpadEl = $('touch-dpad');
+    this.dpadEl = _get('touch-dpad');
     if (!this.dpadEl) {
       const d = document.createElement('div');
       d.id = 'touch-dpad';
@@ -145,7 +201,7 @@ class PointerRouter {
     }
 
     // Fallback quick Joystick <-> Arrows mode pill
-    this.padToggleEl = $('btn-pad-toggle');
+    this.padToggleEl = _get('btn-pad-toggle');
     if (!this.padToggleEl) {
       const b = document.createElement('button');
       b.id = 'btn-pad-toggle';
@@ -157,7 +213,7 @@ class PointerRouter {
     }
 
     // Fallback vertical flight & boost touch buttons
-    this.flightBtnsEl = $('space-touch-btns');
+    this.flightBtnsEl = _get('space-touch-btns');
     if (!this.flightBtnsEl) {
       const wrap = document.createElement('div');
       wrap.id = 'space-touch-btns';
@@ -174,24 +230,141 @@ class PointerRouter {
 
   _bindCanvas() {
     const el = this.el;
+    if (!el) return;
     el.addEventListener('pointerdown', e => this._down(e));
     window.addEventListener('pointermove', e => this._move(e), { passive: true });
     window.addEventListener('pointerup', e => this._up(e));
     window.addEventListener('pointercancel', e => this._up(e, true));
     el.addEventListener('wheel', e => {
       e.preventDefault();
-      this.zoom *= Math.exp(clamp(e.deltaY, -120, 120) * 0.0012);
+      this.zoom *= Math.exp(_ptClamp(e.deltaY, -120, 120) * 0.0012);
     }, { passive: false });
     el.addEventListener('contextmenu', e => e.preventDefault());
+  }
+
+  // Distinguish zoomable 3D canvases/overlays from scrollable text/list panels so iPad
+  // pinch NEVER hijacks text scroll and NEVER triggers unwanted Safari page zoom!
+  _isScrollableTextPanel(node) {
+    if (!node || !node.closest) return false;
+    return !!node.closest(
+      '.hangar-items, .codex-body, .starchart-body, .sc-list, .ov-list, ' +
+      '.v9-modal-body, .v9-scroll, .v9-timeline-scroll, .v7-kl-grid, ' +
+      '#codex, #settings-modal, #challenge-modal, textarea, select, input'
+    );
+  }
+
+  _isZoomableTarget(node) {
+    if (!node) return false;
+    if (node === this.el) return true;
+    if (node.tagName === 'CANVAS') return true;
+    if (this._isScrollableTextPanel(node)) return false;
+    if (!node.closest) return false;
+    return !!node.closest('#game, #v9-scale-canvas, #galaxy-hud, #hangar, #scz-pins');
+  }
+
+  _dispatchPinchEvent(target, scaleDelta, ratio, centerX, centerY) {
+    if (typeof CustomEvent === 'undefined') return;
+    const detail = { scaleDelta, ratio, centerX, centerY, target };
+    try {
+      if (target && typeof target.dispatchEvent === 'function') {
+        target.dispatchEvent(new CustomEvent('sso:pinch', { bubbles: true, detail }));
+      }
+      if (typeof window !== 'undefined' && target !== window) {
+        window.dispatchEvent(new CustomEvent('sso:pinch', { detail }));
+      }
+    } catch {}
+  }
+
+  _bindGlobalPinch() {
+    if (typeof document === 'undefined') return;
+    const dist2 = (t0, t1) => Math.hypot(t0.clientX - t1.clientX, t0.clientY - t1.clientY);
+    const mid2 = (t0, t1) => ({ x: (t0.clientX + t1.clientX) * 0.5, y: (t0.clientY + t1.clientY) * 0.5 });
+
+    document.addEventListener('touchstart', e => {
+      if (e.touches.length < 2) return;
+      const t0 = e.touches[0], t1 = e.touches[1];
+      const tgt = t0.target || e.target;
+      const z0 = this._isZoomableTarget(tgt);
+      const z1 = this._isZoomableTarget(t1.target || tgt);
+      if (!z0 && !z1) return;
+      // Block unwanted iOS Safari browser zoom over any 3D canvas / zoomable HUD
+      if (e.cancelable) e.preventDefault();
+      // Main canvas pointer events already drive this.zoom — only track secondary targets here
+      const onMainOnly = (tgt === this.el && (t1.target === this.el || !t1.target));
+      if (onMainOnly) {
+        this._globalPinchTarget = null;
+        this._globalPinchDist = 0;
+        return;
+      }
+      this._globalPinchTarget = z0 ? tgt : t1.target;
+      this._globalPinchDist = dist2(t0, t1);
+      this._globalPinchSmooth = 0;
+    }, { passive: false });
+
+    document.addEventListener('touchmove', e => {
+      if (e.touches.length < 2) return;
+      const t0 = e.touches[0], t1 = e.touches[1];
+      const tgt = this._globalPinchTarget || t0.target || e.target;
+      if (!this._isZoomableTarget(tgt)) return;
+      if (e.cancelable) e.preventDefault();
+      if (!this._globalPinchTarget) return;
+
+      const d = dist2(t0, t1);
+      if (this._globalPinchDist > 4 && d > 4) {
+        const step = computePinchStep(this._globalPinchDist, d, this._globalPinchSmooth);
+        this._globalPinchSmooth = step.smoothLog;
+        const m = mid2(t0, t1);
+        this._dispatchPinchEvent(this._globalPinchTarget, step.scaleDelta, step.ratio, m.x, m.y);
+        // Also feed unified this.zoom when pinching over transparent 3D overlays (#galaxy-hud, #hangar, #scz-pins)
+        if (this._globalPinchTarget.closest?.('#galaxy-hud, #hangar, #scz-pins, #game')) {
+          this.zoom *= step.ratio;
+          this._pinchReleaseUntil = performance.now() + PINCH_RELEASE_GUARD_MS;
+        }
+      }
+      this._globalPinchDist = d;
+    }, { passive: false });
+
+    const endGlobal = e => {
+      if (e.touches && e.touches.length >= 2) {
+        this._globalPinchDist = dist2(e.touches[0], e.touches[1]);
+        return;
+      }
+      if (this._globalPinchTarget) {
+        this._pinchReleaseUntil = performance.now() + PINCH_RELEASE_GUARD_MS;
+      }
+      this._globalPinchTarget = null;
+      this._globalPinchDist = 0;
+      this._globalPinchSmooth = 0;
+    };
+    document.addEventListener('touchend', endGlobal, { passive: true });
+    document.addEventListener('touchcancel', endGlobal, { passive: true });
+
+    // Prevent Safari pinch-gesture browser viewport scale on zoomable 3D canvases only
+    for (const evName of ['gesturestart', 'gesturechange']) {
+      document.addEventListener(evName, e => {
+        if (this._isZoomableTarget(e.target) && e.cancelable) e.preventDefault();
+      }, { passive: false });
+    }
   }
 
   _bindStickResting() {
     if (!this.stickEl) return;
     this.stickEl.addEventListener('pointerdown', e => {
-      if (!this.touchUI || this.padStyle !== 'stick' || !this.canUseStick()) return;
+      if (!this.touchUI || this.padStyle !== 'stick' || !this.canUseStick() || this._inCosmicZoom()) return;
       if (e.pointerType === 'mouse' && e.button !== 0) return;
       e.preventDefault();
       e.stopPropagation();
+      const isTouch = e.pointerType === 'touch' || e.pointerType === 'pen';
+      const now = performance.now();
+      if (isTouch) {
+        this._touches.set(e.pointerId, {
+          x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, t0: now, pointerType: e.pointerType
+        });
+        if (this._touches.size >= 2) {
+          this._enterPinchMode();
+          return;
+        }
+      }
       try { this.stickEl.setPointerCapture(e.pointerId); } catch {}
       const rect = this.stickEl.getBoundingClientRect();
       const s = this.stick;
@@ -199,10 +372,14 @@ class PointerRouter {
       s.ox = rect.left + rect.width * 0.5;
       s.oy = rect.top + rect.height * 0.5;
       s.sx = e.clientX; s.sy = e.clientY;
-      s.t0 = performance.now();
+      s.t0 = now;
       s.moved = true; // direct press on resting stick always steers immediately
       s.engaged = true;
       this._drawStick(e.clientX, e.clientY);
+    });
+    this.stickEl.addEventListener('lostpointercapture', e => {
+      if (this._pinchActive) return;
+      if (this.stick.id === e.pointerId) this._releaseStick();
     });
   }
 
@@ -243,7 +420,7 @@ class PointerRouter {
     };
 
     dp.addEventListener('pointerdown', e => {
-      if (!this.canUseStick()) return;
+      if (!this.canUseStick() || this._inCosmicZoom()) return;
       if (e.pointerType === 'mouse' && e.button !== 0) return;
       e.preventDefault();
       e.stopPropagation();
@@ -281,8 +458,9 @@ class PointerRouter {
   }
 
   _bindFlightButtons() {
+    const _get = id => (typeof $ === 'function' ? $(id) : document.getElementById(id));
     const wireHold = (id, onDown, onUp) => {
-      const el = $(id);
+      const el = _get(id);
       if (!el) return;
       el.addEventListener('pointerdown', e => {
         e.preventDefault();
@@ -342,7 +520,9 @@ class PointerRouter {
 
   setTouchUI(on) {
     this.touchUI = !!on;
-    document.body.classList.toggle('touch-ui', this.touchUI);
+    if (typeof document !== 'undefined' && document.body) {
+      document.body.classList.toggle('touch-ui', this.touchUI);
+    }
     if (!this.touchUI) {
       this._releaseStick();
       this._releaseDpad();
@@ -352,8 +532,10 @@ class PointerRouter {
   }
 
   _syncPadClasses() {
-    const showStick = this.touchUI && this.padStyle === 'stick';
-    const showArrows = this.touchUI && this.padStyle === 'arrows';
+    if (typeof document === 'undefined' || !document.body) return;
+    const inCosmic = this._inCosmicZoom();
+    const showStick = this.touchUI && this.padStyle === 'stick' && !inCosmic;
+    const showArrows = this.touchUI && this.padStyle === 'arrows' && !inCosmic;
     document.body.classList.toggle('touch-mode-stick', showStick);
     document.body.classList.toggle('touch-mode-arrows', showArrows);
     document.body.classList.toggle('touch-pad-stick', showStick);
@@ -370,7 +552,8 @@ class PointerRouter {
   }
 
   syncControlsVisibility(isFlightOrDrone = null) {
-    const active = this.touchUI && this.canUseStick();
+    const inCosmic = this._inCosmicZoom();
+    const active = this.touchUI && this.canUseStick() && !inCosmic;
     const showStick = active && this.padStyle === 'stick';
     const showArrows = active && this.padStyle === 'arrows';
     const inExoFly = typeof G !== 'undefined' && G.phase === 'galaxy' && typeof galaxyExplorer !== 'undefined' && !!galaxyExplorer?.flyMode;
@@ -385,6 +568,10 @@ class PointerRouter {
 
   // Unified analog move vector in screen space: x right, y up. mag 0..1.
   get move() {
+    if (this._pinchActive || this._inCosmicZoom()) {
+      this._moveOut.x = 0; this._moveOut.y = 0; this._moveOut.mag = 0;
+      return this._moveOut;
+    }
     if (this.dpad.mag > 0) {
       this._moveOut.x = this.dpad.x;
       this._moveOut.y = this.dpad.y;
@@ -402,22 +589,139 @@ class PointerRouter {
     this.lookDX = 0; this.lookDY = 0;
     return d;
   }
-  consumeZoom() { const z = this.zoom; this.zoom = 1; return z; }
-  get dragging() { return this.looks.size > 0; }
-  get stickActive() { return (this.stick.id !== null && this.stick.engaged) || this.dpad.id !== null; }
+
+  consumeZoom() {
+    const now = performance.now();
+    const prevMs = this._pinchConsumeMs || now;
+    this._pinchConsumeMs = now;
+    const dt = _ptClamp((now - prevMs) * 0.001, 0.004, 0.05);
+
+    // Subtle Apple Maps-style post-pinch coasting inertia (decays smoothly over ~160ms)
+    if (!this._pinchActive && Math.abs(this._pinchVel) > 0.02) {
+      const coastLog = _ptClamp(this._pinchVel * dt, -0.09, 0.09);
+      this.zoom *= Math.exp(coastLog);
+      this._pinchVel *= Math.exp(-13.5 * dt);
+      if (Math.abs(this._pinchVel) <= 0.02) this._pinchVel = 0;
+    } else if (this._pinchActive && now - this._pinchLastMs > 90) {
+      this._pinchVel *= Math.exp(-14.0 * dt);
+    }
+
+    const z = this.zoom;
+    this.zoom = 1;
+    return z;
+  }
+
+  get dragging() { return this.looks.size > 0 || this._pinchActive; }
+  get pinching() { return this._pinchActive; }
+  get stickActive() { return !this._pinchActive && ((this.stick.id !== null && this.stick.engaged) || this.dpad.id !== null); }
+
+  _cancelPendingTap() {
+    if (this._pendingTapTimer) {
+      clearTimeout(this._pendingTapTimer);
+      this._pendingTapTimer = null;
+    }
+  }
+
+  cancelPendingTap() {
+    this._cancelPendingTap();
+    this._lastTap = { x: 0, y: 0, t: 0, pick: null };
+  }
+
+  /**
+   * Unifies taps on HTML tactical brackets (.tb-item) with canvas taps so:
+   * - Bracket -> Canvas, Canvas -> Bracket, and Bracket -> Bracket double-taps
+   *   all trigger native ObjectTracker locks (even on real iOS Safari without dblclick)
+   * - Tap #2 on bare canvas NEVER schedules a deferred single-tap waypoint that cancels the lock!
+   */
+  recordExternalTap(x, y, ref = null) {
+    const now = performance.now();
+    this._cancelPendingTap();
+    const isDouble = (now - this._lastTap.t) < DOUBLE_TAP_MS
+      && Math.hypot(x - this._lastTap.x, y - this._lastTap.y) < DOUBLE_TAP_PX;
+    const hitObj = (ref && ref.kind && ref.id)
+      ? { kind: ref.kind, id: ref.id, pixRadius: 99, dist: 0, screenX: x, screenY: y }
+      : (typeof window !== 'undefined' && typeof window.ObjectTracker?.pickAtScreen === 'function'
+          ? (window.ObjectTracker.pickAtScreen(x, y) || null) : null);
+    if (isDouble) {
+      const firstPick = hitObj || this._lastTap.pick || null;
+      this._lastTap = { x: 0, y: 0, t: 0, pick: null };
+      if (firstPick && firstPick.kind && firstPick.id && typeof window !== 'undefined' && window.ObjectTracker?.lockAndTrack) {
+        return !!window.ObjectTracker.lockAndTrack({ kind: firstPick.kind, id: firstPick.id });
+      }
+      if (typeof this.onDoubleTap === 'function') {
+        return this.onDoubleTap(x, y, { firstPick }) === true;
+      }
+      return false;
+    }
+    this._lastTap = { x, y, t: now, pick: hitObj };
+    return false;
+  }
 
   reset() {
+    this._cancelPendingTap();
     this._releaseStick();
     this._releaseDpad();
     this._releaseFlightBtns();
+    this._touches.clear();
     this.looks.clear();
     this.lookDX = this.lookDY = 0;
     this.zoom = 1;
+    this._pinchActive = false;
     this._pinchDist = 0;
+    this._pinchSmoothLog = 0;
+    this._pinchVel = 0;
+    this._globalPinchTarget = null;
+    this._globalPinchDist = 0;
+    this._globalPinchSmooth = 0;
+  }
+
+  // Cleanly cancel stick + single-finger look the instant 2+ fingers land anywhere on canvas!
+  _enterPinchMode() {
+    if (this.stick.id !== null) {
+      this._releaseStick();
+    }
+    this.lookDX = 0;
+    this.lookDY = 0;
+    for (const lp of this.looks.values()) {
+      lp.pinched = true;
+      lp.moved = true;
+    }
+    // Sync all active touches into looks with pinched=true so lifting one finger stays guarded cleanly
+    for (const [id, pt] of this._touches.entries()) {
+      if (!this.looks.has(id)) {
+        this.looks.set(id, {
+          x: pt.x, y: pt.y, sx: pt.sx, sy: pt.sy, t0: pt.t0, moved: true, pinched: true
+        });
+      }
+    }
+    this._pinchActive = true;
+    this._pinchSmoothLog = 0;
+    this._pinchVel = 0;
+    this._cancelPendingTap();
+    this._lastTap = { x: 0, y: 0, t: 0, pick: null };
+    const pair = this._touchPairMetrics();
+    this._pinchDist = pair.dist;
+    this._pinchCenter.x = pair.cx;
+    this._pinchCenter.y = pair.cy;
+    this._pinchLastMs = performance.now();
+  }
+
+  _touchPairMetrics() {
+    const src = this._touches.size >= 2 ? this._touches : this.looks;
+    const it = src.values();
+    const a = it.next().value;
+    const b = it.next().value;
+    if (!a || !b) return { dist: 0, cx: 0, cy: 0 };
+    return {
+      dist: Math.hypot(a.x - b.x, a.y - b.y),
+      cx: (a.x + b.x) * 0.5,
+      cy: (a.y + b.y) * 0.5
+    };
   }
 
   _down(e) {
     const isTouch = e.pointerType === 'touch' || e.pointerType === 'pen';
+    const now = performance.now();
     if (isTouch) {
       this.isTouchDevice = true;
       if (!this.touchUI && this.autoTouch) {
@@ -427,20 +731,36 @@ class PointerRouter {
     }
     if (e.pointerType === 'mouse' && e.button !== 0) return;
     try { this.el.setPointerCapture(e.pointerId); } catch {}
+
+    // Always track EVERY active canvas touch pointer (even in the left 40% zone!)
+    if (isTouch) {
+      this._touches.set(e.pointerId, {
+        x: e.clientX, y: e.clientY,
+        sx: e.clientX, sy: e.clientY,
+        t0: now,
+        pointerType: e.pointerType
+      });
+      // Instant universal 2-finger pinch takeover — cancels stick & look with zero drift!
+      if (this._touches.size >= 2) {
+        this._enterPinchMode();
+        return;
+      }
+    }
+
     if (this.looks.size === 0 && this.stick.id === null) {
       this.onDown?.(e.clientX, e.clientY);
     }
 
-    // Left 40% movement zone: arm pending stick gesture (never eats quick taps!)
+    // Left 40% movement zone: arm pending stick gesture (never during Cosmic Zoom or 2-finger pinch!)
     const inLeftZone = e.clientX < Math.min(window.innerWidth * 0.40, 420) && e.clientY > window.innerHeight * 0.30;
-    const allowStick = isTouch && this.touchUI && this.padStyle === 'stick' && this.stick.id === null && this.canUseStick();
+    const allowStick = isTouch && this.touchUI && this.padStyle === 'stick' && this.stick.id === null && this.canUseStick() && !this._inCosmicZoom() && now >= this._pinchReleaseUntil;
     if (allowStick && inLeftZone) {
       const s = this.stick;
       s.id = e.pointerId;
       s.sx = e.clientX; s.sy = e.clientY;
       s.ox = e.clientX; s.oy = e.clientY;
       s.x = s.y = s.mag = 0;
-      s.t0 = performance.now();
+      s.t0 = now;
       s.moved = false;
       s.engaged = false; // wait until movement > STICK_ACTIVATE_SLOP before grabbing stick
       return;
@@ -449,25 +769,59 @@ class PointerRouter {
     this.looks.set(e.pointerId, {
       x: e.clientX, y: e.clientY,
       sx: e.clientX, sy: e.clientY,
-      t0: performance.now(),
+      t0: now,
       moved: false,
       pinched: false
     });
     if (this.looks.size >= 2) {
-      for (const lp of this.looks.values()) lp.pinched = true;
-      this._pinchDist = this._pairDist();
+      this._enterPinchMode();
     }
   }
 
   _move(e) {
+    const now = performance.now();
+    const tRec = this._touches.get(e.pointerId);
+    if (tRec) {
+      tRec.x = e.clientX;
+      tRec.y = e.clientY;
+    }
+
+    // Universal 2-finger pinch processing takes absolute priority over stick & look
+    if (this._pinchActive || this._touches.size >= 2) {
+      if (!this._pinchActive && this._touches.size >= 2) this._enterPinchMode();
+      const lp = this.looks.get(e.pointerId);
+      if (lp) {
+        lp.x = e.clientX;
+        lp.y = e.clientY;
+        lp.pinched = true;
+        lp.moved = true;
+      }
+      const pair = this._touchPairMetrics();
+      if (this._pinchDist > 4 && pair.dist > 4) {
+        const step = computePinchStep(this._pinchDist, pair.dist, this._pinchSmoothLog);
+        this._pinchSmoothLog = step.smoothLog;
+        this.zoom *= step.ratio;
+        const dt = _ptClamp((now - (this._pinchLastMs || now)) * 0.001, 0.006, 0.06);
+        const instVel = _ptClamp(step.scaleDelta / dt, -3.2, 3.2);
+        this._pinchVel = this._pinchVel * 0.62 + instVel * 0.38;
+        this._pinchLastMs = now;
+        this._dispatchPinchEvent(this.el, step.scaleDelta, step.ratio, pair.cx, pair.cy);
+      }
+      this._pinchDist = pair.dist;
+      this._pinchCenter.x = pair.cx;
+      this._pinchCenter.y = pair.cy;
+      return;
+    }
+
     const s = this.stick;
     if (e.pointerId === s.id) {
+      if (now < this._pinchReleaseUntil) return;
       const dist = Math.hypot(e.clientX - s.sx, e.clientY - s.sy);
-      if (dist > TAP_SLOP) s.moved = true;
+      if (dist > TAP_SLOP) { s.moved = true; this._cancelPendingTap(); }
       if (!s.engaged && dist > STICK_ACTIVATE_SLOP) {
         const m = 24 + STICK_RADIUS;
-        s.ox = clamp(s.sx, m, window.innerWidth - m);
-        s.oy = clamp(s.sy, m, window.innerHeight - m);
+        s.ox = _ptClamp(s.sx, m, window.innerWidth - m);
+        s.oy = _ptClamp(s.sy, m, window.innerHeight - m);
         s.engaged = true;
       }
       if (s.engaged) this._drawStick(e.clientX, e.clientY);
@@ -476,56 +830,130 @@ class PointerRouter {
 
     const p = this.looks.get(e.pointerId);
     if (!p) return;
-    if (Math.hypot(e.clientX - p.sx, e.clientY - p.sy) > TAP_SLOP) p.moved = true;
-    if (this.looks.size >= 2) {
-      p.pinched = true;
-      p.x = e.clientX; p.y = e.clientY;
-      const d = this._pairDist();
-      if (this._pinchDist > 4 && d > 4) {
-        const ratio = clamp(this._pinchDist / d, 0.85, 1.18);
-        this.zoom *= ratio;
-      }
-      this._pinchDist = d;
+    if (Math.hypot(e.clientX - p.sx, e.clientY - p.sy) > TAP_SLOP) { p.moved = true; this._cancelPendingTap(); }
+
+    // 180ms post-pinch lift guard: lifting Finger 1 slightly before Finger 2 NEVER whips the camera!
+    if (now < this._pinchReleaseUntil) {
+      p.x = e.clientX;
+      p.y = e.clientY;
       return;
     }
-    // Suppress accidental single-finger camera drift right after lifting one pinch finger
-    if (performance.now() < this._pinchReleaseUntil) {
-      p.x = e.clientX; p.y = e.clientY;
-      return;
-    }
+
     const k = e.pointerType === 'mouse' ? 1 : 1.25;
     this.lookDX += (e.clientX - p.x) * k;
     this.lookDY += (e.clientY - p.y) * k;
-    p.x = e.clientX; p.y = e.clientY;
-    this.lastLookAt = performance.now();
+    p.x = e.clientX;
+    p.y = e.clientY;
+    this.lastLookAt = now;
+  }
+
+  _emitCleanTap(x, y, now) {
+    // Check double-tap (< 340ms and < 28px apart without pinching)
+    const isDouble = (now - this._lastTap.t) < DOUBLE_TAP_MS
+      && Math.hypot(x - this._lastTap.x, y - this._lastTap.y) < DOUBLE_TAP_PX;
+
+    if (this._inCosmicZoom()) {
+      const scz = window.SeamlessCosmicZoom;
+      if (isDouble) {
+        this._lastTap.t = 0;
+        if (typeof scz.handleDoubleTap === 'function' && scz.handleDoubleTap(x, y)) return;
+      } else {
+        this._lastTap = { x, y, t: now };
+      }
+      if (typeof scz.handleTap === 'function' && scz.handleTap(x, y)) return;
+    }
+
+    if (isDouble) {
+      this._cancelPendingTap();
+      const firstPick = this._lastTap.pick || null;
+      this._lastTap = { x: 0, y: 0, t: 0, pick: null };
+      let consumed = false;
+      if (typeof this.onDoubleTap === 'function') {
+        consumed = this.onDoubleTap(x, y, { firstPick }) === true;
+      }
+      if (typeof window !== 'undefined' && typeof CustomEvent !== 'undefined') {
+        try { window.dispatchEvent(new CustomEvent('sso:doubletap', { detail: { x, y } })); } catch {}
+      }
+      if (consumed) return;
+    } else {
+      const inSpaceRoam = typeof window !== 'undefined'
+        && window.__cosmicGame?.G?.state === 'run'
+        && window.__cosmicGame?.G?.phase === 'roam'
+        && !window.__cosmicGame?.G?.starChartOpen
+        && !window.__cosmicGame?.G?.challengeOpen;
+      const firstPick = (inSpaceRoam && typeof window.ObjectTracker?.pickAtScreen === 'function')
+        ? (window.ObjectTracker.pickAtScreen(x, y) || null)
+        : null;
+      this._lastTap = { x, y, t: now, pick: firstPick };
+      // During space roam, hold single-tap tap-to-fly briefly (~230ms) so Tap #1 of a
+      // double-tap NEVER whips the camera off the targeted world before Tap #2 lands!
+      if (inSpaceRoam && typeof this.onDoubleTap === 'function') {
+        this._cancelPendingTap();
+        this._pendingTapTimer = setTimeout(() => {
+          this._pendingTapTimer = null;
+          this.onTap?.(x, y);
+        }, 230);
+        return;
+      }
+    }
+
+    this.onTap?.(x, y);
   }
 
   _up(e, cancelled = false) {
-    const s = this.stick;
-    if (e.pointerId === s.id) {
-      const tap = !cancelled && !s.moved && !s.engaged && (performance.now() - s.t0 < TAP_MS);
-      this._releaseStick();
-      if (tap) this.onTap(e.clientX, e.clientY);
+    const now = performance.now();
+    this._touches.delete(e.pointerId);
+
+    if (this._pinchActive) {
+      this.looks.delete(e.pointerId);
+      if (this.stick.id === e.pointerId) this._releaseStick();
+      // Keep 180ms lift guard so remaining finger never whips camera
+      this._pinchReleaseUntil = now + PINCH_RELEASE_GUARD_MS;
+      if (this._touches.size >= 2) {
+        const pair = this._touchPairMetrics();
+        this._pinchDist = pair.dist;
+        this._pinchCenter.x = pair.cx;
+        this._pinchCenter.y = pair.cy;
+      } else {
+        this._pinchActive = false;
+        this._pinchDist = 0;
+        this._pinchSmoothLog = 0;
+        // Re-anchor remaining finger position so it resumes gently after 180ms guard
+        for (const [id, pt] of this._touches.entries()) {
+          const lp = this.looks.get(id);
+          if (lp) {
+            lp.x = pt.x; lp.y = pt.y; lp.pinched = true; lp.moved = true;
+          }
+        }
+      }
       return;
     }
+
+    const s = this.stick;
+    if (e.pointerId === s.id) {
+      const tap = !cancelled && !s.moved && !s.engaged && (now - s.t0 < TAP_MS) && now >= this._pinchReleaseUntil;
+      this._releaseStick();
+      if (tap) this._emitCleanTap(e.clientX, e.clientY, now);
+      return;
+    }
+
     const p = this.looks.get(e.pointerId);
     if (!p) return;
     const wasPinch = this.looks.size >= 2 || p.pinched;
     this.looks.delete(e.pointerId);
     if (wasPinch) {
-      this._pinchReleaseUntil = performance.now() + 140;
+      this._pinchReleaseUntil = now + PINCH_RELEASE_GUARD_MS;
       this._pinchDist = this.looks.size >= 2 ? this._pairDist() : 0;
       return;
     }
     this._pinchDist = 0;
-    if (!cancelled && !p.moved && (performance.now() - p.t0 < TAP_MS) && this.looks.size === 0) {
-      this.onTap(e.clientX, e.clientY);
+    if (!cancelled && !p.moved && (now - p.t0 < TAP_MS) && this.looks.size === 0 && now >= this._pinchReleaseUntil) {
+      this._emitCleanTap(e.clientX, e.clientY, now);
     }
   }
 
   _pairDist() {
-    const [a, b] = [...this.looks.values()];
-    return a && b ? Math.hypot(a.x - b.x, a.y - b.y) : 0;
+    return this._touchPairMetrics().dist;
   }
 
   _drawStick(px, py) {
@@ -559,7 +987,7 @@ class PointerRouter {
     s.id = null; s.x = s.y = s.mag = 0; s.engaged = false; s.moved = false;
     if (this.stickEl) {
       this.stickEl.classList.remove('active');
-      this.stickEl.classList.toggle('resting', this.touchUI && this.padStyle === 'stick' && this.canUseStick());
+      this.stickEl.classList.toggle('resting', this.touchUI && this.padStyle === 'stick' && this.canUseStick() && !this._inCosmicZoom());
       this.stickEl.style.transform = '';
     }
     if (this.knobEl) {
@@ -574,10 +1002,11 @@ class PointerRouter {
   }
 
   _releaseFlightBtns() {
+    const _get = id => (typeof $ === 'function' ? $(id) : document.getElementById(id));
     this._upHeld = false;
     this._downHeld = false;
     this.climbInput = 0;
     this.boostHeld = false;
-    for (const id of ['tb-up', 'tb-down', 'tb-boost']) $(id)?.classList.remove('press');
+    for (const id of ['tb-up', 'tb-down', 'tb-boost']) _get(id)?.classList.remove('press');
   }
 }

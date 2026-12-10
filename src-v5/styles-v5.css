@@ -480,10 +480,11 @@ body.touch-ui #eva-lab-card {
   .gx-chip { padding: 3px 7px; font-size: 10px; }
   #eva-tools, body.touch-ui #eva-tools {
     left: 6px !important; right: 6px !important; transform: none !important;
-    max-width: none !important; justify-content: space-between;
-    bottom: calc(78px + var(--safe-b)) !important; padding: 3px !important; gap: 3px !important;
+    max-width: none !important; justify-content: flex-start;
+    overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none;
+    bottom: calc(78px + var(--safe-b)) !important; padding: 3px !important; gap: 4px !important;
   }
-  .eva-tb { padding: 4px 5px; font-size: 9.5px; }
+  .eva-tb { flex: 0 0 auto; white-space: nowrap; padding: 4px 8px; font-size: 10.5px; }
   .eva-tb i { display: none; }
   #eva-lab-card, body.touch-ui #eva-lab-card {
     left: 8px !important; right: 8px !important; transform: none !important;
@@ -1482,14 +1483,24 @@ body.touch-ui #eve-overview {
     min-height: 44px;
     min-width: 44px;
   }
+  #eva-tools {
+    overflow-x: auto !important;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    justify-content: flex-start !important;
+  }
+  #eva-tools::-webkit-scrollbar { display: none; }
   #eva-tools button,
   #eva-tools .eva-tb {
+    flex: 0 0 auto !important;
+    white-space: nowrap !important;
     min-height: 44px !important;
     min-width: 44px !important;
-    padding: 6px 8px;
+    padding: 6px 10px !important;
     font-size: 11px;
     justify-content: center;
     box-sizing: border-box;
+    overflow: visible;
   }
   #eva-tools .eva-tb i,
   #eva-tools .eva-tb .k { display: none; }
@@ -3762,14 +3773,24 @@ body.touch-ui #v9-fss-tuner.v9-fss-tuner {
   #compass {
     top: calc(56px + var(--safe-t, 0px));
   }
+  #eva-tools {
+    overflow-x: auto !important;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    justify-content: flex-start !important;
+  }
+  #eva-tools::-webkit-scrollbar { display: none; }
   #eva-tools button,
   #eva-tools .eva-tb {
+    flex: 0 0 auto !important;
+    white-space: nowrap !important;
     min-height: 44px !important;
     min-width: 44px !important;
-    padding: 6px 8px;
+    padding: 6px 10px !important;
     font-size: 11px;
     justify-content: center;
     box-sizing: border-box;
+    overflow: visible;
   }
   #eva-tools .eva-tb i,
   #eva-tools .eva-tb .k { display: none; }
@@ -4099,5 +4120,42 @@ body:has(#v9-mystery-finale.on) #mission-tracker {
     left: calc(252px + (100vw - 252px - min(352px, 34.4vw) - 8px) / 2) !important;
     transform: translateX(-50%) !important;
     max-width: calc(100vw - 252px - min(352px, 34.4vw) - 20px) !important;
+  }
+}
+
+/* v11 calm gold pip on existing Hangar buttons when an RPG upgrade tier is affordable */
+#btn-hud-gear.has-upgrade,
+#btn-hangar.has-upgrade {
+  position: relative;
+}
+#btn-hud-gear.has-upgrade::after,
+#btn-hangar.has-upgrade::after {
+  content: '';
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #ffd166;
+  box-shadow: 0 0 8px rgba(255, 209, 102, 0.9);
+  pointer-events: none;
+}
+
+@media (max-width: 820px) {
+  body.touch-ui #eva-tools {
+    left: 146px !important;
+    right: 230px !important;
+    width: auto !important;
+    max-width: none !important;
+    transform: none !important;
+    padding-right: 22px !important;
+    -webkit-mask-image: linear-gradient(to right, #000 88%, transparent 100%);
+    mask-image: linear-gradient(to right, #000 88%, transparent 100%);
+  }
+  body.touch-ui #eva-tools.eva-at-end {
+    padding-right: 4px !important;
+    -webkit-mask-image: linear-gradient(to right, transparent 0%, #000 10%, #000 100%);
+    mask-image: linear-gradient(to right, transparent 0%, #000 10%, #000 100%);
   }
 }

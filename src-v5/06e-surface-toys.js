@@ -964,7 +964,23 @@ Object.assign(PlanetSurfaceWorld.prototype, {
     }
 
     const hexStr = '#' + cfg.accent.toString(16).padStart(6, '0');
-    const badge = makeSurfaceBadgeSprite(`✦ ${cfg.label}`, 'rgba(7,15,34,0.86)', hexStr, 0.62, 'station');
+    const stId = 'station_' + (cfg.kind || 'lab');
+    const stKnown = !window.DiscoveryFog
+      || window.DiscoveryFog.isEducatorRevealAll?.()
+      || !!(typeof SAVE !== 'undefined' && (SAVE.worldStations?.[this.bodyId] || SAVE.scannedExps?.[this.bodyId]?.[stId]));
+    const stInitTxt = stKnown ? `✦ ${cfg.label}` : '◌ Uncharted Field Station';
+    const badge = makeSurfaceBadgeSprite(stInitTxt, 'rgba(7,15,34,0.86)', hexStr, 0.62, 'station');
+    badge.userData._fogMeta = {
+      kind: 'station',
+      id: stId,
+      realText: `✦ ${cfg.label}`,
+      maskedText: '◌ Uncharted Field Station',
+      bg: 'rgba(7,15,34,0.86)',
+      accent: hexStr,
+      worldH: 0.62,
+      badgeKind: 'station',
+      shownText: stInitTxt
+    };
     badge.position.set(0, cfg.kind === 'spire' ? 4.9 : 3.25, 0);
     if (badge.material) badge.material.depthTest = false;
     badge.renderOrder = 8;
@@ -973,7 +989,7 @@ Object.assign(PlanetSurfaceWorld.prototype, {
     this.worldGroup.add(g);
 
     this._worldStation = {
-      g, halo, haloMat, cfg, fxObjs,
+      g, halo, haloMat, cfg, fxObjs, badge,
       x: sx, y: sy, z: sz,
       cd: 0, animT: 0, animDur: 3.2, rewarded: false
     };
@@ -986,6 +1002,17 @@ Object.assign(PlanetSurfaceWorld.prototype, {
     st.animT = st.animDur;
     const isFirst = !st.rewarded;
     st.rewarded = true;
+    if (typeof SAVE !== 'undefined') {
+      SAVE.worldStations = SAVE.worldStations || {};
+      SAVE.worldStations[this.bodyId] = true;
+    }
+    if (st.badge?.userData?._fogMeta && typeof updateSurfaceBadgeSprite === 'function') {
+      const m = st.badge.userData._fogMeta;
+      if (m.shownText !== m.realText) {
+        updateSurfaceBadgeSprite(st.badge, m.realText, m.bg, m.accent, m.worldH, m.badgeKind);
+        m.shownText = m.realText;
+      }
+    }
     const rewardTxt = isFirst ? ' · <b>+6 ◆</b>' : '';
     if (isFirst) _awardSurfaceCrystals(6);
 

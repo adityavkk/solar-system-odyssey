@@ -45,6 +45,14 @@ class PlanetSurfaceWorld {
     this._leapStuntCd = 0;
     this._jetGlideT = 0;
     this._surgeFovW = 0;
+    this._toysGeyserMul = 1;
+    this._wingGliding = false;
+    this._wingMesh = null;
+    this._reboundWindowT = 0;
+    this._cushionActive = false;
+    this._airDashCd = 0;
+    this._airDashT = 0;
+    this._airDashUsed = false;
     this._baseSunInt = 2.6;
     this._baseHemiInt = 1.75;
     this.jumpBuf = 0;       // buffered jump press
@@ -397,6 +405,7 @@ class PlanetSurfaceWorld {
     this._buildCollectibleSamples();
     this._buildWeather();
     this._buildToys();
+    this._toysGeyserMul = hasGear('geyserJets') ? 1.4 : 1;
     this._buildPlanetModule?.();
     audio?.updateSurfaceAmbience?.(this.bodyId, true);
 
@@ -434,6 +443,13 @@ class PlanetSurfaceWorld {
     this._coyoteUsed = false;
     this._leapStuntCd = 0;
     this._jetGlideT = 0;
+    this._wingGliding = false;
+    this._wingMesh = null;
+    this._reboundWindowT = 0;
+    this._cushionActive = false;
+    this._airDashCd = 0;
+    this._airDashT = 0;
+    this._airDashUsed = false;
     this.jumpBuf = 0;
     this.yaw = Math.PI;
     this.camYaw = 0;
@@ -474,6 +490,14 @@ class PlanetSurfaceWorld {
     this._airFovW = 0;
     this._surgeFovW = 0;
     this._jetGlideT = 0;
+    this._toysGeyserMul = 1;
+    this._wingGliding = false;
+    this._wingMesh = null;
+    this._reboundWindowT = 0;
+    this._cushionActive = false;
+    this._airDashCd = 0;
+    this._airDashT = 0;
+    this._airDashUsed = false;
     this._peakAirH = 0;
     this._coyoteUsed = false;
     this._leapStuntCd = 0;
@@ -772,20 +796,39 @@ class PlanetSurfaceWorld {
       }
     }
     const ec = typeof window !== 'undefined' ? window.EngineConfig?.v : null;
+    const rpg = typeof window !== 'undefined' ? window.RPGProgression?.tuning?.() : null;
     const walkMul = ec?.walkSpeed ?? 1;
     const jumpMul = ec?.jumpPower ?? 1;
     const jetMul = ec?.jetpackPower ?? 1;
     const gravScale = ec?.gravityScale ?? 1;
+    const jetGlideMul = rpg?.jetGlideMul ?? 1.0;
     const wantMag = Math.hypot(wantX, wantZ);
-    // Jetpack Feather-Glide: holding Jetpack + moving forward ramps speed smoothly 16.5 -> 20.5 * walkSpeed
+    if (this._airDashCd > 0) this._airDashCd = Math.max(0, this._airDashCd - dt);
+    if (this._airDashT > 0) this._airDashT = Math.max(0, this._airDashT - dt);
+    if (this._reboundWindowT > 0) this._reboundWindowT = Math.max(0, this._reboundWindowT - dt);
+
+    // Jetpack Feather-Glide: holding Jetpack + moving forward ramps speed smoothly, composed with Suit Mk.II+ glide boost
     if (input.jetpack && wantMag > 0.25) {
       this._jetGlideT = clamp((this._jetGlideT || 0) + dt * 1.15, 0, 1);
     } else {
       this._jetGlideT = Math.max(0, (this._jetGlideT || 0) - dt * 2.4);
     }
-    const topSpeed = (input.jetpack ? lerp(16.5, 20.5, this._jetGlideT) : 11.2) * walkMul;
+    const baseTop = input.jetpack
+      ? lerp(16.5, 20.5, this._jetGlideT) * jetGlideMul
+      : this._wingGliding
+        ? 14.6 * jetGlideMul
+        : 11.2;
+    const topSpeed = baseTop * walkMul;
     if (!groundSnapped) {
-      const accel = this.grounded ? ((groundWalkArrive || groundWalkDist < 2.2) ? 18 : 13) : (input.jetpack ? 5.2 : 3.2); // crisp arrival braking; smooth jetpack glide; weighty air control in low-G
+      const accel = this._airDashT > 0
+        ? 1.4
+        : this.grounded
+          ? ((groundWalkArrive || groundWalkDist < 2.2) ? 18 : 13)
+          : input.jetpack
+            ? (5.2 * (rpg && rpg.suitTier >= 2 ? 1.25 : 1.0))
+            : this._wingGliding
+              ? 4.6
+              : 3.2; // crisp arrival braking; athletic jetpack/wing glide; weighty air control in low-G
       this.vel.x = damp(this.vel.x, wantX * topSpeed, accel, dt);
       this.vel.z = damp(this.vel.z, wantZ * topSpeed, accel, dt);
       const stepX = this.vel.x * dt;
@@ -861,6 +904,9 @@ class PlanetSurfaceWorld {
       this.airT = 0;
       this._peakAirH = 0;
       this._coyoteUsed = false;
+      this._airDashUsed = false;
+      this._cushionActive = false;
+      this._wingGliding = false;
       this.airX = this.pos.x;
       this.airZ = this.pos.z;
     } else {
@@ -869,21 +915,66 @@ class PlanetSurfaceWorld {
       if (hAbove > (this._peakAirH || 0)) this._peakAirH = hAbove;
     }
     if (this.jumpBuf > 0 && (this.grounded || (!this._coyoteUsed && this.airT < 0.12)) && this.velY <= 0.5) {
+      const isRebound = !!(rpg?.reboundHop && this.grounded && (this._reboundWindowT || 0) > 0);
       if (this.grounded) {
         this.airX = this.pos.x;
         this.airZ = this.pos.z;
         this._peakAirH = 0;
         this.airT = 0;
       }
-      this.velY = spec.jumpVel * jumpMul;
+      this.velY = spec.jumpVel * (isRebound ? 1.25 : 1.0) * jumpMul;
       this.grounded = false;
       this._coyoteUsed = true;
+      this._reboundWindowT = 0;
       this.jumpBuf = 0;
-      audio.jump();
-      _SW_POS.set(this.pos.x, this.pos.y + 0.2, this.pos.z);
-      this.fx.burst(_SW_POS, { count: 8, speed: 2.5, size: 0.3, life: 0.45, colors: [this._dustColor()], normal: true });
+      if (isRebound) {
+        this.vel.x *= 1.12;
+        this.vel.z *= 1.12;
+        audio.tone(440, { type: 'sine', dur: 0.20, vol: 0.11, slide: 739.99, echo: true });
+        _SW_POS.set(this.pos.x, this.pos.y + 0.18, this.pos.z);
+        this.fx.burst(_SW_POS, { count: 16, speed: 4.5, size: 0.34, life: 0.50, colors: [0x6ef4ff, 0xffd24a, 0xffffff] });
+      } else {
+        audio.jump();
+        _SW_POS.set(this.pos.x, this.pos.y + 0.2, this.pos.z);
+        this.fx.burst(_SW_POS, { count: 8, speed: 2.5, size: 0.3, life: 0.45, colors: [this._dustColor()], normal: true });
+      }
     }
+
+    // Suit Mk.IV Quantum Horizon Exo-Rig: directional 3D air-dash on Shift edge or double-tap Jump while airborne
+    if (rpg?.airDash && !this.grounded && !this._airDashUsed && this._airDashCd <= 0 && this.airT > 0.14
+        && (input.jetpackEdge || (input.jump && this._coyoteUsed))) {
+      let dX = Math.sin(this.yaw), dZ = Math.cos(this.yaw);
+      if (wantMag > 0.12) { dX = wantX / wantMag; dZ = wantZ / wantMag; }
+      const dashSpd = 27.0 * walkMul * Math.max(1, jetGlideMul * 0.85);
+      this.vel.x = dX * dashSpd;
+      this.vel.z = dZ * dashSpd;
+      this.velY = Math.max(this.velY, 3.8 * jumpMul);
+      this.yaw = Math.atan2(dX, dZ);
+      this._airDashUsed = true;
+      this._airDashT = 0.24;
+      this._airDashCd = 1.05;
+      this._wingGliding = false;
+      this.jumpBuf = 0;
+      audio?.airDash?.();
+      _SW_POS.set(this.pos.x, this.pos.y + 0.9, this.pos.z);
+      this.fx.burst(_SW_POS, { count: 22, speed: 6.8, size: 0.36, life: 0.48, colors: [0x58f0ff, 0xffd24a, 0xffffff] });
+    }
+
     const wasGrounded = this.grounded;
+    const hAboveNow = Math.max(0, this.pos.y - groundY);
+
+    // Suit Mk.III Aero-Winglet: holding Jump while descending deploys zero-fuel holographic glider wings
+    const wantWings = !!(rpg?.wingGlider && !this.grounded && !input.jetpack && !deckless
+      && input.jumpHeld && this.velY < 0.25 && this.airT > 0.22 && hAboveNow > 0.85 && !(this._airDashT > 0));
+    if (wantWings && !this._wingGliding) {
+      this._wingGliding = true;
+      audio?.wingDeploy?.();
+      _SW_POS.set(this.pos.x, this.pos.y + 1.15, this.pos.z);
+      this.fx.burst(_SW_POS, { count: 14, speed: 3.8, size: 0.30, life: 0.42, colors: [0x6ef4ff, 0xcffafe, 0xffffff] });
+    } else if (!wantWings) {
+      this._wingGliding = false;
+    }
+
     if (input.jetpack) {
       if (wasGrounded) {
         this.airX = this.pos.x;
@@ -892,7 +983,8 @@ class PlanetSurfaceWorld {
         this.airT = 0;
         this._coyoteUsed = true;
       }
-      this.velY = lerp(this.velY, gearTuning().jetLift * jetMul, clamp(dt * 6, 0, 1));
+      const jetLiftVal = rpg?.jetLift ?? gearTuning().jetLift;
+      this.velY = lerp(this.velY, jetLiftVal * jetMul, clamp(dt * 6, 0, 1));
       this.grounded = false;
       const gliding = wantMag > 0.25;
       if (Math.random() < (gliding ? 0.82 : 0.55)) {
@@ -920,8 +1012,33 @@ class PlanetSurfaceWorld {
         _SW_VEL.set(Math.cos(ang) * kick, 0.42 + Math.random() * 0.52, Math.sin(ang) * kick);
         this.fx.spawn(_SW_POS, { color: this._dustColor(), size: 0.40 + (1 - altNow / 4.5) * 0.24, life: 0.56, normal: true, opacity: 0.44, drag: 2.4, vel: _SW_VEL });
       }
+    } else if (this._wingGliding) {
+      // Zero-fuel holographic wing glide: gentle controlled descent + gossamer wingtip trails
+      const maxSink = -2.35 * Math.sqrt(Math.max(0.25, gravScale));
+      this.velY -= spec.gravity * gravScale * 0.22 * dt;
+      if (this.velY < maxSink) this.velY = damp(this.velY, maxSink, 9.5, dt);
+      if (Math.random() < 0.55) {
+        const side = Math.random() < 0.5 ? -1.15 : 1.15;
+        const wx = Math.cos(this.yaw) * side - Math.sin(this.yaw) * 0.25;
+        const wz = -Math.sin(this.yaw) * side - Math.cos(this.yaw) * 0.25;
+        _SW_POS.set(this.pos.x + wx, this.pos.y + 1.18, this.pos.z + wz);
+        _SW_VEL.set(-this.vel.x * 0.15, 0.15, -this.vel.z * 0.15);
+        this.fx.spawn(_SW_POS, { color: 0x7ef6ff, size: 0.22, life: 0.36, opacity: 0.55, vel: _SW_VEL });
+      }
     } else {
       this.velY -= spec.gravity * gravScale * (this.velY < 0 ? 1.18 : 1) * dt;
+      // Suit Mk.IV Quantum Hover Cushion: auto-decelerate high cliff drops before touchdown
+      if (rpg?.hoverCushion && !this.grounded && !deckless
+          && (this._peakAirH > 4.5 || this.velY < -7.5) && hAboveNow > 0.05 && hAboveNow < 3.6 && this.velY < -3.0) {
+        this._cushionActive = true;
+        this.velY = damp(this.velY, -2.2, 14.5, dt);
+        if (Math.random() < 0.72) {
+          const ang = Math.random() * Math.PI * 2;
+          _SW_POS.set(this.pos.x + Math.cos(ang) * 0.55, this.pos.y + 0.15, this.pos.z + Math.sin(ang) * 0.55);
+          _SW_VEL.set(Math.cos(ang) * 2.2, -1.8, Math.sin(ang) * 2.2);
+          this.fx.spawn(_SW_POS, { color: 0x5ae6a8, size: 0.28, life: 0.30, vel: _SW_VEL });
+        }
+      }
     }
     audio.jet(!!input.jetpack);
     if (this.updraft > 0) {
@@ -932,7 +1049,8 @@ class PlanetSurfaceWorld {
         this.airT = 0;
         this._coyoteUsed = true;
       }
-      this.velY = Math.max(this.velY, this.updraft);
+      const updraftExtra = (rpg?.updraftMul ?? 1) / (this._toysGeyserMul || 1);
+      this.velY = Math.max(this.velY, this.updraft * Math.max(1, updraftExtra));
       this.grounded = false;
     }
     const impactV = this.velY;
@@ -947,7 +1065,12 @@ class PlanetSurfaceWorld {
         const dropPeakH = this._peakAirH || 0;
         const hangT = this.airT || 0;
         const leapDist = Math.hypot(this.pos.x - (this.airX ?? this.pos.x), this.pos.z - (this.airZ ?? this.pos.z));
-        if (impactV < -5 || dropPeakH > 4.5) {
+        if (rpg?.reboundHop && hangT > 0.18) {
+          this._reboundWindowT = 0.18;
+        }
+        if (this._cushionActive) {
+          this._land(2.5, 0);
+        } else if (impactV < -5 || dropPeakH > 4.5) {
           this._land(Math.max(-impactV, dropPeakH > 4.5 ? 8.5 : 0), dropPeakH);
         }
         // Big low-G leap payoff (airT >= 1.8 s or >= 20 m horizontal leap, 12 s cooldown)
@@ -970,6 +1093,9 @@ class PlanetSurfaceWorld {
       this.airT = 0;
       this._peakAirH = 0;
       this._coyoteUsed = false;
+      this._airDashUsed = false;
+      this._cushionActive = false;
+      this._wingGliding = false;
     } else if (this.pos.y > groundY + 0.05) {
       this.grounded = false;
     }
@@ -1059,6 +1185,18 @@ class PlanetSurfaceWorld {
     this.shoulderDrone?.update(dt, t, this.pos, this.yaw, interestPos);
     this.footprints?.update(t);
 
+    // Suit Mk.III holographic glider winglets visual attached to astronaut backpack
+    if (this._wingGliding) {
+      const wm = this._ensureHoloWings();
+      if (wm) {
+        wm.visible = true;
+        wm.rotation.z = clamp((this._turnBank || 0) * 1.4, -0.36, 0.36);
+        wm.scale.set(1.0 + Math.sin(t * 14) * 0.03, 1, 1);
+      }
+    } else if (this._wingMesh) {
+      this._wingMesh.visible = false;
+    }
+
     // Contact shadow: shrinks & fades with height
     if (this.shadow) {
       const h = Math.max(0, this.pos.y - groundY);
@@ -1123,6 +1261,12 @@ class PlanetSurfaceWorld {
     }
 
     // 6. Samples (gentle magnet when close + proximity shimmer + named geological specimens!)
+    const rpgSurf = typeof window !== 'undefined' ? window.RPGProgression?.tuning?.() : null;
+    const effMagnetR = Math.max(
+      this.magnetR || 4.2,
+      rpgSurf?.surfMagnet || 4.2,
+      (this.rover?.active && rpgSurf?.roverGraviton) ? 14.0 : 0
+    );
     for (const s of this.samples) {
       if (s.taken) continue;
       const d = s.mesh.position.distanceTo(this.pos);
@@ -1130,7 +1274,7 @@ class PlanetSurfaceWorld {
       s.mesh.rotation.y = t * (d < 14 ? 3.2 : 2.0) + s.k;
       s.mesh.position.y = s.baseY + Math.sin(t * 3 + s.k) * 0.2;
       s.mesh.scale.setScalar(1.15 * nearShimmer);
-      if (d < (this.magnetR || 4.2)) {
+      if (d < effMagnetR) {
         _SW_POS.set(this.pos.x, this.pos.y + 1, this.pos.z);
         s.mesh.position.lerp(_SW_POS, clamp(dt * 6, 0, 1));
       }
@@ -1193,7 +1337,51 @@ class PlanetSurfaceWorld {
     return ((Math.round(r * k) & 255) << 16) | ((Math.round(g * k) & 255) << 8) | (Math.round(b * k) & 255);
   }
 
+  _ensureHoloWings() {
+    if (this._wingMesh) return this._wingMesh;
+    if (!this.astronaut?.root) return null;
+    const grp = new THREE.Group();
+    grp.position.set(0, 1.18, -0.22);
+    const wingMat = new THREE.MeshBasicMaterial({
+      color: 0x58f0ff, transparent: true, opacity: 0.42,
+      side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false
+    });
+    const ribMat = new THREE.MeshBasicMaterial({
+      color: 0xe6fbff, transparent: true, opacity: 0.78,
+      blending: THREE.AdditiveBlending, depthWrite: false
+    });
+    const wingGeo = typeof GEO !== 'undefined' && GEO.box ? GEO.box : new THREE.BoxGeometry(1, 1, 1);
+    for (const s of [-1, 1]) {
+      const panel = new THREE.Mesh(wingGeo, wingMat);
+      panel.scale.set(1.18, 0.03, 0.46);
+      panel.position.set(s * 0.72, 0.04, -0.06);
+      panel.rotation.set(0.08, -s * 0.24, s * 0.12);
+      grp.add(panel);
+      const rib = new THREE.Mesh(wingGeo, ribMat);
+      rib.scale.set(1.22, 0.04, 0.06);
+      rib.position.set(s * 0.72, 0.05, 0.12);
+      rib.rotation.set(0.06, -s * 0.24, s * 0.12);
+      grp.add(rib);
+    }
+    grp.visible = false;
+    this.astronaut.root.add(grp);
+    this._wingMesh = grp;
+    return grp;
+  }
+
   _land(speed, peakH = 0) {
+    if (this._cushionActive) {
+      // Suit Mk.IV Quantum Hover Cushion: silky zero-impact landing with zero shake!
+      this.squash = 0.14;
+      audio?.tone?.(587.33, { type: 'sine', dur: 0.22, vol: 0.075, slide: 440, lp: 2200, echo: true });
+      for (let i = 0; i < 12; i++) {
+        const a = (i / 12) * Math.PI * 2;
+        _SW_POS.set(this.pos.x + Math.cos(a) * 0.65, this.pos.y + 0.14, this.pos.z + Math.sin(a) * 0.65);
+        _SW_VEL.set(Math.cos(a) * 3.8, 0.45, Math.sin(a) * 3.8);
+        this.fx.spawn(_SW_POS, { color: 0x5ae6a8, size: 0.30, life: 0.48, vel: _SW_VEL });
+      }
+      return;
+    }
     const ec = typeof window !== 'undefined' ? window.EngineConfig?.v : null;
     const gravScale = ec?.gravityScale ?? 1;
     const shakeMul = ec?.shakeScale ?? 1;

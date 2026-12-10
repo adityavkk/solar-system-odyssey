@@ -293,11 +293,15 @@ Object.assign(EveHud.prototype, {
     const astroEl = this._scaleLensAstro;
     if (!astroEl || typeof world === 'undefined' || !world?.bodies || typeof G === 'undefined' || !G.pos) return;
     let astroRec = null;
-    if (typeof orbitPilot !== 'undefined' && orbitPilot?.active && orbitPilot.target) {
-      if (orbitPilot.target.kind === 'world') {
-        astroRec = world.bodies.get(orbitPilot.target.id) || null;
-      } else if (orbitPilot.target.kind === 'sig' && typeof signatures !== 'undefined') {
-        const linked = orbitPilot.target.id === 'halley_core' ? 'comet' : signatures.get?.(orbitPilot.target.id)?.def?.linkedBody;
+    const otRef = (typeof window !== 'undefined' && window.ObjectTracker?.active && window.ObjectTracker.target)
+      ? window.ObjectTracker.target : null;
+    const activeOrbRef = (typeof orbitPilot !== 'undefined' && orbitPilot?.active && orbitPilot.target)
+      ? orbitPilot.target : otRef;
+    if (activeOrbRef) {
+      if (activeOrbRef.kind === 'world') {
+        astroRec = world.bodies.get(activeOrbRef.id) || null;
+      } else if (activeOrbRef.kind === 'sig' && typeof signatures !== 'undefined') {
+        const linked = activeOrbRef.id === 'halley_core' ? 'comet' : signatures.get?.(activeOrbRef.id)?.def?.linkedBody;
         if (linked) astroRec = world.bodies.get(linked) || null;
       }
     }
@@ -352,9 +356,152 @@ Object.assign(EveHud.prototype, {
     }
   },
 
+  _ensureObjectTrackerHooks() {
+    if (typeof document === 'undefined') return;
+    if (!document.getElementById('v11-ot-hud-css')) {
+      const st = document.createElement('style');
+      st.id = 'v11-ot-hud-css';
+      st.textContent = `
+        .ot-orbit-pill {
+          display: inline-flex;
+          align-items: center;
+          gap: 3px;
+          padding: 1px 6px;
+          border-radius: 999px;
+          border: 1px solid rgba(255, 209, 102, 0.56);
+          background: rgba(24, 42, 68, 0.86);
+          color: #ffe399;
+          font-family: var(--font-mono, ui-monospace, monospace);
+          font-size: 8.5px;
+          font-weight: 700;
+          letter-spacing: 0.06em;
+          text-transform: uppercase;
+          line-height: 1.25;
+          white-space: nowrap;
+          flex: none;
+          box-shadow: 0 0 8px rgba(255, 209, 102, 0.22);
+        }
+        .ot-orbit-pill.approaching {
+          border-color: rgba(110, 231, 255, 0.54);
+          color: #8df0ff;
+          box-shadow: 0 0 8px rgba(110, 231, 255, 0.22);
+        }
+        .ot-orbit-pill.chip {
+          margin-left: 5px;
+          font-size: 8.5px;
+          padding: 1px 5px;
+        }
+        .ot-orbit-pill.hidden { display: none !important; }
+      `;
+      document.head.appendChild(st);
+    }
+
+    // Capture-phase Overview row dblclick: locks & tracks ANY planet, moon, signature, or station
+    // directly into smart approach + pseudogravity orbit follow!
+    const ovList = $('ov-list');
+    if (ovList && !ovList.dataset.otDblBound) {
+      ovList.dataset.otDblBound = '1';
+      ovList.addEventListener('dblclick', e => {
+        const row = e.target?.closest?.('.ov-row');
+        if (!row) return;
+        const kind = row.dataset.kind;
+        const id = row.dataset.id;
+        if (!kind || !id || !window.ObjectTracker?.lockAndTrack) return;
+        e.preventDefault();
+        e.stopPropagation();
+        window.HUDFocus?.noteOverviewInteract?.();
+        window.ObjectTracker.lockAndTrack({ kind, id });
+      }, true);
+    }
+
+    // Also route dblclick AND touch double-tap on 2D tactical brackets straight to ObjectTracker
+    // (recording Tap #1 on PointerRouter so bracket->canvas & bracket->bracket double-taps work
+    // natively on both Chrome and real iOS Safari without any deferred tap-to-fly race!)
+    const tbHost = $('tactical-brackets');
+    if (tbHost && !tbHost.dataset.otDblBound) {
+      tbHost.dataset.otDblBound = '1';
+      tbHost.addEventListener('pointerup', e => {
+        if (e.button && e.button !== 0) return;
+        const item = e.target?.closest?.('.tb-item');
+        if (!item) return;
+        const kind = item.dataset.kind;
+        const id = item.dataset.id;
+        if (!kind || !id) return;
+        const ptr = window.__cosmicGame?.pointer;
+        if (ptr && typeof ptr.recordExternalTap === 'function') {
+          const locked = ptr.recordExternalTap(e.clientX, e.clientY, { kind, id });
+          if (locked) {
+            e.preventDefault();
+            e.stopPropagation();
+          }
+        }
+      }, true);
+      tbHost.addEventListener('dblclick', e => {
+        const item = e.target?.closest?.('.tb-item');
+        if (!item) return;
+        const kind = item.dataset.kind;
+        const id = item.dataset.id;
+        if (!kind || !id || !window.ObjectTracker?.lockAndTrack) return;
+        e.preventDefault();
+        e.stopPropagation();
+        window.__cosmicGame?.pointer?.cancelPendingTap?.();
+        window.ObjectTracker.lockAndTrack({ kind, id });
+      }, true);
+    }
+  },
+
+  _syncObjectTrackerBadge() {
+    if (typeof document === 'undefined') return;
+    const ot = typeof window !== 'undefined' ? window.ObjectTracker : null;
+    const curId = this.selected?.id || null;
+    const isTracked = !!(ot?.active && ot.target?.id && curId && ot.target.id === curId);
+    const isApproach = isTracked && ot.phase === 'approaching';
+    const tagTxt = isApproach ? '◎ LOCK' : '◎ ORBIT';
+
+    // 1) Overview Selected Target badge (#ov-sel-badge sibling in .ov-sel-row)
+    const selBadge = $('ov-sel-badge');
+    if (selBadge && selBadge.parentNode) {
+      let pill = this._ovSelOtPill;
+      if (!pill || !pill.isConnected) {
+        pill = document.getElementById('ov-sel-ot-badge');
+        if (!pill) {
+          pill = document.createElement('span');
+          pill.id = 'ov-sel-ot-badge';
+          pill.className = 'ot-orbit-pill hidden';
+          selBadge.insertAdjacentElement('afterend', pill);
+        }
+        this._ovSelOtPill = pill;
+      }
+      pill.classList.toggle('hidden', !isTracked);
+      pill.classList.toggle('approaching', isApproach);
+      if (isTracked) setText(pill, tagTxt);
+    }
+
+    // 2) Quiet Cockpit collapsed Selected Target chip (#v7-target-chip)
+    const chip = document.getElementById('v7-target-chip');
+    if (chip) {
+      let cPill = this._chipOtPill;
+      if (!cPill || !cPill.isConnected) {
+        cPill = document.getElementById('v7-tc-ot-badge');
+        if (!cPill) {
+          cPill = document.createElement('span');
+          cPill.id = 'v7-tc-ot-badge';
+          cPill.className = 'ot-orbit-pill chip hidden';
+          chip.appendChild(cPill);
+        }
+        this._chipOtPill = cPill;
+      }
+      cPill.classList.toggle('hidden', !isTracked);
+      cPill.classList.toggle('approaching', isApproach);
+      if (isTracked) setText(cPill, tagTxt);
+    }
+  },
+
   updateShipHud() {
     this._ensureScaleLens();
     this._ensureOverviewScaleNote();
+    this._ensureObjectTrackerHooks();
+    this._syncObjectTrackerBadge();
     const cinBusy = this._isCinematicBusy();
     const camDirBusy = !!(
       (typeof CameraDirector !== 'undefined' && CameraDirector?.busy) ||
@@ -479,6 +626,27 @@ Object.assign(EveHud.prototype, {
       } else {
         this._lastOrbitBodyId = null;
       }
+      this._emaSpeedKms = trueSpeedKms;
+      this._lastSpeedFrameT = curFrameT;
+    } else if (typeof window !== 'undefined' && window.ObjectTracker?.active && !window.ObjectTracker.viaWarp && window.ObjectTracker.phase === 'orbiting' && window.ObjectTracker.target) {
+      const ot = window.ObjectTracker;
+      const spdMul = clamp(ot.speedRatio || 1.0, 0.35, 2.4);
+      const orbKms = ot.target.kind === 'station'
+        ? 7.66 * spdMul
+        : computeOrbitSpeedKmS(ot.target, G.pos, world, signatures, spdMul);
+      trueSpeedKms = orbKms;
+      const fmt = typeof fmtTrueSpeed === 'function'
+        ? fmtTrueSpeed(trueSpeedKms)
+        : { val: trueSpeedKms < 10 ? trueSpeedKms.toFixed(1) : Math.round(trueSpeedKms).toLocaleString(), unit: 'km/s' };
+      velNum = fmt.val;
+      velUnit = fmt.unit;
+      this._prevShipPos.copy(G.pos);
+      this._hasPrevShipPos = true;
+      this._wasOrbiting = true;
+      this._lastOrbitKmS = orbKms;
+      if (ot.target.kind === 'world') this._lastOrbitBodyId = ot.target.id;
+      else if (ot.target.kind === 'station') this._lastOrbitBodyId = 'earth';
+      else this._lastOrbitBodyId = null;
       this._emaSpeedKms = trueSpeedKms;
       this._lastSpeedFrameT = curFrameT;
     } else {
@@ -766,20 +934,25 @@ Object.assign(EveHud.prototype, {
     const isOverdrive = !!(G.overdriveT > 0 || G.boostT > 0);
     $('ship-hud')?.classList.toggle('overdrive', isOverdrive);
 
+    const otActive = !!(typeof window !== 'undefined' && window.ObjectTracker?.active && !window.ObjectTracker.viaWarp);
+    const otOrbit = !!(otActive && window.ObjectTracker.phase === 'orbiting');
+    const otApproach = !!(otActive && window.ObjectTracker.phase === 'approaching');
     let modeLbl = 'STANDBY';
     if (warpDrive.stage === 'align') modeLbl = 'ALIGNING';
     else if (warpDrive.stage === 'spool') modeLbl = 'SPOOLING';
     else if (warpDrive.stage === 'warp') modeLbl = 'WARP';
     else if (warpDrive.stage === 'decel') modeLbl = 'DECEL';
     else if (G.inTail) modeLbl = 'TAIL SURF';
-    else if (isOverdrive) modeLbl = 'OVERDRIVE';
+    else if (isOverdrive && !otOrbit) modeLbl = 'OVERDRIVE';
+    else if (otOrbit) modeLbl = isOverdrive ? 'ESCAPE BURN' : 'ORBIT LOCK';
+    else if (otApproach) modeLbl = 'TRACKING';
     else if (orbitPilot.active) modeLbl = 'ORBIT';
     else if (G.targetPos) modeLbl = 'APPROACH';
     else if (inInterstellar) modeLbl = 'INTERSTELLAR';
     else if (Math.abs(G.speed) > 2) modeLbl = G.speedMode === 'fast' ? 'MAX THRUST' : 'CRUISE';
     const modeEl = $('ship-mode-lbl');
     setText(modeEl, modeLbl);
-    if (modeEl) modeEl.className = 'sh-mode' + (warpDrive.active ? ' warp' : orbitPilot.active ? ' orbit' : isOverdrive ? ' boost' : '');
+    if (modeEl) modeEl.className = 'sh-mode' + (warpDrive.active ? ' warp' : (orbitPilot.active || otActive) ? (isOverdrive ? ' boost' : ' orbit') : isOverdrive ? ' boost' : '');
 
     // 2. Capacitor 16-segment arc
     const cap = clamp(G.capacitor ?? 1, 0, 1);
@@ -818,8 +991,9 @@ Object.assign(EveHud.prototype, {
     setRing('mod-warp', warpDrive.active ? warpDrive.spoolFrac : 0);
 
     const mo = $('mod-orbit');
-    mo?.classList.toggle('on', orbitPilot.active);
-    setRing('mod-orbit', orbitPilot.active ? 1 : 0);
+    const orbitModuleOn = orbitPilot.active || otOrbit;
+    mo?.classList.toggle('on', orbitModuleOn);
+    setRing('mod-orbit', orbitModuleOn ? 1 : 0);
 
     const mab = $('mod-ab');
     const abCool = G.boostCD > 0 && G.boostT <= 0;
@@ -859,6 +1033,7 @@ Object.assign(EveHud.prototype, {
 
   // Minimal diegetic hairline brackets — active target + up to 5 nearby / freshly pinged POIs
   updateBrackets(camera) {
+    this._ensureObjectTrackerHooks();
     const cinBusy = this._isCinematicBusy();
     const showSpace = G.state === 'run' && G.phase === 'roam' && !cinBusy && !G.starChartOpen && !G.challengeOpen && !LB.open && scope.state === 'idle' && warpDrive.stage !== 'warp' && warpDrive.stage !== 'spool';
     if (!showSpace) {
@@ -930,8 +1105,11 @@ Object.assign(EveHud.prototype, {
     for (let i = 0; i < Math.min(maxExtra, extras.length); i++) candidates.push(extras[i]);
 
     let slot = 0;
+    const otTrack = typeof window !== 'undefined' ? window.ObjectTracker : null;
     for (const c of candidates) {
       if (slot >= this._brackets.length) break;
+      // Avoid duplicate reticle overlap when ObjectTracker draws its animated corner-bracket reticle on this target
+      if (otTrack?.active && otTrack.isTracking?.(c.kind, c.id)) continue;
       const v = this._v.copy(c.pos).project(camera);
       if (v.z > 1 || v.z < -1) continue;
       const px = (v.x * 0.5 + 0.5) * w;

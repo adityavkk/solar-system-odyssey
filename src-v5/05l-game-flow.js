@@ -469,8 +469,15 @@ function enterPlanetSurface(base) {
   audio.land();
 
   const meta = getBodyMeta(base.bodyId);
-  showBanner(`<b>${meta.name}</b> · Tap anywhere to explore`, 2.8);
-  speech.say(`Touchdown on ${meta.name}. Explore ${meta.landmark}!`, { pitch: 1.1 });
+  const fogStats = window.DiscoveryFog?.getWorldDiscoveryStats?.(base.bodyId);
+  const unch = fogStats ? (fogStats.unexploredFeatures ?? ((fogStats.landmarksUnexplored || 0) + (fogStats.experimentsUnexplored || 0))) : 0;
+  if (unch > 0 && !window.DiscoveryFog?.isEducatorRevealAll?.()) {
+    showBanner(`<b>${meta.name}</b> · ${unch} uncharted signal${unch === 1 ? '' : 's'} detected`, 2.8);
+    speech.say(`Touchdown on ${meta.name}. Explore ${unch} uncharted signal${unch === 1 ? '' : 's'} to unlock discoveries!`, { pitch: 1.1 });
+  } else {
+    showBanner(`<b>${meta.name}</b> · Tap anywhere to explore`, 2.8);
+    speech.say(`Touchdown on ${meta.name}. Explore ${meta.landmark}!`, { pitch: 1.1 });
+  }
 }
 
 function leaveSurfaceToSpace(instant = false) {

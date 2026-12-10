@@ -127,7 +127,8 @@
     _slots.push({
       active: false, key: '', kind: '', label: '', sub: '', fact: '',
       x: 0, y: 0, z: 0, dist: 0, sx: 0, sy: 0, onScreen: false, angle: 0,
-      color: '#62f5ff', icon: '◇', featId: '', actId: ''
+      color: '#62f5ff', icon: '◇', featId: '', actId: '',
+      unexplored: false, realLabel: '', realFact: ''
     });
   }
 
@@ -174,6 +175,7 @@
   let _lastWorldId = '';
   let _lastScanCount = -1;
   let _lastToolMask = -1;
+  let _lastExpDiscMask = -1;
   let _discoveryHooked = false;
   let _planetActListenerBound = false;
 
@@ -354,6 +356,11 @@
     SAVE.fieldSeals = SAVE.fieldSeals || {};
     SAVE.fieldSeals[st.bodyId] = { ts: Date.now(), medal: st.routeMedal || null };
     SAVE.crystals = (SAVE.crystals || 0) + 25;
+    if (typeof window !== 'undefined' && window.RPGProgression?.awardXP) {
+      try { window.RPGProgression.awardXP(120, 'Planetary Field Seal'); } catch {}
+    } else {
+      SAVE.xp = (Number(SAVE.xp) || 0) + 120;
+    }
     if (typeof persistSave === 'function') persistSave();
     if (typeof updateHudReadouts === 'function') updateHudReadouts();
     if (typeof renderSurfaceProgress === 'function') renderSurfaceProgress();
@@ -385,7 +392,7 @@
           kind: 'seal',
           id: `field-seal:${st.bodyId}`,
           title: `${meta.name} Field Seal`,
-          subtitle: 'Planetary Field Expedition Mastery (+25 ◆)',
+          subtitle: 'Planetary Field Expedition Mastery (+25 ◆ · +120 XP)',
           worldId: st.bodyId
         });
       }
@@ -396,6 +403,7 @@
           bodyId: st.bodyId,
           worldName: meta.name,
           crystals: 25,
+          xp: 120,
           totalSeals: Object.keys(SAVE.fieldSeals).length
         }
       }));
@@ -725,15 +733,113 @@ body.touch-ui .v9-mp-x{min-width:44px;min-height:44px}
     return _visorOpen;
   }
 
+  function _isExpDiscovered(bodyId, expId, ignoreEducator = false) {
+    if (!bodyId || !expId) return false;
+    if (typeof window !== 'undefined' && window.DiscoveryFog?.isExperimentDiscovered) {
+      return window.DiscoveryFog.isExperimentDiscovered(bodyId, expId, { ignoreEducator });
+    }
+    if (!ignoreEducator && typeof SAVE !== 'undefined' && SAVE?.educatorRevealAll) return true;
+    return !!(typeof SAVE !== 'undefined' && (SAVE?.scannedExps?.[bodyId]?.[expId] || SAVE?.planetActs?.[`${bodyId}:${expId}`]));
+  }
+
+  function _revealExperiment(bodyId, expId, label, via) {
+    if (!bodyId || !expId) return { newlyDiscovered: false, crystals: 0, xp: 0 };
+    if (typeof window !== 'undefined' && window.DiscoveryFog?.markExperimentDiscovered) {
+      return window.DiscoveryFog.markExperimentDiscovered(bodyId, expId, {
+        label,
+        via: via || 'visor',
+        callerPaid: via === 'interact'
+      });
+    }
+    if (typeof SAVE === 'undefined') return { newlyDiscovered: false, crystals: 0, xp: 0 };
+    SAVE.scannedExps = SAVE.scannedExps || {};
+    SAVE.scannedExps[bodyId] = SAVE.scannedExps[bodyId] || {};
+    const wasNew = !SAVE.scannedExps[bodyId][expId] && !SAVE.planetActs?.[`${bodyId}:${expId}`];
+    SAVE.scannedExps[bodyId][expId] = true;
+    let crystals = 0, xp = 0;
+    if (wasNew) {
+      crystals = via === 'interact' ? 14 : 20;
+      xp = 40;
+      SAVE.crystals = (SAVE.crystals || 0) + crystals;
+      if (typeof window !== 'undefined' && window.RPGProgression?.awardXP) {
+        try { window.RPGProgression.awardXP(xp, 'Field Experiment Discovery'); } catch {}
+      } else {
+        SAVE.xp = (Number(SAVE.xp) || 0) + xp;
+      }
+      if (typeof persistSave === 'function') persistSave();
+      if (typeof updateHudReadouts === 'function') updateHudReadouts();
+    }
+    return { newlyDiscovered: wasNew, crystals, xp, name: label || expId };
+  }
+
+  function _dirHint(tx, tz, surf) {
+    if (typeof window !== 'undefined' && window.DiscoveryFog?.getDirectionalHint) {
+      return window.DiscoveryFog.getDirectionalHint({ x: tx, z: tz }, surf?.pos);
+    }
+    const px = surf?.pos ? surf.pos.x : 0;
+    const pz = surf?.pos ? surf.pos.z : 13;
+    const dx = tx - px, dz = tz - pz;
+    const dist = Math.max(1, Math.round(Math.hypot(dx, dz)));
+    const dirs = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
+    let deg = (Math.atan2(dx, -dz) * 180) / Math.PI;
+    if (deg < 0) deg += 360;
+    return `~${dist}m ${dirs[Math.round(deg / 45) % 8]}`;
+  }
+
+  function syncExperimentChecklistFog(surfArg) {
+    const s = surfArg || (typeof surface !== 'undefined' ? surface : null);
+    if (!s || !s.active || !s.bodyId) return;
+    if (typeof window !== 'undefined' && window.DiscoveryFog?.applySurfaceHudFog) {
+      window.DiscoveryFog.applySurfaceHudFog(s);
+      return;
+    }
+    // Standalone fallback if DiscoveryFog hasn't loaded yet
+    const expList = document.getElementById('surf-experiments');
+    const exps = s._planetInteractables || [];
+    if (!expList || !exps.length) return;
+    const btns = Array.from(expList.children);
+    for (let i = 0; i < btns.length && i < exps.length; i++) {
+      const btn = btns[i];
+      const it = exps[i];
+      if (!btn || !it) continue;
+      const revealed = _isExpDiscovered(s.bodyId, it.id);
+      const completed = !!(typeof SAVE !== 'undefined' && SAVE.planetActs?.[`${s.bodyId}:${it.id}`]);
+      if (!revealed) {
+        const hint = _dirHint(it.x, it.z, s);
+        btn.innerHTML = `<span class="sl-dot">◌</span><span>Uncharted Field Site · ${_esc(hint)} · +20 ◆</span>`;
+        btn.title = `Track Uncharted Field Site #${i + 1} (${hint}) — approach or Visor-scan (+20 ◆)`;
+      } else {
+        btn.innerHTML = `<span class="sl-dot">${completed ? '✓' : '✦'}</span><span>${_esc(it.label)}</span>`;
+        btn.title = `Walk to ${it.label}`;
+      }
+    }
+  }
+
   function _showVisorLockCard(sl, bodyId) {
     if (!_visorLockCardEl) return;
     const tagKey = `${bodyId}:${sl.key}`;
     let firstTag = false;
+    let expRevealRes = null;
+
+    // Scanning an unexplored Field Experiment with the Field Analysis Visor reveals it!
+    if (sl.kind === 'exp' && sl.unexplored && sl.actId) {
+      expRevealRes = _revealExperiment(bodyId, sl.actId, sl.realLabel || sl.label, 'visor');
+      sl.unexplored = false;
+      if (sl.realLabel) sl.label = sl.realLabel;
+      sl.fact = `Field site identified! Walk up or press E at ${sl.label} to run this bespoke ${bodyId} mission experiment.`;
+      syncExperimentChecklistFog(typeof surface !== 'undefined' ? surface : null);
+    }
+
     if (typeof SAVE !== 'undefined') {
       SAVE.visorTags = SAVE.visorTags || {};
       if (!SAVE.visorTags[tagKey]) {
         SAVE.visorTags[tagKey] = true;
-        SAVE.crystals = (SAVE.crystals || 0) + 3;
+        if (!expRevealRes?.newlyDiscovered) {
+          SAVE.crystals = (SAVE.crystals || 0) + 3;
+          if (typeof window !== 'undefined' && window.RPGProgression?.awardXP) {
+            try { window.RPGProgression.awardXP(10, 'Visor Triangulation'); } catch {}
+          }
+        }
         firstTag = true;
         if (typeof persistSave === 'function') persistSave();
         if (typeof updateHudReadouts === 'function') updateHudReadouts();
@@ -759,13 +865,16 @@ body.touch-ui .v9-mp-x{min-width:44px;min-height:44px}
     _lockTargetBodyId = bodyId;
     _lockCardTimer = 5.5;
 
-    const typeLabel = sl.kind === 'landmark' ? 'GEOLOGICAL LANDMARK'
+    const typeLabel = sl.kind === 'landmark'
+      ? (sl.unexplored ? 'UNCHARTED SIGNAL' : 'GEOLOGICAL LANDMARK')
       : sl.kind === 'exp' ? 'FIELD EXPERIMENT'
       : sl.kind === 'station' ? 'SIGNATURE STATION'
       : 'LIVE SURFACE PHENOMENON';
     const distM = Math.round(sl.dist);
-    const bonusHtml = firstTag ? '<span class="v9-lc-tag bonus">TAGGED · +3 ◆</span>' : `<span class="v9-lc-tag">${distM} m</span>`;
-    const routeBtn = sl.kind === 'landmark' && sl.featId
+    const bonusHtml = expRevealRes?.newlyDiscovered
+      ? `<span class="v9-lc-tag bonus">REVEALED · +${expRevealRes.crystals} ◆ · +${expRevealRes.xp} XP</span>`
+      : firstTag ? '<span class="v9-lc-tag bonus">TAGGED · +3 ◆</span>' : `<span class="v9-lc-tag">${distM} m</span>`;
+    const routeBtn = sl.kind === 'landmark' && sl.featId && !sl.unexplored
       ? `<button type="button" class="v9-lc-btn gold" id="v9-lc-route">⚡ Ring Race</button>` : '';
 
     _visorLockCardEl.innerHTML = `
@@ -805,50 +914,65 @@ body.touch-ui .v9-mp-x{min-width:44px;min-height:44px}
     let n = 0;
     const px = surf.pos.x, py = surf.pos.y, pz = surf.pos.z;
     const acts = (typeof SAVE !== 'undefined' && SAVE.planetActs) || {};
+    const fog = typeof window !== 'undefined' ? window.DiscoveryFog : null;
+    const educatorReveal = !!(fog?.isEducatorRevealAll?.() || (typeof SAVE !== 'undefined' && SAVE?.educatorRevealAll));
 
-    // 1. Every unvisited Landmark
+    // 1. Every unvisited Landmark (masked until discovered unless Educator Reveal is ON)
     const feats = surf.features || [];
     for (let i = 0; i < feats.length && n < MAX_SLOTS; i++) {
       const f = feats[i];
       if (!f || f.scanned) continue;
       const sl = _slots[n++];
+      const sensor = fog?.getSensorClass?.(f.def.kind) || { icon: '◌', label: 'Geological' };
+      const isMasked = !educatorReveal;
       sl.active = true;
       sl.key = 'lm:' + f.def.id;
       sl.kind = 'landmark';
-      sl.label = f.def.name;
-      sl.sub = 'Unvisited Geological Landmark';
-      sl.fact = f.def.fact || 'Approach to log landmark telemetry & unlock Ring Race.';
+      sl.unexplored = isMasked;
+      sl.realLabel = f.def.name;
+      sl.realFact = f.def.fact || '';
+      sl.label = isMasked ? `Uncharted ${sensor.label} Signal` : f.def.name;
+      sl.sub = isMasked ? 'Uncharted Signal · +15 ◆' : 'Unvisited Geological Landmark';
+      sl.fact = isMasked
+        ? `Uncharted ${sensor.label.toLowerCase()} signature detected ahead. Approach this beacon to chart its name, full science dossier & +15 ◆ (+30 XP)!`
+        : (f.def.fact || 'Approach to log landmark telemetry & unlock Ring Race.');
       sl.x = f.pos.x;
       sl.y = f.pos.y + 3.2;
       sl.z = f.pos.z;
       sl.dist = Math.hypot(sl.x - px, sl.y - py, sl.z - pz);
       sl.color = '#' + ((f.def.glow || 0x62f5ff) >>> 0).toString(16).padStart(6, '0');
-      sl.icon = '◇';
+      sl.icon = isMasked ? '◌' : '◇';
       sl.featId = f.def.id;
       sl.actId = '';
     }
 
-    // 2. Every Bespoke Planet Experiment
+    // 2. Every Bespoke Planet Experiment (masked until approached/scanned!)
     const inters = surf._planetInteractables || [];
     for (let i = 0; i < inters.length && n < MAX_SLOTS; i++) {
       const it = inters[i];
       if (!it) continue;
       const done = !!acts[`${surf.bodyId}:${it.id}`];
+      const revealed = done || _isExpDiscovered(surf.bodyId, it.id);
       const sl = _slots[n++];
       sl.active = true;
       sl.key = 'exp:' + it.id;
       sl.kind = 'exp';
-      sl.label = it.label || it.badgeText || 'Field Experiment';
-      sl.sub = done ? 'Field Experiment Completed ✓' : 'Active Planetary Field Experiment';
+      sl.unexplored = !revealed;
+      sl.realLabel = it.label || it.badgeText || 'Field Experiment';
+      sl.realFact = '';
+      sl.label = revealed ? sl.realLabel : `Uncharted Field Site #${i + 1}`;
+      sl.sub = done ? 'Field Experiment Completed ✓' : (revealed ? 'Active Planetary Field Experiment' : 'Uncharted Field Site · +20 ◆');
       sl.fact = done
-        ? `${sl.label} has been logged — re-trigger anytime to replay its 3D scientific sequence.`
-        : `Walk up or press E at ${sl.label} to run this bespoke ${surf.bodyId} mission experiment!`;
+        ? `${sl.realLabel} has been logged — re-trigger anytime to replay its 3D scientific sequence.`
+        : revealed
+          ? `Walk up or press E at ${sl.realLabel} to run this bespoke ${surf.bodyId} mission experiment!`
+          : 'Uncharted field experiment signature! Hold Visor lock or approach on foot to identify and earn +20 ◆ (+40 XP).';
       sl.x = it.x;
       sl.y = (it.y || 0) + 2.6;
       sl.z = it.z;
       sl.dist = Math.hypot(sl.x - px, sl.y - py, sl.z - pz);
       sl.color = done ? '#5ae6a8' : '#ffd24a';
-      sl.icon = done ? '✓' : '✦';
+      sl.icon = done ? '✓' : (revealed ? '✦' : '◌');
       sl.featId = '';
       sl.actId = it.id;
     }
@@ -1074,7 +1198,8 @@ body.touch-ui .v9-mp-x{min-width:44px;min-height:44px}
         _lockKey = sl.key;
         _lockProg = 0;
       }
-      _lockProg = Math.min(1, _lockProg + (dt * (window.EngineConfig?.v?.visorLockSpeed ?? 1)) / 0.75);
+      const visorMul = (window.RPGProgression?.tuning?.().visorSpeedMul ?? 1) * (window.EngineConfig?.v?.visorLockSpeed ?? 1);
+      _lockProg = Math.min(1, _lockProg + (dt * visorMul) / 0.75);
       if (_lockProg >= 1 && _lockedSlotKey !== sl.key) {
         _lockedSlotKey = sl.key;
         _showVisorLockCard(sl, surf.bodyId);
@@ -1569,7 +1694,7 @@ body.touch-ui .v9-mp-x{min-width:44px;min-height:44px}
     _ensureDOM();
     _sealToastEl.innerHTML = `
       <div class="v9-st-h">
-        <span class="v9-st-badge">🏅 Planetary Field Seal · +25 ◆</span>
+        <span class="v9-st-badge">🏅 Planetary Field Seal · +25 ◆ · +120 XP</span>
         <button type="button" class="v9-st-x" id="v9-st-x" aria-label="Close">✕</button>
       </div>
       <div class="v9-st-title">${_esc(worldName)} Expedition Mastered!</div>
@@ -1603,8 +1728,26 @@ body.touch-ui .v9-mp-x{min-width:44px;min-height:44px}
     window.addEventListener('sso:planet-act', e => {
       const bId = e?.detail?.bodyId;
       if (!bId) return;
+      if (e.detail?.actId) {
+        _revealExperiment(bId, e.detail.actId, e.detail.label, 'interact');
+      }
+      if (typeof surface !== 'undefined' && surface.active && surface.bodyId === bId) {
+        syncExperimentChecklistFog(surface);
+      }
       if (_visorOpen && _visorWorldId === bId) _renderVisorTelemetry(bId);
       checkExpeditionMastery(bId);
+    });
+    window.addEventListener('sso:feature-discovered', e => {
+      const bId = e?.detail?.bodyId;
+      if (typeof surface !== 'undefined' && surface.active && (!bId || surface.bodyId === bId)) {
+        syncExperimentChecklistFog(surface);
+      }
+      if (_visorOpen && bId && _visorWorldId === bId) _renderVisorTelemetry(bId);
+    });
+    window.addEventListener('sso:discovery-fog-changed', () => {
+      if (typeof surface !== 'undefined' && surface.active) {
+        syncExperimentChecklistFog(surface);
+      }
     });
   }
 
@@ -1622,7 +1765,9 @@ body.touch-ui .v9-mp-x{min-width:44px;min-height:44px}
       _wasRouteActive = false;
       _lastScanCount = -1;
       _lastToolMask = -1;
+      _lastExpDiscMask = -1;
       _syncRouteSaves(surf.bodyId);
+      syncExperimentChecklistFog(surf);
     }
 
     // Track Survey Ring Route completion to sync SAVE.routes + HUD medal badges + mastery
@@ -1638,6 +1783,42 @@ body.touch-ui .v9-mp-x{min-width:44px;min-height:44px}
         if (typeof renderSurfaceHud === 'function') renderSurfaceHud();
         if (_visorOpen) _renderVisorTelemetry(surf.bodyId);
         checkExpeditionMastery(surf.bodyId);
+      }
+    }
+
+    // Zero-alloc proximity discovery for unexplored surface experiments (approach <= 9.5 m)
+    const inters = surf._planetInteractables;
+    if (inters && inters.length && !surf.drone?.active) {
+      let expMask = 0;
+      const px = surf.pos.x, pz = surf.pos.z;
+      for (let i = 0; i < inters.length; i++) {
+        const it = inters[i];
+        if (!it) continue;
+        let disc = _isExpDiscovered(surf.bodyId, it.id, true);
+        if (!disc) {
+          const dx = it.x - px, dz = it.z - pz;
+          if (dx * dx + dz * dz <= 90.25) { // 9.5m squared
+            const res = _revealExperiment(surf.bodyId, it.id, it.label, 'approach');
+            disc = true;
+            if (res.newlyDiscovered) {
+              try {
+                if (surf.fx) {
+                  _tmpV2.set(it.x, (it.y || 0) + 1.4, it.z);
+                  surf.fx.burst(_tmpV2, { count: 28, speed: 6.2, size: 0.42, life: 0.85, colors: [0xffd24a, 0x62f5ff, 0xffffff] });
+                }
+              } catch {}
+              try { audio?.tone?.(880, { type: 'triangle', dur: 0.22, vol: 0.09, slide: 1318.5, echo: true }); } catch {}
+              if (typeof showBanner === 'function') {
+                showBanner(`✦ Field Site Discovered: <b>${_esc(it.label)}</b> (+${res.crystals} ◆ · +${res.xp} XP) — press <b>E</b> to activate!`, 3.6);
+              }
+            }
+          }
+        }
+        if (disc) expMask |= (1 << i);
+      }
+      if (expMask !== _lastExpDiscMask) {
+        _lastExpDiscMask = expMask;
+        syncExperimentChecklistFog(surf);
       }
     }
 
@@ -1680,6 +1861,7 @@ body.touch-ui .v9-mp-x{min-width:44px;min-height:44px}
     _lastWorldId = '';
     _lastScanCount = -1;
     _lastToolMask = -1;
+    _lastExpDiscMask = -1;
     _hideFieldEventVisuals();
     _hideMediaPeek();
     _hideSealToast();
@@ -1694,6 +1876,7 @@ body.touch-ui .v9-mp-x{min-width:44px;min-height:44px}
     getMedalIcon,
     getExpeditionStatus,
     checkExpeditionMastery,
+    syncExperimentChecklistFog,
     spawnFieldEventNow,
     getActiveFieldEvent() { return _activeEvent; },
     offerMediaPeek,

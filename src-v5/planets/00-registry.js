@@ -60,6 +60,19 @@ function registerPlanetModule(bodyId, mod) {
     return sp;
   }
 
+  function _redrawRegistryBadge(sp, text, accentHex = 0x62f5ff) {
+    if (!sp || !sp.material) return sp;
+    const fresh = _makeBadgeSprite(text, accentHex);
+    const oldMap = sp.material.map;
+    sp.material.map = fresh.material.map;
+    sp.material.needsUpdate = true;
+    if (oldMap && oldMap !== fresh.material.map && typeof oldMap.dispose === 'function') oldMap.dispose();
+    fresh.material.map = null;
+    fresh.material.dispose();
+    return sp;
+  }
+  if (typeof window !== 'undefined') window.__redrawRegistryBadge = _redrawRegistryBadge;
+
   function _awardPlanetCrystals(n) {
     if (!n || typeof SAVE === 'undefined') return;
     SAVE.crystals = (SAVE.crystals || 0) + n;
@@ -90,7 +103,24 @@ function registerPlanetModule(bodyId, mod) {
       awardCrystals: _awardPlanetCrystals,
       showBanner: (html, dur = 3.2) => { if (typeof showBanner === 'function') showBanner(html, dur); },
       isReducedMotion: () => !!(typeof ComfortUI !== 'undefined' && ComfortUI.isReducedMotion?.()),
-      makeBadge: _makeBadgeSprite,
+      makeBadge: (text, accentHex = 0x62f5ff) => {
+        const stats = window.DiscoveryFog?.getWorldDiscoveryStats?.(surface.bodyId);
+        const reveal = !window.DiscoveryFog
+          || window.DiscoveryFog.isEducatorRevealAll?.()
+          || (stats && stats.discoveredFeatures > 0);
+        const initTxt = reveal ? text : '◌ Uncharted Feature';
+        const sp = _makeBadgeSprite(initTxt, accentHex);
+        sp.userData._fogMeta = {
+          kind: 'ambient',
+          realText: text,
+          maskedText: '◌ Uncharted Feature',
+          accentHex,
+          shownText: initTxt
+        };
+        surface._ambientBadges = surface._ambientBadges || [];
+        surface._ambientBadges.push(sp);
+        return sp;
+      },
       getGroundY: (x, z) => surface.getHeight(x, z),
       placeOnGround: (obj, x, z, yOff = 0) => {
         const y = surface.getHeight(x, z) + yOff;
@@ -147,12 +177,24 @@ function registerPlanetModule(bodyId, mod) {
         halo.group.position.y = 0.14;
         root.add(halo.group);
 
-        const badge = _makeBadgeSprite(cfg.badge || cfg.label || 'Inspect', col);
+        const itemId = cfg.id || `act_${interactables.length}`;
+        const realBadge = cfg.badge || cfg.label || 'Inspect';
+        const expKnown = !window.DiscoveryFog || window.DiscoveryFog.isExperimentDiscovered(surface.bodyId, itemId);
+        const initBadgeText = expKnown ? realBadge : '◌ Uncharted Field Site';
+        const badge = _makeBadgeSprite(initBadgeText, col);
+        badge.userData._fogMeta = {
+          kind: 'registry',
+          id: itemId,
+          realText: realBadge,
+          maskedText: '◌ Uncharted Field Site',
+          accentHex: col,
+          shownText: initBadgeText
+        };
         badge.position.set(0, cfg.badgeY ?? 3.6, 0);
         root.add(badge);
 
         const item = {
-          id: cfg.id || `act_${interactables.length}`,
+          id: itemId,
           label: cfg.label || cfg.badge || 'Activate',
           badgeText: cfg.badge || cfg.label || 'Activate',
           x, z, y,
@@ -194,6 +236,8 @@ function registerPlanetModule(bodyId, mod) {
     this._planetModGroup = null;
     this._planetModState = null;
     this._planetInteractables = [];
+    this._ambientBadges = [];
+    this._propPlates = [];
     this.nearInteractable = null;
 
     const mod = PLANET_MODULES[this.bodyId];
@@ -328,6 +372,8 @@ function registerPlanetModule(bodyId, mod) {
     this._planetModState = null;
     this._planetModHelpers = null;
     this._planetInteractables = [];
+    this._ambientBadges = [];
+    this._propPlates = [];
     this.nearInteractable = null;
   };
 })();

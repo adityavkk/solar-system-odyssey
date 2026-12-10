@@ -477,6 +477,100 @@ class SpaceAudio {
   }
   jump() { this.tone(330, { type: 'sine', dur: 0.2, vol: 0.09, slide: 520, lp: 1800 }); }
 
+  // --- v11 RPG Progression & Traversal Procedural D-Lydian SFX (0 KB) -------
+  levelUp(level = 2) {
+    if (!this.running || this.muted) return;
+    const isRankJump = level === 4 || level === 8 || level === 13 || level === 17 || level >= 20;
+    // Warm D3 foundation + luminous D Lydian arpeggio (D4 F#4 A4 C#5 D5 F#5)
+    this.tone(146.83, { type: 'sine', dur: 0.95, vol: 0.14, attack: 0.02, lp: 480, echo: true });
+    const seq = isRankJump
+      ? [293.66, 369.99, 440.00, 554.37, 587.33, 739.99, 880.00, 1174.66]
+      : [293.66, 369.99, 440.00, 554.37, 587.33, 739.99];
+    seq.forEach((f, i) => {
+      const at = i * 0.068;
+      this.tone(f, { type: 'sine', dur: 0.85, vol: 0.105, at, attack: 0.015, lp: 3400, echo: true });
+      this.tone(f * 2, { type: 'triangle', dur: 0.38, vol: 0.032, at: at + 0.015, attack: 0.012, lp: 3600 });
+    });
+  }
+
+  upgradeInstall(pillarId = 'ship', tier = 2) {
+    if (!this.running || this.muted) return;
+    const tIdx = Math.max(1, Math.min(4, Math.floor(Number(tier) || 2)));
+    // Tactile hardware latch click + low pneumatic lock-in thump
+    this.noise({ dur: 0.09, vol: 0.13, freq: 1850 + tIdx * 240, type: 'bandpass', q: 2.2 });
+    this.tone(110, { type: 'sine', dur: 0.24, vol: 0.17, slide: 73.42, attack: 0.006, lp: 340 });
+    // Rising D-Lydian harmonic lock chord scaled by tier brilliance
+    const chord = tIdx >= 4
+      ? [293.66, 440.00, 554.37, 739.99, 880.00]
+      : tIdx === 3
+        ? [293.66, 415.30, 587.33, 739.99]
+        : [293.66, 369.99, 587.33];
+    const pillarShift = pillarId === 'science' ? 1.122 : pillarId === 'drone' ? 1.25 : pillarId === 'rover' ? 0.89 : 1.0;
+    chord.forEach((f, i) => {
+      const freq = Math.min(2200, f * (i === chord.length - 1 ? pillarShift : 1));
+      this.tone(freq, { type: 'sine', dur: 0.72, vol: 0.10, at: 0.06 + i * 0.062, attack: 0.014, lp: 3400, echo: true });
+      this.tone(freq * 1.5, { type: 'triangle', dur: 0.34, vol: 0.03, at: 0.08 + i * 0.062, lp: 3200 });
+    });
+  }
+
+  // Distinct ~0.6s D-Lydian audio signature per hardware pillar
+  previewUpgradeSound(pillarId = 'ship', tier = 2) {
+    if (!this.running || this.muted) return;
+    const tK = 1 + (Math.max(1, Math.min(4, Number(tier) || 2)) - 1) * 0.09;
+    if (pillarId === 'ship') {
+      // Sleek rising ion plasma turbine sweep
+      this.noise({ dur: 0.42, vol: 0.085, freq: 950 * tK, type: 'bandpass', q: 1.5 });
+      this.tone(146.83 * tK, { type: 'sine', dur: 0.56, vol: 0.12, slide: 440.00 * tK, attack: 0.02, lp: 1800, echo: true });
+      this.tone(293.66 * tK, { type: 'triangle', dur: 0.48, vol: 0.055, at: 0.06, slide: 587.33 * tK, attack: 0.02, lp: 2600, echo: true });
+    } else if (pillarId === 'rover') {
+      // Punchy electric repulsor hum + hover bounce
+      this.tone(110 * tK, { type: 'triangle', dur: 0.28, vol: 0.13, slide: 220 * tK, attack: 0.008, lp: 900 });
+      this.noise({ dur: 0.16, vol: 0.09, freq: 1450, type: 'bandpass', at: 0.04, q: 2.0 });
+      this.tone(329.63 * tK, { type: 'sine', dur: 0.34, vol: 0.085, at: 0.12, slide: 440.00 * tK, lp: 2200, echo: true });
+      this.tone(554.37 * tK, { type: 'sine', dur: 0.28, vol: 0.055, at: 0.24, lp: 2800, echo: true });
+    } else if (pillarId === 'suit') {
+      // Airy PLSS lift hiss + bright D-Lydian #4 glide bell (D5 -> G#5 -> A5)
+      this.noise({ dur: 0.24, vol: 0.075, freq: 2100, type: 'highpass' });
+      this.tone(587.33, { type: 'sine', dur: 0.34, vol: 0.09, at: 0.04, lp: 3200, echo: true });
+      this.tone(830.61 * (0.96 + 0.04 * tK), { type: 'sine', dur: 0.36, vol: 0.08, at: 0.16, lp: 3600, echo: true });
+      this.tone(880.00, { type: 'triangle', dur: 0.32, vol: 0.05, at: 0.28, lp: 3600, echo: true });
+    } else if (pillarId === 'science') {
+      // Crystalline resonance interferometer triad
+      this.tone(739.99, { type: 'sine', dur: 0.38, vol: 0.09, at: 0.0, lp: 3800, echo: true });
+      this.tone(1108.73, { type: 'sine', dur: 0.36, vol: 0.075, at: 0.14, lp: 4200, echo: true });
+      this.tone(880.00 * tK, { type: 'triangle', dur: 0.34, vol: 0.055, at: 0.26, lp: 4000, echo: true });
+    } else {
+      // Drone: agile dual-tone autonomous wingman chirp
+      this.tone(659.25, { type: 'sine', dur: 0.14, vol: 0.09, at: 0.0, slide: 987.77, lp: 3400, echo: true });
+      this.tone(987.77, { type: 'sine', dur: 0.16, vol: 0.085, at: 0.16, slide: 1318.51, lp: 3800, echo: true });
+      this.tone(739.99 * tK, { type: 'triangle', dur: 0.26, vol: 0.055, at: 0.32, lp: 3600, echo: true });
+    }
+  }
+
+  // Suit Mk.III zero-fuel holographic glider wing deployment
+  wingDeploy() {
+    if (!this.running || this.muted) return;
+    this.noise({ dur: 0.22, vol: 0.09, freq: 2400, type: 'highpass' });
+    this.tone(415.30, { type: 'sine', dur: 0.28, vol: 0.08, slide: 587.33, attack: 0.01, lp: 3200, echo: true });
+    this.tone(880.00, { type: 'triangle', dur: 0.26, vol: 0.045, at: 0.05, slide: 1174.66, lp: 3800, echo: true });
+  }
+
+  // Suit Mk.IV directional 3D air-dash impulse
+  airDash() {
+    if (!this.running || this.muted) return;
+    this.tone(146.83, { type: 'sine', dur: 0.22, vol: 0.17, slide: 58, attack: 0.005, lp: 360 });
+    this.noise({ dur: 0.20, vol: 0.14, freq: 1800, type: 'bandpass', q: 1.2 });
+    this.tone(587.33, { type: 'sine', dur: 0.26, vol: 0.09, at: 0.015, slide: 1174.66, attack: 0.008, lp: 3600, echo: true });
+  }
+
+  // Rover Mk.III mid-air ventral repulsor kick
+  roverHop() {
+    if (!this.running || this.muted) return;
+    this.tone(110, { type: 'sine', dur: 0.20, vol: 0.17, slide: 246.94, attack: 0.006, lp: 540, dest: this.engineBus });
+    this.noise({ dur: 0.12, vol: 0.11, freq: 1350, type: 'bandpass', q: 1.6 });
+    this.tone(440.00, { type: 'triangle', dur: 0.22, vol: 0.065, at: 0.02, slide: 659.25, lp: 2800, echo: true });
+  }
+
   // Continuous jetpack hiss (start/stop are idempotent).
   jet(on) {
     if (on && (!this.running || this.muted)) return;
@@ -966,17 +1060,29 @@ function defaultSave() {
     mission: null,        // active mission { id, n }
     missionsDone: [],
     engineConfig: null,   // v10 EngineConfig user tuning overrides
+    // v11 RPG Progression Spine
+    upgrades: { ship: 1, rover: 1, suit: 1, science: 1, drone: 1 },
+    cores: { ship: 'apex', rover: 'drifter', suit: 'glider' },
+    unlockedCores: { ship: ['apex'], rover: ['drifter'], suit: ['glider'] },
+    relics: {},
+    equippedRelics: [],
+    xp: 0,
+    rankLevel: 1,
+    educatorRevealAll: false,
     eleven: { enabled: false, proxyUrl: 'http://localhost:3847/api/tts', voiceId: 'JBFqnCBsd6RMkjVDRZzb', modelId: 'eleven_flash_v2_5' }
   };
 }
 
 function loadSave() {
+  const def = defaultSave();
+  let merged = def;
   try {
     const raw = localStorage.getItem(SAVE_KEY) || localStorage.getItem(SAVE_KEY_V4) || localStorage.getItem(SAVE_KEY_V3) || localStorage.getItem(SAVE_KEY_V1);
     if (raw) {
       const parsed = JSON.parse(raw);
-      return {
-        ...defaultSave(),
+      const parsedUC = (parsed.unlockedCores && typeof parsed.unlockedCores === 'object') ? parsed.unlockedCores : {};
+      merged = {
+        ...def,
         ...parsed,
         look: { ...DEFAULT_LOOK, ...(parsed.look || {}) },
         worldStamps: parsed.worldStamps || {},
@@ -994,18 +1100,36 @@ function loadSave() {
         touchMode: parsed.touchMode === 'on' ? 'stick' : (['auto', 'stick', 'arrows', 'off'].includes(parsed.touchMode) ? parsed.touchMode : 'auto'),
         scienceOverlay: false,
         exoVisited: parsed.exoVisited || {},
-        tracks: Array.isArray(parsed.tracks) ? parsed.tracks : { ...defaultSave().tracks, ...(parsed.tracks || {}) },
+        tracks: Array.isArray(parsed.tracks) ? parsed.tracks : { ...def.tracks, ...(parsed.tracks || {}) },
         trackMastery: parsed.trackMastery || {},
         launchedMissions: parsed.launchedMissions || {},
         coresDrilled: parsed.coresDrilled || {},
         seismicDone: parsed.seismicDone || {},
         visitedStars: parsed.visitedStars || {},
         missionsDone: parsed.missionsDone || [],
-        engineConfig: parsed.engineConfig || null
+        engineConfig: parsed.engineConfig || null,
+        upgrades: { ...def.upgrades, ...(parsed.upgrades && typeof parsed.upgrades === 'object' ? parsed.upgrades : {}) },
+        cores: { ...def.cores, ...(parsed.cores && typeof parsed.cores === 'object' ? parsed.cores : {}) },
+        unlockedCores: {
+          ship: Array.isArray(parsedUC.ship) && parsedUC.ship.length ? parsedUC.ship : def.unlockedCores.ship.slice(),
+          rover: Array.isArray(parsedUC.rover) && parsedUC.rover.length ? parsedUC.rover : def.unlockedCores.rover.slice(),
+          suit: Array.isArray(parsedUC.suit) && parsedUC.suit.length ? parsedUC.suit : def.unlockedCores.suit.slice()
+        },
+        relics: (parsed.relics && typeof parsed.relics === 'object' && !Array.isArray(parsed.relics)) ? parsed.relics : {},
+        equippedRelics: Array.isArray(parsed.equippedRelics) ? parsed.equippedRelics : [],
+        xp: Math.max(0, Number(parsed.xp) || 0),
+        rankLevel: Math.max(1, Math.min(20, Math.round(Number(parsed.rankLevel) || 1))),
+        educatorRevealAll: !!parsed.educatorRevealAll
       };
     }
   } catch {}
-  return defaultSave();
+  try {
+    const rpg = typeof RPGProgression !== 'undefined'
+      ? RPGProgression
+      : (typeof window !== 'undefined' ? window.RPGProgression : null);
+    rpg?.ensureMigrated?.(merged);
+  } catch {}
+  return merged;
 }
 
 const SAVE = loadSave();

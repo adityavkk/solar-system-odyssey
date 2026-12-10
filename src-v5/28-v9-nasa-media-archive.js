@@ -2036,7 +2036,7 @@ body.touch-ui .v9-th-btn.hidden,
         </div>
         <div class="v9-th-foot">
           <button type="button" class="v9-th-btn" id="v9-th-read">🔊 Listen</button>
-          <button type="button" class="v9-th-btn hidden" id="v9-th-compare">⚖ Scale &amp; Spectrum</button>
+          <button type="button" class="v9-th-btn hidden" id="v9-th-compare">⚖ Universe Size Comparison</button>
           <button type="button" class="v9-th-btn hidden" id="v9-th-mystery">🕸 Mystery Board</button>
           <span class="v9-th-spacer"></span>
           <button type="button" class="v9-th-btn primary" id="v9-th-done">Done</button>

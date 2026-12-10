@@ -312,9 +312,9 @@ const CosmicMystery = (() => {
         {
           id: 'human_mars',
           step: 3,
-          title: 'Ingenuity Wings & MOXIE',
-          subtitle: 'Mars · Powered Flight & O₂ Generator',
-          shortGoal: 'Test Mars Ingenuity or MOXIE',
+          title: 'Thin-Air Wings & O₂ Rig',
+          subtitle: 'Mars · Rumored Flight & Oxygen Tech',
+          shortGoal: 'Explore Mars Field Sites',
           targetKind: 'world',
           bodyId: 'mars',
           landmarks: ['olympus', 'valles'],

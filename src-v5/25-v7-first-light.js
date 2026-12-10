@@ -424,7 +424,7 @@
       const el = this._ensurePill();
       if (!el) return;
       const inRun = typeof G !== 'undefined' && G && G.state === 'run';
-      const blocked = inRun && (G.phase === 'galaxy' || G.phase === 'launch' || G.phase === 'stargaze' || G.starChartOpen || G.challengeOpen);
+      const blocked = inRun && (G.phase === 'galaxy' || G.phase === 'launch' || G.phase === 'stargaze' || G.starChartOpen || G.challengeOpen || this._hiddenForOtherOrbit);
       if (!this.active || !inRun || blocked) {
         if (this.step !== 'complete') el.classList.add('hidden');
         this._setFirstLightOn(false);
@@ -441,7 +441,14 @@
         return;
       }
       if (this.step === 'dawn') {
-        el.innerHTML = `<span class="v7fl-dot"></span><span class="v7fl-msg">Welcome to Earth Orbit · Ready for your first voyage?</span><button type="button" class="v7fl-cta" id="v7fl-act">🌙 Warp to the Moon [Q]</button><button type="button" class="v7fl-skip" id="v7fl-skip">Skip</button>`;
+        const eRec = typeof world !== 'undefined' ? world?.bodies?.get?.('earth') : null;
+        const earthKm = (eRec?.worldPos && typeof G !== 'undefined' && G?.pos)
+          ? (typeof computeSpaceGapKm === 'function' ? computeSpaceGapKm(G.pos, eRec.worldPos, eRec.radius || 0, eRec) : G.pos.distanceTo(eRec.worldPos) * 528)
+          : 0;
+        const lead = earthKm > 260000
+          ? 'Free flight active · Ready to visit the Moon?'
+          : 'Welcome to Earth Orbit · Ready for your first voyage?';
+        el.innerHTML = `<span class="v7fl-dot"></span><span class="v7fl-msg">${lead}</span><button type="button" class="v7fl-cta" id="v7fl-act">🌙 Warp to the Moon [Q]</button><button type="button" class="v7fl-skip" id="v7fl-skip">Skip</button>`;
         el.querySelector('#v7fl-act')?.addEventListener('click', e => { e.stopPropagation(); this.warpToMoon(); });
         el.querySelector('#v7fl-skip')?.addEventListener('click', e => { e.stopPropagation(); this.skip(); });
       } else if (this.step === 'approach_moon') {
@@ -471,11 +478,17 @@
       if (G.phase === 'roam') {
         const warping = typeof warpDrive !== 'undefined' && !!warpDrive?.active;
         const warpingToMoon = warping && warpDrive?.target?.id === 'moon';
-        const orbitingMoon = typeof orbitPilot !== 'undefined' && orbitPilot?.active && orbitPilot?.target?.id === 'moon';
-        const orbitingOther = typeof orbitPilot !== 'undefined' && orbitPilot?.active && !!orbitPilot?.target?.id && orbitPilot.target.id !== 'moon';
+        const tracker = typeof window !== 'undefined' ? window.ObjectTracker : null;
+        const trackerTargetId = (tracker && tracker.active) ? tracker.target?.id : null;
+        const orbitingMoon = (typeof orbitPilot !== 'undefined' && orbitPilot?.active && orbitPilot?.target?.id === 'moon')
+          || (trackerTargetId === 'moon' && tracker?.phase === 'orbiting');
+        const orbitingOther = (typeof orbitPilot !== 'undefined' && orbitPilot?.active && !!orbitPilot?.target?.id && orbitPilot.target.id !== 'moon')
+          || (!!trackerTargetId && trackerTargetId !== 'moon')
+          || (warping && !!warpDrive?.target?.id && warpDrive.target.id !== 'moon');
+        const boostingAway = G.boostT > 0.25 && !orbitingMoon && !warpingToMoon;
         let nearMoon = false;
         const mRec = typeof world !== 'undefined' ? world?.bodies?.get?.('moon') : null;
-        if (!orbitingOther && mRec?.worldPos) {
+        if (!orbitingOther && !boostingAway && mRec?.worldPos) {
           // Gate strictly on physical lunar distance (< 24,000 km) so Earth-orbit ships
           // (365,000+ km away in real space!) NEVER trigger false "Moon orbit achieved"!
           const moonKm = typeof computeSpaceGapKm === 'function'
@@ -483,16 +496,29 @@
             : (G.pos.distanceTo(mRec.worldPos) - (mRec.radius || 0)) * 528;
           nearMoon = moonKm < 24000;
         }
+        // Also ensure nearPlanet doesn't contradict Moon landing when tracking/near another world
+        const nearNonMoon = !!(G.nearPlanet && G.nearPlanet.id && G.nearPlanet.id !== 'moon' && !nearMoon);
+        this._hiddenForOtherOrbit = orbitingOther || nearNonMoon || boostingAway;
         if (this.step === 'dawn') {
           if (warpingToMoon) this.step = 'approach_moon';
+          else if (!warping && !orbitingOther && (orbitingMoon || nearMoon)) {
+            this.step = 'land_moon';
+            if (typeof selectTarget === 'function') selectTarget('world', 'moon', true);
+          }
+        } else if (this.step === 'approach_moon') {
+          if (orbitingOther) this.step = 'dawn';
           else if (!warping && (orbitingMoon || nearMoon)) {
             this.step = 'land_moon';
             if (typeof selectTarget === 'function') selectTarget('world', 'moon', true);
           }
-        } else if (this.step === 'approach_moon' && !warping && (orbitingMoon || nearMoon)) {
-          this.step = 'land_moon';
-          if (typeof selectTarget === 'function') selectTarget('world', 'moon', true);
+        } else if (this.step === 'land_moon') {
+          // Never leave a stale "Land on the Moon [E]" prompt when the player has navigated away to another body!
+          if (orbitingOther || (!warpingToMoon && !orbitingMoon && !nearMoon)) {
+            this.step = 'dawn';
+          }
         }
+      } else {
+        this._hiddenForOtherOrbit = false;
       }
       this._renderPill(false);
     },

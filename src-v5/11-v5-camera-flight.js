@@ -25,9 +25,21 @@ const V5Flight = {
   climbRate: 0,
   rcsTimer: 0,
   targetLockBlend: 0,
+  MIN_FLIGHT_CAM_DIST: 2.2,
+  MAX_FLIGHT_CAM_DIST: 32.0,
+  COSMIC_HANDOFF_RATIO: 0.96,
+  COSMIC_ZOOM_GAIN: 0.24,
   gp: { lx: 0, ly: 0, rx: 0, ry: 0, boost: false, climb: 0, jump: false, interact: false, connected: false, _prevBtn: [] },
 
   init(canvas) {
+    // Wrap pointer.consumeZoom once so wheel + universal iPad pinch zoom scale
+    // flight/orbit camDist smoothly and hand off seamlessly into SeamlessCosmicZoom!
+    if (typeof pointer !== 'undefined' && pointer && typeof pointer.consumeZoom === 'function' && !pointer._v5CosmicZoomHooked) {
+      pointer._v5CosmicZoomHooked = true;
+      const origConsumeZoom = pointer.consumeZoom.bind(pointer);
+      pointer.consumeZoom = () => this.processSpaceZoom(origConsumeZoom());
+    }
+
     window.addEventListener('pointermove', e => {
       if (this.pointerLocked) {
         pointer.lookDX += (e.movementX || 0) * 0.92;
@@ -54,6 +66,70 @@ const V5Flight = {
     });
 
     this.syncHud();
+  },
+
+  // Unified wheel & iPad pinch zoom router for space flight, orbit & SeamlessCosmicZoom
+  processSpaceZoom(rawZoom, gArg = null, sczArg = null) {
+    if (!Number.isFinite(rawZoom) || Math.abs(rawZoom - 1) < 1e-6) return 1;
+    const g = gArg || (typeof G !== 'undefined' ? G : null);
+    if (!g) return rawZoom;
+
+    const _clampFn = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
+
+    // Hangar showcase zoom support
+    if (g.state === 'hangar') {
+      g.hangarZoom = _clampFn((g.hangarZoom || 1) * rawZoom, 0.58, 1.55);
+      return rawZoom;
+    }
+
+    // Pass zoom straight through for surface, galaxy, launch, stargaze, etc.
+    if (g.state !== 'run' || g.phase !== 'roam') return rawZoom;
+
+    const scz = sczArg || (typeof window !== 'undefined' ? window.SeamlessCosmicZoom : (typeof SeamlessCosmicZoom !== 'undefined' ? SeamlessCosmicZoom : null));
+
+    // Do not hijack zoom during blocking modals, station inspection, warp, telescope, photo studio, or cockpit view
+    const blocked = !!(
+      g.challengeOpen || g.starChartOpen ||
+      (typeof LB !== 'undefined' && LB?.open) ||
+      (typeof warpDrive !== 'undefined' && warpDrive?.active) ||
+      (typeof orbitalStation !== 'undefined' && orbitalStation?.inspectMode) ||
+      (typeof scope !== 'undefined' && scope?.state && scope.state !== 'idle') ||
+      (typeof InterstellarJump !== 'undefined' && InterstellarJump?.active) ||
+      (typeof PhotoStudio !== 'undefined' && PhotoStudio?.active) ||
+      this.camMode === 'cockpit'
+    );
+    if (blocked && !(scz && scz.active)) return rawZoom;
+
+    const minDist = this.MIN_FLIGHT_CAM_DIST;
+    const maxDist = this.MAX_FLIGHT_CAM_DIST;
+
+    // Active SeamlessCosmicZoom: route all zoom deltas directly into continuous scale continuum
+    if (scz && scz.active && typeof scz.nudgeZoom === 'function') {
+      const delta = Math.log(rawZoom) * this.COSMIC_ZOOM_GAIN;
+      const res = scz.nudgeZoom(delta, { rawZoom, source: 'camera' });
+      if (res && res.exitedToFlight) {
+        const nextD = (g.camDist || (maxDist * 0.92)) * (res.residualZoom || 1);
+        g.camDist = _clampFn(nextD, minDist, maxDist);
+      }
+      return 1;
+    }
+
+    // Normal flight / planet orbit: scale camDist smoothly, and seamlessly cross into
+    // SeamlessCosmicZoom once zooming OUT past maxDist * 0.96!
+    const curDist = (typeof g.camDist === 'number' && Number.isFinite(g.camDist)) ? g.camDist : 5.4;
+    if (rawZoom > 1 && (curDist >= maxDist * this.COSMIC_HANDOFF_RATIO || curDist * rawZoom > maxDist)) {
+      const toMax = Math.max(1, maxDist / Math.max(0.1, curDist));
+      const excessRatio = curDist >= maxDist * this.COSMIC_HANDOFF_RATIO ? rawZoom : (rawZoom / toMax);
+      g.camDist = maxDist;
+      if (excessRatio > 1.001 && scz && typeof scz.nudgeZoom === 'function') {
+        const delta = Math.log(excessRatio) * this.COSMIC_ZOOM_GAIN;
+        scz.nudgeZoom(delta, { rawZoom: excessRatio, source: 'camera' });
+      }
+      return 1;
+    }
+
+    g.camDist = _clampFn(curDist * rawZoom, minDist, maxDist);
+    return 1;
   },
 
   setCamMode(mode, announce = true) {
@@ -254,7 +330,8 @@ const V5Flight = {
 
   // Update diegetic SVG Cockpit Bridge overlay & Cursor-Steer reticle
   updateOverlays() {
-    const inSpace = G.state === 'run' && G.phase === 'roam';
+    const inCosmic = typeof window !== 'undefined' && !!window.SeamlessCosmicZoom?.active;
+    const inSpace = G.state === 'run' && G.phase === 'roam' && !inCosmic;
     const showCockpit = inSpace && this.camMode === 'cockpit';
     show('cockpit-hud', showCockpit);
     if (showCockpit) {
@@ -290,6 +367,7 @@ const V5Flight = {
 
   // Compute smooth auto-follow camera alignment during manual, joystick, or tap-to-fly flight
   applySpaceAutoChase(dt, isManualMoving, isOrbiting) {
+    if (typeof window !== 'undefined' && window.SeamlessCosmicZoom?.active) return;
     if (this.camMode === 'cockpit' || this.camMode === 'orbit') return;
     if (pointer.dragging || this.pointerLocked) return;
     // In orbit mode around a planet, let the scenic planet+ship auto-compose run instead
