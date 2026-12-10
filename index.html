@@ -56012,7 +56012,14 @@ if (typeof window !== 'undefined') {
         return;
       }
       if (this.step === 'dawn') {
-        el.innerHTML = `<span class="v7fl-dot"></span><span class="v7fl-msg">Welcome to Earth Orbit · Ready for your first voyage?</span><button type="button" class="v7fl-cta" id="v7fl-act">🌙 Warp to the Moon [Q]</button><button type="button" class="v7fl-skip" id="v7fl-skip">Skip</button>`;
+        const eRec = typeof world !== 'undefined' ? world?.bodies?.get?.('earth') : null;
+        const earthKm = (eRec?.worldPos && typeof G !== 'undefined' && G?.pos)
+          ? (typeof computeSpaceGapKm === 'function' ? computeSpaceGapKm(G.pos, eRec.worldPos, eRec.radius || 0, eRec) : G.pos.distanceTo(eRec.worldPos) * 528)
+          : 0;
+        const lead = earthKm > 260000
+          ? 'Free flight active · Ready to visit the Moon?'
+          : 'Welcome to Earth Orbit · Ready for your first voyage?';
+        el.innerHTML = `<span class="v7fl-dot"></span><span class="v7fl-msg">${lead}</span><button type="button" class="v7fl-cta" id="v7fl-act">🌙 Warp to the Moon [Q]</button><button type="button" class="v7fl-skip" id="v7fl-skip">Skip</button>`;
         el.querySelector('#v7fl-act')?.addEventListener('click', e => { e.stopPropagation(); this.warpToMoon(); });
         el.querySelector('#v7fl-skip')?.addEventListener('click', e => { e.stopPropagation(); this.skip(); });
       } else if (this.step === 'approach_moon') {
@@ -56129,7 +56136,7 @@ const STICK_ACTIVATE_SLOP = 10;
 const TAP_MS = 300;
 const TAP_SLOP = 14;
 const DOUBLE_TAP_MS = 340;
-const DOUBLE_TAP_PX = 28;
+const DOUBLE_TAP_PX = 42;
 const PINCH_RELEASE_GUARD_MS = 180;
 
 function _ptClamp(v, lo, hi) {
@@ -56726,6 +56733,41 @@ class PointerRouter {
       clearTimeout(this._pendingTapTimer);
       this._pendingTapTimer = null;
     }
+  }
+
+  cancelPendingTap() {
+    this._cancelPendingTap();
+    this._lastTap = { x: 0, y: 0, t: 0, pick: null };
+  }
+
+  /**
+   * Unifies taps on HTML tactical brackets (.tb-item) with canvas taps so:
+   * - Bracket -> Canvas, Canvas -> Bracket, and Bracket -> Bracket double-taps
+   *   all trigger native ObjectTracker locks (even on real iOS Safari without dblclick)
+   * - Tap #2 on bare canvas NEVER schedules a deferred single-tap waypoint that cancels the lock!
+   */
+  recordExternalTap(x, y, ref = null) {
+    const now = performance.now();
+    this._cancelPendingTap();
+    const isDouble = (now - this._lastTap.t) < DOUBLE_TAP_MS
+      && Math.hypot(x - this._lastTap.x, y - this._lastTap.y) < DOUBLE_TAP_PX;
+    const hitObj = (ref && ref.kind && ref.id)
+      ? { kind: ref.kind, id: ref.id, pixRadius: 99, dist: 0, screenX: x, screenY: y }
+      : (typeof window !== 'undefined' && typeof window.ObjectTracker?.pickAtScreen === 'function'
+          ? (window.ObjectTracker.pickAtScreen(x, y) || null) : null);
+    if (isDouble) {
+      const firstPick = hitObj || this._lastTap.pick || null;
+      this._lastTap = { x: 0, y: 0, t: 0, pick: null };
+      if (firstPick && firstPick.kind && firstPick.id && typeof window !== 'undefined' && window.ObjectTracker?.lockAndTrack) {
+        return !!window.ObjectTracker.lockAndTrack({ kind: firstPick.kind, id: firstPick.id });
+      }
+      if (typeof this.onDoubleTap === 'function') {
+        return this.onDoubleTap(x, y, { firstPick }) === true;
+      }
+      return false;
+    }
+    this._lastTap = { x, y, t: now, pick: hitObj };
+    return false;
   }
 
   reset() {
@@ -66557,10 +66599,28 @@ Object.assign(EveHud.prototype, {
       }, true);
     }
 
-    // Also route dblclick on 2D tactical brackets straight to ObjectTracker
+    // Also route dblclick AND touch double-tap on 2D tactical brackets straight to ObjectTracker
+    // (recording Tap #1 on PointerRouter so bracket->canvas & bracket->bracket double-taps work
+    // natively on both Chrome and real iOS Safari without any deferred tap-to-fly race!)
     const tbHost = $('tactical-brackets');
     if (tbHost && !tbHost.dataset.otDblBound) {
       tbHost.dataset.otDblBound = '1';
+      tbHost.addEventListener('pointerup', e => {
+        if (e.button && e.button !== 0) return;
+        const item = e.target?.closest?.('.tb-item');
+        if (!item) return;
+        const kind = item.dataset.kind;
+        const id = item.dataset.id;
+        if (!kind || !id) return;
+        const ptr = window.__cosmicGame?.pointer;
+        if (ptr && typeof ptr.recordExternalTap === 'function') {
+          const locked = ptr.recordExternalTap(e.clientX, e.clientY, { kind, id });
+          if (locked) {
+            e.preventDefault();
+            e.stopPropagation();
+          }
+        }
+      }, true);
       tbHost.addEventListener('dblclick', e => {
         const item = e.target?.closest?.('.tb-item');
         if (!item) return;
@@ -66569,6 +66629,7 @@ Object.assign(EveHud.prototype, {
         if (!kind || !id || !window.ObjectTracker?.lockAndTrack) return;
         e.preventDefault();
         e.stopPropagation();
+        window.__cosmicGame?.pointer?.cancelPendingTap?.();
         window.ObjectTracker.lockAndTrack({ kind, id });
       }, true);
     }
@@ -109308,10 +109369,12 @@ const ObjectTracker = (() => {
         hit = pref;
       }
       if (!hit) return null;
+      const sx = Number.isFinite(hit.screenX) ? hit.screenX : clientX;
+      const sy = Number.isFinite(hit.screenY) ? hit.screenY : clientY;
 
       const ok = this.lockAndTrack({ kind: hit.kind, id: hit.id, name: hit.name, entity: hit.entity }, ctx);
       if (!ok) return null;
-      _spawnLockBurst(hit.screenX, hit.screenY);
+      _spawnLockBurst(sx, sy);
       return hit;
     },
 
@@ -109334,6 +109397,10 @@ const ObjectTracker = (() => {
 
       const shipPos = ctx.shipPos || g?.pos;
       if (!shipPos) return false;
+
+      // Cancel any pending single-tap tap-to-fly timer so it can NEVER fire 230ms later and release this lock!
+      if (typeof window !== 'undefined') window.__cosmicGame?.pointer?.cancelPendingTap?.();
+      this._lastLockAt = typeof performance !== 'undefined' ? performance.now() : Date.now();
 
       // Cleanly disengage competing autopilots/inspect modes
       if (op?.active) op.stop?.();
@@ -118824,7 +118891,12 @@ $('set-descent-quiz')?.addEventListener('change', e => {
   SAVE.descentQuizOn = !!e.target.checked; persistSave();
 });
 renderer.domElement.addEventListener('dblclick', e => {
-  if (window.ObjectTracker?.handleDoubleTap?.(e.clientX, e.clientY)) return;
+  pointer?.cancelPendingTap?.();
+  // Avoid redundant re-pick right after PointerRouter's native touch onDoubleTap just locked
+  const ot = window.ObjectTracker;
+  const nowMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
+  if (ot?.active && ot._lastLockAt && (nowMs - ot._lastLockAt) < 280) return;
+  if (ot?.handleDoubleTap?.(e.clientX, e.clientY)) return;
   if (G.phase === 'roam' && V5Flight.camMode === 'cockpit') CockpitRide?.rig?.centerLook?.();
 });
 $('set-quality')?.addEventListener('change', e => {
