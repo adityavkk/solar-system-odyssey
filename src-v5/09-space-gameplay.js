@@ -75,27 +75,43 @@ class GravityAssists {
   constructor(world, scene) {
     this.items = [];
     for (const rec of world.bodies.values()) {
-      if (rec.parentId || rec.def.category !== 'planet') continue;
-      const rs = (rec.def?.rings ? rec.def.rings.outer : rec.radius) + clamp(rec.radius * 0.45, 7, 26) + 8; // outside rings & base pad
+      const cat = rec.def?.category;
+      const rad = rec.radius || 0;
+      const isPlanet = !rec.parentId && cat === 'planet';
+      const isMajorDwarf = !rec.parentId && (rec.id === 'pluto' || rec.id === 'ceres');
+      const isLargeMoon = !!rec.parentId && cat === 'moon' && rad >= 2.0;
+      if (!isPlanet && !isMajorDwarf && !isLargeMoon) continue;
+      const capR = rec.def?.rings
+        ? (rec.def.rings.outer + clamp(rad * 0.8, 5.5, 22))
+        : (rec.parentId ? clamp(rad * 2.15, 4.8, 12.2) : clamp(rad * 2.75, 5.4, 155));
+      const rs = isLargeMoon
+        ? Math.max(capR + 2.4, rad + clamp(rad * 0.85, 3.2, 6.5))
+        : isMajorDwarf
+          ? Math.max(capR + 3.5, rad + clamp(rad * 0.9, 4.5, 9.0))
+          : Math.max(capR + clamp(rad * 0.28, 6, 18), (rec.def?.rings ? rec.def.rings.outer : rad) + clamp(rad * 0.45, 7, 26) + 8);
+      const band = isLargeMoon
+        ? Math.min(ASSIST_BAND, Math.max(2.6, rad * 0.55))
+        : Math.max(ASSIST_BAND, rad * 0.28);
       const mat = makeAssistArcMat(rs - 1.1, rs + 1.1, ASSIST_THETA_START, ASSIST_THETA_LEN, false);
       const arc = new THREE.Mesh(new THREE.RingGeometry(rs - 1.1, rs + 1.1, 64, 1, ASSIST_THETA_START, ASSIST_THETA_LEN), mat);
       arc.rotation.x = -Math.PI / 2;
-      const edgeMat = makeAssistArcMat(rs - ASSIST_BAND, rs + ASSIST_BAND, ASSIST_THETA_START, ASSIST_THETA_LEN, true);
-      const edge = new THREE.Mesh(new THREE.RingGeometry(rs - ASSIST_BAND, rs + ASSIST_BAND, 64, 1, ASSIST_THETA_START, ASSIST_THETA_LEN), edgeMat);
+      const edgeMat = makeAssistArcMat(rs - band, rs + band, ASSIST_THETA_START, ASSIST_THETA_LEN, true);
+      const edge = new THREE.Mesh(new THREE.RingGeometry(rs - band, rs + band, 64, 1, ASSIST_THETA_START, ASSIST_THETA_LEN), edgeMat);
       edge.rotation.x = -Math.PI / 2;
       const pivot = new THREE.Group();
       pivot.add(arc, edge);
       pivot.visible = false;
       scene.add(pivot);
-      this.items.push({ rec, rs, pivot, mat, edgeMat, cd: 0, glow: 0 });
+      this.items.push({ rec, rs, band, pivot, mat, edgeMat, cd: 0, glow: 0 });
     }
     this.hint = null; // planet whose arc is currently shown (for the HUD)
     this.cooldownT = 0;
     this.manualTime = 0;
+    this._assistOpts = { oberth: false, periapsisRatio: 0.5, dist: 0 };
   }
 
   // Call when disengaging orbit, warp, or autopilot to prevent free instant assists
-  notifyAutoExit(sec = 4.5) {
+  notifyAutoExit(sec = 1.6) {
     this.manualTime = 0;
     this.cooldownT = Math.max(this.cooldownT, sec);
   }
@@ -106,38 +122,63 @@ class GravityAssists {
     const isManual = !!(shipState && shipState.manual);
     if (!isManual) {
       this.manualTime = 0;
-      this.cooldownT = Math.max(this.cooldownT, 3.5);
+      this.cooldownT = Math.max(this.cooldownT, 1.4);
+      if (typeof orbitPilot !== 'undefined' && orbitPilot?.active && orbitPilot.target?.kind === 'world' && orbitPilot.target.id) {
+        if (typeof G !== 'undefined' && G) G._slingshotDepartedBodyId = orbitPilot.target.id;
+      }
     } else {
       this.manualTime += dt;
       this.cooldownT = Math.max(0, this.cooldownT - dt);
     }
-    const canAward = isManual && this.manualTime > 1.8 && this.cooldownT <= 0 && shipState.speed > 14;
+    const baseEnv = (typeof G !== 'undefined' && G && G._lastBaseMaxSpd) ? G._lastBaseMaxSpd : 4.85;
+    const minSlingshotSpd = Math.min(8.0, Math.max(2.4, baseEnv * 0.30));
+    const spdNow = Math.abs(shipState?.speed || 0);
+    const isBoosting = !!(shipState?.boost || (typeof G !== 'undefined' && G && (G.boostT > 0 || (G.overdriveT || 0) > 0.05)));
+    const canAward = isManual && this.manualTime > 1.2 && this.cooldownT <= 0 && spdNow >= minSlingshotSpd;
+    const nowMs = performance.now();
     for (const it of this.items) {
       it.cd = Math.max(0, it.cd - dt);
       const c = it.rec.worldPos;
       const dx = shipState.pos.x - c.x, dz = shipState.pos.z - c.z;
       const d = Math.hypot(dx, dz);
       const off = Math.abs(d - it.rs);
-      const nearPlane = Math.abs(shipState.pos.y - c.y) < it.rs * 0.85;
-      const show = isManual && it.cd === 0 && nearPlane && off < ASSIST_SHOW;
-      const inBand = show && off < ASSIST_BAND;
-      const want = show ? clamp(1 - (off - ASSIST_BAND) / (ASSIST_SHOW - ASSIST_BAND), 0, 1) : 0;
+      const band = it.band || ASSIST_BAND;
+      const showLim = it.rec.parentId ? Math.min(ASSIST_SHOW, 34) : ASSIST_SHOW;
+      const nearPlane = Math.abs(shipState.pos.y - c.y) < Math.max(it.rs * 0.85, 10);
+      const bodyLocked = typeof G !== 'undefined' && G && G._slingshotBodyUntil && nowMs < (G._slingshotBodyUntil[it.rec.id] || 0);
+      // Distance-based orbit-departure guard: never pay out a free slingshot on the world the ship just departed
+      // until the ship has genuinely flown well past its full assist band, rings & hyperbolic corridor!
+      let departedLocked = false;
+      if (typeof G !== 'undefined' && G && G._slingshotDepartedBodyId === it.rec.id) {
+        const ringOut = it.rec.def?.rings?.outer || 0;
+        const rEff = Math.max(it.rec.radius || 5, ringOut * 0.88);
+        const rearmR = Math.max(it.rs + band + 42, rEff * 3.0 + 36, (it.rec.radius || 5) * 3.6 + 32);
+        if (d > rearmR) G._slingshotDepartedBodyId = null;
+        else departedLocked = true;
+      }
+      const show = isManual && it.cd === 0 && !bodyLocked && !departedLocked && nearPlane && off < showLim;
+      const inBand = show && off < band;
+      const want = show ? clamp(1 - (off - band) / Math.max(4, showLim - band), 0, 1) : 0;
       it.glow = damp(it.glow, want, 5, dt);
-      it.mat.uniforms.uOpacity.value = Math.min(0.17, it.glow * (0.11 + 0.025 * Math.sin(t * 4)) + (inBand ? 0.035 : 0));
-      it.edgeMat.uniforms.uOpacity.value = Math.min(0.05, it.glow * 0.032 + (inBand ? 0.018 : 0));
+      const oberthBoostGlow = (inBand && isBoosting) ? 0.04 : 0;
+      it.mat.uniforms.uOpacity.value = Math.min(0.21, it.glow * (0.11 + 0.025 * Math.sin(t * 4)) + (inBand ? 0.035 : 0) + oberthBoostGlow);
+      it.edgeMat.uniforms.uOpacity.value = Math.min(0.06, it.glow * 0.032 + (inBand ? 0.018 : 0) + oberthBoostGlow * 0.3);
       it.pivot.visible = it.glow > 0.01;
       if (it.pivot.visible) {
         it.pivot.position.set(c.x, shipState.pos.y - 0.3, c.z);
         it.pivot.rotation.y = -Math.atan2(dz, dx); // arc always faces the ship
         if (!this.hint || off < this.hint.off) this.hint = { rec: it.rec, off };
       }
-      if (inBand && canAward) {
+      if (inBand && canAward && !bodyLocked) {
         // Only a genuine manual tangential slingshot skim counts (never firing on orbit exit).
         const radial = (Math.sin(shipState.heading) * dx + Math.cos(shipState.heading) * dz) / Math.max(d, 0.001);
-        if (Math.abs(radial) < 0.55) {
+        if (Math.abs(radial) < 0.58) {
           it.cd = ASSIST_COOLDOWN;
           this.cooldownT = Math.max(this.cooldownT, 4.0);
-          onAssist(it.rec);
+          this._assistOpts.oberth = isBoosting;
+          this._assistOpts.periapsisRatio = clamp(1 - off / Math.max(0.5, band), 0, 1);
+          this._assistOpts.dist = d;
+          onAssist(it.rec, this._assistOpts);
         }
       }
     }
@@ -152,7 +193,7 @@ class GravityAssists {
     }
     this.hint = null;
     this.manualTime = 0;
-    this.cooldownT = Math.max(this.cooldownT, 3.5);
+    this.cooldownT = Math.max(this.cooldownT, 1.4);
   }
 }
 

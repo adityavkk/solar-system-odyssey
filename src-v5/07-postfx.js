@@ -72,12 +72,16 @@ class CinematicComposer {
         uSunVis: { value: 0 },
         uSunBlocked: { value: 0 },
         uFlareBoost: { value: 0 },
-        uAspect: { value: 1 }
+        uAspect: { value: 1 },
+        uExposure: { value: 1.38 },
+        uShadowToe: { value: 1.0 },
+        uVignette: { value: 1.0 }
       },
       vertexShader: baseVert,
       fragmentShader: `
         uniform sampler2D tScene; uniform sampler2D tBloom; uniform float uBloom; uniform float uWarp; uniform float uFlash;
         uniform vec2 uSun; uniform float uFlare; uniform float uSunVis; uniform float uSunBlocked; uniform float uFlareBoost; uniform float uAspect;
+        uniform float uExposure; uniform float uShadowToe; uniform float uVignette;
         varying vec2 vUv;
         float ghost(vec2 uv, float k, float size) {
           vec2 g = 0.5 + (uSun - 0.5) * k;
@@ -138,14 +142,14 @@ class CinematicComposer {
             col += vec3(0.06, 0.22, 0.38) * rim * 0.55;
           }
           if ((uFlare > 0.002 || (uFlareBoost > 0.01 && uSunVis > 0.01)) && uSunBlocked < 0.999) col += lensFlare(vUv);
-          col = aces(col * 1.38);
+          col = aces(col * uExposure);
           // Gentle shadow toe lift: reveals craters, shaded hulls & terrain while preserving deep-space black & crisp terminators
           float luma = dot(col, vec3(0.2126, 0.7152, 0.0722));
-          float toe = smoothstep(0.014, 0.17, luma) * (1.0 - smoothstep(0.18, 0.62, luma));
+          float toe = smoothstep(0.014, 0.17, luma) * (1.0 - smoothstep(0.18, 0.62, luma)) * uShadowToe;
           col += col * toe * 0.16 + vec3(0.008, 0.010, 0.014) * toe;
           col = clamp(col, 0.0, 1.0);
-          float vig = 1.0 - r2 * (0.14 + uWarp * 0.28);
-          col *= clamp(vig, 0.76, 1.0);
+          float vig = 1.0 - r2 * (0.14 * uVignette + uWarp * 0.28);
+          col *= clamp(vig, max(0.35, 1.0 - 0.24 * max(uVignette, 1.0)), 1.0);
           col = mix(col, vec3(0.86, 0.96, 1.0), clamp(uFlash, 0.0, 1.0) * (1.0 - r2 * 0.8));
           gl_FragColor = vec4(col, 1.0);
         }
@@ -228,6 +232,7 @@ class CinematicComposer {
 
     this.quadMesh.material = this.brightMat;
     this.brightMat.uniforms.tDiffuse.value = this.rtScene.texture;
+    this.brightMat.uniforms.uThreshold.value = this.bloomThreshold;
     r.setRenderTarget(this.rtBlurA);
     r.render(this.quadScene, this.orthoCam);
 
@@ -246,10 +251,11 @@ class CinematicComposer {
       r.render(this.quadScene, this.orthoCam);
     }
 
+    const ec = typeof window !== 'undefined' ? window.EngineConfig?.v : null;
     this.quadMesh.material = this.finalMat;
     this.finalMat.uniforms.tScene.value = this.rtScene.texture;
     this.finalMat.uniforms.tBloom.value = this.rtBlurA.texture;
-    this.finalMat.uniforms.uBloom.value = this.bloomStrength;
+    this.finalMat.uniforms.uBloom.value = this.bloomStrength * (ec && typeof ec.bloomStrength === 'number' ? ec.bloomStrength : 1);
     this.finalMat.uniforms.uWarp.value = PLATFORM.reducedMotion ? 0 : this.warpIntensity;
     this.finalMat.uniforms.uFlash.value = this.flash;
     this.finalMat.uniforms.uFlare.value = this.flare;

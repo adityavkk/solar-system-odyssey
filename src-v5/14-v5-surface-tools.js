@@ -195,9 +195,18 @@ Object.assign(PlanetSurfaceWorld.prototype, {
     return m === 'dawn' ? '🌅 Dawn' : (m === 'dusk' || m === 'sunset') ? '🌇 Dusk' : m === 'night' ? '☾ Night' : '☀ Day';
   },
 
+  _skyTimeBtnIcon() {
+    const m = this.skyTimeMode || 'day';
+    return m === 'dawn' ? '🌅' : (m === 'dusk' || m === 'sunset') ? '🌇' : m === 'night' ? '☾' : '☀';
+  },
+
   _syncSkyTimeBtn() {
     const btn = $('btn-eva-sky');
-    if (btn) btn.innerHTML = `<span>${this._skyTimeBtnLabel()}</span>`;
+    if (btn) {
+      btn.innerHTML = `<span aria-hidden="true">${this._skyTimeBtnIcon()}</span>`;
+      btn.title = `Cycle time of day · ${this._skyTimeBtnLabel()} (T)`;
+      btn.setAttribute('aria-label', 'Cycle time of day');
+    }
   },
 
   _syncVisorBtn(on) {
@@ -216,7 +225,6 @@ Object.assign(PlanetSurfaceWorld.prototype, {
     const droneLbl = this.bodyId === 'mars' ? 'Ingenuity' : this.bodyId === 'titan' ? 'Dragonfly' : 'Drone';
     const visorOn = !!window.SurfaceExpedition?.visorOpen;
     const items = [
-      { id: 1, ic: '◎', nm: 'Explore' },
       { id: 2, ic: '⛏', nm: 'Drill' },
       { id: 3, ic: '〰', nm: 'Seismic' },
       { id: 4, ic: '✦', nm: droneLbl },
@@ -227,16 +235,24 @@ Object.assign(PlanetSurfaceWorld.prototype, {
     ).join('')
       + `<button type="button" class="eva-tb visor ${visorOn ? 'on' : ''}" id="btn-eva-visor" aria-pressed="${visorOn ? 'true' : 'false'}" title="Field Analysis Visor (F)"><i>F</i><span>◎ Visor</span></button>`
       + `<button type="button" class="eva-tb lab" id="btn-eva-lab" title="Hammer vs Feather & Sound Lab (B)"><span>⚗ Lab</span></button>`
-      + `<button type="button" class="eva-tb sky" id="btn-eva-sky" title="Cycle Dawn / Day / Dusk / Night (T)"><span>${this._skyTimeBtnLabel()}</span></button>`;
+      + `<button type="button" class="eva-tb sky icon-only" id="btn-eva-sky" aria-label="Cycle time of day" title="Cycle time of day · ${this._skyTimeBtnLabel()} (T)"><span aria-hidden="true">${this._skyTimeBtnIcon()}</span></button>`;
     el.classList.remove('hidden');
     el.querySelectorAll('.eva-tb[data-t]').forEach(b => b.addEventListener('click', e => {
       e.stopPropagation();
       const id = Number(b.dataset.t);
-      if (id === 2) { this.setEvaTool(2); this.triggerCoreDrill(); }
-      else if (id === 3) { this.setEvaTool(3); this.triggerSeismicThump(); }
-      else if (id === 4) { this.toolMode === 4 && this.drone?.active ? this.setEvaTool(1) : this.setEvaTool(4); }
-      else if (id === 5) { this.toolMode === 5 && typeof SurfaceOutpost !== 'undefined' && SurfaceOutpost.barOpen ? this.setEvaTool(1) : this.setEvaTool(5); }
-      else this.setEvaTool(1);
+      if (id === 2) {
+        if (this.toolMode === 2 && !$('eva-lab-card')?.classList.contains('hidden')) { this._closeLabCard(); this.setEvaTool(1); }
+        else { this.setEvaTool(2); this.triggerCoreDrill(); }
+      } else if (id === 3) {
+        if (this.toolMode === 3 && !$('eva-lab-card')?.classList.contains('hidden')) { this._closeLabCard(); this.setEvaTool(1); }
+        else { this.setEvaTool(3); this.triggerSeismicThump(); }
+      } else if (id === 4) {
+        this.toolMode === 4 && this.drone?.active ? this.setEvaTool(1) : this.setEvaTool(4);
+      } else if (id === 5) {
+        this.toolMode === 5 && typeof SurfaceOutpost !== 'undefined' && SurfaceOutpost.barOpen ? this.setEvaTool(1) : this.setEvaTool(5);
+      } else {
+        this.setEvaTool(1);
+      }
     }));
     const vBtn = $('btn-eva-visor');
     if (vBtn) vBtn.onclick = e => { e.stopPropagation(); window.SurfaceExpedition?.toggleVisor?.(); };

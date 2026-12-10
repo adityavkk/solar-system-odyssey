@@ -24,7 +24,8 @@ function plumeMat(color, perInstance = false) {
       uColor: { value: new THREE.Color(color) },
       uTime: GLOBAL_TIME,
       uThrust: { value: 0.45 },
-      uBoost: { value: 0.0 }
+      uBoost: { value: 0.0 },
+      uOverdrive: { value: 0.0 }
     },
     vertexShader: `
       varying vec3 vN; varying vec3 vW; varying float vZ;
@@ -35,7 +36,7 @@ function plumeMat(color, perInstance = false) {
         gl_Position = projectionMatrix * viewMatrix * wp;
       }`,
     fragmentShader: `
-      uniform vec3 uColor; uniform float uTime; uniform float uThrust; uniform float uBoost;
+      uniform vec3 uColor; uniform float uTime; uniform float uThrust; uniform float uBoost; uniform float uOverdrive;
       varying vec3 vN; varying vec3 vW; varying float vZ;
       void main() {
         vec3 V = normalize(cameraPosition - vW);
@@ -44,20 +45,22 @@ function plumeMat(color, perInstance = false) {
         float sheath = pow(clamp(ndv, 0.0, 1.0), 0.72);
         float along = pow(max(1.0 - vZ, 0.0001), 1.25);
         // Sculpted translucent plasma sheath + crisp, non-clipped Mach shock diamonds!
-        float flow = 0.80 + 0.20 * sin(vZ * 26.0 - uTime * 54.0);
+        float flow = 0.80 + 0.20 * sin(vZ * 26.0 - uTime * (54.0 + uOverdrive * 22.0));
         // Standing Mach shock diamond nodes (4 crisp bright diamonds along plume axis)
         float shockWave = pow(max(0.0, cos(vZ * 25.1327 - 0.6 - uTime * 8.5)), 7.0);
         float shockEnv = smoothstep(0.06, 0.20, vZ) * smoothstep(0.90, 0.28, vZ);
-        float shock = shockWave * shockEnv * clamp(0.35 + uThrust * 0.72 + uBoost * 0.55, 0.0, 1.35);
-        float throat = exp(-vZ * 8.5) * (0.45 + 0.42 * uThrust + 0.28 * uBoost);
-        float energy = (0.42 + 0.52 * uThrust + 0.36 * uBoost);
-        vec3 outerTint = mix(uColor * 0.92, vec3(0.45, 0.82, 1.15), uBoost * 0.22);
-        vec3 diamondTint = mix(vec3(0.92, 1.12, 1.32), vec3(1.28, 1.18, 0.96), uBoost * 0.38);
+        float shock = shockWave * shockEnv * clamp(0.35 + uThrust * 0.72 + uBoost * 0.65 + uOverdrive * 0.55, 0.0, 1.65);
+        float throat = exp(-vZ * 8.5) * (0.45 + 0.42 * uThrust + 0.34 * uBoost + 0.32 * uOverdrive);
+        float energy = (0.42 + 0.52 * uThrust + 0.42 * uBoost + 0.35 * uOverdrive);
+        vec3 outerTint = mix(uColor * 0.92, vec3(0.48, 0.88, 1.20), uBoost * 0.28);
+        outerTint = mix(outerTint, vec3(1.18, 0.90, 0.44), clamp(uOverdrive * 0.65, 0.0, 0.72));
+        vec3 diamondTint = mix(vec3(0.92, 1.12, 1.32), vec3(1.24, 1.34, 1.40), uBoost * 0.45);
+        diamondTint = mix(diamondTint, vec3(1.42, 1.24, 0.78), clamp(uOverdrive * 0.82, 0.0, 0.9));
         // Keep base sheath deeply colored (< bloom threshold) so bright diamond nodes read sharply!
         vec3 col = outerTint * sheath * along * flow * (0.58 * energy)
-                 + uColor * core * along * (0.36 + 0.26 * uThrust)
-                 + diamondTint * (throat * core * 0.85 + shock * core * core * 1.38);
-        float alpha = clamp((sheath * 0.48 + core * 0.52 + shock * 0.62) * along * (0.48 + 0.44 * uThrust), 0.0, 0.94);
+                 + mix(uColor, vec3(1.0, 0.92, 0.68), uOverdrive * 0.55) * core * along * (0.36 + 0.26 * uThrust + 0.22 * uOverdrive)
+                 + diamondTint * (throat * core * 0.92 + shock * core * core * 1.48);
+        float alpha = clamp((sheath * 0.48 + core * 0.52 + shock * 0.65) * along * (0.48 + 0.44 * uThrust + 0.14 * uOverdrive), 0.0, 0.96);
         gl_FragColor = vec4(col, alpha);
       }`
   });
@@ -151,11 +154,104 @@ function wingGeo(id, mirror) {
   return WING_GEO_CACHE.get(k);
 }
 
+// Shared pre-allocated additive Fresnel Bow Plasma Shock-Cone (Stage 2 Overdrive / Oberth)
+const GEO_BOW_SHOCK = (() => {
+  const g = new THREE.SphereGeometry(1.18, 22, 14, 0, Math.PI * 2, 0, Math.PI * 0.50);
+  g.rotateX(Math.PI / 2); // apex forward along +Z ahead of prow
+  return markShared(g);
+})();
+const MAT_BOW_SHOCK = markShared(new THREE.ShaderMaterial({
+  transparent: true,
+  depthWrite: false,
+  side: THREE.DoubleSide,
+  blending: THREE.AdditiveBlending,
+  fog: false,
+  uniforms: {
+    uTime: GLOBAL_TIME,
+    uIntensity: { value: 0.0 },
+    uGold: { value: 0.0 }
+  },
+  vertexShader: `
+    varying vec3 vLocal;
+    varying vec3 vN;
+    varying vec3 vW;
+    void main() {
+      vLocal = normalize(position);
+      vec4 wp = modelMatrix * vec4(position, 1.0);
+      vW = wp.xyz;
+      vN = normalize(mat3(modelMatrix) * normal);
+      gl_Position = projectionMatrix * viewMatrix * wp;
+    }`,
+  fragmentShader: `
+    uniform float uTime, uIntensity, uGold;
+    varying vec3 vLocal, vN, vW;
+    void main() {
+      if (uIntensity <= 0.004) discard;
+      vec3 d = normalize(vLocal);
+      float nose = clamp(d.z, 0.0, 1.0);
+      float ang = atan(d.y, d.x);
+      vec3 V = normalize(cameraPosition - vW);
+      float fres = pow(clamp(1.0 - abs(dot(normalize(vN), V)), 0.0, 1.0), 1.85);
+      float ripples = 0.72 + 0.28 * sin((1.0 - nose) * 18.0 - uTime * 28.0 + sin(ang * 5.0) * 1.1);
+      float stag = pow(max(nose, 0.0), 3.1);
+      float rimFade = smoothstep(0.02, 0.40, nose);
+      float a = (stag * 0.92 + fres * rimFade * 1.15 * ripples) * uIntensity;
+      if (a < 0.004) discard;
+      vec3 cyanEdge = vec3(0.24, 0.80, 1.0);
+      vec3 cyanCore = vec3(0.76, 0.97, 1.0);
+      vec3 goldEdge = vec3(1.0, 0.72, 0.22);
+      vec3 goldCore = vec3(1.0, 0.96, 0.74);
+      vec3 edgeCol = mix(cyanEdge, goldEdge, clamp(uGold, 0.0, 1.0));
+      vec3 coreCol = mix(cyanCore, goldCore, clamp(uGold, 0.0, 1.0));
+      vec3 col = mix(edgeCol, coreCol, clamp(stag * 0.85 + fres * 0.35, 0.0, 1.0));
+      gl_FragColor = vec4(col * a * 1.28, clamp(a, 0.0, 0.88));
+    }`
+}));
+
+// Shared additive Wingtip Ion Vortex Ribbon material (pre-allocated 20-segment strips)
+const WING_TRAIL_SEGS = 20;
+const MAT_WING_TRAIL = markShared(new THREE.ShaderMaterial({
+  transparent: true,
+  depthWrite: false,
+  side: THREE.DoubleSide,
+  blending: THREE.AdditiveBlending,
+  fog: false,
+  uniforms: {
+    uColor: { value: new THREE.Color(0x6ee7ff) },
+    uGold: { value: 0.0 },
+    uAlpha: { value: 0.0 }
+  },
+  vertexShader: `
+    varying vec2 vUv;
+    void main() {
+      vUv = uv;
+      gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+    }`,
+  fragmentShader: `
+    uniform vec3 uColor;
+    uniform float uGold, uAlpha;
+    varying vec2 vUv;
+    void main() {
+      if (uAlpha <= 0.004) discard;
+      float across = (vUv.y - 0.5) * 2.0;
+      float edge = exp(-across * across * 4.8);
+      float along = smoothstep(0.0, 0.08, vUv.x) * pow(max(1.0 - vUv.x, 0.0001), 1.65);
+      float a = edge * along * uAlpha;
+      if (a < 0.004) discard;
+      vec3 goldTint = vec3(1.0, 0.84, 0.42);
+      vec3 col = mix(uColor, goldTint, clamp(uGold, 0.0, 1.0));
+      col = mix(col, vec3(0.95, 0.99, 1.0), edge * 0.42 * (1.0 - vUv.x));
+      gl_FragColor = vec4(col * a * 1.25, clamp(a, 0.0, 0.85));
+    }`
+}));
+
 class SpaceshipModel {
   constructor(look) {
     this.root = new THREE.Group();
     this.shipBody = new THREE.Group();
     this.root.add(this.shipBody);
+    this.trailGroup = new THREE.Group();
+    this.root.add(this.trailGroup);
     this.flames = [];
     this.legs = [];
     this.rings = [];
@@ -163,13 +259,57 @@ class SpaceshipModel {
     this.strobes = [];
     this.dscanRing = null;
     this.dscanPulse = 0;
+    this.bowShock = null;
+    this._baseCoilColor = new THREE.Color(0x6ee7ff);
+    this._coilColorGold = new THREE.Color(0xffd25a);
+    this._smoothOverdrive = 0;
+    this._smoothOberth = 0;
+    this._trailAlpha = 0;
+    this._trailValid = 0;
+    this.wingTipLocals = [new THREE.Vector3(2.46, 0.29, -0.80), new THREE.Vector3(-2.46, 0.29, -0.80)];
+    this._invRootMat = new THREE.Matrix4();
+    this._wtWorld = new THREE.Vector3();
+    this._wtLocal = new THREE.Vector3();
+    this._wtBack = new THREE.Vector3();
+    this._trailRibbons = [];
+    this._initWingTrails();
     this.build(look);
+  }
+
+  _initWingTrails() {
+    const pts = WING_TRAIL_SEGS + 1;
+    const indices = [];
+    for (let i = 0; i < WING_TRAIL_SEGS; i++) {
+      const a = i * 2, b = a + 1, c = a + 2, d = a + 3;
+      indices.push(a, c, b, b, c, d);
+    }
+    const uvs = new Float32Array(pts * 2 * 2);
+    for (let i = 0; i < pts; i++) {
+      const u = i / WING_TRAIL_SEGS;
+      uvs[i * 4] = u; uvs[i * 4 + 1] = 0;
+      uvs[i * 4 + 2] = u; uvs[i * 4 + 3] = 1;
+    }
+    for (let s = 0; s < 2; s++) {
+      const positions = new Float32Array(pts * 2 * 3);
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+      geo.setAttribute('uv', new THREE.BufferAttribute(uvs.slice(), 2));
+      geo.setIndex(indices);
+      markShared(geo);
+      const mesh = new THREE.Mesh(geo, MAT_WING_TRAIL);
+      mesh.frustumCulled = false;
+      mesh.visible = false;
+      this.trailGroup.add(mesh);
+      const hist = Array.from({ length: pts }, () => new THREE.Vector3());
+      this._trailRibbons.push({ mesh, geo, positions, hist });
+    }
   }
 
   build(look) {
     disposeChildren(this.shipBody);
     this.flames = []; this.nozzleHalos = []; this.nozzleLocals = []; this.legs = []; this.rings = []; this.warpCoils = []; this.strobes = [];
-    this.dscanRing = null; this.plumeMat = null; this._smoothThrust = 0.2; this._smoothBoost = 0;
+    this.dscanRing = null; this.plumeMat = null; this.bowShock = null;
+    this._smoothThrust = 0.2; this._smoothBoost = 0; this._smoothOverdrive = 0; this._smoothOberth = 0; this._trailValid = 0;
     const L = resolveLook(look);
     const hullM = sciFiMat(L.hull.color, { roughness: 0.24, metalness: 0.36, rimColor: 0x9edbff, rimStrength: 0.34, env: 0.42 });
     const hullSoftM = sciFiMat(new THREE.Color(L.hull.color).multiplyScalar(0.84).getHex(), { roughness: 0.34, metalness: 0.48, rimStrength: 0.24, env: 0.32 });
@@ -180,6 +320,8 @@ class SpaceshipModel {
     const slateM = sciFiMat(0x283347, { roughness: 0.38, metalness: 0.72, env: 0.38 });
     const chromeM = sciFiMat(0xbac6d6, { roughness: 0.16, metalness: 0.94, env: 0.78 });
     const glowCol = L.thruster.colors[0];
+    this._baseCoilColor.setHex(glowCol);
+    MAT_WING_TRAIL.uniforms.uColor.value.setHex(glowCol);
     const glowM = new THREE.MeshBasicMaterial({ color: glowCol });
     const bridgeSlitM = new THREE.MeshBasicMaterial({ color: 0x7ef2ff });
     const bridgeAmberM = new THREE.MeshBasicMaterial({ color: 0xf6c85f });
@@ -269,6 +411,8 @@ class SpaceshipModel {
       }
       addStrobe([1.74, 0.56, -0.78], 0xff3b52, 0, true);
       addStrobe([-1.74, 0.56, -0.78], 0x3bff8c, 0.28, true);
+      this.wingTipLocals[0].set(1.74, 0.56, -0.78);
+      this.wingTipLocals[1].set(-1.74, 0.56, -0.78);
       for (const s of [-1, 1]) addPart(B, wingGeo('ring', s < 0), hullSoftM, [0, 0.50, -0.22]);
     } else {
       // Iconic semi-annular Astero dorsal-wrap warp halo enveloping the aft fuselage!
@@ -300,6 +444,9 @@ class SpaceshipModel {
         addPart(B, GEO.box, stripeM, [s * (span * 0.72), 0.53 + (wId === 'cruiser' ? 0.16 : -0.10), -0.68], { scale: [0.42, 0.025, 0.22], rot: [0, -s * 0.2, s * (wId === 'cruiser' ? 0.14 : -0.08)] });
         addPart(B, GEO.cyl, slateM, [s * (span - 0.02), tipY, tipZ], { scale: [0.055, 0.62, 0.055], rot: [Math.PI / 2, 0, 0] });
         addStrobe([s * (span + 0.06), tipY, tipZ - 0.06], s > 0 ? 0xff3b52 : 0x3bff8c, s > 0 ? 0 : 0.28, true);
+        const wtIdx = s > 0 ? 0 : 1;
+        if (wId === 'solar') this.wingTipLocals[wtIdx].set(s * 3.24, 0.46, -0.40);
+        else this.wingTipLocals[wtIdx].set(s * (span + 0.04), tipY, tipZ - 0.06);
 
         if (wId === 'cruiser') {
           const w2 = addPart(B, wingGeo('cruiser', mirror), hullSoftM, [0, 0.38, -0.58]);
@@ -405,6 +552,13 @@ class SpaceshipModel {
       B.add(leg);
       this.legs.push(leg);
     }
+    // 8. Shared additive Fresnel Bow Plasma Shock-Cone (visible during Stage 2 Overdrive / Oberth)
+    this.bowShock = new THREE.Mesh(GEO_BOW_SHOCK, MAT_BOW_SHOCK);
+    this.bowShock.position.set(0, 0.58, 1.92);
+    this.bowShock.scale.set(1.12, 0.78, 1.35);
+    this.bowShock.visible = false;
+    B.add(this.bowShock);
+
     this.look = look;
   }
 
@@ -420,7 +574,7 @@ class SpaceshipModel {
     if (loc) return out.copy(loc).applyMatrix4(this.shipBody.matrixWorld);
     return out.set(0, 0.52, -1.92).applyMatrix4(this.shipBody.matrixWorld);
   }
-  update(t, { thrust = 0.2, activeThrust = 0, bank = 0, pitch = 0, yawVel = 0, landed = false, boost = false, warp = 0, power = 1, dt = 1 / 60 } = {}) {
+  update(t, { thrust = 0.2, activeThrust = 0, bank = 0, pitch = 0, yawVel = 0, landed = false, boost = false, overdrive = 0, oberth = 0, drifting = false, warp = 0, power = 1, dt = 1 / 60 } = {}) {
     const dtClamped = clamp(dt || (1 / 60), 0.001, 0.05);
     const kLeg = 1 - Math.exp(-11.5 * dtClamped);
     const kThr = 1 - Math.exp(-10.2 * dtClamped);
@@ -433,27 +587,35 @@ class SpaceshipModel {
     const driveGoal = landed ? 0 : clamp(Math.max(activeThrust * 1.08, thrust), 0.06, 1.35);
     this._smoothThrust = lerp(this._smoothThrust ?? driveGoal, driveGoal, kThr);
     this._smoothBoost = lerp(this._smoothBoost ?? 0, boost ? 1 : 0, kThr);
+    this._smoothOverdrive = lerp(this._smoothOverdrive ?? 0, landed ? 0 : clamp(overdrive || 0, 0, 1), kThr);
+    this._smoothOberth = lerp(this._smoothOberth ?? 0, landed ? 0 : clamp(oberth || 0, 0, 1), kThr);
     const thr = this._smoothThrust;
     const bst = this._smoothBoost;
+    const od = this._smoothOverdrive;
+    const ob = this._smoothOberth;
+    const goldDrive = Math.max(od, ob);
+    const rmShip = !!(typeof PLATFORM !== 'undefined' && PLATFORM?.reducedMotion)
+      || !!(typeof ComfortUI !== 'undefined' && ComfortUI.isReducedMotion?.());
 
     // Subtle inertial pitch-up nose-lift when punching throttle + crisp banking response
-    const accelPitch = landed ? 0 : clamp(-activeThrust * 0.045 - bst * 0.04, -0.09, 0.04);
+    const accelPitch = landed ? 0 : clamp(-activeThrust * 0.045 - bst * 0.04 - goldDrive * 0.02, -0.10, 0.04);
     this.shipBody.rotation.z = lerp(this.shipBody.rotation.z, bank, kRot);
     this.shipBody.rotation.x = lerp(this.shipBody.rotation.x, pitch + accelPitch, kRot);
     // Subtle micro-drift in zero-g; taut subtle engine vibration on boost; razor steady in warp
-    const jitter = (!landed && bst > 0.08 && !PLATFORM?.reducedMotion) ? Math.sin(t * 92) * 0.011 * bst : 0;
+    const jitter = (!landed && bst > 0.08 && !rmShip) ? Math.sin(t * 92) * (0.011 + goldDrive * 0.006) * bst : 0;
     this.shipBody.position.y = landed ? 0.3 : (Math.sin(t * 2.1) * (warp > 0.2 ? 0.015 : 0.05) + jitter);
-    this.shipBody.position.x = (!landed && bst > 0.08 && !PLATFORM?.reducedMotion) ? Math.cos(t * 78) * 0.008 * bst : 0;
+    this.shipBody.position.x = (!landed && bst > 0.08 && !rmShip) ? Math.cos(t * 78) * (0.008 + goldDrive * 0.004) * bst : 0;
 
     if (this.plumeMat?.uniforms) {
       this.plumeMat.uniforms.uThrust.value = clamp(thr + warp * 0.75, 0.05, 1.45);
-      this.plumeMat.uniforms.uBoost.value = clamp(bst + warp * 0.6, 0, 1.15);
+      this.plumeMat.uniforms.uBoost.value = clamp(bst + warp * 0.6, 0, 1.25);
+      if (this.plumeMat.uniforms.uOverdrive) this.plumeMat.uniforms.uOverdrive.value = goldDrive;
     }
 
     const flick = 0.94 + Math.sin(t * 48) * 0.04 + Math.cos(t * 83) * 0.02;
     const baseFlameLen = landed
       ? 0.001
-      : (0.30 + thr * 1.46 + bst * 1.18 * power + warp * 3.1) * flick;
+      : (0.30 + thr * 1.46 + bst * 1.75 * power + goldDrive * 0.65 * power + warp * 3.1) * flick;
     const turnDiff = clamp((yawVel || 0) * 0.16 - bank * 0.45, -0.28, 0.28);
     const gimbalYaw = clamp(-bank * 0.28, -0.18, 0.18);
     const gimbalPitch = clamp(-pitch * 0.22, -0.14, 0.14);
@@ -462,7 +624,7 @@ class SpaceshipModel {
       const bs = f.userData.baseScale || 1;
       const side = f.userData.side || 0;
       const diffMul = 1.0 + side * turnDiff;
-      const w = (0.82 + thr * 0.22 + bst * 0.24 * power + warp * 0.40) * (0.94 + side * turnDiff * 0.35);
+      const w = (0.82 + thr * 0.22 + bst * 0.28 * power + goldDrive * 0.14 + warp * 0.40) * (0.94 + side * turnDiff * 0.35);
       f.scale.set(w, w, Math.max(0.18, baseFlameLen * bs * diffMul));
       f.rotation.set(gimbalPitch, gimbalYaw, 0);
     }
@@ -472,19 +634,91 @@ class SpaceshipModel {
         const side = h.userData.side || 0;
         const r = h.userData.baseR || 0.2;
         const dm = 1.0 + side * turnDiff * 0.6;
-        const sc = r * (2.2 + thr * 2.3 + bst * 1.9 + warp * 2.4) * dm * (0.95 + Math.sin(t * 54 + side) * 0.05);
+        const sc = r * (2.2 + thr * 2.3 + bst * 2.2 + goldDrive * 1.3 + warp * 2.4) * dm * (0.95 + Math.sin(t * 54 + side) * 0.05);
         h.scale.setScalar(sc);
-        h.material.opacity = clamp((0.20 + thr * 0.32 + bst * 0.20 + warp * 0.24) * dm, 0, 0.72);
+        h.material.opacity = clamp((0.20 + thr * 0.32 + bst * 0.22 + goldDrive * 0.14 + warp * 0.24) * dm, 0, 0.82);
       }
     }
 
-    const pulse = landed ? 0.22 : 0.48 + thr * 0.42 + bst * 0.58 + warp * 1.1;
+    // Bow Plasma Shock-Cone (visible during Stage 2 Overdrive or Oberth charge)
+    if (this.bowShock) {
+      const shockDrive = landed ? 0 : Math.max(od, ob * 0.9);
+      this.bowShock.visible = shockDrive > 0.05;
+      if (this.bowShock.visible) {
+        MAT_BOW_SHOCK.uniforms.uIntensity.value = shockDrive * (rmShip ? 0.45 : 0.92);
+        MAT_BOW_SHOCK.uniforms.uGold.value = clamp(od * 0.65 + ob * 0.95, 0, 1);
+        const pulseS = 1.0 + Math.sin(t * 28) * 0.03 * shockDrive;
+        this.bowShock.scale.set(1.12 * pulseS, 0.78 * pulseS, (1.28 + shockDrive * 0.30) * pulseS);
+      }
+    }
+
+    // Pre-allocated 20-segment Wingtip Ion Trail Ribbons (ZERO allocations per frame; hidden when idle!)
+    const trailWant = !landed && warp < 0.25 && (Math.abs(bank) > 0.16 || bst > 0.08 || goldDrive > 0.05 || !!drifting);
+    this._trailAlpha = lerp(this._trailAlpha || 0, trailWant ? 1 : 0, kThr);
+    const showTrails = this._trailAlpha > 0.015 && !landed && this.root.visible;
+    if (showTrails && this._trailRibbons.length === 2) {
+      this.root.updateMatrixWorld(true);
+      this._invRootMat.copy(this.root.matrixWorld).invert();
+      this._wtBack.set(0, 0, -1).applyQuaternion(this.root.quaternion);
+      const rScale = Math.max(0.05, this.root.scale.x || 1);
+      const adv = (0.14 + thr * 0.22 + bst * 0.36 + goldDrive * 0.22) * rScale * (dtClamped * 60);
+      const pts = WING_TRAIL_SEGS + 1;
+      const baseW = 0.065 + bst * 0.04 + goldDrive * 0.025 + Math.min(0.04, Math.abs(bank) * 0.06);
+      MAT_WING_TRAIL.uniforms.uAlpha.value = this._trailAlpha * (rmShip ? 0.38 : 0.72) * (0.65 + 0.35 * Math.max(bst, goldDrive, clamp(Math.abs(bank) * 2.2, 0, 1)));
+      MAT_WING_TRAIL.uniforms.uGold.value = clamp((goldDrive - 0.1) / 0.75, 0, 1);
+      for (let s = 0; s < 2; s++) {
+        const rib = this._trailRibbons[s];
+        const hist = rib.hist;
+        this._wtWorld.copy(this.wingTipLocals[s]).applyMatrix4(this.shipBody.matrixWorld);
+        if (!this._trailValid || hist[0].distanceToSquared(this._wtWorld) > 225) {
+          for (let i = 0; i < pts; i++) {
+            hist[i].copy(this._wtWorld).addScaledVector(this._wtBack, i * 0.03 * rScale);
+          }
+        } else {
+          for (let i = pts - 1; i > 0; i--) {
+            hist[i].copy(hist[i - 1]).addScaledVector(this._wtBack, adv);
+          }
+          hist[0].copy(this._wtWorld);
+        }
+        const posArr = rib.positions;
+        for (let i = 0; i < pts; i++) {
+          const u = i / WING_TRAIL_SEGS;
+          this._wtLocal.copy(hist[i]).applyMatrix4(this._invRootMat);
+          const hw = lerp(baseW, 0.012, u);
+          const offX = hw * 0.84;
+          const offY = hw * 0.54;
+          const idx = i * 6;
+          posArr[idx]     = this._wtLocal.x - offX;
+          posArr[idx + 1] = this._wtLocal.y - offY;
+          posArr[idx + 2] = this._wtLocal.z;
+          posArr[idx + 3] = this._wtLocal.x + offX;
+          posArr[idx + 4] = this._wtLocal.y + offY;
+          posArr[idx + 5] = this._wtLocal.z;
+        }
+        rib.geo.attributes.position.needsUpdate = true;
+        rib.mesh.visible = true;
+      }
+      this._trailValid = 1;
+    } else {
+      this._trailValid = 0;
+      for (let s = 0; s < this._trailRibbons.length; s++) {
+        this._trailRibbons[s].mesh.visible = false;
+      }
+    }
+
+    const pulse = landed ? 0.22 : 0.48 + thr * 0.42 + bst * 0.58 + goldDrive * 0.55 + warp * 1.1;
     for (const r of this.rings) {
       if (r.material.uniforms) r.material.uniforms.uAlpha.value = pulse;
     }
-    const coilAlpha = landed ? 0.18 : 0.40 + thr * 0.30 + warp * 1.65 + bst * 0.52;
+    const coilGold = landed ? 0 : clamp((goldDrive - 0.1) / 0.75, 0, 1);
+    const coilAlpha = landed ? 0.18 : 0.40 + thr * 0.30 + warp * 1.65 + bst * 0.52 + goldDrive * 0.65;
     for (const c of this.warpCoils) {
-      if (c.material.uniforms) c.material.uniforms.uAlpha.value = coilAlpha;
+      if (c.material.uniforms) {
+        c.material.uniforms.uAlpha.value = coilAlpha;
+        if (c.material.uniforms.uColor?.value && this._baseCoilColor) {
+          c.material.uniforms.uColor.value.copy(this._baseCoilColor).lerp(this._coilColorGold, coilGold);
+        }
+      }
     }
     if (this.dscanRing) {
       this.dscanPulse = Math.max(0, this.dscanPulse - 0.025);

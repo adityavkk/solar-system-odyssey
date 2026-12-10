@@ -200,6 +200,13 @@ class NarrationPlayer {
       const ctx = this.audio.ctx;
       const src = ctx.createBufferSource();
       src.buffer = buf;
+      const ec = typeof window !== 'undefined' ? window.EngineConfig?.v : null;
+      const vSpd = Math.max(0.5, Math.min(2.0, (ec && typeof ec.voiceSpeed === 'number') ? ec.voiceSpeed : 1));
+      const vVol = Math.max(0, Math.min(2.0, (ec && typeof ec.voiceVolume === 'number') ? ec.voiceVolume : 1));
+      src.playbackRate.value = vSpd;
+      if (this.audio.voiceBus) {
+        this.audio.voiceBus.gain.setTargetAtTime(vVol, ctx.currentTime, 0.02);
+      }
       src.connect(this.audio.voiceBus);
       this._src = src;
       this._finish = resolve;
@@ -213,6 +220,9 @@ class NarrationPlayer {
     return new Promise(resolve => {
       if (seq !== this._seq) return resolve(true);
       const el = this.el;
+      const ec = typeof window !== 'undefined' ? window.EngineConfig?.v : null;
+      const vSpd = Math.max(0.5, Math.min(2.0, (ec && typeof ec.voiceSpeed === 'number') ? ec.voiceSpeed : 1));
+      const vVol = Math.max(0, Math.min(1.0, (ec && typeof ec.voiceVolume === 'number') ? ec.voiceVolume : 1));
       const onEnded = () => done(true);
       const onError = () => {
         if (sibling && this.siblingState === 'unknown') this.siblingState = 'missing';
@@ -229,7 +239,10 @@ class NarrationPlayer {
       this._finish = done;
       el.onended = onEnded;
       el.onerror = onError;
+      el.defaultPlaybackRate = vSpd;
+      el.volume = vVol;
       el.src = src;
+      el.playbackRate = vSpd;
       this.audio.duck(true);
       const p = el.play();
       if (p && p.then) {
@@ -340,15 +353,18 @@ class NarrationPlayer {
     };
     if (!this.synth || this.muted) { setTimeout(finish, 300); return; }
     let estMs = 450;
+    const ec = typeof window !== 'undefined' ? window.EngineConfig?.v : null;
+    const vSpd = Math.max(0.5, Math.min(2.0, (ec && typeof ec.voiceSpeed === 'number') ? ec.voiceSpeed : 1));
+    const vVol = Math.max(0, Math.min(1.0, (ec && typeof ec.voiceVolume === 'number') ? ec.voiceVolume : 1));
     this.audio.duck(true);
     lines.forEach((item, idx) => {
       const obj = typeof item === 'string' ? { text: item } : item;
       const utt = new SpeechSynthesisUtterance(obj.text);
       if (this.voice) utt.voice = this.voice;
       utt.lang = this.voice?.lang || 'en-US';
-      utt.rate = obj.rate ?? rate;
+      utt.rate = Math.max(0.5, Math.min(2.5, (obj.rate ?? rate) * vSpd));
       utt.pitch = obj.pitch ?? pitch;
-      utt.volume = 1;
+      utt.volume = vVol;
       estMs += (obj.text.length * 68) / utt.rate + 280;
       if (idx === lines.length - 1) { utt.onend = finish; utt.onerror = finish; }
       this.synth.speak(utt);

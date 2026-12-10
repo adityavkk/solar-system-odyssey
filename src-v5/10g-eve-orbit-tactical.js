@@ -214,22 +214,174 @@ class TacticalOverlay {
     this.tgtVec.visible = false;
     this.root.add(this.tgtVec);
 
+    // Shared ring geometry reused across orbital preview & planetary Roche limit rings (0 GPU leaks)
+    const sharedRingGeo = new THREE.RingGeometry(0.9, 1.1, 128, 1);
+    if (typeof markShared === 'function') markShared(sharedRingGeo);
+
     // Dashed orbit-preview ring around target when orbiting
-    this.orbRing = new THREE.Mesh(new THREE.RingGeometry(0.9, 1.1, 128, 1), hairlineMat(0x6ee7ff, 0.55));
+    this.orbRing = new THREE.Mesh(sharedRingGeo, hairlineMat(0x6ee7ff, 0.55));
     this.orbRing.rotation.x = -Math.PI / 2;
     this.orbRing.visible = false;
     scene.add(this.orbRing);
+
+    // Diegetic 3D Goldilocks Habitable Zone band (0.95–1.37 AU mapped via REAL_AU_TABLE / Earth orbit)
+    const rGoldIn = this._auToSceneR(0.95);
+    const rGoldOut = Math.max(rGoldIn + 8, this._auToSceneR(1.37));
+    const goldInnerFrac = clamp(rGoldIn / Math.max(1, rGoldOut), 0.15, 0.98);
+    const goldGeo = new THREE.RingGeometry(goldInnerFrac, 1.0, 160, 1);
+    if (typeof markShared === 'function') markShared(goldGeo);
+    this.goldilocksMat = new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, fog: false,
+      uniforms: { uTime: GLOBAL_TIME, uInner: { value: goldInnerFrac } },
+      vertexShader: `varying vec2 vP; void main(){ vP = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+      fragmentShader: `
+        varying vec2 vP;
+        uniform float uTime;
+        uniform float uInner;
+        void main() {
+          float r = length(vP);
+          if (r < uInner || r > 1.0) discard;
+          float span = max(1.0 - uInner, 1e-4);
+          float u = (r - uInner) / span;
+          float fw = max(fwidth(r), 1e-5);
+          // Soft translucent emerald fill peaking gently across the habitable belt
+          float fill = sin(u * 3.14159265);
+          fill = fill * fill * 0.14;
+          // Crisp AA emerald borders at 0.95 AU (inner) and 1.37 AU (outer)
+          float innerLine = 1.0 - smoothstep(0.6, 1.7, abs(r - uInner) / fw);
+          float outerLine = 1.0 - smoothstep(0.6, 1.7, abs(r - 1.0) / fw);
+          float ang = atan(vP.y, vP.x);
+          float pulse = 0.86 + 0.14 * sin(ang * 10.0 - uTime * 0.35);
+          float a = clamp((fill + (innerLine + outerLine) * 0.32) * pulse, 0.0, 0.55);
+          if (a <= 0.003) discard;
+          vec3 col = mix(vec3(0.16, 0.88, 0.58), vec3(0.45, 1.0, 0.78), innerLine + outerLine);
+          gl_FragColor = vec4(col * a, a);
+        }`
+    });
+    this.goldilocksRing = new THREE.Mesh(goldGeo, this.goldilocksMat);
+    this.goldilocksRing.rotation.x = -Math.PI / 2;
+    this.goldilocksRing.position.set(0, -0.25, 0);
+    this.goldilocksRing.scale.setScalar(rGoldOut);
+    this.goldilocksRing.visible = false;
+    scene.add(this.goldilocksRing);
+
+    // Delicate coral-gold dashed Planetary Roche Limit ring (~2.44 × rec.radius) sharing sharedRingGeo
+    this.rocheMat = new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, fog: false,
+      uniforms: {
+        uTime: GLOBAL_TIME,
+        uColor: { value: new THREE.Color(0xffb066) },
+        uOpacity: { value: 0.74 }
+      },
+      vertexShader: `varying vec2 vP; void main(){ vP = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+      fragmentShader: `
+        varying vec2 vP;
+        uniform float uTime;
+        uniform vec3 uColor;
+        uniform float uOpacity;
+        void main() {
+          float d = length(vP) - 1.0;
+          float w = max(fwidth(d), 1e-5);
+          float distPx = abs(d) / w;
+          float core = 1.0 - smoothstep(0.75, 1.85, distPx);
+          float glow = exp(-distPx * 0.48) * 0.28;
+          float ang = atan(vP.y, vP.x);
+          float dash = smoothstep(-0.18, 0.16, cos(ang * 44.0 - uTime * 0.45));
+          float a = clamp((core + glow) * (0.18 + 0.82 * dash), 0.0, 1.0) * uOpacity;
+          if (a <= 0.004) discard;
+          gl_FragColor = vec4(uColor * a, a);
+        }`
+    });
+    this.rocheRing = new THREE.Mesh(sharedRingGeo, this.rocheMat);
+    this.rocheRing.rotation.order = 'ZXY';
+    this.rocheRing.rotation.set(-Math.PI / 2, 0, 0);
+    this.rocheRing.visible = false;
+    scene.add(this.rocheRing);
+
+    // Pre-allocated Roche tracking state (zero per-frame allocations)
+    this._rochePlanets = ['earth', 'mars', 'jupiter', 'saturn', 'uranus', 'neptune'];
+    this._rochePos = new THREE.Vector3();
+    this._rocheRad = 0;
+    this._rocheTilt = 0;
+    this._rocheTrackedId = null;
+    this._rocheHasPos = false;
+  }
+
+  _auToSceneR(au) {
+    if (typeof realAUToSceneRadius === 'function') {
+      const r = realAUToSceneRadius(au);
+      if (Number.isFinite(r) && r > 0) return r;
+    }
+    if (typeof REAL_AU_TABLE !== 'undefined' && Array.isArray(REAL_AU_TABLE) && REAL_AU_TABLE.length >= 2) {
+      for (let i = 1; i < REAL_AU_TABLE.length; i++) {
+        const [r0, a0] = REAL_AU_TABLE[i - 1];
+        const [r1, a1] = REAL_AU_TABLE[i];
+        if (au <= a1 && a1 > a0) {
+          const u = (au - a0) / (a1 - a0);
+          return r0 + (r1 - r0) * u;
+        }
+      }
+    }
+    const earthR = (typeof world !== 'undefined' && world?.bodies?.get?.('earth')?.orbitR)
+      || (typeof AU_UNITS !== 'undefined' ? AU_UNITS : 814);
+    return au * earthR;
+  }
+
+  _pickRochePlanet(shipPos) {
+    if (typeof world === 'undefined' || !world?.bodies) return null;
+    const list = this._rochePlanets;
+    // 1. Prefer currently selected Roche-eligible planet (or parent planet of a selected moon)
+    if (typeof eveHud !== 'undefined' && eveHud?.selected?.kind === 'world') {
+      const sid = eveHud.selected.id;
+      if (list.includes(sid)) {
+        const sRec = world.bodies.get(sid);
+        if (sRec && sRec.worldPos) return sRec;
+      } else {
+        const mRec = world.bodies.get(sid);
+        if (mRec?.parentId && list.includes(mRec.parentId)) {
+          const pRec = world.bodies.get(mRec.parentId);
+          if (pRec && pRec.worldPos) return pRec;
+        }
+      }
+    }
+    // 2. Otherwise track the nearest major planet to the ship
+    let best = null;
+    let bestD2 = Infinity;
+    for (let i = 0; i < list.length; i++) {
+      const rec = world.bodies.get(list[i]);
+      if (!rec || !rec.worldPos) continue;
+      const dx = rec.worldPos.x - shipPos.x;
+      const dy = rec.worldPos.y - shipPos.y;
+      const dz = rec.worldPos.z - shipPos.z;
+      const d2 = dx * dx + dy * dy + dz * dz;
+      if (d2 < bestD2) {
+        bestD2 = d2;
+        best = rec;
+      }
+    }
+    return best;
   }
 
   setEnabled(on, world) {
     this.enabled = !!on;
     this.root.visible = this.enabled;
-    if (!this.enabled) this.orbRing.visible = false;
+    if (!this.enabled) {
+      this.orbRing.visible = false;
+      this.goldilocksRing.visible = false;
+      this.rocheRing.visible = false;
+      this._rocheHasPos = false;
+    }
     world?.setOrbitVisibility(this.enabled);
   }
 
   update(shipPos, heading, speed, targetWorldPos, orbitCenter, orbitRadius) {
-    if (!this.enabled) { this.root.visible = false; this.orbRing.visible = false; return; }
+    if (!this.enabled) {
+      this.root.visible = false;
+      this.orbRing.visible = false;
+      this.goldilocksRing.visible = false;
+      this.rocheRing.visible = false;
+      return;
+    }
     this.root.visible = true;
     this.root.position.set(shipPos.x, shipPos.y - 0.15, shipPos.z);
 
@@ -257,6 +409,39 @@ class TacticalOverlay {
       this.orbRing.scale.setScalar(orbitRadius);
     } else {
       this.orbRing.visible = false;
+    }
+
+    // Show Goldilocks Habitable Zone band while inside Sol System
+    this.goldilocksRing.visible = shipPos.lengthSq() < 14000 * 14000;
+
+    // Smoothly track Planetary Roche Limit ring (~2.44 × rec.radius) on selected/nearest planet
+    const rocheRec = this._pickRochePlanet(shipPos);
+    if (rocheRec && rocheRec.radius > 0) {
+      const sVis = rocheRec.tiltPivot ? rocheRec.tiltPivot.scale.x : 1.0;
+      const goalR = rocheRec.radius * 2.44 * sVis;
+      const goalTilt = rocheRec.tiltPivot ? rocheRec.tiltPivot.rotation.z : 0;
+      const dt = (typeof G !== 'undefined' && G.frameDt) ? clamp(G.frameDt, 0.001, 0.1) : 0.016;
+      const jumpDistSq = this._rocheHasPos ? this._rochePos.distanceToSquared(rocheRec.worldPos) : Infinity;
+      if (!this._rocheHasPos || (this._rocheTrackedId !== rocheRec.id && jumpDistSq > 40000)) {
+        this._rochePos.copy(rocheRec.worldPos);
+        this._rocheRad = goalR;
+        this._rocheTilt = goalTilt;
+        this._rocheHasPos = true;
+      } else {
+        const k = this._rocheTrackedId === rocheRec.id ? 18 : 9;
+        this._rochePos.x = damp(this._rochePos.x, rocheRec.worldPos.x, k, dt);
+        this._rochePos.y = damp(this._rochePos.y, rocheRec.worldPos.y, k, dt);
+        this._rochePos.z = damp(this._rochePos.z, rocheRec.worldPos.z, k, dt);
+        this._rocheRad = damp(this._rocheRad, goalR, 10, dt);
+        this._rocheTilt = damp(this._rocheTilt, goalTilt, 10, dt);
+      }
+      this._rocheTrackedId = rocheRec.id;
+      this.rocheRing.position.copy(this._rochePos);
+      this.rocheRing.scale.setScalar(this._rocheRad);
+      this.rocheRing.rotation.set(-Math.PI / 2, 0, this._rocheTilt);
+      this.rocheRing.visible = true;
+    } else {
+      this.rocheRing.visible = false;
     }
   }
 }

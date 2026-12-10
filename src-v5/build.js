@@ -87,6 +87,7 @@ const JS_FILES = [
   '29-v9-rumor-mystery-web.js',
   '30-v9-surface-expedition.js',
   '31-v9-cosmic-history-lab.js',
+  '32-v10-engine-config.js',
   '05b-hud-ui.js',
   '05k-ops-puzzles.js',
   '05e-challenge.js',

@@ -147,7 +147,7 @@ function createNebulaSkyDome(radius = 1280) {
     side: THREE.BackSide,
     depthWrite: false,
     fog: false,
-    uniforms: { uTime: GLOBAL_TIME },
+    uniforms: { uTime: GLOBAL_TIME, uNebulaGain: { value: 1.0 } },
     vertexShader: `
       varying vec3 vDir;
       void main() {
@@ -158,6 +158,7 @@ function createNebulaSkyDome(radius = 1280) {
     fragmentShader: `
       varying vec3 vDir;
       uniform float uTime;
+      uniform float uNebulaGain;
       float hash(vec3 p) {
         p = fract(p * 0.3183099 + 0.1);
         p *= 17.0;
@@ -217,20 +218,24 @@ function createNebulaSkyDome(radius = 1280) {
         float hiDust = fbm(d * 3.8 + warp * 0.7);
         vec3 halo = vec3(0.011, 0.022, 0.038) * smoothstep(0.48, 0.88, hiDust) * 0.60;
 
-        vec3 col = base + halo + (slateBlue + coldTeal + deepCore + warmFil + faintViolet) * absorption;
+        vec3 neb = halo + (slateBlue + coldTeal + deepCore + warmFil + faintViolet) * absorption;
         // Faint glowing rim where starlight scatters along the dark dust lane edges
         float rimGlow = riftBand * smoothstep(0.32, 0.52, riftNoise) * (1.0 - smoothstep(0.52, 0.74, riftNoise));
-        col += mix(vec3(0.026, 0.075, 0.115), vec3(0.10, 0.07, 0.045), coreDir) * rimGlow * galCore * 0.95;
+        neb += mix(vec3(0.026, 0.075, 0.115), vec3(0.10, 0.07, 0.045), coreDir) * rimGlow * galCore * 0.95;
 
         // Subtle micro unresolved star dust inside the galactic plane
         float sd = hash(floor(d * 420.0));
-        col += vec3(0.08, 0.105, 0.14) * step(0.985, sd) * galCore * absorption * (0.4 + 0.6 * c2);
+        neb += vec3(0.08, 0.105, 0.14) * step(0.985, sd) * galCore * absorption * (0.4 + 0.6 * c2);
+
+        vec3 col = base + neb * uNebulaGain;
 
         gl_FragColor = vec4(col, 1.0);
       }
     `
   });
-  return new THREE.Mesh(geo, mat);
+  const dome = new THREE.Mesh(geo, mat);
+  dome.userData.nebulaMat = mat;
+  return dome;
 }
 
 // Shared primitive geometries

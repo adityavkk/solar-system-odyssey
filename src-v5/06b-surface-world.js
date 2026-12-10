@@ -7,6 +7,8 @@
 // ============================================================================
 const SCAN_RANGE = 10.5;
 const SCAN_TIME = 0.0; // legacy constant kept for compatibility
+const _SW_POS = new THREE.Vector3();
+const _SW_VEL = new THREE.Vector3();
 
 class PlanetSurfaceWorld {
   constructor() {
@@ -35,7 +37,16 @@ class PlanetSurfaceWorld {
     this.vel = new THREE.Vector3();
     this.velY = 0;
     this.grounded = true;
-    this.airT = 0;          // time since last grounded (coyote time)
+    this.airT = 0;          // true airtime since last grounded (coyote + low-G leap tracking)
+    this.airX = 0;
+    this.airZ = 13;
+    this._peakAirH = 0;
+    this._coyoteUsed = false;
+    this._leapStuntCd = 0;
+    this._jetGlideT = 0;
+    this._surgeFovW = 0;
+    this._baseSunInt = 2.6;
+    this._baseHemiInt = 1.75;
     this.jumpBuf = 0;       // buffered jump press
     this.squash = 0;        // landing squash amount
     this.stepT = 0;
@@ -360,11 +371,23 @@ class PlanetSurfaceWorld {
       : 1.7;
 
     this._buildSkyDome();
+    this._baseSunInt = this.sunL.intensity;
+    this._baseHemiInt = this.hemi.intensity;
+    if (this.sunL.userData) this.sunL.userData.baseInt = this._baseSunInt;
+    if (this.hemi.userData) this.hemi.userData.baseInt = this._baseHemiInt;
+    if (!this._v10Wrapped) {
+      const ecEnter = typeof window !== 'undefined' ? window.EngineConfig?.v : null;
+      const lbEnter = ecEnter?.lightBrightness ?? 1;
+      this.sunL.intensity = this._baseSunInt * lbEnter;
+      this.hemi.intensity = this._baseHemiInt * lbEnter;
+    }
     this._buildHorizon();
     this._buildSkyProps();
     this._roverSuperCam = null;
     this._biomeAnims = [];
     this._airFovW = 0;
+    this._surgeFovW = 0;
+    this._jetGlideT = 0;
     if (this.spec.mode === 'clouddeck') this._buildCloudDeckWorld();
     else this._buildSolidTerrainWorld();
     this._buildBiomeScenery?.();
@@ -405,6 +428,12 @@ class PlanetSurfaceWorld {
     this.velY = 0;
     this.grounded = true;
     this.airT = 0;
+    this.airX = 0;
+    this.airZ = 13;
+    this._peakAirH = 0;
+    this._coyoteUsed = false;
+    this._leapStuntCd = 0;
+    this._jetGlideT = 0;
     this.jumpBuf = 0;
     this.yaw = Math.PI;
     this.camYaw = 0;
@@ -443,6 +472,11 @@ class PlanetSurfaceWorld {
     this._biomeAnims = [];
     this._roverSuperCam = null;
     this._airFovW = 0;
+    this._surgeFovW = 0;
+    this._jetGlideT = 0;
+    this._peakAirH = 0;
+    this._coyoteUsed = false;
+    this._leapStuntCd = 0;
     this.nearStation = false;
     this.seaMat = this.skyMat = this.phobos = null;
     this.lightningT = undefined;
@@ -737,9 +771,21 @@ class PlanetSurfaceWorld {
         wantZ = (dz / dist) * k;
       }
     }
-    const topSpeed = input.jetpack ? 16.5 : 11.2;
+    const ec = typeof window !== 'undefined' ? window.EngineConfig?.v : null;
+    const walkMul = ec?.walkSpeed ?? 1;
+    const jumpMul = ec?.jumpPower ?? 1;
+    const jetMul = ec?.jetpackPower ?? 1;
+    const gravScale = ec?.gravityScale ?? 1;
+    const wantMag = Math.hypot(wantX, wantZ);
+    // Jetpack Feather-Glide: holding Jetpack + moving forward ramps speed smoothly 16.5 -> 20.5 * walkSpeed
+    if (input.jetpack && wantMag > 0.25) {
+      this._jetGlideT = clamp((this._jetGlideT || 0) + dt * 1.15, 0, 1);
+    } else {
+      this._jetGlideT = Math.max(0, (this._jetGlideT || 0) - dt * 2.4);
+    }
+    const topSpeed = (input.jetpack ? lerp(16.5, 20.5, this._jetGlideT) : 11.2) * walkMul;
     if (!groundSnapped) {
-      const accel = this.grounded ? ((groundWalkArrive || groundWalkDist < 2.2) ? 18 : 13) : 3.2; // crisp arrival braking; weighty air control in low-G
+      const accel = this.grounded ? ((groundWalkArrive || groundWalkDist < 2.2) ? 18 : 13) : (input.jetpack ? 5.2 : 3.2); // crisp arrival braking; smooth jetpack glide; weighty air control in low-G
       this.vel.x = damp(this.vel.x, wantX * topSpeed, accel, dt);
       this.vel.z = damp(this.vel.z, wantZ * topSpeed, accel, dt);
       const stepX = this.vel.x * dt;
@@ -774,9 +820,11 @@ class PlanetSurfaceWorld {
       this.vel.z *= drag;
       if (planar > 1.2 && Math.random() < clamp(dt * 12, 0.12, 0.65)) {
         const a = Math.random() * Math.PI * 2;
-        this.fx.spawn(new THREE.Vector3(this.pos.x + Math.cos(a) * 0.32, shoreRes.waterY + 0.06, this.pos.z + Math.sin(a) * 0.32), {
+        _SW_POS.set(this.pos.x + Math.cos(a) * 0.32, shoreRes.waterY + 0.06, this.pos.z + Math.sin(a) * 0.32);
+        _SW_VEL.set(Math.cos(a) * 1.1, 0.45, Math.sin(a) * 1.1);
+        this.fx.spawn(_SW_POS, {
           color: 0xd99242, size: 0.36, life: 0.45, normal: true, opacity: 0.48,
-          vel: new THREE.Vector3(Math.cos(a) * 1.1, 0.45, Math.sin(a) * 1.1), drag: 2.5
+          vel: _SW_VEL, drag: 2.5
         });
       }
     }
@@ -802,34 +850,91 @@ class PlanetSurfaceWorld {
     while (yawRate < -Math.PI) yawRate += Math.PI * 2;
     this._turnBank = damp(this._turnBank || 0, clamp(-yawRate / Math.max(dt, 0.016) * 0.075, -0.28, 0.28), 8, dt);
 
-    // 2. Gravity, coyote time, jump buffer, jetpack
+    // 2. Gravity, coyote time, jump buffer, jetpack feather-glide & low-G leap tracking
+    if (this._leapStuntCd > 0) this._leapStuntCd = Math.max(0, this._leapStuntCd - dt);
     let groundY = this.getHeight(this.pos.x, this.pos.z);
     const deckless = spec.mode === 'clouddeck' && !this._onDeck(this.pos.x, this.pos.z);
     if (deckless) groundY = -60;
     if (input.jump) this.jumpBuf = 0.15;
     else this.jumpBuf = Math.max(0, this.jumpBuf - dt);
-    this.airT = this.grounded ? 0 : this.airT + dt;
-    if (this.jumpBuf > 0 && (this.grounded || this.airT < 0.12) && this.velY <= 0.5) {
-      this.velY = spec.jumpVel;
+    if (this.grounded) {
+      this.airT = 0;
+      this._peakAirH = 0;
+      this._coyoteUsed = false;
+      this.airX = this.pos.x;
+      this.airZ = this.pos.z;
+    } else {
+      this.airT += dt;
+      const hAbove = Math.max(0, this.pos.y - groundY);
+      if (hAbove > (this._peakAirH || 0)) this._peakAirH = hAbove;
+    }
+    if (this.jumpBuf > 0 && (this.grounded || (!this._coyoteUsed && this.airT < 0.12)) && this.velY <= 0.5) {
+      if (this.grounded) {
+        this.airX = this.pos.x;
+        this.airZ = this.pos.z;
+        this._peakAirH = 0;
+        this.airT = 0;
+      }
+      this.velY = spec.jumpVel * jumpMul;
       this.grounded = false;
-      this.airT = 1;
+      this._coyoteUsed = true;
       this.jumpBuf = 0;
       audio.jump();
-      this.fx.burst(this.pos.clone().add(new THREE.Vector3(0, 0.2, 0)), { count: 8, speed: 2.5, size: 0.3, life: 0.45, colors: [this._dustColor()], normal: true });
+      _SW_POS.set(this.pos.x, this.pos.y + 0.2, this.pos.z);
+      this.fx.burst(_SW_POS, { count: 8, speed: 2.5, size: 0.3, life: 0.45, colors: [this._dustColor()], normal: true });
     }
     const wasGrounded = this.grounded;
     if (input.jetpack) {
-      this.velY = lerp(this.velY, gearTuning().jetLift, clamp(dt * 6, 0, 1));
+      if (wasGrounded) {
+        this.airX = this.pos.x;
+        this.airZ = this.pos.z;
+        this._peakAirH = 0;
+        this.airT = 0;
+        this._coyoteUsed = true;
+      }
+      this.velY = lerp(this.velY, gearTuning().jetLift * jetMul, clamp(dt * 6, 0, 1));
       this.grounded = false;
-      if (Math.random() < 0.55) {
-        const back = new THREE.Vector3(-Math.sin(this.yaw) * 0.3, 0.55, -Math.cos(this.yaw) * 0.3);
-        this.fx.spawn(this.pos.clone().add(back), { color: pickOne(resolveLook(SAVE.look).thruster.colors), size: 0.38, life: 0.38, vel: new THREE.Vector3(0, -4, 0) });
+      const gliding = wantMag > 0.25;
+      if (Math.random() < (gliding ? 0.82 : 0.55)) {
+        const bx = -Math.sin(this.yaw) * 0.32, bz = -Math.cos(this.yaw) * 0.32;
+        const sideOff = gliding ? (Math.random() < 0.5 ? -0.14 : 0.14) : 0;
+        const sx = Math.cos(this.yaw) * sideOff, sz = -Math.sin(this.yaw) * sideOff;
+        _SW_POS.set(this.pos.x + bx + sx, this.pos.y + 0.55, this.pos.z + bz + sz);
+        _SW_VEL.set(
+          gliding ? (-this.vel.x * 0.22 + (Math.random() - 0.5) * 0.6) : 0,
+          gliding ? (-4.2 - this._jetGlideT * 1.4) : -4,
+          gliding ? (-this.vel.z * 0.22 + (Math.random() - 0.5) * 0.6) : 0
+        );
+        const pCol = gliding
+          ? (Math.random() < 0.68 ? 0x6ef4ff : 0xffe2a4) // warm cyan-tinted feather-glide exhaust plumes
+          : pickOne(resolveLook(SAVE.look).thruster.colors);
+        this.fx.spawn(_SW_POS, { color: pCol, size: gliding ? (0.40 + this._jetGlideT * 0.14) : 0.38, life: gliding ? 0.44 : 0.38, vel: _SW_VEL });
+      }
+      // Subtle ground downdraft dust kicks whenever altitude < 4.5 m
+      const altNow = this.pos.y - groundY;
+      if (!deckless && altNow >= 0 && altNow < 4.5 && Math.random() < (0.14 + 0.42 * (1 - altNow / 4.5))) {
+        const ang = Math.random() * Math.PI * 2;
+        const rad = 0.45 + Math.random() * 0.85;
+        const kick = lerp(3.4, 1.3, altNow / 4.5);
+        _SW_POS.set(this.pos.x + Math.cos(ang) * rad, groundY + 0.12, this.pos.z + Math.sin(ang) * rad);
+        _SW_VEL.set(Math.cos(ang) * kick, 0.42 + Math.random() * 0.52, Math.sin(ang) * kick);
+        this.fx.spawn(_SW_POS, { color: this._dustColor(), size: 0.40 + (1 - altNow / 4.5) * 0.24, life: 0.56, normal: true, opacity: 0.44, drag: 2.4, vel: _SW_VEL });
       }
     } else {
-      this.velY -= spec.gravity * (this.velY < 0 ? 1.18 : 1) * dt;
+      this.velY -= spec.gravity * gravScale * (this.velY < 0 ? 1.18 : 1) * dt;
     }
     audio.jet(!!input.jetpack);
-    if (this.updraft > 0) { this.velY = Math.max(this.velY, this.updraft); this.grounded = false; }
+    if (this.updraft > 0) {
+      if (wasGrounded) {
+        this.airX = this.pos.x;
+        this.airZ = this.pos.z;
+        this._peakAirH = 0;
+        this.airT = 0;
+        this._coyoteUsed = true;
+      }
+      this.velY = Math.max(this.velY, this.updraft);
+      this.grounded = false;
+    }
     const impactV = this.velY;
     this.pos.y += this.velY * dt;
     if (wasGrounded && !deckless && !input.jetpack && !(this.updraft > 0) && this.velY <= 0.01 &&
@@ -838,26 +943,53 @@ class PlanetSurfaceWorld {
     }
     if (this.pos.y <= groundY) {
       this.pos.y = groundY;
-      if (!wasGrounded && impactV < -5) this._land(-impactV);
+      if (!wasGrounded) {
+        const dropPeakH = this._peakAirH || 0;
+        const hangT = this.airT || 0;
+        const leapDist = Math.hypot(this.pos.x - (this.airX ?? this.pos.x), this.pos.z - (this.airZ ?? this.pos.z));
+        if (impactV < -5 || dropPeakH > 4.5) {
+          this._land(Math.max(-impactV, dropPeakH > 4.5 ? 8.5 : 0), dropPeakH);
+        }
+        // Big low-G leap payoff (airT >= 1.8 s or >= 20 m horizontal leap, 12 s cooldown)
+        if (!deckless && (hangT >= 1.8 || leapDist >= 20) && dropPeakH >= 1.2 && this._leapStuntCd <= 0) {
+          this._leapStuntCd = 12.0;
+          audio?.crystal?.(true);
+          if (typeof _awardSurfaceCrystals === 'function') _awardSurfaceCrystals(4);
+          else if (typeof SAVE !== 'undefined') {
+            SAVE.crystals = (SAVE.crystals || 0) + 4;
+            if (typeof persistSave === 'function') persistSave();
+            if (typeof updateHudReadouts === 'function') updateHudReadouts();
+          }
+          if (typeof showBanner === 'function') {
+            showBanner(`🚀 <b>Low-G Hang Time:</b> ${hangT.toFixed(1)}s · ${Math.round(leapDist)} m leap! (+4 ◆)`, 3.2);
+          }
+        }
+      }
       this.velY = 0;
       this.grounded = true;
+      this.airT = 0;
+      this._peakAirH = 0;
+      this._coyoteUsed = false;
     } else if (this.pos.y > groundY + 0.05) {
       this.grounded = false;
     }
-    if (this.pos.y > groundY + 26 && !deckless) { this.pos.y = groundY + 26; this.velY = Math.min(0, this.velY); }
+    const jetCeil = groundY + 26 * Math.max(1, jetMul);
+    if (this.pos.y > jetCeil && !deckless) { this.pos.y = jetCeil; this.velY = Math.min(0, this.velY); }
 
     if (spec.mode === 'clouddeck' && this.pos.y < -9) {
       this.pos.set(0, 0, 13); this.vel.set(0, 0, 0); this.velY = 0; this.grounded = true;
+      this.airT = 0; this._peakAirH = 0; this._coyoteUsed = false;
       this.fellT = 3.5;
       callbacks.onFell?.();
     }
     if (this.fellT > 0) this.fellT -= dt;
 
     // 3. Footsteps, fading boot footprints & gravity-tuned dust arcs
+    const effGrav = spec.gravity * gravScale;
     if (this.grounded && planar > 2.0 && !deckless) {
       this.stepT -= dt * (planar / 11.2);
       if (this.stepT <= 0) {
-        this.stepT = spec.gravity < 10 ? 0.40 : 0.28;
+        this.stepT = effGrav < 10 ? 0.40 : 0.28;
         audio.footstep(spec.mode === 'clouddeck' ? 0.9 : 0.4);
         if (spec.mode !== 'clouddeck') {
           this._stepSide = -(this._stepSide || 1);
@@ -866,9 +998,11 @@ class PlanetSurfaceWorld {
           const fx_ = this.pos.x + rx, fz = this.pos.z + rz;
           const fy = this.getHeight(fx_, fz);
           this.footprints?.stamp(this.pos.x, this.pos.z, this.yaw, (x, z) => this.getHeight(x, z), t, this._stepSide);
-          this.fx.spawn(new THREE.Vector3(fx_, fy + 0.10, fz), {
-            color: this._dustColor(), size: 0.38, life: spec.gravity < 10 ? 0.85 : 0.55, normal: true, opacity: 0.52,
-            vel: new THREE.Vector3(-this.vel.x * 0.10, spec.gravity < 10 ? 1.35 : 0.85, -this.vel.z * 0.10), drag: 2.2
+          _SW_POS.set(fx_, fy + 0.10, fz);
+          _SW_VEL.set(-this.vel.x * 0.10, effGrav < 10 ? 1.35 : 0.85, -this.vel.z * 0.10);
+          this.fx.spawn(_SW_POS, {
+            color: this._dustColor(), size: 0.38, life: effGrav < 10 ? 0.85 : 0.55, normal: true, opacity: 0.52,
+            vel: _SW_VEL, drag: 2.2
           });
         }
       }
@@ -883,18 +1017,18 @@ class PlanetSurfaceWorld {
       while (d < -Math.PI) d += Math.PI * 2;
       const away = -(this.vel.x * Math.sin(this.camYaw) + this.vel.z * Math.cos(this.camYaw)) / planar;
       const strafeSafe = Math.abs(input.mx) > 0.7 && Math.abs(input.my) < 0.25 ? 0.28 : 1.0;
-      const rate = 2.6 * strafeSafe * clamp(planar / topSpeed, 0.25, 1) * (0.42 + 0.58 * Math.max(0, away)) * clamp((this.lookIdle - 0.35) * 2.5, 0, 1);
+      const rate = 2.6 * strafeSafe * clamp(planar / Math.max(1, topSpeed), 0.25, 1) * (0.42 + 0.58 * Math.max(0, away)) * clamp((this.lookIdle - 0.35) * 2.5, 0, 1);
       this.camYaw += d * clamp(dt * rate, 0, 1);
     }
 
     // 5. Full articulated IK astronaut animation
-    this.squash = damp(this.squash, 0, 9, dt);
+    this.squash = damp(this.squash, 0, 8.2, dt);
     this.astronaut.root.position.copy(this.pos);
     this.astronaut.root.rotation.set(0, this.yaw, 0);
     this.astronaut.root.scale.set(1 + this.squash * 0.14, 1 - this.squash * 0.18, 1 + this.squash * 0.14);
-    const animMode = input.jetpack ? 'jet' : (!this.grounded && this.airT > 0.12) ? (this.velY > 0.8 ? 'jump' : 'fall') : planar > 1.0 ? 'walk' : 'idle';
+    const animMode = input.jetpack ? 'jet' : (!this.grounded && (this._coyoteUsed || this.airT > 0.12)) ? (this.velY > 0.8 ? 'jump' : 'fall') : planar > 1.0 ? 'walk' : 'idle';
     const spdK = clamp(planar / 11.2, 0, 1.35);
-    const gaitRate = spec.gravity < 10 ? (3.9 + 3.1 * spdK) : (5.4 + 5.2 * spdK);
+    const gaitRate = effGrav < 10 ? (3.9 + 3.1 * spdK) : (5.4 + 5.2 * spdK);
     this.gait = ((this.gait || 0) + dt * gaitRate) % (Math.PI * 200);
     let interestPos = this.nearFeature?.pos || null;
     if (!interestPos) {
@@ -908,12 +1042,12 @@ class PlanetSurfaceWorld {
     this.astronaut.update(t, animMode, {
       gait: this.gait,
       dt,
-      lean: spdK * (spec.gravity < 10 ? 0.22 : 0.15),
+      lean: spdK * (effGrav < 10 ? 0.22 : 0.15),
       turnBank: this._turnBank || 0,
       stride: clamp(0.45 + spdK * 0.65, 0.45, 1.15),
       speed: planar,
       velY: this.velY,
-      gravity: spec.gravity,
+      gravity: effGrav,
       grounded: this.grounded && !deckless,
       jetpack: !!input.jetpack,
       groundY,
@@ -940,6 +1074,14 @@ class PlanetSurfaceWorld {
   // Shared per-frame world update (walking or driving).
   _updateWorldCommon(dt, t, callbacks) {
     const spec = this.spec;
+    const ecLight = typeof window !== 'undefined' ? window.EngineConfig?.v : null;
+    if (this._baseSunInt !== undefined && !this._skyTransition) {
+      const lb = ecLight?.lightBrightness ?? 1;
+      if (this.sunL.userData) this.sunL.userData.baseInt = this._baseSunInt;
+      if (this.hemi.userData) this.hemi.userData.baseInt = this._baseHemiInt;
+      this.sunL.intensity = this._baseSunInt * lb;
+      this.hemi.intensity = this._baseHemiInt * lb;
+    }
     if (this.companion) this.companion.userData.update(t, this.scanBeamT > 0 ? 'happy' : 'idle');
     if (this.scanBeamT > 0 && this.scanBeam) {
       this.scanBeamT -= dt;
@@ -988,7 +1130,10 @@ class PlanetSurfaceWorld {
       s.mesh.rotation.y = t * (d < 14 ? 3.2 : 2.0) + s.k;
       s.mesh.position.y = s.baseY + Math.sin(t * 3 + s.k) * 0.2;
       s.mesh.scale.setScalar(1.15 * nearShimmer);
-      if (d < (this.magnetR || 4.2)) s.mesh.position.lerp(this.pos.clone().add(new THREE.Vector3(0, 1, 0)), clamp(dt * 6, 0, 1));
+      if (d < (this.magnetR || 4.2)) {
+        _SW_POS.set(this.pos.x, this.pos.y + 1, this.pos.z);
+        s.mesh.position.lerp(_SW_POS, clamp(dt * 6, 0, 1));
+      }
       if (d < 2.2) {
         s.taken = true;
         s.mesh.visible = false;
@@ -1048,31 +1193,40 @@ class PlanetSurfaceWorld {
     return ((Math.round(r * k) & 255) << 16) | ((Math.round(g * k) & 255) << 8) | (Math.round(b * k) & 255);
   }
 
-  _land(speed) {
-    const grav = this.spec?.gravity || 12;
+  _land(speed, peakH = 0) {
+    const ec = typeof window !== 'undefined' ? window.EngineConfig?.v : null;
+    const gravScale = ec?.gravityScale ?? 1;
+    const shakeMul = ec?.shakeScale ?? 1;
+    const grav = (this.spec?.gravity || 12) * gravScale;
     const lowG = clamp((14 - grav) / 10, 0, 1);
     const s = clamp((speed - 4.5) / 10, 0, 1);
-    this.squash = 0.35 + s * 0.65;
+    const heavyDrop = peakH > 4.5;
+    const dropBoost = heavyDrop ? clamp((peakH - 4.5) / 8, 0.28, 0.85) : 0;
+    this.squash = clamp(0.35 + s * 0.65 + (heavyDrop ? 0.34 + dropBoost * 0.24 : 0), 0, 1.32);
     const reduced = !!(PLATFORM.reducedMotion || window.ComfortUI?.isReducedMotion?.());
-    if (!reduced) {
+    if (!reduced && shakeMul > 0) {
       const gravSpring = lerp(1.0, 0.72, lowG);
-      this.camShakeY = (-0.34 - s * 0.56) * gravSpring;
+      this.camShakeY = (-0.34 - s * 0.56 - dropBoost * 0.34) * gravSpring * shakeMul;
     }
-    audio.landThud(s);
+    audio.landThud(clamp(s + dropBoost * 0.45, 0.2, 1.25));
     const dustCol = this._dustColor();
-    const n = Math.round(12 + s * 20);
-    const dustLife = lerp(0.68, 1.18, lowG);
-    const ringSpd = (3.2 + s * 4.4) * lerp(1.0, 1.22, lowG);
+    const n = Math.round(12 + s * 20 + (heavyDrop ? 12 : 0));
+    const dustLife = lerp(0.68, 1.24, lowG) * (heavyDrop ? 1.18 : 1.0);
+    const ringSpd = (3.2 + s * 4.4 + dropBoost * 2.8) * lerp(1.0, 1.24, lowG);
+    const ringR = heavyDrop ? 0.76 : 0.55;
     for (let i = 0; i < n; i++) {
       const a = (i / n) * Math.PI * 2;
-      this.fx.spawn(this.pos.clone().add(new THREE.Vector3(Math.cos(a) * 0.55, 0.14, Math.sin(a) * 0.55)), {
-        color: dustCol, size: 0.46 + s * 0.24, life: dustLife, normal: true, opacity: 0.58, drag: lerp(3.0, 1.7, lowG),
-        vel: new THREE.Vector3(Math.cos(a) * ringSpd, 0.65 + Math.random() * (0.9 + lowG * 0.9), Math.sin(a) * ringSpd)
+      _SW_POS.set(this.pos.x + Math.cos(a) * ringR, this.pos.y + 0.14, this.pos.z + Math.sin(a) * ringR);
+      _SW_VEL.set(Math.cos(a) * ringSpd, 0.65 + Math.random() * (0.9 + lowG * 0.9 + dropBoost * 0.75), Math.sin(a) * ringSpd);
+      this.fx.spawn(_SW_POS, {
+        color: dustCol, size: 0.46 + s * 0.24 + dropBoost * 0.16, life: dustLife, normal: true, opacity: heavyDrop ? 0.66 : 0.58, drag: lerp(3.0, 1.65, lowG),
+        vel: _SW_VEL
       });
     }
-    if (s > 0.35) {
-      this.fx.burst(this.pos.clone().add(new THREE.Vector3(0, 0.22, 0)), {
-        count: Math.round(6 + s * 10), speed: 2.8 + s * 2.4, size: 0.36, life: dustLife * 0.75,
+    if (s > 0.35 || heavyDrop) {
+      _SW_POS.set(this.pos.x, this.pos.y + 0.22, this.pos.z);
+      this.fx.burst(_SW_POS, {
+        count: Math.round(6 + s * 10 + (heavyDrop ? 8 : 0)), speed: 2.8 + s * 2.4 + dropBoost * 1.9, size: 0.36 + dropBoost * 0.12, life: dustLife * 0.75,
         colors: [dustCol, this.spec?.features?.[0]?.glow || 0x8ef2ff], normal: true
       });
     }

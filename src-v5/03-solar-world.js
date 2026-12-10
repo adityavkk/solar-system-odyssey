@@ -607,23 +607,32 @@ class SolarWorld {
     geo.setAttribute('aPhase', new THREE.Float32BufferAttribute(phase, 1));
     const mat = new THREE.ShaderMaterial({
       transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false,
-      uniforms: { uTime: GLOBAL_TIME, uDpr: { value: Math.min(window.devicePixelRatio || 1, 2) } },
+      uniforms: {
+        uTime: GLOBAL_TIME,
+        uDpr: { value: Math.min(window.devicePixelRatio || 1, 2) },
+        uStarBright: { value: 1.0 },
+        uTwinkle: { value: 1.0 }
+      },
       vertexShader: `
         attribute vec3 color;
         attribute float aSize;
         attribute float aPhase;
         uniform float uTime;
         uniform float uDpr;
+        uniform float uStarBright;
+        uniform float uTwinkle;
         varying vec3 vCol;
         varying float vHero;
         void main() {
-          float tw = 0.90 + 0.10 * sin(uTime * (1.2 + fract(aPhase) * 2.2) + aPhase * 11.0);
-          vCol = color * tw;
+          float twAmp = 0.10 * uTwinkle;
+          float tw = clamp((1.0 - twAmp) + twAmp * sin(uTime * (1.2 + fract(aPhase) * 2.2) + aPhase * 11.0), 0.25, 1.35);
+          vCol = color * tw * uStarBright;
           vHero = smoothstep(3.6, 5.8, aSize);
           gl_PointSize = clamp(aSize * uDpr, 1.0, 12.0);
           gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
         }`,
       fragmentShader: `
+        uniform float uStarBright;
         varying vec3 vCol;
         varying float vHero;
         void main() {
@@ -634,7 +643,7 @@ class SolarWorld {
           float spike = (exp(-abs(d.x) * 38.0) * exp(-abs(d.y) * 6.5) + exp(-abs(d.y) * 38.0) * exp(-abs(d.x) * 6.5)) * vHero * 0.42;
           float a = core + halo + spike;
           if (a < 0.01) discard;
-          vec3 c = vCol * a + vec3(1.0) * core * core * vHero * 0.45;
+          vec3 c = vCol * a + vec3(1.0) * core * core * vHero * 0.45 * uStarBright;
           gl_FragColor = vec4(c, clamp(a, 0.0, 1.0));
         }`
     });
@@ -647,14 +656,20 @@ class SolarWorld {
     this._tacticalOrbits = !!tactical;
     const O = ORBIT_TRACK_OPACITY;
     const show = this.orbitsEnabled || this._tacticalOrbits;
+    const ec = typeof window !== 'undefined' ? window.EngineConfig?.v : null;
+    const opScale = (ec && typeof ec.orbitOpacity === 'number') ? ec.orbitOpacity : 1;
+    const showComet = !(ec && ec.showComet === false);
     for (const tr of this.orbitRings) {
       const mul = tr.userData.opMul || 1.0;
-      tr.visible = show;
-      tr.material.uniforms.uOpacity.value = show ? (this._tacticalOrbits ? O.tactical : O.quiet) * mul : 0;
+      const op = show ? (this._tacticalOrbits ? O.tactical : O.quiet) * mul * opScale : 0;
+      const allow = tr === this.cometTrack ? showComet : true;
+      tr.visible = show && allow && op > 0.01;
+      tr.material.uniforms.uOpacity.value = op;
     }
     for (const tr of this.moonOrbitRings) {
-      tr.visible = show;
-      tr.material.uniforms.uOpacity.value = show ? (this._tacticalOrbits ? O.moonTactical : O.moonQuiet) : 0;
+      const op = show ? (this._tacticalOrbits ? O.moonTactical : O.moonQuiet) * opScale : 0;
+      tr.visible = show && op > 0.01;
+      tr.material.uniforms.uOpacity.value = op;
     }
   }
 
@@ -851,11 +866,15 @@ class SolarWorld {
     const beltMat = markShared(rockInstancedMat(0xffffff, { sunPos: PLANET_SUN }));
     const dummy = new THREE.Object3D();
     const c = new THREE.Color();
+    this._beltInsts = [];
+    this._beltBands = [];
 
     // Realistic power-law size distribution so belt rocks are genuinely visible yet smaller than Hygiea/Vesta/Ceres!
     const makeBelt = (count, rMin, rMax, ySpread, colArr, minS, maxS, sphericalBand = false, power = 2.35) => {
       const inst = new THREE.InstancedMesh(GEO.dodeca, beltMat, count);
       inst.frustumCulled = false;
+      inst.userData.maxCount = count;
+      this._beltInsts.push(inst);
       for (let i = 0; i < count; i++) {
         const angle = rng() * Math.PI * 2;
         const r = rMin + rng() * (rMax - rMin);
@@ -954,6 +973,8 @@ class SolarWorld {
       const mesh = new THREE.Mesh(geo, mat);
       mesh.rotation.x = -Math.PI / 2;
       mesh.frustumCulled = false;
+      mesh.userData.baseAlpha = peakAlpha;
+      this._beltBands.push(mesh);
       this.scene.add(mesh);
       return mesh;
     };
@@ -976,6 +997,8 @@ class SolarWorld {
     const makeTrojan = (count, orbitR, colArr, rSpread = 26, ySpread = 18, minS = 0.11, maxS = 0.40) => {
       const inst = new THREE.InstancedMesh(GEO.dodeca, beltMat, count);
       inst.frustumCulled = false;
+      inst.userData.maxCount = count;
+      this._beltInsts.push(inst);
       for (let i = 0; i < count; i++) {
         // Triangular distribution clusters rocks densely around the Lagrange point with tapered tadpole wings
         const dAng = (rng() + rng() - 1) * 0.28; // ±16° arc along host planet's orbit
@@ -1087,6 +1110,7 @@ class SolarWorld {
     });
     this.oortGlints = new THREE.Points(oGeo, oMat);
     this.oortGlints.frustumCulled = false;
+    this.oortGlints.userData.maxCount = oCount;
     this.scene.add(this.oortGlints);
 
     // 3) Ethereal 3D Spherical Volumetric Oort Cloud Veil enclosing the Solar System (seamless 3D noise)
@@ -1544,6 +1568,8 @@ class SolarWorld {
     }
 
     const viewPos = shipState?.pos || (typeof camera !== 'undefined' && camera?.position) || null;
+    const ecPScale = typeof window !== 'undefined' && typeof window.EngineConfig?.v?.planetScale === 'number'
+      ? window.EngineConfig.v.planetScale : 1;
     for (const rec of this.bodies.values()) {
       if (rec.id === 'comet') continue;
       if (rec.parentId) continue; // moons handled below
@@ -1569,21 +1595,30 @@ class SolarWorld {
       }
       rec.worldPos.copy(rec.group.position);
 
-      // Smooth distant visual moderation: keeps close-up planetary & moon vistas 100% colossal
-      // while preventing enlarged distant giants/inner worlds from photobombing Earth/Moon!
-      // Scales ONLY visual mesh/rings/atmo — NEVER rec.radius or moons!
+      // Smooth distant visual moderation + live visual-only planetScale (clamped safely near ship/camera
+      // so neither ship nor camera can ever clip inside an enlarged planet — rec.radius & physics untouched!).
       if (rec.tiltPivot && viewPos) {
+        const dView = viewPos.distanceTo(rec.worldPos);
+        let sBase = 1.0;
         if (OUTER_GIANT_IDS.has(rec.id)) {
-          const dView = viewPos.distanceTo(rec.worldPos);
           const tFar = clamp((dView - 550) / 1250, 0, 1);
-          const sVis = lerp(1.0, 0.12, tFar * tFar * (3 - 2 * tFar));
-          rec.tiltPivot.scale.setScalar(sVis);
-          if (rec.atmoMesh) rec.atmoMesh.scale.setScalar(rec._atmoBaseScale * sVis);
-          if (rec.ringMesh?.material?.uniforms?.uR) rec.ringMesh.material.uniforms.uR.value = rec._ringBaseR * sVis;
+          sBase = lerp(1.0, 0.12, tFar * tFar * (3 - 2 * tFar));
         } else if (INNER_TERRESTRIAL_IDS.has(rec.id)) {
-          const dView = viewPos.distanceTo(rec.worldPos);
           const tFar = clamp((dView - 180) / 340, 0, 1);
-          const sVis = lerp(1.0, 0.28, tFar * tFar * (3 - 2 * tFar));
+          sBase = lerp(1.0, 0.28, tFar * tFar * (3 - 2 * tFar));
+        }
+        let sVis = sBase * ecPScale;
+        if (sVis > sBase) {
+          let dSafe = dView;
+          if (typeof camera !== 'undefined' && camera?.position && viewPos !== camera.position) {
+            const dCam = camera.position.distanceTo(rec.worldPos);
+            if (dCam < dSafe) dSafe = dCam;
+          }
+          const margin = Math.max(2.4, rec.radius * 0.16);
+          const maxSafe = Math.max(sBase, (dSafe - margin) / Math.max(0.5, rec.radius));
+          if (sVis > maxSafe) sVis = maxSafe;
+        }
+        if (Math.abs(rec.tiltPivot.scale.x - sVis) > 1e-4) {
           rec.tiltPivot.scale.setScalar(sVis);
           if (rec.atmoMesh) rec.atmoMesh.scale.setScalar(rec._atmoBaseScale * sVis);
           if (rec.ringMesh?.material?.uniforms?.uR) rec.ringMesh.material.uniforms.uR.value = rec._ringBaseR * sVis;
@@ -1593,7 +1628,8 @@ class SolarWorld {
 
     // Breathe the Sun corona & gently expand beacon scale when viewing Sol from interstellar space
     if (this.sunCorona) {
-      const sunR = this.bodies.get('sun')?.radius || 64;
+      const sunRec = this.bodies.get('sun');
+      const sunR = (sunRec?.radius || 64) * (sunRec?.tiltPivot?.scale?.x || 1);
       const farR = shipState?.pos ? shipState.pos.length() : 0;
       const farT = clamp((farR - 6200) / 12000, 0, 1);
       const farBoost = lerp(1.0, 2.9, farT);

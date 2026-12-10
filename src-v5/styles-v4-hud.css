@@ -177,9 +177,9 @@ body.touch-ui .mod-btn .ml { font-size: 8px; }
   -webkit-backdrop-filter: blur(4px);
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.48);
 }
-.tb-name { font-size: 10px; font-weight: 600; letter-spacing: 0.8px; text-transform: uppercase; color: #f0f8ff; line-height: 1.2; }
+.tb-name { font-size: calc(10px * var(--v10-label-scale, 1)); font-weight: 600; letter-spacing: 0.8px; text-transform: uppercase; color: #f0f8ff; line-height: 1.2; }
 .tb-item.sig .tb-name { color: var(--bc, #ffe082); }
-.tb-dist { font-size: 9px; font-family: var(--font-mono); color: rgba(206, 232, 255, 0.9); line-height: 1.15; }
+.tb-dist { font-size: calc(9px * var(--v10-label-scale, 1)); font-family: var(--font-mono); color: rgba(206, 232, 255, 0.9); line-height: 1.15; }
 .tb-name:empty, .tb-dist:empty { display: none; }
 
 .tac-ring-lbl {
@@ -417,13 +417,20 @@ body.phase-roam #photo-card,
   #surface-hud { width: 244px; }
   body.phase-surface #mission-tracker, #probe-hud, #discovery-card { width: 252px; }
   #autopilot-hud, .banner, body.phase-roam .banner { max-width: min(620px, calc(100vw - 380px)); }
-  body.phase-surface .banner, #compass { max-width: min(420px, calc(100vw - 532px)); width: calc(100vw - 532px); }
+  body.phase-surface .banner { max-width: min(420px, calc(100vw - 532px)); width: calc(100vw - 532px); }
   .ship-arc-wrap { width: 174px; height: 88px; }
   .ship-vel-btn, .sh-vel-line { max-width: 86px; }
   .sh-vel-line b, #ship-vel-val { font-size: clamp(12.5px, 1.45vw, 16px); }
   .sh-vel-line em, #ship-vel-unit { font-size: 8.5px; letter-spacing: 0.04em; }
   .mod-btn { width: 44px; height: 44px; }
   #surface-controls .sc-hint { display: none; }
+}
+
+@media (max-width: 1180px) {
+  #compass {
+    max-width: min(356px, calc(100vw - 600px));
+    width: calc(100vw - 600px);
+  }
 }
 
 @media (max-width: 880px) {
@@ -458,9 +465,13 @@ body.touch-ui #btn-ov-open {
   min-height: 44px;
   min-width: 44px;
 }
+body.touch-ui #compass {
+  max-width: min(356px, calc(100vw - 600px));
+  width: calc(100vw - 600px);
+}
 body.touch-ui #btn-surf-panel {
   min-height: 44px !important;
-  min-width: 56px !important;
+  min-width: 68px !important;
   display: inline-flex;
   align-items: center;
   justify-content: center;

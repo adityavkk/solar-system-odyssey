@@ -165,6 +165,8 @@ class WarpTunnelFX {
 // glowing city lights alongside sunlit oceans/clouds, Saturn reveals crisp ring
 // shadows, and Sun arrives at monumental solar-visor scale!
 function computeArrivalPose(world, sigs, ref) {
+  const ec = typeof window !== 'undefined' ? window.EngineConfig?.v : null;
+  const arrivalMul = Math.max(0.25, ec?.arrivalDist ?? 1);
   const center = new THREE.Vector3();
   let standOff = 12;
   let elev = 1.6;
@@ -175,7 +177,7 @@ function computeArrivalPose(world, sigs, ref) {
     const it = sigs.get(ref.id);
     if (!it) return null;
     center.copy(it.worldPos);
-    orbitR = it.def.orbitRadius || 4.5;
+    orbitR = Math.max(3.2, (it.def.orbitRadius || 4.5) * arrivalMul);
     standOff = orbitR;
     const elevMag = clamp(orbitR * 0.22, 0.9, 3.8);
     elev = it.id === 'enceladus_plume' ? -elevMag : elevMag;
@@ -229,6 +231,16 @@ function computeArrivalPose(world, sigs, ref) {
     orbitR = standOff;
     elev = clamp(r * 0.30, 0.9, 18);
     incline = 0.08;
+  }
+
+  // Apply live EngineConfig.arrivalDist multiplier with strict minimum safe clearance
+  const minClear = Math.max(r * 1.45, hasRings ? (rec.def.rings.outer + 8) : 0);
+  if (Math.abs(arrivalMul - 1) > 0.001) {
+    standOff = Math.max(minClear, standOff * arrivalMul);
+    orbitR = Math.max(minClear, orbitR * arrivalMul);
+  } else {
+    standOff = Math.max(minClear, standOff);
+    orbitR = Math.max(minClear, orbitR);
   }
 
   // Place arrival pose on the LEADING sunlit flank so OrbitPilot (which advances angle += +angSpd * dt)
@@ -310,6 +322,11 @@ class WarpDrive {
     this._decelStartR = 0;
     this._decelPrevR = Infinity;
     this._decelPrevKm = Infinity;
+  }
+
+  _warpSpeedScale() {
+    const ec = typeof window !== 'undefined' ? window.EngineConfig?.v : null;
+    return clamp(ec?.warpSpeed ?? 1, 0.25, 4.0);
   }
 
   _measureGapKm(pos, world, sigs) {
@@ -595,10 +612,11 @@ class WarpDrive {
     this._alignEndSpeedKmS = Math.max(this._startSpeedKmS * 1.25, Math.min(this._startSpeedKmS + 10, 65));
     this.displaySpeedKmS = this._startSpeedKmS;
 
+    const ws = this._warpSpeedScale();
     if (dist < 16) {
       // Already right next to target: smooth short glide right into decel!
       this.stage = 'decel';
-      this.dur = 0.55;
+      this.dur = Math.max(0.30, 0.55 / ws);
       this.tunnelAmt = 0;
       this.bubbleAmt = 0.25;
       const gapNow = this._measureGapKm(shipPos, world, sigs);
@@ -610,7 +628,7 @@ class WarpDrive {
       return 'short';
     }
     this.stage = 'align';
-    this.dur = 0.72;
+    this.dur = Math.max(0.30, 0.72 / ws);
     this.spoolFrac = 0;
     this.tunnelAmt = 0;
     this.bubbleAmt = 0.1;
@@ -623,6 +641,9 @@ class WarpDrive {
     if (this.stage === 'idle') return null;
     this.t += dt;
     let evt = null;
+    const ec = typeof window !== 'undefined' ? window.EngineConfig?.v : null;
+    const ws = this._warpSpeedScale();
+    const baseFov = ec?.baseFov ?? 50;
 
     // Track moving planets / probes smoothly
     const liveArr = computeArrivalPose(world, sigs, this.target);
@@ -659,18 +680,18 @@ class WarpDrive {
       this.auPerSec = 0;
       const eAlign = u * u * (3 - 2 * u);
       this.displaySpeedKmS = lerp(this._startSpeedKmS, this._alignEndSpeedKmS, eAlign);
-      out.fov = 52 - u * 3.5;
+      out.fov = (baseFov + 2) - u * 3.5;
 
       if (u >= 1 || (u > 0.45 && Math.abs(diff) < 0.08)) {
         this.stage = 'spool';
         this.t = 0;
-        this.dur = 0.65;
+        this.dur = Math.max(0.30, 0.65 / ws);
         this.startPos.copy(out.pos);
         this._spoolMoved = 0;
         this._spoolStartSpeedKmS = Math.max(0.2, this.displaySpeedKmS);
         // Pre-compute analytic warp entry speed so spool(u=1) meets warp(u=0) with ZERO seam!
         const estDist = out.pos.distanceTo(this.endPos);
-        const estDur = clamp(1.35 + Math.sqrt(Math.max(20, estDist)) * 0.028, 1.5, 3.6);
+        const estDur = Math.max(0.30, clamp(1.35 + Math.sqrt(Math.max(20, estDist)) * 0.028, 1.5, 3.6) / ws);
         const gapNow = this._measureGapKm(out.pos, world, sigs);
         const gapArr = this._measureGapKm(this.endPos, world, sigs);
         const estKm = (isFinite(gapNow) && isFinite(gapArr)) ? Math.max(200, Math.abs(gapNow - gapArr)) : Math.max(500, estDist * 528);
@@ -708,7 +729,7 @@ class WarpDrive {
       const spoolSpd = v0 * Math.pow(v1 / v0, sEase);
       this.displaySpeedKmS = Math.max(this.displaySpeedKmS, spoolSpd);
       this.auPerSec = this.displaySpeedKmS / (typeof KM_PER_AU !== 'undefined' ? KM_PER_AU : 149597870.7);
-      out.fov = 48.5 - u * 4.5 + Math.pow(u, 4) * 14; // crisp anticipation pullback
+      out.fov = (baseFov - 1.5) - u * 4.5 + Math.pow(u, 4) * 14; // crisp anticipation pullback
 
       if (u >= 1) {
         this.startPos.copy(out.pos);
@@ -717,15 +738,15 @@ class WarpDrive {
         if (liveDist < 6) {
           this.stage = 'decel';
           this.t = 0;
-          this.dur = 0.55;
+          this.dur = Math.max(0.30, 0.55 / ws);
           this._decelStartSpeedKmS = Math.max(this._targetOrbSpeedKmS * 1.5, this.displaySpeedKmS);
           this._prepareDecel(out.pos, world, sigs);
           evt = 'exit';
         } else {
           this.stage = 'warp';
           this.t = 0;
-          // Punchy, dramatic, never tedious: 1.5s for nearby worlds up to 3.6s across grand frontier
-          this.dur = clamp(1.35 + Math.sqrt(Math.max(20, this.totalDist)) * 0.028, 1.5, 3.6);
+          // Punchy, dramatic, scaled by EngineConfig.warpSpeed (clamped >= 0.30 s for C1 Hermite continuity)
+          this.dur = Math.max(0.30, clamp(1.35 + Math.sqrt(Math.max(20, this.totalDist)) * 0.028, 1.5, 3.6) / ws);
           this._computeSunAvoidance(world);
           this._usePolarWarp = false;
           const tCenter = this.arrival?.center;
@@ -779,10 +800,13 @@ class WarpDrive {
             }
           }
           // Match warp-exit velocity cleanly to quadratic decel entry velocity (C1 continuous, zero decel spike!)
+          const minDecel = Math.max(0.30, 0.55 / ws);
+          const maxDecel = Math.max(minDecel, 1.15 / ws);
+          const refDecel = Math.max(0.30, 0.72 / ws);
           const remFrac = Math.max(0.01, 1 - this._warpFrac);
-          const rawM1 = (2 * remFrac * this.dur) / Math.max(1e-4, 0.72 * this._warpFrac);
+          const rawM1 = (2 * remFrac * this.dur) / Math.max(1e-4, refDecel * this._warpFrac);
           this._warpExitSlope = clamp(rawM1, 0.14, 0.85);
-          this._decelDur = clamp((2 * remFrac * this.dur) / Math.max(1e-4, this._warpExitSlope * this._warpFrac), 0.55, 1.15);
+          this._decelDur = Math.max(0.30, clamp((2 * remFrac * this.dur) / Math.max(1e-4, this._warpExitSlope * this._warpFrac), minDecel, maxDecel));
 
           // Real physical km covered drives exact analytic C1 Hermite speed curve (continuous with spool & decel!)
           const auFn = typeof pointToTrueAU === 'function' ? pointToTrueAU : toRealAU;
@@ -840,13 +864,13 @@ class WarpDrive {
       this.displaySpeedKmS = Math.max(this._targetOrbSpeedKmS, this._warpAvgKmS * hPrime);
       this.auPerSec = this.displaySpeedKmS / (typeof KM_PER_AU !== 'undefined' ? KM_PER_AU : 149597870.7);
       out.speed = 240 + bell * 360;
-      out.fov = 58 + Math.pow(bell, 0.65) * 22;
+      out.fov = (baseFov + 8) + Math.pow(bell, 0.65) * 22;
 
       if (u >= 1) {
         const overDt = Math.max(0, this.t - this.dur);
         this.stage = 'decel';
         this.t = overDt;
-        this.dur = this._decelDur || 0.72;
+        this.dur = Math.max(0.30, this._decelDur || (0.72 / ws));
         this.startPos.copy(out.pos);
         this._decelStartSpeedKmS = Math.max(this._targetOrbSpeedKmS * 1.5, this.displaySpeedKmS);
         this._prepareDecel(out.pos, world, sigs);
@@ -881,7 +905,7 @@ class WarpDrive {
       this.displaySpeedKmS = Math.min(this.displaySpeedKmS, vDecel);
       this.auPerSec = this.displaySpeedKmS / (typeof KM_PER_AU !== 'undefined' ? KM_PER_AU : 149597870.7);
       out.speed = lerp(120, 16, e);
-      out.fov = lerp(64, 50, e);
+      out.fov = lerp(baseFov + 14, baseFov, e);
 
       if (u >= 1) {
         const finalArr = computeArrivalPose(world, sigs, this.target);

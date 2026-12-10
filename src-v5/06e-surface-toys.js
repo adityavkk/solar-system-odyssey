@@ -246,6 +246,9 @@ const PROBE_PROFILES = {
 
 const PROBE_DESCENT_T = 9;   // s of streamed telemetry after the probe clears the rim
 const PROBE_REWARD = 12;     // paid by onSurfaceToy('probe') in 05j
+const _TOY_PLAYER_MID = new THREE.Vector3();
+const _TOY_LOOK_DIR = new THREE.Vector3();
+const _TOY_TO_SKY = new THREE.Vector3();
 
 function _awardSurfaceCrystals(amount) {
   if (!amount || amount <= 0) return;
@@ -520,6 +523,9 @@ Object.assign(PlanetSurfaceWorld.prototype, {
     this.nearStation = false;
     this.updraft = 0;
     this.probe = null;
+    this._skySightingAwarded = false;
+    this._pendingSightingBanner = null;
+    this._lastPhotoUrl = (typeof window !== 'undefined' && window.PhotoStudio) ? (window.PhotoStudio.lastDataUrl || null) : null;
     this.magnetR = hasGear('sweeper') ? 8.5 : 4.2;
 
     const ts = TOY_SPECS[this.bodyId] || (this.spec.mode === 'clouddeck'
@@ -1023,13 +1029,67 @@ Object.assign(PlanetSurfaceWorld.prototype, {
     this.nearStation = false;
     this.updraft = 0;
     this.probe = null;
+    this._skySightingAwarded = false;
+    this._pendingSightingBanner = null;
+    this._lastPhotoUrl = null;
     if (this.rover) { this.rover.active = false; this.rover.model = null; }
+  },
+
+  _awardSkySighting(sighting) {
+    if (this._skySightingAwarded || !sighting) return false;
+    this._skySightingAwarded = true;
+    _awardSurfaceCrystals(10);
+    audio?.crystal?.(true);
+    const lbl = sighting.label || 'Cosmic Phenomenon';
+    const art = /^[AEIOU]/i.test(lbl) ? 'an' : 'a';
+    const msg = `✨ <b>Cosmic Sighting!</b> Spotted ${art} ${lbl} (+10 ◆)`;
+    if (typeof showBanner === 'function') showBanner(msg, 4.2);
+    if (typeof window !== 'undefined' && window.PhotoStudio?.active) {
+      this._pendingSightingBanner = msg;
+    }
+    return true;
+  },
+
+  _checkSkySighting(forcePhoto = false) {
+    if (!this.active) return false;
+    const ps = typeof window !== 'undefined' ? window.PhotoStudio : null;
+    if (this._pendingSightingBanner && (!ps || !ps.active)) {
+      if (typeof showBanner === 'function') showBanner(this._pendingSightingBanner, 3.6);
+      this._pendingSightingBanner = null;
+    }
+    if (this._skySightingAwarded || typeof this.getActiveSkySighting !== 'function') return false;
+    const curPhotoUrl = ps ? (ps.lastDataUrl || null) : null;
+    const photoCaptured = forcePhoto || !!(curPhotoUrl && curPhotoUrl !== this._lastPhotoUrl);
+    if (curPhotoUrl && curPhotoUrl !== this._lastPhotoUrl) this._lastPhotoUrl = curPhotoUrl;
+    const visorOn = !!(typeof window !== 'undefined' && window.SurfaceExpedition?.visorOpen);
+    if (!visorOn && !photoCaptured) return false;
+    const sighting = this.getActiveSkySighting();
+    if (!sighting || !sighting.worldPos) return false;
+
+    const camObj = (typeof camera !== 'undefined' && camera) ? camera : null;
+    let origin;
+    if (camObj && typeof camObj.getWorldDirection === 'function') {
+      camObj.getWorldDirection(_TOY_LOOK_DIR);
+      origin = camObj.position;
+    } else {
+      _TOY_LOOK_DIR.copy(this.camLook).sub(this.camPos);
+      if (_TOY_LOOK_DIR.lengthSq() > 1e-6) _TOY_LOOK_DIR.normalize();
+      else _TOY_LOOK_DIR.set(-Math.sin(this.camYaw), 0, -Math.cos(this.camYaw));
+      origin = this.camPos;
+    }
+    _TOY_TO_SKY.copy(sighting.worldPos).sub(origin);
+    if (_TOY_TO_SKY.lengthSq() <= 1e-6) return false;
+    _TOY_TO_SKY.normalize();
+    if (_TOY_LOOK_DIR.dot(_TOY_TO_SKY) > 0.72) {
+      return this._awardSkySighting(sighting);
+    }
+    return false;
   },
 
   _updateToys(dt, t, callbacks) {
     this.updraft = 0;
     const inDrone = !!this.drone?.active;
-    const playerMid = new THREE.Vector3(this.pos.x, this.pos.y + 1.0, this.pos.z);
+    const playerMid = _TOY_PLAYER_MID.set(this.pos.x, this.pos.y + 1.0, this.pos.z);
 
     // 1. Geysers, Dust Devils / Squalls & Thermal Vents (+ Hovering Sample Rings!)
     for (const ty of this.toys || []) {
@@ -1320,6 +1380,9 @@ Object.assign(PlanetSurfaceWorld.prototype, {
         }
       }
     }
+
+    // 7. Living Planetary Skies Cosmic Sighting (Field Analysis Visor or Photo Studio capture!)
+    this._checkSkySighting(false);
   },
 
   // --- Drop-probe (cloud-deck worlds) ---------------------------------------

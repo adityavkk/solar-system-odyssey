@@ -10,8 +10,8 @@
 
 (function initV7FirstLightAndComfort() {
   const FIRST_LIGHT_BONUS = 30;
-  const GOVERNOR_MULT = 0.38;
-  const GOVERNOR_WINDOW_MS = 90000;
+  const GOVERNOR_MULT = 0.72;
+  const GOVERNOR_WINDOW_MS = 25000;
   const CAPTION_LINGER_MS = 1800;
 
   function ensureStyles() {
@@ -208,7 +208,8 @@
     },
 
     isReducedMotion() {
-      if (typeof SAVE !== 'undefined' && SAVE && SAVE.reducedMotion === true) return true;
+      if (typeof SAVE !== 'undefined' && SAVE && typeof SAVE.reducedMotion === 'boolean') return SAVE.reducedMotion;
+      if (typeof window !== 'undefined' && window.EngineConfig?.v?.reducedMotion === true) return true;
       try { return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); }
       catch { return false; }
     },
@@ -226,6 +227,14 @@
       if (typeof SAVE !== 'undefined' && SAVE) {
         SAVE.reducedMotion = next;
         if (typeof persistSave === 'function') persistSave();
+      }
+      if (!this._syncingRM) {
+        this._syncingRM = true;
+        try {
+          if (typeof window !== 'undefined') window.EngineConfig?.set?.('reducedMotion', next, { silent: true, fromRuntime: true });
+        } finally {
+          this._syncingRM = false;
+        }
       }
       this.applyReducedMotion();
       return next;
@@ -248,13 +257,19 @@
   const FirstLight = {
     active: false,
     step: 'idle', // 'idle' | 'dawn' | 'approach_moon' | 'land_moon' | 'complete'
-    _startedAt: 0, _skipped: false, _pillEl: null, _bannerObs: null, _fadeTimer: 0, _pollId: 0, _lastKey: '',
+    _startedAt: 0, _skipped: false, _governorCleared: false, _pillEl: null, _bannerObs: null, _fadeTimer: 0, _pollId: 0, _lastKey: '',
 
     isDone() { return !!(typeof SAVE !== 'undefined' && SAVE && SAVE.firstLightDone); },
 
+    clearGovernor() {
+      this._governorCleared = true;
+      this._startedAt = 0;
+    },
+
     getSpeedMultiplier() {
+      if (this._governorCleared || this._skipped) return 1.0;
       if (this.active) return GOVERNOR_MULT;
-      if (!this._skipped && this._startedAt > 0 && (Date.now() - this._startedAt) < GOVERNOR_WINDOW_MS) return GOVERNOR_MULT;
+      if (this._startedAt > 0 && (Date.now() - this._startedAt) < GOVERNOR_WINDOW_MS) return GOVERNOR_MULT;
       return 1.0;
     },
 
@@ -314,6 +329,7 @@
       clearTimeout(this._fadeTimer);
       this.active = true;
       this._skipped = false;
+      this._governorCleared = false;
       this._startedAt = Date.now();
       this.step = 'dawn';
       this._lastKey = '';
@@ -350,6 +366,7 @@
     },
 
     onSurfaceTouchdown(bodyId) {
+      this.clearGovernor();
       if (!this.active || this.isDone()) return false;
       this.active = false;
       this.step = 'complete';
@@ -389,6 +406,7 @@
     skip() {
       this.active = false;
       this._skipped = true;
+      this.clearGovernor();
       this.step = 'complete';
       this._detachBannerGuard();
       clearTimeout(this._fadeTimer);
@@ -438,6 +456,9 @@
 
     update() {
       if (typeof G === 'undefined' || !G) return;
+      if (!this._governorCleared && (G.boostT > 0 || (typeof keysDown !== 'undefined' && keysDown.has('Shift')))) {
+        this.clearGovernor();
+      }
       if (!this.active && !this.isDone() && this.step === 'idle' && G.state === 'run' && G.phase === 'roam') { this.start(); return; }
       if (!this.active) { this._setFirstLightOn(false); return; }
       if (G.state !== 'run') {

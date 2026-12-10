@@ -199,6 +199,40 @@ Object.assign(EveHud.prototype, {
         #hud-scale-lens-tip b { color: #ffd166; display: block; margin-bottom: 3px; font-size: 11.5px; }
         #hud-scale-lens-tip em { color: #7ef0ff; display: block; margin-bottom: 3px; font-style: normal; font-family: var(--font-mono, ui-monospace, monospace); font-size: 10.5px; font-weight: 700; letter-spacing: 0.04em; }
         #hud-scale-lens-tip span { color: #9ec8e6; font-size: 10.5px; display: block; }
+        #hud-scale-lens-astro {
+          margin-top: 6px;
+          padding-top: 5px;
+          border-top: 1px solid rgba(110, 231, 255, 0.22);
+          font-family: var(--font-mono, ui-monospace, monospace);
+          font-size: 9.8px;
+          font-weight: 700;
+          letter-spacing: 0.02em;
+          color: #ffe399;
+          white-space: normal;
+          overflow: visible;
+          line-height: 1.35;
+        }
+        #hud-scale-lens-astro.hidden { display: none !important; }
+        #ship-hud.overdrive .ship-arc-svg {
+          filter: drop-shadow(0 0 14px rgba(255, 200, 72, 0.58)) drop-shadow(0 4px 18px rgba(0, 0, 0, 0.65));
+        }
+        #ship-hud.overdrive #hud-outer-arc:not(.warp),
+        #hud-outer-arc.overdrive {
+          stroke: #ffd166;
+          stroke-width: 3.4;
+          filter: drop-shadow(0 0 8px rgba(255, 209, 102, 0.95));
+        }
+        #ship-hud.overdrive #ship-vel-val {
+          color: #fff3c4;
+          text-shadow: 0 0 12px rgba(255, 209, 102, 0.72);
+        }
+        #ship-hud.overdrive .sh-mode.boost {
+          color: #ffd166;
+          text-shadow: 0 0 9px rgba(255, 209, 102, 0.85);
+        }
+        #ship-hud.overdrive .cap-seg.on.surge {
+          fill: rgba(255, 214, 108, 0.96);
+        }
       `;
       document.head.appendChild(st);
     }
@@ -211,6 +245,7 @@ Object.assign(EveHud.prototype, {
         `<b>Scenic scale — real planets sit ~40,000× farther apart!</b>` +
         `<em id="hud-scale-lens-rate">Scenic scale</em>` +
         `<span>Real distances &amp; light-time are shown live while scenic compression lets you cruise between worlds in seconds.</span>` +
+        `<div id="hud-scale-lens-astro" class="hidden"></div>` +
       `</div>` +
       `<button type="button" id="hud-scale-lens" aria-expanded="false" title="Scenic scale — real planets sit ~40,000× farther apart!">🔭 Scale Lens</button>`;
     wrap.appendChild(box);
@@ -221,6 +256,7 @@ Object.assign(EveHud.prototype, {
     this._scaleLensBtn = btn;
     this._scaleLensTip = tip;
     this._scaleLensRate = box.querySelector('#hud-scale-lens-rate');
+    this._scaleLensAstro = box.querySelector('#hud-scale-lens-astro');
     this._scaleLensPinned = false;
 
     const syncTip = (hover = false) => {
@@ -228,6 +264,7 @@ Object.assign(EveHud.prototype, {
       tip.classList.toggle('hidden', !open);
       btn.classList.toggle('open', open);
       btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+      if (open) this._updateScaleLensAstro();
     };
 
     box.addEventListener('pointerdown', e => e.stopPropagation());
@@ -250,6 +287,55 @@ Object.assign(EveHud.prototype, {
         syncTip(false);
       }
     });
+  },
+
+  _updateScaleLensAstro() {
+    const astroEl = this._scaleLensAstro;
+    if (!astroEl || typeof world === 'undefined' || !world?.bodies || typeof G === 'undefined' || !G.pos) return;
+    let astroRec = null;
+    if (typeof orbitPilot !== 'undefined' && orbitPilot?.active && orbitPilot.target) {
+      if (orbitPilot.target.kind === 'world') {
+        astroRec = world.bodies.get(orbitPilot.target.id) || null;
+      } else if (orbitPilot.target.kind === 'sig' && typeof signatures !== 'undefined') {
+        const linked = orbitPilot.target.id === 'halley_core' ? 'comet' : signatures.get?.(orbitPilot.target.id)?.def?.linkedBody;
+        if (linked) astroRec = world.bodies.get(linked) || null;
+      }
+    }
+    if (!astroRec) {
+      let bestD = Infinity;
+      for (const rec of world.bodies.values()) {
+        if (!rec || !rec.worldPos) continue;
+        if (!(BODY_GM_KM3_S2[rec.id] > 0)) continue;
+        const d = G.pos.distanceTo(rec.worldPos);
+        const soiLim = rec.id === 'comet'
+          ? 48
+          : rec.parentId
+            ? (typeof _moonCloseOuterUnits === 'function' ? _moonCloseOuterUnits(rec) : Math.max(24, rec.radius * 5))
+            : (typeof getBodySoiUnits === 'function' ? getBodySoiUnits(rec) : Math.max(140, rec.radius * 6 + 60));
+        if (d <= soiLim && d < bestD) {
+          bestD = d;
+          astroRec = rec;
+        }
+      }
+    }
+    if (!astroRec || !astroRec.worldPos || !(BODY_GM_KM3_S2[astroRec.id] > 0)) {
+      astroEl.classList.add('hidden');
+      return;
+    }
+    const gm = BODY_GM_KM3_S2[astroRec.id];
+    const altKm = typeof computeSpaceGapKm === 'function'
+      ? computeSpaceGapKm(G.pos, astroRec.worldPos, astroRec.radius, astroRec, world)
+      : Math.max(0, (G.pos.distanceTo(astroRec.worldPos) - (astroRec.radius || 1)) * 528);
+    const rBodyKm = (typeof REAL_BODY_RADIUS_KM !== 'undefined' && REAL_BODY_RADIUS_KM[astroRec.id]) || 500;
+    const rKm = Math.max(rBodyKm + altKm, 1);
+    const vOrb = Math.max(0.001, Math.min(Math.sqrt(gm / rKm), 600));
+    const vEsc = vOrb * Math.SQRT2;
+    // Oberth periapsis velocity-gain multiplier for a standard 2 km/s prograde burn: sqrt(1 + 2 * v_esc / dv)
+    const oberth = Math.sqrt(1 + vEsc);
+    const vOrbStr = vOrb < 100 ? vOrb.toFixed(2) : vOrb.toFixed(1);
+    const vEscStr = vEsc < 100 ? vEsc.toFixed(1) : vEsc.toFixed(0);
+    setText(astroEl, `v_orb: ${vOrbStr} km/s · v_esc: ${vEscStr} km/s · Oberth ×${oberth.toFixed(1)}`);
+    astroEl.classList.remove('hidden');
   },
 
   _ensureOverviewScaleNote() {
@@ -666,6 +752,9 @@ Object.assign(EveHud.prototype, {
         setText(this._scaleLensBtn, chipTxt);
         const wantTitle = `${rateTxt} — real planets sit ~40,000× farther apart!`;
         if (this._scaleLensBtn.title !== wantTitle) this._scaleLensBtn.title = wantTitle;
+        if (this._scaleLensTip && !this._scaleLensTip.classList.contains('hidden')) {
+          this._updateScaleLensAstro();
+        }
       }
       if (!showLens && this._scaleLensPinned) {
         this._scaleLensPinned = false;
@@ -674,20 +763,23 @@ Object.assign(EveHud.prototype, {
       }
     }
 
+    const isOverdrive = !!(G.overdriveT > 0 || G.boostT > 0);
+    $('ship-hud')?.classList.toggle('overdrive', isOverdrive);
+
     let modeLbl = 'STANDBY';
     if (warpDrive.stage === 'align') modeLbl = 'ALIGNING';
     else if (warpDrive.stage === 'spool') modeLbl = 'SPOOLING';
     else if (warpDrive.stage === 'warp') modeLbl = 'WARP';
     else if (warpDrive.stage === 'decel') modeLbl = 'DECEL';
     else if (G.inTail) modeLbl = 'TAIL SURF';
-    else if (G.boostT > 0) modeLbl = 'OVERDRIVE';
+    else if (isOverdrive) modeLbl = 'OVERDRIVE';
     else if (orbitPilot.active) modeLbl = 'ORBIT';
     else if (G.targetPos) modeLbl = 'APPROACH';
     else if (inInterstellar) modeLbl = 'INTERSTELLAR';
     else if (Math.abs(G.speed) > 2) modeLbl = G.speedMode === 'fast' ? 'MAX THRUST' : 'CRUISE';
     const modeEl = $('ship-mode-lbl');
     setText(modeEl, modeLbl);
-    if (modeEl) modeEl.className = 'sh-mode' + (warpDrive.active ? ' warp' : orbitPilot.active ? ' orbit' : G.boostT > 0 ? ' boost' : '');
+    if (modeEl) modeEl.className = 'sh-mode' + (warpDrive.active ? ' warp' : orbitPilot.active ? ' orbit' : isOverdrive ? ' boost' : '');
 
     // 2. Capacitor 16-segment arc
     const cap = clamp(G.capacitor ?? 1, 0, 1);
@@ -698,18 +790,22 @@ Object.assign(EveHud.prototype, {
       const on = i < lit;
       p.classList.toggle('on', on);
       p.classList.toggle('low', on && low);
-      p.classList.toggle('surge', on && (warpDrive.active || G.boostT > 0));
+      p.classList.toggle('surge', on && (warpDrive.active || isOverdrive));
     }
 
     // 3. Outer Warp Spool / Speed arc (stroke-dasharray path length = 264)
     const outerArc = $('hud-outer-arc');
     if (outerArc) {
-      const speedDenom = inInterstellar ? (G.speedMode === 'fast' ? 1650 : 850) : (G.speedMode === 'fast' ? 135 : 74);
+      const cfgSpd = Math.max(0.25, (typeof window !== 'undefined' && window.EngineConfig?.v?.cruiseSpeed) ?? 1);
+      const speedDenom = (inInterstellar
+        ? (G.speedMode === 'fast' ? 2200 : 1250)
+        : (G.speedMode === 'fast' ? 220 : 135)) * cfgSpd;
       const frac = warpDrive.active
         ? clamp(warpDrive.spoolFrac, 0, 1)
         : clamp(Math.abs(G.speed) / speedDenom, 0, 1) * 0.72;
       outerArc.style.strokeDashoffset = String((264 * (1 - frac)).toFixed(1));
       outerArc.classList.toggle('warp', warpDrive.active);
+      outerArc.classList.toggle('overdrive', !warpDrive.active && isOverdrive);
     }
 
     // 4. Module circular buttons active/cooldown state

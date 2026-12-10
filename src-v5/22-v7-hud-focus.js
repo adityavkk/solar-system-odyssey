@@ -31,6 +31,7 @@ const ModalStack = (() => {
 
 const HUDFocus = (() => {
   const OVERVIEW_IDLE_MS = 6000;
+  const CALM_IDLE_MS = 5000;
   const MODE_EXP_IDS = ['btn-galaxy', 'btn-stargaze', 'btn-launch', 'btn-ride', 'btn-station'];
   const MODE_FLT_IDS = ['btn-cammode', 'btn-tactical', 'btn-fa', 'hud-diff-btn'];
   const KEY_ROWS = [
@@ -39,12 +40,14 @@ const HUDFocus = (() => {
     ['M', 'Star Chart'], ['G', 'Galaxy Explorer'], ['U', 'Stargaze Sky'], ['J', 'Interstellar Jump'],
     ['L', 'Cosmic Journal'], ['N', 'Rocket Launch'], ['Z', 'Powers of Ten'],
     ['K', 'Mystery Board'], ['H', 'Spaceflight History'], ['F', 'Field Visor (surface)'],
+    ['F2', 'Engine Tuner (Live Knobs & Sliders)'],
     ['Tab', 'Overview'], ['R', 'Rover / Throttle'], ['Esc', 'Back / Close']
   ];
   const _tmpVec = typeof THREE !== 'undefined' ? new THREE.Vector3() : null;
 
   let _inited = false, _mode = '', _lastPhase = '', _modesOpen = false, _legendOpen = false;
   let _ovIdleTimer = 0, _ovHover = false, _ovPinned = false, _shipHudWrapped = false;
+  let _calmTimer = 0, _isCalm = false, _calmBound = false;
   let _modesBtn = null, _modesMenu = null, _keysBtn = null, _legendEl = null;
   let _targetChip = null, _targetTxtEl = null, _scopeLblEl = null, _beaconPillEl = null;
   let _lastTargetTxt = '', _lastBeaconRaw = '';
@@ -64,7 +67,7 @@ const HUDFocus = (() => {
 
   function _isApproachState(g, ctx) {
     const wd = ctx?.warpDrive || (typeof warpDrive !== 'undefined' ? warpDrive : window.warpDrive);
-    if (wd && (wd.active || wd.stage)) return true;
+    if (wd && (wd.active || (wd.stage && wd.stage !== 'idle'))) return true;
     if (g?.landCandidate || g?.targetPos || g?.tapFlyActive || g?.scopeShown) return true;
     if (typeof scope !== 'undefined' && scope?.state && scope.state !== 'idle') return true;
     const sel = _getHud(ctx)?.selected;
@@ -172,6 +175,14 @@ const HUDFocus = (() => {
     if (quizOpen) window.ComfortUI?.clearCaption?.(true);
     const cap = _el('v7-caption-bar');
     cl.toggle('v7-caption-on', !!(cap && !cap.classList.contains('hidden') && !quizOpen));
+    const visorEl = _el('v9-field-visor');
+    cl.toggle('v7-visor-open', !!(visorEl && !visorEl.classList.contains('hidden')));
+    const finaleEl = _el('v9-mystery-finale');
+    cl.toggle('v7-finale-open', !!(finaleEl && finaleEl.classList.contains('on')));
+    const wantDensity = window.EngineConfig?.v?.hudDensity || document.body.dataset.hudDensity || 'clean';
+    if (document.body.dataset.hudDensity !== wantDensity) {
+      document.body.dataset.hudDensity = wantDensity;
+    }
     // Non-destructively mark #v7-trivia-pill hidden from assistive tech in cockpit/cinematic/photo
     // (CSS display:none !important hides it visually and restores it the instant Bridge mode exits)
     const triviaPill = _el('v7-trivia-pill');
@@ -225,7 +236,7 @@ const HUDFocus = (() => {
       menu.innerHTML =
         '<div class="v7-mm-sec">DISCOVERY &amp; ARCHIVES</div><div class="v7-mm-grid" id="v7-mm-v9"></div>' +
         '<div class="v7-mm-sec">EXPERIENCES</div><div class="v7-mm-grid" id="v7-mm-exp"></div>' +
-        '<div class="v7-mm-sec">FLIGHT &amp; VIEW</div><div class="v7-mm-grid" id="v7-mm-flt"></div>';
+        '<div class="v7-mm-sec" id="v7-mm-flt-hdr">FLIGHT &amp; VIEW</div><div class="v7-mm-grid" id="v7-mm-flt"></div>';
       document.body.appendChild(menu);
     }
     _modesMenu = menu;
@@ -286,10 +297,23 @@ const HUDFocus = (() => {
   }
 
   function _syncSurfaceModeItems(g) {
+    const onSurface = !!(g?.phase === 'surface' || _mode === 'surface');
     const visorBtn = _el('btn-v9-visor');
     if (visorBtn) {
-      const onSurface = !!(g?.phase === 'surface' || _mode === 'surface');
       visorBtn.classList.toggle('hidden', !onSurface);
+    }
+    const fltHdr = _el('v7-mm-flt-hdr');
+    const fltHost = _el('v7-mm-flt');
+    if (fltHost) {
+      let hasVis = false;
+      if (!onSurface) {
+        for (let i = 0; i < fltHost.children.length; i++) {
+          const ch = fltHost.children[i];
+          if (!ch.classList.contains('hidden')) { hasVis = true; break; }
+        }
+      }
+      if (fltHdr) fltHdr.classList.toggle('hidden', !hasVis);
+      fltHost.classList.toggle('hidden', !hasVis);
     }
   }
 
@@ -307,6 +331,8 @@ const HUDFocus = (() => {
     _syncSurfaceModeItems(_getGame());
     _positionModesMenu();
     _modesOpen = true;
+    _setCalm(false);
+    _clearCalmTimer();
     _modesMenu.classList.remove('hidden');
     _modesBtn?.classList.add('on');
     _modesBtn?.setAttribute('aria-expanded', 'true');
@@ -365,6 +391,8 @@ const HUDFocus = (() => {
     if (!_legendEl) return;
     if (_modesOpen) closeModesMenu();
     _legendOpen = true;
+    _setCalm(false);
+    _clearCalmTimer();
     const badge = _el('v7-kl-mode');
     if (badge) badge.textContent = (_mode || 'cruise').toUpperCase();
     _legendEl.classList.remove('hidden');
@@ -510,12 +538,74 @@ const HUDFocus = (() => {
     });
   }
 
+  function _hasCalmBlockingModal(g) {
+    if (_modesOpen || _legendOpen || g?.challengeOpen || g?.starChartOpen) return true;
+    if (ModalStack.size > 0) return true;
+    if (typeof document !== 'undefined' && document.querySelector('#starchart:not(.hidden), #hangar:not(.hidden), #codex:not(.hidden), #photo-studio:not(.hidden), #v6-studio-bar:not(.hidden), #launch-picker:not(.hidden), #station-modal:not(.hidden), #challenge-modal:not(.hidden), #descent-quiz:not(.hidden), #v52-quick-card:not(.hidden), .v9-modal.on, #v9-nasa-theater:not(.hidden), #v9-mystery-modal.on, #v9-mystery-finale.on, #v9-fss-tuner:not(.hidden), #v10-engine-config:not(.hidden)')) {
+      return true;
+    }
+    return false;
+  }
+
+  function _isCalmEligible(gArg, ctx) {
+    if (window.EngineConfig?.v?.autoFadeIdle === false) return false;
+    const g = _getGame(gArg);
+    if (!g || g.state !== 'run' || g.phase !== 'roam') return false;
+    if (_mode === 'approach' || _mode === 'cockpit' || _mode === 'cinematic' || _mode === 'photo') return false;
+    if (g.boosting || (typeof keysDown !== 'undefined' && keysDown?.has?.('Shift'))) return false;
+    const wd = ctx?.warpDrive || (typeof warpDrive !== 'undefined' ? warpDrive : window.warpDrive);
+    if (wd && (wd.active || (wd.stage && wd.stage !== 'idle'))) return false;
+    if (_hasCalmBlockingModal(g)) return false;
+    return true;
+  }
+
+  function _setCalm(on) {
+    const v = !!on;
+    if (_isCalm === v) return;
+    _isCalm = v;
+    document.body?.classList.toggle('v7-hud-calm', v);
+  }
+
+  function _clearCalmTimer() {
+    if (_calmTimer) { clearTimeout(_calmTimer); _calmTimer = 0; }
+  }
+
+  function _armCalmTimer() {
+    _clearCalmTimer();
+    if (!_isCalmEligible()) return;
+    _calmTimer = setTimeout(() => {
+      _calmTimer = 0;
+      if (_isCalmEligible()) _setCalm(true);
+    }, CALM_IDLE_MS);
+  }
+
+  function _noteCalmActivity() {
+    _setCalm(false);
+    _armCalmTimer();
+  }
+
+  function _bindCalmListeners() {
+    if (_calmBound || typeof window === 'undefined') return;
+    _calmBound = true;
+    window.addEventListener('pointermove', e => {
+      const h = window.innerHeight || 768;
+      if (e.clientY <= 112 || e.clientY >= h - 168) _noteCalmActivity();
+    }, { passive: true });
+    window.addEventListener('pointerdown', _noteCalmActivity, { capture: true, passive: true });
+    window.addEventListener('click', _noteCalmActivity, { capture: true, passive: true });
+    window.addEventListener('touchstart', _noteCalmActivity, { capture: true, passive: true });
+    window.addEventListener('keydown', _noteCalmActivity, { capture: true, passive: true });
+  }
+
   function init() {
     if (_inited || typeof document === 'undefined' || !document.body || typeof document.querySelector !== 'function') return api;
     _inited = true;
+    if (!document.body.dataset.hudDensity) {
+      document.body.dataset.hudDensity = window.EngineConfig?.v?.hudDensity || 'clean';
+    }
     _buildModesMenu(); _buildKeyLegend(); _buildTargetChip();
     _setupOverviewAutoCollapse(); _setupStickyStarChartDeck();
-    _wrapShipHudOnce(); _lockConsistentScopeLabel(); _bindGlobalDismiss();
+    _wrapShipHudOnce(); _lockConsistentScopeLabel(); _bindGlobalDismiss(); _bindCalmListeners();
     update();
     return api;
   }
@@ -549,6 +639,13 @@ const HUDFocus = (() => {
     _syncSurfaceModeItems(g);
     _syncOverlaySlots(g);
     _sanitizeBeaconUnitPill();
+    // Single event-driven 5s idle calm timer (ZERO rAF!)
+    if (!_isCalmEligible(g, ctx)) {
+      _setCalm(false);
+      _clearCalmTimer();
+    } else if (!_isCalm && !_calmTimer) {
+      _armCalmTimer();
+    }
     return _mode;
   }
 
@@ -557,10 +654,12 @@ const HUDFocus = (() => {
     get modesOpen() { return _modesOpen; },
     get legendOpen() { return _legendOpen; },
     get overviewPinned() { return _ovPinned; },
+    get calm() { return _isCalm; },
     init, update, sync: update, computeMode,
     openModesMenu, closeModesMenu, toggleModesMenu,
     openKeyLegend, closeKeyLegend, closeKeysLegend: closeKeyLegend, toggleKeyLegend,
-    noteOverviewInteract, cancelOverviewIdle, setOverviewPinned, toggleOverview
+    noteOverviewInteract, cancelOverviewIdle, setOverviewPinned, toggleOverview,
+    wakeHud: _noteCalmActivity
   };
 
   if (typeof window !== 'undefined') {

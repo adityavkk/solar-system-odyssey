@@ -433,14 +433,17 @@ body.reduced-motion .v9-visor-scanlines{animation:none;opacity:0.04}
 .v9-crosshair-dot{position:absolute;width:5px;height:5px;border-radius:50%;background:#62f5ff;box-shadow:0 0 8px #62f5ff}
 .v9-crosshair.locked .v9-crosshair-dot{background:#ffd24a;box-shadow:0 0 10px #ffd24a}
 
-.v9-telem{position:fixed;top:calc(62px + var(--safe-t,0px));right:calc(14px + var(--safe-r,0px));width:min(296px,calc(100vw - 28px));background:rgba(5,14,28,0.82);backdrop-filter:blur(10px);border:1px solid rgba(98,245,255,0.42);border-radius:12px;padding:10px 12px;color:#e8f6ff;box-shadow:0 12px 32px rgba(0,0,0,0.48);pointer-events:none}
+.v9-telem{position:fixed;top:calc(62px + var(--safe-t,0px));right:calc(14px + var(--safe-r,0px));width:min(296px,calc(100vw - 28px));background:rgba(5,14,28,0.82);backdrop-filter:blur(10px);border:1px solid rgba(98,245,255,0.42);border-radius:12px;padding:10px 12px;color:#e8f6ff;box-shadow:0 12px 32px rgba(0,0,0,0.48);pointer-events:none;box-sizing:border-box}
+body.touch-ui .v9-telem{width:274px;top:calc(56px + var(--safe-t,0px));padding:9px 10px}
+body.touch-ui .v9-telem .v9-kv b{font-size:10px}
+@media (max-width: 1180px){.v9-telem{width:274px;top:calc(56px + var(--safe-t,0px));padding:9px 10px}.v9-telem .v9-kv b{font-size:10px}}
 .v9-telem-h{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;border-bottom:1px solid rgba(98,245,255,0.20);padding-bottom:6px}
 .v9-telem-title{font-size:11px;font-weight:700;letter-spacing:0.9px;text-transform:uppercase;color:#6ef2ff;font-family:var(--font-mono,ui-monospace,monospace)}
 .v9-telem-world{font-size:14px;font-weight:700;color:#ffffff;line-height:1.15}
 .v9-visor-close{pointer-events:auto;min-width:44px;min-height:44px;padding:0 12px;border-radius:9px;border:1px solid rgba(98,245,255,0.52);background:rgba(12,38,66,0.88);color:#e8f8ff;font-size:12px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:4px;flex-shrink:0}
 .v9-visor-close:hover{background:rgba(24,72,112,0.95);border-color:#9cf7ff}
-.v9-telem-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:8px}
-.v9-kv{background:rgba(98,245,255,0.07);border:1px solid rgba(98,245,255,0.16);border-radius:7px;padding:5px 7px}
+.v9-telem-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px;margin-bottom:8px}
+.v9-kv{min-width:0;background:rgba(98,245,255,0.07);border:1px solid rgba(98,245,255,0.16);border-radius:7px;padding:5px 7px}
 .v9-kv small{display:block;font-size:9px;letter-spacing:0.5px;text-transform:uppercase;color:#8cc8e8;font-family:var(--font-mono,ui-monospace,monospace);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .v9-kv b{display:block;font-size:11px;color:#f4fbff;margin-top:1px;font-family:var(--font-mono,ui-monospace,monospace);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .v9-gas-lbl{font-size:9.5px;letter-spacing:0.6px;text-transform:uppercase;color:#8cc8e8;margin-bottom:4px;font-family:var(--font-mono,ui-monospace,monospace)}
@@ -471,7 +474,9 @@ body.touch-ui .v9-reticle{min-height:44px;min-width:44px;padding:6px 10px}
 body:has(#v9-field-visor:not(.hidden)) #v7-caption-bar,
 body:has(#v9-visor-lock-card:not(.hidden)) #v7-caption-bar,
 body:has(#v9-field-visor:not(.hidden)) #caption,
-body:has(#v9-visor-lock-card:not(.hidden)) #caption{display:none!important;opacity:0!important;pointer-events:none!important}
+body:has(#v9-visor-lock-card:not(.hidden)) #caption,
+body:has(#v9-field-visor:not(.hidden)) #mission-tracker,
+body.v7-visor-open #mission-tracker{display:none!important;opacity:0!important;pointer-events:none!important}
 .v9-lc-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px}
 .v9-lc-tag{font-size:10px;font-weight:700;letter-spacing:0.8px;text-transform:uppercase;color:#6ef2ff;font-family:var(--font-mono,ui-monospace,monospace)}
 .v9-lc-tag.bonus{color:#ffd24a}
@@ -490,7 +495,15 @@ body.reduced-motion .v9-ev-dot{animation:none}
 .v9-ev-txt{font-size:12px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .v9-ev-meta{font-size:11px;font-family:var(--font-mono,ui-monospace,monospace);color:#7ef6ff;white-space:nowrap}
 .v9-ev-go{min-height:34px;min-width:44px;padding:0 11px;border-radius:999px;border:1px solid rgba(110,231,255,0.7);background:rgba(14,165,233,0.34);color:#fff;font-size:11.5px;font-weight:700;cursor:pointer;white-space:nowrap}
+body.touch-ui #v9-event-chip{top:calc(96px + var(--safe-t,0px))}
 body.touch-ui .v9-ev-go{min-height:44px}
+@media (pointer: coarse), (max-width: 1180px){
+  #v9-event-chip{top:calc(96px + var(--safe-t,0px))}
+  .v9-reticle{min-height:44px;min-width:44px;padding:6px 10px}
+  .v9-ev-go{min-height:44px;min-width:44px}
+  .v9-mp-open{min-height:44px;line-height:44px}
+  .v9-mp-x{min-width:44px;min-height:44px}
+}
 
 #v9-media-peek{position:fixed;right:calc(14px + var(--safe-r,0px));top:calc(62px + var(--safe-t,0px));z-index:19;display:flex;align-items:center;gap:6px;padding:4px 6px 4px 12px;border-radius:999px;background:rgba(8,18,38,0.90);backdrop-filter:blur(10px);border:1px solid rgba(255,210,74,0.62);box-shadow:0 10px 26px rgba(0,0,0,0.50);color:#fff6d6;max-width:min(360px,calc(100vw - 28px))}
 #v9-media-peek.hidden{display:none!important}
@@ -650,7 +663,7 @@ body.touch-ui .v9-mp-x{min-width:44px;min-height:44px}
         <div class="v9-kv"><small>Gravity</small><b>${_esc(p.gravity)}</b></div>
         <div class="v9-kv"><small>Surface Temp</small><b>${_esc(p.temp)}</b></div>
         <div class="v9-kv"><small>Pressure</small><b>${_esc(p.pressure)}</b></div>
-        <div class="v9-kv"><small>1-Way Light Time</small><b>${_esc(p.light)}</b></div>
+        <div class="v9-kv"><small>1-Way Light</small><b>${_esc(p.light)}</b></div>
       </div>
       <div class="v9-gas-lbl">Atmospheric Composition</div>
       <div class="v9-gas-bar">${segs}</div>
@@ -688,6 +701,7 @@ body.touch-ui .v9-mp-x{min-width:44px;min-height:44px}
     _ensureDOM();
     _visorOpen = next;
     _visorEl.classList.toggle('hidden', !_visorOpen);
+    document.body?.classList.toggle('v7-visor-open', _visorOpen);
     if (_mediaPeekEl) _mediaPeekEl.classList.toggle('visor-shift', _visorOpen);
     if (typeof surface !== 'undefined') surface._syncVisorBtn?.(_visorOpen);
 
@@ -1060,7 +1074,7 @@ body.touch-ui .v9-mp-x{min-width:44px;min-height:44px}
         _lockKey = sl.key;
         _lockProg = 0;
       }
-      _lockProg = Math.min(1, _lockProg + dt / 0.75);
+      _lockProg = Math.min(1, _lockProg + (dt * (window.EngineConfig?.v?.visorLockSpeed ?? 1)) / 0.75);
       if (_lockProg >= 1 && _lockedSlotKey !== sl.key) {
         _lockedSlotKey = sl.key;
         _showVisorLockCard(sl, surf.bodyId);

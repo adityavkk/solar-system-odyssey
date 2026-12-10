@@ -33,6 +33,38 @@
   // --------------------------------------------------------------------------
   const CATALOG = {
     // --- Iconic Historical Spaceflight & Solar System Archive (sky-media/history/) ---
+    sputnik1: {
+      id: 'sputnik1',
+      title: 'Sputnik 1 · First Artificial Earth Satellite',
+      year: 1957,
+      agency: 'OKB-1 / NASA History',
+      instrument: '83.6 kg Pressurized Sphere · 20 & 40 MHz Radio',
+      wavelength: 'Radio Telemetry (20 & 40 MHz)',
+      photo: 'sky-media/photos/aurora_borealis.jpg',
+      video: null,
+      nasaId: 'SPUTNIK-1-1957',
+      credit: 'OKB-1 / NASA History Archive',
+      bodyId: 'earth',
+      fallbackBodyId: 'earth',
+      caption: 'Launched October 4, 1957, the 83.6 kg polished aluminum sphere orbited Earth every 96 minutes, transmitting iconic 20 & 40 MHz radio pulses heard by receivers around the globe.',
+      historyHook: 'Why This Changed History: Sputnik 1’s steady twin-frequency radio beeps from orbit inaugurated the Space Age and proved humanity could place instruments beyond Earth’s atmosphere.'
+    },
+    vostok1: {
+      id: 'vostok1',
+      title: 'Vostok 1 · Yuri Gagarin’s First Human Orbit',
+      year: 1961,
+      agency: 'OKB-1 / Yuri Gagarin',
+      instrument: 'Vostok 3KA Capsule · 327 km Apogee',
+      wavelength: 'Optical (Low Earth Orbit View)',
+      photo: 'sky-media/textures/earth_day.jpg',
+      video: null,
+      nasaId: 'VOSTOK-1-1961',
+      credit: 'OKB-1 / NASA Orbital Earth Reference',
+      bodyId: 'earth',
+      fallbackBodyId: 'earth',
+      caption: 'On April 12, 1961, Cosmonaut Yuri Gagarin climbed to a 327 km apogee in a historic 108-minute orbit around Earth—becoming the first human to witness our blue planet from space.',
+      historyHook: 'Why This Changed History: Gagarin’s 108-minute orbital flight proved humans could survive launch acceleration, microgravity, and fiery re-entry to explore the cosmos.'
+    },
     apollo8_earthrise: {
       id: 'apollo8_earthrise',
       title: 'Apollo 8 "Earthrise"',
@@ -1625,6 +1657,19 @@
   animation: v9ToastIn 0.22s ease-out;
 }
 #v9-exp-toast.hidden { display: none !important; }
+body.phase-surface #v9-exp-toast {
+  bottom: calc(148px + env(safe-area-inset-bottom, 0px));
+}
+body:has(#v7-trivia-pill:not(.hidden)) #v9-exp-toast {
+  bottom: calc(156px + env(safe-area-inset-bottom, 0px));
+}
+body.phase-surface:has(#v7-trivia-pill:not(.hidden)) #v9-exp-toast {
+  bottom: calc(204px + env(safe-area-inset-bottom, 0px));
+}
+body:has(#v9-exp-toast:not(.hidden)) #v9-mystery-toast {
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
 @keyframes v9ToastIn {
   from { opacity: 0; transform: translateY(12px) scale(0.97); }
   to { opacity: 1; transform: none; }
@@ -2217,6 +2262,9 @@ body.touch-ui .v9-th-btn.hidden,
       clearTimeout(_expToastTimer);
       box.classList.add('hidden');
     });
+
+    // Prevent bottom-right toast pileup with Mystery Clue toast
+    try { document.getElementById('v9-mystery-toast')?.classList.remove('on'); } catch {}
 
     box.classList.remove('hidden');
     clearTimeout(_expToastTimer);

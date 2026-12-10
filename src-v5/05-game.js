@@ -31,12 +31,18 @@ scene.fog = new THREE.Fog(0x050a18, 115000, 175000);
 const camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.35, 180000);
 
 const hemiLight = new THREE.HemisphereLight(0xd4e8ff, 0x2d4368, 1.48);
+hemiLight.userData.baseInt = 1.48;
 scene.add(hemiLight);
 const sunLight = new THREE.DirectionalLight(0xfff7e6, 2.85);
+sunLight.userData.baseInt = 2.85;
 sunLight.position.set(18, 28, 16);
 scene.add(sunLight);
 
 function effectiveDpr(tier) {
+  const cap = typeof window !== 'undefined' ? window.EngineConfig?.v?.dprCap : null;
+  if (typeof cap === 'number' && Number.isFinite(cap) && cap > 0) {
+    return Math.min(window.devicePixelRatio || 1, cap);
+  }
   return Math.min(window.devicePixelRatio || 1, tier.dpr);
 }
 
@@ -71,6 +77,9 @@ composer.setQuality(quality.tier);
 applyViewport();
 document.body.dataset.quality = quality.tier.id;
 watchViewport(applyViewport);
+if (typeof window !== 'undefined') {
+  window.__v10Runtime = { applyViewport, composer, quality, sunLight, hemiLight, renderer };
+}
 
 world = new SolarWorld(scene);
 if (world.stars?.material?.uniforms?.uDpr) world.stars.material.uniforms.uDpr.value = effectiveDpr(quality.tier);
@@ -122,6 +131,9 @@ constellationSky.setVisible(SAVE.constellationsOn === true);
 const galaxyExplorer = new GalaxyExplorer();
 const solarExtras = new SolarExtras(world, scene);
 if (typeof LivingCosmos !== 'undefined') LivingCosmos.init(world, scene);
+if (typeof window !== 'undefined' && window.__v10Runtime) {
+  Object.assign(window.__v10Runtime, { world, surface, audio, speech, solarExtras, camera, scene });
+}
 let eveHud = null;
 
 const ship = new SpaceshipModel(SAVE.look);

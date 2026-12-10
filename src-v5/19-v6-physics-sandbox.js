@@ -299,7 +299,10 @@ class PhysicsSandboxSystem {
     );
     if (autoFlight) {
       this._manualFlightT = 0;
-      this._orbitExitGuardT = Math.max(this._orbitExitGuardT, 3.5);
+      this._orbitExitGuardT = Math.max(this._orbitExitGuardT, 1.4);
+      if (typeof orbitPilot !== 'undefined' && orbitPilot?.active && orbitPilot.target?.kind === 'world' && orbitPilot.target.id) {
+        if (typeof G !== 'undefined' && G) G._slingshotDepartedBodyId = orbitPilot.target.id;
+      }
     }
 
     const eligible = typeof G !== 'undefined' && G && G.state === 'run' && G.phase === 'roam'
@@ -428,18 +431,24 @@ class PhysicsSandboxSystem {
     // Prograde orbital direction around the Sun: tangent = (-sin(ang), 0, cos(ang))
     const orbAng = Math.atan2(bodyPos.z, bodyPos.x);
     const progradeDot = (-Math.sin(orbAng) * this._vEndDir.x) + (Math.cos(orbAng) * this._vEndDir.z);
+    const capR = ringOut
+      ? (ringOut + clamp(R * 0.8, 5.5, 22))
+      : (nearRec.parentId ? clamp(R * 2.15, 4.8, 12.2) : clamp(R * 2.75, 5.4, 155));
     const corrMin = rEff * 1.06;
-    const corrMax = Math.max(rEff * 2.55, R + 24);
-    const inCorridor = impactIdx < 0 && minR >= corrMin && minR <= corrMax && bendDeg > 8 && progradeDot > -0.35;
+    const corrMax = Math.max(rEff * 2.55, R + 24, capR + clamp(R * 0.65, 16, 48));
+    const isBoostPass = !!(G.boostT > 0 || (G.overdriveT || 0) > 0.05);
+    const inCorridor = impactIdx < 0 && minR >= corrMin && minR <= corrMax && bendDeg > (isBoostPass ? 3.5 : 6.0) && progradeDot > -0.35;
 
     this.arcVisible = true;
     this.arcGold = inCorridor;
     this.arcBodyId = nearRec.id;
     this.arcBendDeg = bendDeg;
 
-    // Update 48 glowing sphere beads (bright luminous cyan -> radiant gold in prograde slingshot corridor!)
+    // Update 48 glowing sphere beads (luminous cyan -> radiant gold in prograde corridor -> blazing white-gold during Oberth boost!)
     const camPos = (typeof camera !== 'undefined' && camera) ? camera.position : G.pos;
     const nearFade = clamp(1.0 - (nearDist / Math.max(nearThreshold, 1)) * 0.58, 0.38, 1.0);
+    const isBoostingNow = !!(G.boostT > 0 || (G.overdriveT || 0) > 0.05);
+    const oberthHot = inCorridor && isBoostingNow;
     this._quat.identity();
 
     for (let i = 0; i < N; i++) {
@@ -451,17 +460,17 @@ class PhysicsSandboxSystem {
       }
       const pt = this._arcPts[i];
       const u = i / (N - 1);
-      const wave = 0.80 + 0.20 * Math.sin(nowT * 7.6 - i * 0.42);
+      const wave = 0.80 + 0.20 * Math.sin(nowT * (oberthHot ? 11.5 : 7.6) - i * 0.42);
       const beadDist = camPos.distanceTo(pt);
       const baseBead = clamp(0.11 + beadDist * 0.0042, 0.13, 0.62);
-      const sz = baseBead * lerp(1.08, 0.42, u) * (0.92 + 0.14 * wave) * (inCorridor ? 1.18 : 1.0);
+      const sz = baseBead * lerp(1.08, 0.42, u) * (0.92 + 0.14 * wave) * (oberthHot ? 1.32 : inCorridor ? 1.18 : 1.0);
       this._scale.set(sz, sz, sz);
       this._mat4.compose(pt, this._quat, this._scale);
       inst.setMatrixAt(i, this._mat4);
 
       const taper = (1.0 - u * 0.68) * wave * nearFade;
       if (inCorridor) {
-        this._col.copy(this._colGoldHot).lerp(this._colGold, clamp(u * 1.25, 0, 1)).multiplyScalar(taper * 1.32);
+        this._col.copy(this._colGoldHot).lerp(this._colGold, clamp(u * (oberthHot ? 0.85 : 1.25), 0, 1)).multiplyScalar(taper * (oberthHot ? 1.68 : 1.32));
       } else {
         this._col.copy(this._colCyanHot).lerp(this._colCyan, clamp(u * 1.15, 0, 1)).multiplyScalar(taper * 1.12);
       }
@@ -477,56 +486,86 @@ class PhysicsSandboxSystem {
       G.assistHinted.add(nearRec.id);
       if (typeof showBanner === 'function') {
         const nm = typeof esc === 'function' ? esc(nearRec.def?.name || nearRec.id) : (nearRec.def?.name || nearRec.id);
-        showBanner(`Skim the <b>gold arc</b> past ${nm} for a prograde gravity slingshot (+25% speed)!`, 2.8);
+        showBanner(`Skim the <b>gold arc</b> past ${nm} — hold <b>Shift Boost</b> at periapsis for an ⚡ Oberth Slingshot!`, 3.2);
       }
     }
 
-    // Grant silky gravity-slingshot impulse only during genuine manual slingshot passes
-    // (NEVER firing immediately upon exiting orbit, warp, or autopilot!)
+    // Grant silky gravity-slingshot / Oberth periapsis impulse during genuine manual passes
+    // (envelope-relative speed gate works around EVERY planet & large moon; NEVER fires on orbit exit!)
     const curR = G.pos.distanceTo(bodyPos);
-    const canSlingshot = this._manualFlightT > 1.8 && this._orbitExitGuardT <= 0 && spd > 14;
+    let departedLocked = false;
+    if (typeof G !== 'undefined' && G && G._slingshotDepartedBodyId === nearRec.id) {
+      const rearmR = Math.max(corrMax + 42, capR + 64, rEff * 3.0 + 36, R * 3.6 + 32);
+      if (curR > rearmR) G._slingshotDepartedBodyId = null;
+      else departedLocked = true;
+    }
+    const baseEnv = (typeof G !== 'undefined' && G && G._lastBaseMaxSpd) ? G._lastBaseMaxSpd : 4.85;
+    const minSlingshotSpd = Math.min(8.0, Math.max(2.4, baseEnv * 0.30));
+    const bodyLockUntil = (typeof G !== 'undefined' && G && G._slingshotBodyUntil) ? (G._slingshotBodyUntil[nearRec.id] || 0) : 0;
+    const canSlingshot = !departedLocked && this._manualFlightT > 1.2 && this._orbitExitGuardT <= 0 && spd >= minSlingshotSpd && performance.now() >= bodyLockUntil;
     if (canSlingshot && inCorridor && curR >= corrMin && curR <= corrMax && !(this._slingshotCD.get(nearRec.id) > 0)) {
       this._vDir.copy(G.pos).sub(bodyPos).divideScalar(Math.max(curR, 0.001));
       const radialDot = this._vStartDir.dot(this._vDir);
       if (Math.abs(radialDot) < 0.72) {
-        this._triggerSlingshot(nearRec);
+        const periapsisRatio = clamp(1 - (curR - corrMin) / Math.max(1, corrMax - corrMin), 0, 1);
+        this._triggerSlingshot(nearRec, { oberth: isBoostingNow, periapsisRatio, dist: curR, bendDeg });
       }
     }
   }
 
-  _triggerSlingshot(rec) {
+  _triggerSlingshot(rec, opts = {}) {
     this._slingshotCD.set(rec.id, 18);
-    // +25% silky speed surge
-    G.boostT = Math.max(G.boostT || 0, 1.8);
-    G.speed = Math.max((G.speed || 0) * 1.25, 28);
-    if (typeof V5Flight !== 'undefined' && V5Flight && V5Flight.vel3) {
-      V5Flight.vel3.multiplyScalar(1.25);
+    if (typeof onGravityAssist === 'function') {
+      onGravityAssist(rec, opts);
+      return;
     }
-    G.shake = Math.max(G.shake || 0, 0.36);
-    if (typeof composer !== 'undefined' && composer) {
-      composer.warpIntensity = Math.max(composer.warpIntensity || 0, 0.48);
+    const isOberth = !!(opts?.oberth || G.boostT > 0 || (G.overdriveT || 0) > 0.05);
+    G._slingshotBodyUntil = G._slingshotBodyUntil || {};
+    G._slingshotBodyUntil[rec.id] = performance.now() + 20000;
+    const surgeMul = isOberth ? 1.45 : 1.25;
+    const dur = isOberth ? 2.6 : 1.8;
+    G.boostT = Math.max(G.boostT || 0, dur);
+    if (isOberth) {
+      G._oberthT = Math.max(G._oberthT || 0, 2.6);
+      G.capacitor = Math.min(1, (G.capacitor ?? 1) + 0.35);
+      G.boostCD = 0;
+    }
+    const baseEnv = (typeof G !== 'undefined' && G && G._lastBaseMaxSpd) ? G._lastBaseMaxSpd : 5.0;
+    const impulseCap = Math.max(12, baseEnv * 3.5);
+    G.speed = Math.min(impulseCap, Math.max((G.speed || 0) * surgeMul, baseEnv * surgeMul));
+    if (typeof V5Flight !== 'undefined' && V5Flight && V5Flight.vel3) {
+      V5Flight.vel3.multiplyScalar(surgeMul);
+      const len3 = V5Flight.vel3.length();
+      if (len3 > impulseCap) V5Flight.vel3.multiplyScalar(impulseCap / len3);
+    }
+    const rm = typeof ComfortUI !== 'undefined' && ComfortUI.isReducedMotion?.();
+    const shakeScale = typeof window !== 'undefined' ? (window.EngineConfig?.v?.shakeScale ?? 1) : 1;
+    if (!rm) G.shake = Math.max(G.shake || 0, (isOberth ? 0.42 : 0.32) * shakeScale);
+    if (typeof composer !== 'undefined' && composer && !rm) {
+      composer.warpIntensity = Math.max(composer.warpIntensity || 0, isOberth ? 0.46 : 0.38);
     }
     if (typeof fx !== 'undefined' && fx && fx.burst) {
       this._vTmp.copy(G.pos);
       fx.burst(this._vTmp, {
-        count: 34, speed: 8.5, size: 0.46, life: 0.85,
+        count: isOberth ? 44 : 32, speed: isOberth ? 10 : 8.5, size: 0.46, life: 0.85,
         colors: [0xffd166, 0xfff3b8, 0xffa833]
       });
     }
     if (typeof audio !== 'undefined' && audio) {
-      audio.slingshot?.();
+      if (isOberth && audio.oberthSlingshot) audio.oberthSlingshot();
+      else audio.slingshot?.();
       audio.crystal?.(true);
     }
     if (typeof SAVE !== 'undefined' && SAVE) {
-      SAVE.crystals = (SAVE.crystals || 0) + 10;
+      SAVE.crystals = (SAVE.crystals || 0) + (isOberth ? 12 : 10);
       SAVE.assists = (SAVE.assists || 0) + 1;
       if (typeof persistSave === 'function') persistSave();
       if (typeof updateHudReadouts === 'function') updateHudReadouts();
     }
-    if (typeof missionEvent === 'function') missionEvent('assist', { bodyId: rec.id });
+    if (typeof missionEvent === 'function') missionEvent('assist', { bodyId: rec.id, oberth: isOberth });
     if (typeof showBanner === 'function' && !this._isCinematicBusy()) {
       const name = typeof esc === 'function' ? esc(rec.def?.name || rec.id) : (rec.def?.name || rec.id);
-      showBanner(`<b>Gravity Slingshot around ${name}!</b> +25% Speed · +10 ◆`, 3.6);
+      showBanner(isOberth ? `<b>⚡ OBERTH SLINGSHOT · ${name}</b> (+45% surge · +12 ◆)` : `<b>Gravity Slingshot around ${name}!</b> +25% Speed · +10 ◆`, 3.6);
     }
   }
 

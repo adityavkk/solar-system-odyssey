@@ -912,9 +912,11 @@ const CosmicMystery = (() => {
         const el = document.getElementById(id);
         return !!(el && !el.classList.contains('hidden') && el.offsetParent !== null);
       };
-      if (checkOpen('challenge-modal') || checkOpen('v52-quick-card') || checkOpen('station-modal') || checkOpen('launch-picker')) {
+      if (checkOpen('challenge-modal') || checkOpen('v52-quick-card') || checkOpen('station-modal') || checkOpen('launch-picker') || checkOpen('v9-visor-lock-card')) {
         return true;
       }
+      const lockCard = document.getElementById('v9-visor-lock-card');
+      if (lockCard && !lockCard.classList.contains('hidden')) return true;
     }
     return false;
   }
@@ -950,6 +952,7 @@ const CosmicMystery = (() => {
       `<span class="v9mt-txt"><b>Mystery Clue Logged:</b> ${_esc(payload.threadTitle)} <span class="v9mt-cnt">(${payload.done}/${payload.total})</span>` +
       `${payload.hint ? `<small>${_esc(payload.hint)}</small>` : ''}</span>` +
       `<span class="v9mt-go">Board ▸</span>`;
+    try { document.getElementById('v9-exp-toast')?.classList.add('hidden'); } catch {}
     _toastEl.classList.add('on');
     clearTimeout(_toastTimer);
     _toastTimer = setTimeout(() => {
@@ -972,12 +975,14 @@ const CosmicMystery = (() => {
       el.addEventListener('click', (e) => {
         if (e.target.closest('.v9mf-close')) {
           el.classList.remove('on');
+          document.body?.classList.remove('v7-finale-open');
           clearTimeout(_finaleTimer);
           return;
         }
         if (e.target.closest('.v9mf-open')) {
           const tid = el.dataset.threadId || 'water';
           el.classList.remove('on');
+          document.body?.classList.remove('v7-finale-open');
           clearTimeout(_finaleTimer);
           open(tid);
         }
@@ -997,10 +1002,13 @@ const CosmicMystery = (() => {
       `<div class="v9mf-title">${_esc(th.title)}</div>` +
       `<p class="v9mf-desc">${_esc(th.finaleSummary)}</p>` +
       `<div class="v9mf-foot"><button type="button" class="v9mf-open">🕸 View Mystery Board</button></div>`;
+    try { if (typeof hideBanner === 'function') hideBanner(); } catch {}
     _finaleEl.classList.add('on');
+    document.body?.classList.add('v7-finale-open');
     clearTimeout(_finaleTimer);
     _finaleTimer = setTimeout(() => {
       if (_finaleEl) _finaleEl.classList.remove('on');
+      document.body?.classList.remove('v7-finale-open');
     }, 8000);
   }
 
@@ -1486,6 +1494,10 @@ const CosmicMystery = (() => {
 #v9-mystery-toast{position:fixed;bottom:calc(134px + var(--safe-b,0px));right:16px;left:auto;transform:translateY(18px);z-index:46;display:flex;align-items:center;gap:10px;max-width:min(380px,calc(100vw - 32px));padding:10px 14px;border-radius:14px;cursor:pointer;font-family:inherit;color:#eef8ff;text-align:left;background:linear-gradient(135deg,rgba(10,20,40,0.95),rgba(6,13,28,0.96));border:1px solid var(--v9m-col,#38e8ff);box-shadow:0 12px 34px rgba(0,0,0,0.58),0 0 22px color-mix(in srgb,var(--v9m-col,#38e8ff) 26%,transparent);opacity:0;pointer-events:none;transition:opacity .24s,transform .24s}
 #v9-mystery-toast.on{opacity:1;transform:translateY(0);pointer-events:auto}
 body.v7-caption-on #v9-mystery-toast{bottom:calc(194px + var(--safe-b,0px))}
+body:has(#v9-visor-lock-card:not(.hidden)) #v9-mystery-toast,
+body:has(#v9-exp-toast:not(.hidden)) #v9-mystery-toast{opacity:0!important;pointer-events:none!important}
+body:has(#v9-mystery-finale.on) #banner,
+body.v7-finale-open #banner{opacity:0!important;pointer-events:none!important}
 .v9mt-ic{font-size:18px;flex-shrink:0}
 .v9mt-txt{flex:1;min-width:0;font-size:12.5px;line-height:1.28}
 .v9mt-txt small{display:block;font-size:11px;color:#9fc7e8;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -2008,6 +2020,7 @@ body.touch-ui .v9m-close,body.touch-ui .v9mf-close{width:44px;height:44px}
         return;
       }
 
+      if (e.shiftKey) return;
       if (e.key !== 'k' && e.key !== 'K') return;
 
       if (_open) {
@@ -2024,7 +2037,8 @@ body.touch-ui .v9m-close,body.touch-ui .v9mf-close{width:44px;height:44px}
       if (topModal && topModal.id === 'sig-card') {
         e.preventDefault();
         e.stopImmediatePropagation();
-        document.getElementById('sig-close')?.click();
+        if (typeof hideSignatureCard === 'function') hideSignatureCard();
+        else document.getElementById('btn-sg-close')?.click();
         open();
         return;
       }

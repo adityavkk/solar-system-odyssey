@@ -583,6 +583,13 @@ body.phase-descent #vstick, body.phase-descent #touch-dpad, body.phase-descent #
   border: 1px solid rgba(120, 215, 255, 0.36);
   color: #cfeaff; cursor: pointer;
   backdrop-filter: blur(6px);
+  opacity: 0.48;
+  transition: opacity 0.2s ease, border-color 0.15s ease, background 0.15s ease;
+}
+#btn-pad-toggle:hover,
+#btn-pad-toggle:active,
+#btn-pad-toggle:focus-visible {
+  opacity: 1;
 }
 #btn-pad-toggle.hidden { display: none !important; }
 body.touch-pad-arrows #btn-pad-toggle { bottom: calc(176px + var(--safe-b, 0px)); }
@@ -638,7 +645,7 @@ body.touch-ui #stick-hint { display: none !important; }
 body.touch-pad-stick #eva-tools, body.touch-pad-arrows #eva-tools {
   left: 148px; transform: none;
   bottom: calc(16px + var(--safe-b, 0px));
-  max-width: calc(100vw - 456px);
+  max-width: calc(100vw - 416px);
   gap: 3px;
   padding: 4px 5px;
 }
@@ -1281,39 +1288,21 @@ body.touch-ui #eva-tools button,
 body.touch-ui #eva-tools .eva-tb {
   min-height: 44px !important;
   min-width: 44px !important;
-  padding: 6px 6.5px;
-  font-size: 10.5px;
+  padding: 6px 8px;
+  font-size: 11px;
   justify-content: center;
   box-sizing: border-box;
 }
+body.touch-ui #eva-tools .eva-tb i,
 body.touch-ui #eva-tools .eva-tb .k { display: none; }
+body.touch-ui #eva-tools #btn-eva-sky.icon-only {
+  width: 44px !important;
+  min-width: 44px !important;
+  padding: 0 !important;
+  font-size: 16px;
+}
 body.touch-ui #surface-hud {
   min-height: 60px;
-}
-body.touch-ui #surface-hud .sh-title {
-  padding-right: 72px;
-}
-body.touch-ui #surface-hud .sh-progress {
-  padding-right: 68px;
-}
-body.touch-ui #btn-surf-panel {
-  position: absolute;
-  min-height: 44px !important;
-  min-width: 56px !important;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  top: 8px;
-  right: 8px;
-  padding: 6px 12px;
-  border-radius: 10px;
-  border: 1px solid rgba(110, 231, 255, 0.36);
-  background: rgba(14, 34, 66, 0.88);
-  color: #e6f4ff;
-  font-size: 12px;
-  font-weight: 700;
-  cursor: pointer;
-  box-sizing: border-box;
 }
 body.touch-ui #surface-hud .sl-item,
 body.touch-ui #surface-hud.v52 .sl-item {
@@ -1497,38 +1486,21 @@ body.touch-ui #eve-overview {
   #eva-tools .eva-tb {
     min-height: 44px !important;
     min-width: 44px !important;
-    padding: 8px 11px;
-    font-size: 11.5px;
+    padding: 6px 8px;
+    font-size: 11px;
     justify-content: center;
     box-sizing: border-box;
+  }
+  #eva-tools .eva-tb i,
+  #eva-tools .eva-tb .k { display: none; }
+  #eva-tools #btn-eva-sky.icon-only {
+    width: 44px !important;
+    min-width: 44px !important;
+    padding: 0 !important;
+    font-size: 16px;
   }
   #surface-hud {
     min-height: 60px;
-  }
-  #surface-hud .sh-title {
-    padding-right: 72px;
-  }
-  #surface-hud .sh-progress {
-    padding-right: 68px;
-  }
-  #btn-surf-panel {
-    position: absolute;
-    min-height: 44px !important;
-    min-width: 56px !important;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    top: 8px;
-    right: 8px;
-    padding: 6px 12px;
-    border-radius: 10px;
-    border: 1px solid rgba(110, 231, 255, 0.36);
-    background: rgba(14, 34, 66, 0.88);
-    color: #e6f4ff;
-    font-size: 12px;
-    font-weight: 700;
-    cursor: pointer;
-    box-sizing: border-box;
   }
   #surface-hud .sl-item,
   #surface-hud.v52 .sl-item {
@@ -3770,12 +3742,43 @@ body.touch-ui #v9-fss-tuner.v9-fss-tuner {
 
 @media (max-width: 1180px) {
   #hud {
+    padding-top: calc(4px + var(--safe-t, 0px));
+    padding-bottom: 4px;
     flex-wrap: nowrap;
     overflow-x: auto;
     scrollbar-width: none;
     -webkit-overflow-scrolling: touch;
   }
   #hud::-webkit-scrollbar { display: none; }
+  #hud .hud-left, #hud .hud-right { gap: 4px; }
+  #hud .pill {
+    padding: 4px 8px;
+    min-height: 32px;
+    font-size: 10.5px;
+    letter-spacing: 0.35px;
+  }
+  #mission-tracker,
+  #surface-hud,
+  #compass {
+    top: calc(56px + var(--safe-t, 0px));
+  }
+  #eva-tools button,
+  #eva-tools .eva-tb {
+    min-height: 44px !important;
+    min-width: 44px !important;
+    padding: 6px 8px;
+    font-size: 11px;
+    justify-content: center;
+    box-sizing: border-box;
+  }
+  #eva-tools .eva-tb i,
+  #eva-tools .eva-tb .k { display: none; }
+  #eva-tools #btn-eva-sky.icon-only {
+    width: 44px !important;
+    min-width: 44px !important;
+    padding: 0 !important;
+    font-size: 16px;
+  }
   #hud .round-btn {
     width: 44px !important;
     height: 44px !important;
@@ -3843,5 +3846,258 @@ body.touch-ui #v9-fss-tuner.v9-fss-tuner {
     background: rgba(30, 24, 14, 0.90) !important;
     color: #ffe39b !important;
     border-color: rgba(255, 209, 102, 0.58) !important;
+  }
+}
+
+/* ==========================================================================
+   v10.0 Calm UX Declutter, HUD Density Modes & Global Slot Arbitration
+   ========================================================================== */
+
+/* Hide empty sections in #v7-modes-menu (e.g. FLIGHT & VIEW on Surface) */
+#v7-modes-menu .v7-mm-sec.hidden,
+#v7-modes-menu .v7-mm-grid.hidden {
+  display: none !important;
+}
+
+/* Streamlined #eva-tools sleek icon-only Sky Time button */
+#eva-tools #btn-eva-sky.icon-only {
+  min-width: 32px;
+  width: 32px;
+  padding: 5px 0;
+  justify-content: center;
+  font-size: 14px;
+}
+
+/* Tighten #hud left status pills on touch so zero 2px graze occurs with #mission-tracker */
+body.touch-ui #hud .hud-left,
+body.touch-ui #hud .hud-right {
+  gap: 4px;
+}
+body.touch-ui #hud .pill {
+  padding: 4px 8px;
+  min-height: 32px;
+  font-size: 10.5px;
+  letter-spacing: 0.35px;
+}
+
+/* Idle Calm Auto-Fade (roam flight, 5s event-driven idle timeout; snaps back on hover/focus/activity) */
+body.v7-hud-calm #hud {
+  opacity: 0.48;
+  transition: opacity 0.45s ease;
+}
+body.phase-roam.v7-hud-calm #mission-tracker,
+body.v7-hud-calm #mission-tracker {
+  opacity: 0.44;
+  transition: opacity 0.45s ease;
+}
+body.v7-hud-calm #v7-target-chip {
+  opacity: 0.68;
+  transition: opacity 0.45s ease;
+}
+body.touch-ui.v7-hud-calm #hud {
+  opacity: 0.80;
+}
+body.touch-ui.phase-roam.v7-hud-calm #mission-tracker,
+body.touch-ui.v7-hud-calm #mission-tracker {
+  opacity: 0.74;
+}
+body.v7-hud-calm #hud:hover,
+body.v7-hud-calm #hud:focus-within,
+body.v7-hud-calm #mission-tracker:hover,
+body.v7-hud-calm #mission-tracker:focus-within,
+body.v7-hud-calm #v7-target-chip:hover,
+body.v7-hud-calm #v7-target-chip:focus-within {
+  opacity: 1 !important;
+  transition: opacity 0.16s ease;
+}
+
+/* HUD Density Presets (clean | standard | minimal | cockpit) */
+body[data-hud-density="clean"]:not(.touch-ui) #hud {
+  padding-top: calc(6px + var(--safe-t, 0px));
+  padding-bottom: 6px;
+}
+body[data-hud-density="clean"] .hud-left,
+body[data-hud-density="clean"] .hud-right {
+  gap: 4px;
+}
+body[data-hud-density="clean"] #mission-tracker.v52 {
+  padding: 5px 8px 4px;
+}
+body[data-hud-density="standard"] #ship-hud .mod-rack {
+  opacity: 0.94;
+  transform: none;
+}
+body[data-hud-density="standard"] #mission-tracker {
+  opacity: 0.96;
+}
+body[data-hud-density="minimal"]:not(.touch-ui) #hud {
+  opacity: 0.72;
+}
+body[data-hud-density="minimal"]:not(.touch-ui) #hud:hover,
+body[data-hud-density="minimal"]:not(.touch-ui) #hud:focus-within {
+  opacity: 1;
+}
+body[data-hud-density="minimal"] #mission-tracker {
+  opacity: 0.56;
+}
+body[data-hud-density="minimal"] #mission-tracker:hover,
+body[data-hud-density="minimal"] #mission-tracker:focus-within {
+  opacity: 1;
+}
+body[data-hud-density="minimal"]:not(.touch-ui) #ship-hud .mod-rack {
+  opacity: 0.16;
+}
+body[data-hud-density="minimal"] #surface-controls .sc-hint {
+  display: none;
+}
+body[data-hud-density="cockpit"] #ship-hud .mod-rack {
+  opacity: 1;
+  transform: none;
+}
+body[data-hud-density="cockpit"] #hud .pill,
+body[data-hud-density="cockpit"] #hud .pill-btn,
+body[data-hud-density="cockpit"] #mission-tracker {
+  border-color: rgba(110, 231, 255, 0.36);
+}
+
+/* Global Slot Arbitration: Zero Overlap Guards */
+body:has(#v9-fss-tuner:not(.hidden)) #space-trivia-pill {
+  opacity: 0 !important;
+  pointer-events: none !important;
+  visibility: hidden !important;
+}
+body:has(#v9-visor-lock-card:not(.hidden)) #v9-mystery-toast,
+body:has(#v9-exp-toast:not(.hidden)) #v9-mystery-toast {
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+body:has(#v9-mystery-finale.on) #banner,
+body.v7-finale-open #banner {
+  opacity: 0 !important;
+  pointer-events: none !important;
+  visibility: hidden !important;
+}
+body:has(#v9-field-visor:not(.hidden)) #mission-tracker,
+body.v7-visor-open #mission-tracker {
+  display: none !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+body.phase-surface:has(#v9-event-chip:not(.hidden)) #banner {
+  top: calc(146px + var(--safe-t, 0px)) !important;
+}
+body.touch-ui.phase-surface:has(#v9-event-chip:not(.hidden)) #banner {
+  top: calc(158px + var(--safe-t, 0px)) !important;
+}
+@media (max-width: 1180px) {
+  body.phase-surface:has(#v9-event-chip:not(.hidden)) #banner {
+    top: calc(158px + var(--safe-t, 0px)) !important;
+  }
+}
+
+/* Ensure all v10.0 interactive controls strictly meet >= 44x44px on touch/iPad */
+body.touch-ui #btn-mt-collapse,
+body.touch-ui #btn-mt-expand,
+body.touch-ui #btn-surf-panel,
+body.touch-ui #btn-eva-sky {
+  min-width: 44px !important;
+  min-height: 44px !important;
+  box-sizing: border-box !important;
+}
+@media (pointer: coarse), (max-width: 1180px) {
+  #btn-mt-collapse,
+  #btn-mt-expand,
+  #btn-surf-panel,
+  #btn-eva-sky {
+    min-width: 44px !important;
+    min-height: 44px !important;
+    box-sizing: border-box !important;
+  }
+}
+
+/* iPad surface banner sits cleanly below #compass (top 56px + 38px = 94px) with 6px air gap */
+body.touch-ui.phase-surface #banner {
+  top: calc(100px + var(--safe-t, 0px)) !important;
+}
+@media (max-width: 1180px) {
+  body.phase-surface #banner {
+    top: calc(100px + var(--safe-t, 0px)) !important;
+  }
+}
+
+/* Engine Tuner Drawer open: keep right-edge toasts/visor-telem off the drawer & prevent Scale Lens / touch overlaps */
+body:has(#v10-engine-config:not(.hidden)) #v9-mystery-toast,
+body:has(#v10-engine-config:not(.hidden)) #v9-exp-toast,
+body:has(#v10-engine-config:not(.hidden)) .v9-telem,
+body:has(#v9-mystery-finale.on) #mission-tracker {
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+/* Desktop: keep pinned Scale Lens popover clear of the right-hand Engine Tuner drawer at all widths >= 1181px */
+@media (min-width: 1181px) and (max-width: 1360px) {
+  body:has(#v10-engine-config:not(.hidden)) #hud-scale-lens-tip {
+    transform: translateX(-140px);
+  }
+}
+@media (min-width: 1361px) {
+  body:has(#v10-engine-config:not(.hidden)) #hud-scale-lens-tip {
+    transform: translateX(-44px);
+  }
+}
+@media (max-width: 1180px) {
+  body:has(#v10-engine-config:not(.hidden)) #mission-tracker {
+    opacity: 0 !important;
+    pointer-events: none !important;
+  }
+  body:has(#v10-engine-config:not(.hidden)) #autopilot-hud,
+  body:has(#v10-engine-config:not(.hidden)) #banner,
+  body:has(#v10-engine-config:not(.hidden)) #v7-target-chip,
+  body.phase-surface:has(#v10-engine-config:not(.hidden)) #v7-caption-bar,
+  body.phase-surface:has(#v10-engine-config:not(.hidden)) #v9-visor-lock-card {
+    left: calc((100vw - min(352px, 34.4vw) - 8px) / 2) !important;
+    transform: translateX(-50%) !important;
+    max-width: calc(100vw - min(352px, 34.4vw) - 24px) !important;
+  }
+  /* Center #eva-tools cleanly between left joystick (#vstick 0..140px) and right Engine Tuner (664px+) */
+  body.touch-ui.phase-surface:has(#v10-engine-config:not(.hidden)) #eva-tools {
+    left: calc(144px + (100vw - 144px - min(352px, 34.4vw) - 8px) / 2) !important;
+    right: auto !important;
+    transform: translateX(-50%) !important;
+    max-width: calc(100vw - 144px - min(352px, 34.4vw) - 12px) !important;
+  }
+  body:not(.touch-ui).phase-surface:has(#v10-engine-config:not(.hidden)) #eva-tools {
+    left: calc((100vw - min(352px, 34.4vw) - 8px) / 2) !important;
+    right: auto !important;
+    transform: translateX(-50%) !important;
+    max-width: calc(100vw - min(352px, 34.4vw) - 20px) !important;
+  }
+  /* Keep Space #ship-hud clear of BOTH left joystick (#vstick) AND right Engine Tuner at full 1.0 scale (>=44px!) */
+  body.touch-ui:has(#v10-engine-config:not(.hidden)) #ship-hud {
+    left: calc(140px + (100vw - 140px - min(352px, 34.4vw) - 8px) / 2) !important;
+    transform: translateX(-50%) !important;
+    gap: 4px !important;
+  }
+  body.touch-ui:has(#v10-engine-config:not(.hidden)) #ship-hud .mod-rack {
+    gap: 4px !important;
+  }
+  body.touch-ui:has(#v10-engine-config:not(.hidden)) #hud-scale-lens-box {
+    opacity: 0 !important;
+    pointer-events: none !important;
+  }
+  body:not(.touch-ui):has(#v10-engine-config:not(.hidden)) #ship-hud {
+    left: calc((100vw - min(352px, 34.4vw) - 8px) / 2) !important;
+    transform: translateX(-50%) !important;
+  }
+  /* Keep Space UP / BOOST / DOWN touch buttons clear to the left of Engine Tuner and cleanly above #ship-hud */
+  body.touch-ui:has(#v10-engine-config:not(.hidden)) #space-touch-btns {
+    right: calc(min(352px, 34.4vw) + 18px) !important;
+    bottom: calc(106px + var(--safe-b, 0px)) !important;
+  }
+  body.phase-surface:has(#v10-engine-config:not(.hidden)) #compass,
+  body.phase-surface:has(#v10-engine-config:not(.hidden)) #v9-event-chip,
+  body.phase-surface:has(#v10-engine-config:not(.hidden)) #banner {
+    left: calc(252px + (100vw - 252px - min(352px, 34.4vw) - 8px) / 2) !important;
+    transform: translateX(-50%) !important;
+    max-width: calc(100vw - 252px - min(352px, 34.4vw) - 20px) !important;
   }
 }

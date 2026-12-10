@@ -39,19 +39,32 @@ function toggleSpeedMode() {
 }
 
 function triggerBoost() {
-  if (G.state !== 'run' || G.phase !== 'roam' || G.boostCD > 0 || warpDrive.active) return;
-  if (G.capacitor < 0.16) {
+  if (G.state !== 'run' || G.phase !== 'roam' || warpDrive.active) return false;
+  const minResumeCap = 0.16;
+  if (G.boostCD > 0 || (G.boostT <= 0 && G.capacitor < minResumeCap)) {
     audio.boop();
-    showBanner('Capacitor recharging…', 1.4);
-    return;
+    showBanner('Capacitor recharging…', 1.2);
+    return false;
   }
+  if (G.boostT > 0.25) return false;
+  const ec = typeof window !== 'undefined' ? window.EngineConfig?.v : null;
   const gt = gearTuning();
-  G.capacitor = Math.max(0, G.capacitor - 0.34);
-  G.boostT = gt.boostDur;
-  G.boostCD = gt.boostCD;
-  G.shake = Math.max(G.shake, 0.28);
+  const capDrainMul = ec?.capDrain ?? 1;
+  window.FirstLight?.clearGovernor?.();
+  G.capacitor = Math.max(0, G.capacitor - 0.13 * capDrainMul);
+  G.boostT = Math.max(G.boostT || 0, gt.boostDur);
+  G._capGraceT = 0.38;
+  if (G.capacitor <= 0.001) {
+    G.capacitor = 0;
+    G.boostCD = gt.boostCD;
+  }
+  const rm = typeof ComfortUI !== 'undefined' && ComfortUI.isReducedMotion?.();
+  if (!rm) {
+    G.shake = Math.max(G.shake, 0.26 * (ec?.shakeScale ?? 1));
+  }
   audio.boost();
   fx.burst(ship.getExhaustWorld(), { count: 20, speed: 5.5, size: 0.22, life: 0.55, colors: resolveLook(SAVE.look).thruster.colors });
+  return true;
 }
 
 function toggleAltitude() {
@@ -170,13 +183,84 @@ function updateRun(dt, t) {
   G.phaseT += dt;
   G.shake = Math.max(0, G.shake - dt * 1.6);
 
-  // EVE Capacitor passive recharge (classic faster recharge around mid-cap!)
-  const capRate = hasGear('afterburner') ? 0.24 : 0.16;
-  if (G.boostT <= 0 && warpDrive.stage !== 'spool') {
-    G.capacitor = Math.min(1, G.capacitor + capRate * dt);
-  }
-  if (G.boostT > 0) G.boostT = Math.max(0, G.boostT - dt);
+  if (typeof V5Flight !== 'undefined') V5Flight.pollGamepad(dt);
+
+  // Hybrid Hold + Tap Dual-Stage Afterburner Overdrive & EVE peak-curve capacitor pool
+  const ec = typeof window !== 'undefined' ? window.EngineConfig?.v : null;
+  const gt = gearTuning();
+  const minResumeCap = 0.16;
+  const capDrainMul = ec?.capDrain ?? 1;
+  const capRegenMul = ec?.capRegen ?? 1;
+  const inRoamFree = G.state === 'run' && G.phase === 'roam' && !warpDrive.active && !G.challengeOpen && !G.starChartOpen;
+  const gpBoostNow = typeof V5Flight !== 'undefined' && !!V5Flight.gp?.boost;
+  const boostHeld = inRoamFree && (keysDown.has('Shift') || !!pointer?.boostHeld || gpBoostNow);
+
   if (G.boostCD > 0) G.boostCD = Math.max(0, G.boostCD - dt);
+  if ((G._oberthT || 0) > 0) G._oberthT = Math.max(0, G._oberthT - dt);
+
+  if (boostHeld && G.boostT <= 0 && G.boostCD <= 0 && G.capacitor >= minResumeCap) {
+    triggerBoost();
+  }
+
+  let sustainingHold = false;
+  if (boostHeld && G.boostCD <= 0 && G.capacitor > 0.001 && (G.boostT > 0 || G.capacitor >= minResumeCap)) {
+    sustainingHold = true;
+    window.FirstLight?.clearGovernor?.();
+    G.boostHoldT = (G.boostHoldT || 0) + dt;
+    const holdDrain = (hasGear('afterburner') ? 0.19 : 0.26) * capDrainMul;
+    G.capacitor = Math.max(0, G.capacitor - holdDrain * dt);
+    G.boostT = Math.max(G.boostT - dt, 0.12);
+    G._capGraceT = 0.38;
+    if (G.capacitor <= 0.001) {
+      G.capacitor = 0;
+      G.boostT = 0;
+      G.boostCD = gt.boostCD;
+      G.boostHoldT = 0;
+      G._overdriveActive = false;
+      G._overdriveCracked = false;
+      sustainingHold = false;
+      audio.boop();
+    }
+  } else {
+    if (G.boostT > 0) {
+      G.boostT = Math.max(0, G.boostT - dt);
+      G._capGraceT = 0.38;
+    }
+    G.boostHoldT = 0;
+    G._overdriveActive = false;
+    G._overdriveCracked = false;
+  }
+
+  // Stage 2 Mach/Plasma Overdrive: holding boost > 0.70 s with capacitor > 0.14
+  const wantOverdrive = sustainingHold && (G.boostHoldT || 0) > 0.70 && G.capacitor > 0.14;
+  if (wantOverdrive) {
+    if (!G._overdriveActive) {
+      G._overdriveActive = true;
+      if (!G._overdriveCracked) {
+        G._overdriveCracked = true;
+        audio.overdriveCrack?.();
+        const rmOd = typeof ComfortUI !== 'undefined' && ComfortUI.isReducedMotion?.();
+        if (!rmOd) G.shake = Math.max(G.shake, 0.24 * (ec?.shakeScale ?? 1));
+      }
+    }
+    G.overdriveT = damp(G.overdriveT || 0, 1.0, 8.5, dt);
+  } else {
+    G._overdriveActive = false;
+    G.overdriveT = damp(G.overdriveT || 0, 0.0, 6.5, dt);
+    if (G.overdriveT < 0.005) G.overdriveT = 0;
+  }
+  G.overdriveActive = !!G._overdriveActive;
+
+  // EVE-style peak-curve capacitor recharge after 0.38 s post-boost grace delay
+  if (!sustainingHold && G.boostT <= 0 && warpDrive.stage !== 'spool') {
+    if ((G._capGraceT || 0) > 0) {
+      G._capGraceT = Math.max(0, G._capGraceT - dt);
+    } else if (G.capacitor < 1) {
+      const capRate = (hasGear('afterburner') ? 0.38 : 0.26) * (1 + 0.40 * Math.sin(Math.PI * clamp(G.capacitor, 0, 1))) * capRegenMul;
+      G.capacitor = Math.min(1, G.capacitor + capRate * dt);
+    }
+  }
+
   if (G.bannerTimer > 0) {
     G.bannerTimer -= dt;
     if (G.bannerTimer <= 0) hideBanner();
@@ -195,7 +279,6 @@ function updateRun(dt, t) {
   }
   applyLookInput(dt);
   pointer.syncControlsVisibility?.();
-  if (typeof V5Flight !== 'undefined') V5Flight.pollGamepad(dt);
   if (typeof HUDFocus !== 'undefined') HUDFocus.update(G);
   if (typeof FirstLight !== 'undefined') FirstLight.update?.(dt, G);
 

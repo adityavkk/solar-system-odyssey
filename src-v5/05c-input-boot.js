@@ -414,12 +414,19 @@ window.addEventListener('keydown', e => {
   }
 
   if (G.phase === 'roam') {
-    if (MOVE_KEYS.includes(k) || k === ' ' || k === 'f' || k === ',' || k === '.') { e.preventDefault(); keysDown.add(k); }
-    else if (e.repeat) return;
-    else if (k === 'Shift') { e.preventDefault(); triggerBoost(); }
+    if (k === 'd' && e.shiftKey) {
+      e.preventDefault();
+      if (!e.repeat) V5Flight.toggleFlightAssist();
+    } else if (k === 'Shift') {
+      e.preventDefault();
+      keysDown.add('Shift');
+      if (!e.repeat) triggerBoost();
+    } else if (MOVE_KEYS.includes(k) || k === ' ' || k === 'f' || k === ',' || k === '.') {
+      e.preventDefault();
+      keysDown.add(k);
+    } else if (e.repeat) return;
     else if (k === 'v') { e.preventDefault(); V5Flight.cycleCamMode(); }
     else if (k === 'y') { e.preventDefault(); CockpitRide?.toggle?.(); }
-    else if (k === 'h') { e.preventDefault(); V5Flight.toggleFlightAssist(); }
     else if (k === 'b') { e.preventDefault(); V5Flight.snapBehindShip(false); CockpitRide?.rig?.centerLook?.(); audio.tick(); }
     else if (k === 'q' || k === 'Enter') {
       e.preventDefault();
@@ -477,7 +484,13 @@ window.addEventListener('keydown', e => {
     }
   }
 });
-window.addEventListener('keyup', e => keysDown.delete(e.key.length === 1 ? e.key.toLowerCase() : e.key));
+window.addEventListener('keyup', e => {
+  const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+  keysDown.delete(k);
+  if (k === 'Shift' || e.code === 'ShiftLeft' || e.code === 'ShiftRight' || !e.shiftKey) {
+    keysDown.delete('Shift');
+  }
+});
 window.addEventListener('blur', () => { keysDown.clear(); G.surfJetHeld = false; pointer.reset(); });
 
 // --- Buttons -----------------------------------------------------------------
@@ -783,7 +796,6 @@ initLightbox();
 astronaut.setClearVisor?.(!!SAVE.clearVisor);
 goHome();
 show('loading', false);
-tick();
 
 window.__cosmicGame = {
   G, world, surface, ship, astronaut, scene, camera, renderer, composer, quality, speech, audio, pointer, SAVE,
@@ -823,5 +835,10 @@ window.__cosmicGame = {
   FirstLight: typeof FirstLight !== 'undefined' ? FirstLight : null,
   ComfortUI: typeof ComfortUI !== 'undefined' ? ComfortUI : null,
   CosmicJournal: typeof CosmicJournal !== 'undefined' ? CosmicJournal : null,
-  ScaleUnits: typeof ScaleUnits !== 'undefined' ? ScaleUnits : null
+  ScaleUnits: typeof ScaleUnits !== 'undefined' ? ScaleUnits : null,
+  // v10 systems
+  EngineConfig: typeof EngineConfig !== 'undefined' ? EngineConfig : (typeof window !== 'undefined' && window.EngineConfig ? window.EngineConfig : null)
 };
+
+window.EngineConfig?.bindRuntime?.();
+tick();

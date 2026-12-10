@@ -35,6 +35,11 @@ class SpaceAudio {
     this._scan = null;
     this._engine = null;
     this._surfAmb = null;
+    this._magRadio = null;
+    this._magTargetVol = 0;
+    this._lastCfgMusicVol = -1;
+    this._lastCfgVoiceVol = -1;
+    this._lastCfgEngVol = -1;
     this._lastRcsAt = 0;
     this._lastThrustOnsetAt = 0;
 
@@ -75,6 +80,27 @@ class SpaceAudio {
     if (this.ctx.state !== 'running') this.ctx.resume?.().catch(() => {});
   }
 
+  _cfgVol(key) {
+    const v = typeof window !== 'undefined' ? window.EngineConfig?.v?.[key] : undefined;
+    return (typeof v === 'number' && Number.isFinite(v)) ? Math.max(0, Math.min(2, v)) : 1;
+  }
+
+  syncVolumes() {
+    if (!this.ctx) return;
+    const now = this.ctx.currentTime;
+    const mCfg = this._cfgVol('musicVolume');
+    const vCfg = this._cfgVol('voiceVolume');
+    const eCfg = this._cfgVol('engineVolume');
+    this._lastCfgMusicVol = mCfg;
+    this._lastCfgVoiceVol = vCfg;
+    this._lastCfgEngVol = eCfg;
+    const on = !!this._duck;
+    const mBase = MUSIC_VOL * mCfg;
+    if (this.musicBus) this.musicBus.gain.setTargetAtTime(on ? mBase * 0.38 : mBase, now, 0.08);
+    if (this.voiceBus) this.voiceBus.gain.setTargetAtTime(vCfg, now, 0.08);
+    if (this.engineBus) this.engineBus.gain.setTargetAtTime(on ? eCfg * 0.36 : eCfg, now, 0.08);
+  }
+
   _buildGraph() {
     const ctx = this.ctx;
     this.master = ctx.createGain();
@@ -85,16 +111,23 @@ class SpaceAudio {
     this.comp.attack.value = 0.006; this.comp.release.value = 0.22;
     this.master.connect(this.comp); this.comp.connect(ctx.destination);
 
+    const mCfg = this._cfgVol('musicVolume');
+    const vCfg = this._cfgVol('voiceVolume');
+    const eCfg = this._cfgVol('engineVolume');
+    this._lastCfgMusicVol = mCfg;
+    this._lastCfgVoiceVol = vCfg;
+    this._lastCfgEngVol = eCfg;
+
     this.musicBus = ctx.createGain();
-    this.musicBus.gain.value = MUSIC_VOL;
+    this.musicBus.gain.value = MUSIC_VOL * mCfg;
     this.musicBus.connect(this.master);
 
     this.voiceBus = ctx.createGain();
-    this.voiceBus.gain.value = 1.0;
+    this.voiceBus.gain.value = 1.0 * vCfg;
     this.voiceBus.connect(this.master);
 
     this.engineBus = ctx.createGain();
-    this.engineBus.gain.value = 1.0;
+    this.engineBus.gain.value = 1.0 * eCfg;
     this.engineBus.connect(this.master);
 
     this.echoSend = ctx.createGain();
@@ -121,16 +154,27 @@ class SpaceAudio {
   setMuted(m) {
     this.muted = m;
     if (this.master && this.ctx) this.master.gain.setTargetAtTime(m ? 0 : 0.72, this.ctx.currentTime, 0.05);
-    if (m) { this.jet(false); this.scanSweep(null); this.stopEngineHum(); this.stopSurfaceAmbience(); }
+    if (m) { this.jet(false); this.scanSweep(null); this.stopEngineHum(); this.stopSurfaceAmbience(); this.stopMagnetosphereRadio(); }
   }
 
-  // Lower the music & ship engine whir gently while a narrator speaks.
+  // Lower the music, ship engine whir & magnetosphere radio gently while a narrator speaks.
   duck(on) {
     this._duck = on ? 1 : 0;
     if (!this.ctx) return;
     const now = this.ctx.currentTime;
-    if (this.musicBus) this.musicBus.gain.setTargetAtTime(on ? MUSIC_VOL * 0.38 : MUSIC_VOL, now, on ? 0.12 : 0.6);
-    if (this.engineBus) this.engineBus.gain.setTargetAtTime(on ? 0.36 : 1.0, now, on ? 0.12 : 0.45);
+    const mBase = MUSIC_VOL * this._cfgVol('musicVolume');
+    const eBase = this._cfgVol('engineVolume');
+    const vBase = this._cfgVol('voiceVolume');
+    this._lastCfgMusicVol = this._cfgVol('musicVolume');
+    this._lastCfgVoiceVol = vBase;
+    this._lastCfgEngVol = eBase;
+    if (this.musicBus) this.musicBus.gain.setTargetAtTime(on ? mBase * 0.38 : mBase, now, on ? 0.12 : 0.6);
+    if (this.engineBus) this.engineBus.gain.setTargetAtTime(on ? eBase * 0.36 : eBase, now, on ? 0.12 : 0.45);
+    if (this.voiceBus) this.voiceBus.gain.setTargetAtTime(vBase, now, 0.08);
+    if (this._magRadio) {
+      const magVol = this.muted ? 0 : (this._magTargetVol || 0) * (on ? 0.20 : 1.0);
+      this._magRadio.out.gain.setTargetAtTime(magVol, now, on ? 0.10 : 0.35);
+    }
   }
 
   tone(freq, { type = 'sine', dur = 0.24, vol = 0.2, at = 0, slide = null, dest = null, attack = 0.012, lp = 3200, echo = false, abs = null } = {}) {
@@ -263,8 +307,71 @@ class SpaceAudio {
     this.tone(base * 1.5, { type: 'sine', dur: 0.25, vol: 0.05, at: 0.05, lp: 2600 });
   }
   boost() {
-    this.noise({ dur: 0.55, vol: 0.18, freq: 1100, type: 'bandpass' });
-    this.tone(146.83, { type: 'sawtooth', dur: 0.5, vol: 0.1, slide: 440, lp: 1200, echo: true });
+    if (!this.running || this.muted) return;
+    // Warm sub-bass ignition thump (78 -> 42 Hz sine) + rising harmonic turbine shimmer
+    this.tone(78, { type: 'sine', dur: 0.44, vol: 0.24, slide: 42, attack: 0.008, lp: 240, dest: this.engineBus });
+    this.noise({ dur: 0.56, vol: 0.16, freq: 1150, type: 'bandpass', q: 1.1 });
+    this.tone(146.83, { type: 'sawtooth', dur: 0.54, vol: 0.095, slide: 440, attack: 0.016, lp: 1450, echo: true, dest: this.engineBus });
+    this.tone(293.66, { type: 'triangle', dur: 0.50, vol: 0.065, at: 0.03, slide: 880, attack: 0.022, lp: 2600, echo: true, dest: this.engineBus });
+    this.tone(587.33, { type: 'sine', dur: 0.46, vol: 0.042, at: 0.06, slide: 1174.66, attack: 0.028, lp: 3400, echo: true, dest: this.engineBus });
+  }
+  // Crisp Mach-break sub + shimmering high harmonic swell for overdrive engagement
+  overdriveCrack() {
+    if (!this.running || this.muted) return;
+    this.tone(118, { type: 'sine', dur: 0.36, vol: 0.25, slide: 34, attack: 0.005, lp: 280, dest: this.engineBus });
+    this.noise({ dur: 0.16, vol: 0.20, freq: 2600, type: 'highpass' });
+    this.tone(587.33, { type: 'sine', dur: 0.68, vol: 0.09, at: 0.02, slide: 1174.66, attack: 0.025, lp: 3800, echo: true });
+    this.tone(880.00, { type: 'triangle', dur: 0.62, vol: 0.055, at: 0.05, slide: 1479.98, attack: 0.03, lp: 4200, echo: true });
+  }
+  // Triumphant resonant fifth + golden plasma swoosh for Oberth periapsis slingshots
+  oberthSlingshot() {
+    if (!this.running || this.muted) return;
+    this.noise({ dur: 0.58, vol: 0.15, freq: 920, type: 'bandpass', q: 1.4 });
+    this.noise({ dur: 0.42, vol: 0.08, freq: 2100, type: 'bandpass', at: 0.08, q: 2.0 });
+    this.tone(146.83, { type: 'sine', dur: 0.52, vol: 0.17, slide: 293.66, attack: 0.015, lp: 640, echo: true });
+    this.tone(293.66, { type: 'sine', dur: 0.65, vol: 0.11, at: 0.04, lp: 2800, echo: true });
+    this.tone(440.00, { type: 'triangle', dur: 0.72, vol: 0.09, at: 0.10, lp: 3200, echo: true });
+    this.tone(587.33, { type: 'sine', dur: 0.85, vol: 0.095, at: 0.16, lp: 3600, echo: true });
+    this.tone(880.00, { type: 'sine', dur: 0.80, vol: 0.06, at: 0.23, lp: 4000, echo: true });
+  }
+  // Snappy electric turbine spool-up pop for hover-rover drift surges
+  roverDriftSurge() {
+    if (!this.running || this.muted) return;
+    this.tone(160, { type: 'sine', dur: 0.14, vol: 0.16, slide: 72, attack: 0.006, lp: 420, dest: this.engineBus });
+    this.noise({ dur: 0.11, vol: 0.12, freq: 2150, type: 'bandpass', q: 2.2 });
+    this.tone(320, { type: 'triangle', dur: 0.30, vol: 0.08, at: 0.02, slide: 960, attack: 0.014, lp: 2800, dest: this.engineBus });
+    this.tone(640, { type: 'sine', dur: 0.28, vol: 0.045, at: 0.04, slide: 1440, attack: 0.018, lp: 3400, dest: this.engineBus });
+  }
+  // Authentic 3-pulse 1000 Hz 1957 Sputnik 1 (20.005 MHz) telemetry beacon (0.3s on / 0.3s off)
+  sputnikBeep() {
+    if (!this.ctx) this.unlock();
+    else this._tryResume();
+    if (!this.ctx || this.muted) return;
+    const ctx = this.ctx;
+    const now = ctx.currentTime + 0.02;
+    const dest = this.master || ctx.destination;
+    for (let i = 0; i < 3; i++) {
+      const t0 = now + i * 0.60;
+      const osc = ctx.createOscillator();
+      const flt = ctx.createBiquadFilter();
+      const g = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(1000, t0);
+      flt.type = 'bandpass';
+      flt.frequency.setValueAtTime(1000, t0);
+      flt.Q.setValueAtTime(4.0, t0);
+      g.gain.setValueAtTime(0.0001, t0);
+      g.gain.linearRampToValueAtTime(0.16, t0 + 0.008);
+      g.gain.setValueAtTime(0.16, t0 + 0.286);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.30);
+      osc.connect(flt); flt.connect(g); g.connect(dest);
+      osc.start(t0);
+      osc.stop(t0 + 0.32);
+    }
+    // Faint archival shortwave band whisper behind the three 1957 pulses
+    if (this.noiseBuf) {
+      this.noise({ dur: 1.65, vol: 0.018, freq: 1450, type: 'bandpass', q: 2.6 });
+    }
   }
   warp() {
     this.noise({ dur: 0.65, vol: 0.16, freq: 1800, type: 'bandpass' });
@@ -557,6 +664,13 @@ class SpaceAudio {
     const e = this._ensureEngine();
     if (!e) return;
     const now = this.ctx.currentTime;
+    // Keep live EngineConfig volume sliders synced smoothly with zero allocations
+    const mCfg = this._cfgVol('musicVolume');
+    const vCfg = this._cfgVol('voiceVolume');
+    const eCfg = this._cfgVol('engineVolume');
+    if (mCfg !== this._lastCfgMusicVol || vCfg !== this._lastCfgVoiceVol || eCfg !== this._lastCfgEngVol) {
+      this.syncVolumes();
+    }
     const spd = Math.max(0, Math.min(1.4, speedRatio || 0));
     const thr = Math.max(0, Math.min(1.0, thrust || 0));
     const trn = Math.max(0, Math.min(1.0, Math.abs(turn || 0)));
@@ -565,46 +679,46 @@ class SpaceAudio {
     const accel = Math.max(0, Math.min(1, (spd - (e.prevSpd || 0)) * 12));
     e.prevSpd = spd;
 
-    const move = Math.min(1.25, Math.max(spd * 0.94, thr * 0.85) + bst * 0.28);
+    const move = Math.min(1.25, Math.max(spd * 0.94, thr * 0.85) + bst * 0.32);
     const scale = (soft ? 0.52 : 1.0) * (1 - wp * 0.65);
 
     // Nearly silent when parked in orbit; rises smoothly into a tactile, velvety glide in flight
-    const masterLevel = (0.045 + Math.pow(Math.min(1, move), 1.08) * 0.82 + bst * 0.16) * scale;
+    const masterLevel = (0.045 + Math.pow(Math.min(1, move), 1.08) * 0.82 + bst * 0.22) * scale;
     e.out.gain.setTargetAtTime(masterLevel, now, 0.16);
 
-    // 1. Deep warm warp-core purr: A1 (55 Hz) -> D2 (73.42 Hz) -> E2 (82.4 Hz boost)
-    const baseFreq = 55 + Math.min(1, spd * 0.72 + thr * 0.35) * 19.5 + bst * 9.5 + wp * 12;
-    e.subOsc.frequency.setTargetAtTime(baseFreq, now, 0.18);
-    e.subG.gain.setTargetAtTime(0.014 + Math.min(1, move) * 0.048 + thr * 0.016 + (inCockpit ? 0.014 : 0), now, 0.18);
+    // 1. Deep warm warp-core purr: A1 (55 Hz) -> D2 (73.42 Hz) -> F#2/G2 (~92 Hz overdrive lift)
+    const baseFreq = 55 + Math.min(1, spd * 0.72 + thr * 0.35) * 19.5 + bst * 16.5 + wp * 12;
+    e.subOsc.frequency.setTargetAtTime(baseFreq, now, 0.16);
+    e.subG.gain.setTargetAtTime(0.014 + Math.min(1, move) * 0.048 + thr * 0.016 + bst * 0.014 + (inCockpit ? 0.014 : 0), now, 0.16);
 
-    // 2. Silky detuned octave harmonic glide (110 Hz -> 146.83 Hz, strictly pure sine)
+    // 2. Silky detuned octave harmonic glide (110 Hz -> 184 Hz on overdrive, strictly pure sine)
     const whirFreq = baseFreq * 2;
-    e.whirA.frequency.setTargetAtTime(whirFreq, now, 0.18);
-    e.whirB.frequency.setTargetAtTime(whirFreq, now, 0.18);
-    const cut = (inCockpit ? 260 : 350) + Math.min(1, spd + thr * 0.3) * 185 + bst * 115;
-    e.whirFlt.frequency.setTargetAtTime(cut, now, 0.16);
-    const whirLevel = Math.max(0.0001, (move - 0.03) * 0.026 + thr * 0.010 + bst * 0.010);
-    e.whirG.gain.setTargetAtTime(whirLevel, now, 0.18);
-    e.lfo.frequency.setTargetAtTime(0.65 + Math.min(1, spd + thr * 0.3) * 0.65 + bst * 0.45, now, 0.25);
-    e.lfoG.gain.setTargetAtTime(whirLevel * 0.14, now, 0.22);
+    e.whirA.frequency.setTargetAtTime(whirFreq, now, 0.16);
+    e.whirB.frequency.setTargetAtTime(whirFreq, now, 0.16);
+    const cut = (inCockpit ? 260 : 350) + Math.min(1, spd + thr * 0.3) * 185 + bst * 185;
+    e.whirFlt.frequency.setTargetAtTime(cut, now, 0.14);
+    const whirLevel = Math.max(0.0001, (move - 0.03) * 0.026 + thr * 0.010 + bst * 0.016);
+    e.whirG.gain.setTargetAtTime(whirLevel, now, 0.16);
+    e.lfo.frequency.setTargetAtTime(0.65 + Math.min(1, spd + thr * 0.3) * 0.65 + bst * 0.65, now, 0.22);
+    e.lfoG.gain.setTargetAtTime(whirLevel * 0.14, now, 0.20);
 
     // 3. Soft shimmering fifth overtone through cosmic echo (only while gliding smoothly)
-    e.fifthOsc.frequency.setTargetAtTime(baseFreq * 3, now, 0.22);
-    e.fifthG.gain.setTargetAtTime(Math.max(0.0001, (move - 0.12) * 0.011 + bst * 0.008), now, 0.24);
+    e.fifthOsc.frequency.setTargetAtTime(baseFreq * 3, now, 0.20);
+    e.fifthG.gain.setTargetAtTime(Math.max(0.0001, (move - 0.12) * 0.011 + bst * 0.015), now, 0.20);
 
     // 4. Gentle low-pass sub-velvet breath during thrust surge, boost, or smooth banking
-    const breathCut = (inCockpit ? 125 : 155) + thr * 75 + bst * 95 + accel * 70 + trn * 50;
+    const breathCut = (inCockpit ? 125 : 155) + thr * 75 + bst * 135 + accel * 70 + trn * 50;
     e.nFlt.frequency.setTargetAtTime(breathCut, now, 0.14);
     e.nFlt2.frequency.setTargetAtTime(breathCut * 1.25, now, 0.14);
-    const breathLevel = Math.max(0.0001, thr * (0.011 + spd * 0.010) + bst * 0.020 + accel * 0.014 + trn * spd * 0.010);
+    const breathLevel = Math.max(0.0001, thr * (0.011 + spd * 0.010) + bst * 0.026 + accel * 0.014 + trn * spd * 0.010);
     e.nG.gain.setTargetAtTime(breathLevel, now, 0.14);
 
     // 5. Delicate spatial slipstream whoosh rising with velocity, banking & afterburner
     if (e.slipFlt && e.slipG) {
-      const slipCut = (inCockpit ? 220 : 280) + Math.min(1.2, spd + thr * 0.4) * 380 + trn * 180 + bst * 260;
-      e.slipFlt.frequency.setTargetAtTime(slipCut, now, 0.16);
-      const slipLvl = Math.max(0.0001, (thr * 0.011 + spd * 0.009 + trn * 0.008 + bst * 0.016) * (inCockpit ? 0.65 : 1.0));
-      e.slipG.gain.setTargetAtTime(slipLvl, now, 0.16);
+      const slipCut = (inCockpit ? 220 : 280) + Math.min(1.2, spd + thr * 0.4) * 380 + trn * 180 + bst * 340;
+      e.slipFlt.frequency.setTargetAtTime(slipCut, now, 0.14);
+      const slipLvl = Math.max(0.0001, (thr * 0.011 + spd * 0.009 + trn * 0.008 + bst * 0.022) * (inCockpit ? 0.65 : 1.0));
+      e.slipG.gain.setTargetAtTime(slipLvl, now, 0.14);
     }
     e.state = move > 0.12 ? (bst ? 'boost' : 'fly') : 'idle';
   }
@@ -680,6 +794,117 @@ class SpaceAudio {
       a.lfo.stop(now + 0.3);
     } catch {}
   }
+
+  // Procedural NASA Magnetosphere & Plasma-Wave Radio Soundscapes (3-node Web Audio synth:
+  // osc -> resonant bandpass filter -> gain; 0 KB assets, 0 gain when idle/muted, 20% ducked on speech).
+  updateMagnetosphereRadio(bodyId, intensity = 0) {
+    const k = (typeof intensity === 'number' && Number.isFinite(intensity)) ? Math.max(0, Math.min(1, intensity)) : 0;
+    if (!bodyId || k < 0.02 || !this.running || this.muted) {
+      this._magTargetVol = 0;
+      if (this._magRadio && this.ctx) {
+        this._magRadio.out.gain.setTargetAtTime(0, this.ctx.currentTime, 0.12);
+      }
+      return;
+    }
+    const ctx = this.ctx;
+    if (!this._magRadio) {
+      const osc = ctx.createOscillator();
+      osc.type = 'sine';
+      osc.frequency.value = 340;
+      const flt = ctx.createBiquadFilter();
+      flt.type = 'bandpass';
+      flt.frequency.value = 420;
+      flt.Q.value = 5.0;
+      const out = ctx.createGain();
+      out.gain.value = 0;
+      osc.connect(flt);
+      flt.connect(out);
+      out.connect(this.master);
+      osc.start();
+      this._magRadio = { osc, flt, out, wave: 'sine' };
+    }
+    const r = this._magRadio;
+    const now = ctx.currentTime;
+    let wave = 'sine';
+    let freq = 360;
+    let fltFreq = 480;
+    let q = 5.0;
+    let baseVol = 0.024;
+    let env = 1.0;
+
+    if (bodyId === 'jupiter') {
+      // Voyager/Juno decametric whistler sweeps & Io flux-tube bursts
+      wave = 'sawtooth';
+      const p = (now * 0.54) % 1;
+      freq = 920 * Math.pow(0.28, p) + 32 * Math.sin(now * 14.0);
+      fltFreq = freq * 1.18;
+      q = 5.5;
+      env = 0.35 + 0.65 * Math.sin(p * Math.PI);
+      baseVol = 0.030;
+    } else if (bodyId === 'saturn') {
+      // Cassini Saturn Kilometric Radiation (SKR) eerie sweeping aurora glides
+      wave = 'triangle';
+      freq = 360 + 215 * Math.sin(now * 0.58) + 95 * Math.sin(now * 1.47);
+      fltFreq = Math.max(140, freq * 1.12);
+      q = 7.2;
+      env = 0.55 + 0.45 * Math.sin(now * 0.92 + 0.8);
+      baseVol = 0.032;
+    } else if (bodyId === 'earth') {
+      // Van Allen Probes rising Dawn Chorus chirps
+      wave = 'sine';
+      const p = (now * 1.65) % 1;
+      freq = 560 + 1120 * p * p;
+      fltFreq = freq;
+      q = 3.2;
+      const s = Math.sin(p * Math.PI);
+      env = s * s;
+      baseVol = 0.022;
+    } else if (bodyId === 'uranus' || bodyId === 'neptune') {
+      // Voyager 2 crystalline ice-giant bow-shock hum
+      wave = 'sine';
+      const root = bodyId === 'uranus' ? 432 : 384;
+      freq = root + 54 * Math.sin(now * (bodyId === 'uranus' ? 0.86 : 0.71)) + 19 * Math.sin(now * 2.85);
+      fltFreq = freq * 1.05;
+      q = 6.5;
+      env = 0.65 + 0.35 * Math.sin(now * 1.3);
+      baseVol = 0.024;
+    } else {
+      // Voyager PWS interstellar plasma tone + subtle rhythmic pulsar tick
+      wave = 'triangle';
+      const p = (now * 1.33) % 1;
+      const tick = p < 0.07 ? (1 - p / 0.07) : 0;
+      freq = 311 + tick * 310 + 12 * Math.sin(now * 0.45);
+      fltFreq = 340 + tick * 560;
+      q = 8.0;
+      env = 0.38 + tick * 0.62;
+      baseVol = 0.022;
+    }
+
+    if (r.wave !== wave) {
+      r.osc.type = wave;
+      r.wave = wave;
+    }
+    const cfgScale = this._cfgVol('engineVolume');
+    const rawVol = baseVol * k * env * cfgScale;
+    this._magTargetVol = rawVol;
+    const duckMul = this._duck ? 0.20 : 1.0;
+    r.osc.frequency.setTargetAtTime(Math.max(40, freq), now, 0.045);
+    r.flt.frequency.setTargetAtTime(Math.max(60, fltFreq), now, 0.055);
+    r.flt.Q.setTargetAtTime(q, now, 0.12);
+    r.out.gain.setTargetAtTime(rawVol * duckMul, now, 0.06);
+  }
+
+  stopMagnetosphereRadio() {
+    this._magTargetVol = 0;
+    if (!this._magRadio || !this.ctx) return;
+    const r = this._magRadio;
+    this._magRadio = null;
+    const now = this.ctx.currentTime;
+    try {
+      r.out.gain.setTargetAtTime(0, now, 0.06);
+      r.osc.stop(now + 0.22);
+    } catch {}
+  }
 }
 
 // ============================================================================
@@ -740,6 +965,7 @@ function defaultSave() {
     reducedMotion: false, // calm shake/flash mode
     mission: null,        // active mission { id, n }
     missionsDone: [],
+    engineConfig: null,   // v10 EngineConfig user tuning overrides
     eleven: { enabled: false, proxyUrl: 'http://localhost:3847/api/tts', voiceId: 'JBFqnCBsd6RMkjVDRZzb', modelId: 'eleven_flash_v2_5' }
   };
 }
@@ -774,7 +1000,8 @@ function loadSave() {
         coresDrilled: parsed.coresDrilled || {},
         seismicDone: parsed.seismicDone || {},
         visitedStars: parsed.visitedStars || {},
-        missionsDone: parsed.missionsDone || []
+        missionsDone: parsed.missionsDone || [],
+        engineConfig: parsed.engineConfig || null
       };
     }
   } catch {}

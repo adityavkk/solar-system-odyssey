@@ -176,7 +176,7 @@ function stopOrbit() {
   orbitPilot.stop();
   G.speed = 0;
   if (typeof V5Flight !== 'undefined' && V5Flight.vel3) V5Flight.vel3.set(0, 0, 0);
-  assists?.notifyAutoExit?.(4.5);
+  assists?.notifyAutoExit?.(1.6);
   hideBanner();
   show('autopilot-hud', false);
   setText($('ap-label'), '');

@@ -31,9 +31,9 @@ function buyGear(id) {
 // Gameplay numbers that gear modifies, in one place.
 function gearTuning() {
   return {
-    boostDur: hasGear('afterburner') ? 3.0 : 2.0,
-    boostCD: hasGear('afterburner') ? 1.6 : 2.4,
-    boostMul: hasGear('afterburner') ? 2.05 : 1.7,
+    boostDur: hasGear('afterburner') ? 1.10 : 0.80,
+    boostCD: hasGear('afterburner') ? 0.45 : 0.55,
+    boostMul: hasGear('afterburner') ? 2.70 : 2.25,
     scopeRange: hasGear('telephoto') ? 1.8 : 1,
     scopeHold: hasGear('telephoto') ? 0.6 : 1,
     spaceMagnet: hasGear('sweeper') ? 24 : 13,

@@ -3,32 +3,53 @@
 // one-line context chip). v5.2: lean surface card, no magnetosphere toggle.
 // ============================================================================
 
-// Scoped v5.2 surface styles (light card, tappable chips, tiny context chip).
+// Scoped v5.2 + v10.0 unified collapsible surface expedition drawer styles.
 (function injectV52SurfaceStyle() {
   if (document.getElementById('v52-surf-style')) return;
   const st = document.createElement('style');
   st.id = 'v52-surf-style';
   st.textContent = `
-#surface-hud.v52{max-height:calc(100vh - 148px);overflow-y:auto}
+#surface-hud.v52{padding:9px 10px;max-height:calc(100vh - 148px);overflow-y:auto;box-sizing:border-box}
 #surface-hud.v52 #surf-world-meta,#surface-hud.v52 .sh-section{display:none!important}
-#surface-hud.v52 .sh-title{font-size:18px;margin-bottom:4px}
-#surface-hud.v52 #surf-landmarks{display:flex!important;flex-direction:column;gap:6px;margin:8px 0}
-#surface-hud.v52 #surf-experiments-wrap{margin:4px 0 8px}
-#surface-hud.v52 .sh-exp-hdr{display:flex;align-items:center;justify-content:space-between;font-size:10px;font-weight:700;letter-spacing:0.8px;text-transform:uppercase;color:#ffd24a;margin:6px 0 4px;font-family:var(--font-mono,ui-monospace,monospace)}
+#surface-hud.v52 .sh-body{display:flex;flex-direction:column;gap:7px}
+#surface-hud.v52 .sh-cap-head{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0}
+#surface-hud.v52 .sh-cap-meta{display:flex;flex-direction:column;gap:3px;min-width:0;flex:1 1 auto}
+#surface-hud.v52 .sh-title{font-size:17px;line-height:1.15;margin:0;padding-right:0!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#surface-hud.v52 .sh-progress{display:flex;flex-wrap:wrap;gap:4px;padding-right:0!important}
+#surface-hud.v52 #btn-surf-panel{position:static!important;top:auto!important;right:auto!important;flex:none;display:inline-flex!important;align-items:center;justify-content:center;gap:4px;min-height:30px;min-width:62px;padding:4px 9px;border-radius:8px;border:1px solid rgba(110,231,255,0.42);background:rgba(10,24,48,0.88);color:#dff4ff;font-size:11.5px;font-weight:700;letter-spacing:0.25px;cursor:pointer;box-sizing:border-box;white-space:nowrap;transition:border-color .15s,background .15s,color .15s}
+#surface-hud.v52 #btn-surf-panel:hover,#surface-hud.v52 #btn-surf-panel.on{border-color:#7ef0ff;background:rgba(24,58,104,0.92);color:#fff}
+#surface-hud.v52 .sh-drawer-body{display:flex;flex-direction:column;gap:6px;padding-top:4px;border-top:1px solid rgba(132,188,226,0.16)}
+#surface-hud.v52:not(.expanded) .sh-drawer-body{display:none!important}
+#surface-hud.v52 #surf-landmarks{display:flex!important;flex-direction:column;gap:5px;margin:2px 0 0}
+#surface-hud.v52 #surf-experiments-wrap{margin:2px 0 0}
+#surface-hud.v52 .sh-exp-hdr{display:flex;align-items:center;justify-content:space-between;font-size:10px;font-weight:700;letter-spacing:0.8px;text-transform:uppercase;color:#ffd24a;margin:4px 0 4px;font-family:var(--font-mono,ui-monospace,monospace)}
 #surface-hud.v52 #surf-experiments{display:flex!important;flex-direction:column;gap:5px}
-#surface-hud.v52 .sl-item{min-height:44px;font-size:13px;display:flex;align-items:center;gap:8px;text-align:left}
+#surface-hud.v52 .sl-item{min-height:36px;font-size:12.5px;display:flex;align-items:center;gap:7px;text-align:left}
 #surface-hud.v52 .sl-item.exp-item{border-color:rgba(255,210,74,0.34);background:rgba(255,210,74,0.07)}
 #surface-hud.v52 .sl-item.exp-item .sl-dot{color:#ffd24a}
 #surface-hud.v52 .sl-item.exp-item.scanned{border-color:rgba(76,227,160,0.45);background:rgba(76,227,160,0.1)}
 #surface-hud.v52 .sl-item.exp-item.scanned .sl-dot{color:var(--green)}
-#surface-hud.v52 .sh-actions{display:grid!important;grid-template-columns:1fr;gap:6px}
-#surface-hud.v52 .sh-sub-actions{display:grid;grid-template-columns:1fr 1fr;gap:6px}
-#surface-hud.v52 .sh-btn{min-height:46px;font-size:14px}
-#surface-hud.v52 .sh-btn.compact{min-height:44px;padding:6px 7px;font-size:12px;line-height:1.15}
+#surface-hud.v52 .sh-sub-actions{display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-top:2px}
+#surface-hud.v52 .sh-actions,
+body.touch-ui:not(.surf-panel-open) #surface-hud.v52 .sh-actions{display:grid!important;grid-template-columns:1fr 1fr;gap:6px;margin-top:0}
+#surface-hud.v52 .sh-btn{min-height:34px;font-size:12px;padding:5px 8px;grid-column:auto!important;display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box}
+#surface-hud.v52 .sh-btn.compact{min-height:34px;padding:5px 6px;font-size:11.5px;line-height:1.15}
 #surface-hud.v52 .sh-btn.route-btn{border-color:rgba(255,210,74,0.52);background:linear-gradient(135deg,rgba(120,76,12,0.52),rgba(48,32,12,0.72));color:#fff0bd}
 #surface-hud.v52 .sh-btn.nasa-btn{border-color:rgba(110,231,255,0.48);background:linear-gradient(135deg,rgba(16,64,108,0.68),rgba(12,34,68,0.82));color:#dff6ff}
-#surface-hud.v52 .sh-btn.launch{grid-column:auto}
-body.touch-ui.surf-panel-open #surface-hud.v52 #surf-landmarks,body.touch-ui.surf-panel-open #surface-hud.v52 #surf-experiments-wrap,body.touch-ui.surf-panel-open #surface-hud.v52 .sh-actions{display:none!important}
+#surface-hud.v52 .sh-btn.launch{grid-column:auto!important}
+body.touch-ui #surface-hud.v52 #btn-surf-panel,
+body.touch-ui #surface-hud.v52 .sl-item,
+body.touch-ui #surface-hud.v52 .sh-btn,
+body.touch-ui #surface-hud.v52 .sh-btn.compact{min-height:44px!important;box-sizing:border-box}
+body.touch-ui #surface-hud.v52 #btn-surf-panel{min-width:68px!important;padding:6px 11px!important;font-size:12px!important}
+@media (pointer: coarse), (max-width: 1180px){
+  #surface-hud.v52 #btn-surf-panel,
+  #surface-hud.v52 .sl-item,
+  #surface-hud.v52 .sh-btn,
+  #surface-hud.v52 .sh-btn.compact{min-height:44px!important;box-sizing:border-box}
+  #surface-hud.v52 #btn-surf-panel{min-width:68px!important;padding:6px 11px!important;font-size:12px!important}
+  #surface-hud.v52.expanded{max-height:calc(100vh - 280px)!important;overflow-y:auto!important;-webkit-overflow-scrolling:touch}
+}
 #surf-prompt .ctx-btn.v52{min-height:44px;padding:6px 14px;font-size:13px;gap:8px}
 #surf-prompt .ctx-btn.v52 .kbd{min-width:22px;padding:0 6px}
 body.v52-stick-known #stick-hint{display:none!important}
@@ -103,6 +124,13 @@ function updateHudReadouts() {
 }
 
 function showBanner(html, duration = 0) {
+  const bFreq = window.EngineConfig?.v?.bannerFreq || 'all';
+  if (bFreq === 'off') return;
+  if (bFreq === 'essential') {
+    const txt = String(html || '');
+    const essential = /Done|Complete|Reward|Solved|Seal|Medal|Unlocked|Discovered|Touchdown|Landed|Breakthrough|Captured|Rare Field|Ring Race|Error|Warning|Signal Lost|Orbit achieved|\+\d+\s*◆/i.test(txt);
+    if (!essential) return;
+  }
   if (typeof PowersOfTen !== 'undefined' && PowersOfTen.active) return;
   if (typeof FirstLight !== 'undefined' && FirstLight.shouldSuppressBanner?.(html)) return;
   if (typeof CameraDirector !== 'undefined' && CameraDirector.busy) return;
@@ -147,7 +175,11 @@ function updateControlVisibility() {
   show('surface-hud', onSurface);
   show('surface-controls', onSurface);
   show('compass', onSurface);
-  if (!onSurface) show('probe-hud', false);
+  if (!onSurface) {
+    show('probe-hud', false);
+    _surfDrawerWorld = '';
+    if (_surfAutoCollapseTimer) { clearTimeout(_surfAutoCollapseTimer); _surfAutoCollapseTimer = 0; }
+  }
   Missions.render(false);
   if (onSurface) updateV3SurfaceButtons(true);
   if (!inSpace) { show('land-prompt', false); show('sig-card', false); }
@@ -1106,15 +1138,94 @@ function toggleStarChart(force) {
 }
 
 // ============================================================================
-// Surface HUD
+// Surface HUD — Unified Collapsible Expedition Drawer (Desktop & iPad)
 // ============================================================================
+let _surfDrawerWorld = '';
+let _surfAutoCollapseTimer = 0;
+
+function setSurfaceHudExpanded(expanded) {
+  if (_surfAutoCollapseTimer) { clearTimeout(_surfAutoCollapseTimer); _surfAutoCollapseTimer = 0; }
+  const hud = $('surface-hud');
+  if (!hud) return;
+  const on = !!expanded;
+  hud.classList.toggle('expanded', on);
+  document.body?.classList.toggle('surf-panel-open', on);
+  const btn = $('btn-surf-panel');
+  if (btn) {
+    btn.textContent = on ? '▴ Sites' : '▾ Sites';
+    btn.setAttribute('aria-expanded', on ? 'true' : 'false');
+    btn.classList.toggle('on', on);
+  }
+}
+
+function _scheduleSurfaceDrawerAutoCollapse(delayMs = 1200) {
+  if (_surfAutoCollapseTimer) clearTimeout(_surfAutoCollapseTimer);
+  _surfAutoCollapseTimer = setTimeout(() => {
+    _surfAutoCollapseTimer = 0;
+    const hud = $('surface-hud');
+    if (hud && hud.classList.contains('expanded') && G.phase === 'surface') {
+      setSurfaceHudExpanded(false);
+    }
+  }, delayMs);
+}
+
+function _ensureSurfaceDrawerLayout(hud) {
+  const body = hud?.querySelector('.sh-body');
+  if (!hud || !body) return null;
+
+  // 1. Header capsule: World Name + Progress chip on left, crisp ▾ Sites toggle on right
+  let capHead = body.querySelector('.sh-cap-head');
+  if (!capHead) {
+    capHead = document.createElement('div');
+    capHead.className = 'sh-cap-head';
+    const metaBox = document.createElement('div');
+    metaBox.className = 'sh-cap-meta';
+    const titleEl = $('surf-world-name');
+    const progEl = $('surf-progress');
+    if (titleEl) metaBox.appendChild(titleEl);
+    if (progEl) metaBox.appendChild(progEl);
+    capHead.appendChild(metaBox);
+    const toggleBtn = $('btn-surf-panel');
+    if (toggleBtn) capHead.appendChild(toggleBtn);
+    body.insertBefore(capHead, body.firstChild);
+  }
+
+  // 2. Collapsible drawer body wrapping Landmarks, Field Experiments, Ring Race, NASA Archive
+  let drawerBody = body.querySelector('.sh-drawer-body');
+  if (!drawerBody) {
+    drawerBody = document.createElement('div');
+    drawerBody.className = 'sh-drawer-body';
+    const actionsEl = body.querySelector('.sh-actions');
+    const listEl = $('surf-landmarks');
+    if (listEl) drawerBody.appendChild(listEl);
+    const expWrap = $('surf-experiments-wrap');
+    if (expWrap) drawerBody.appendChild(expWrap);
+    if (actionsEl) body.insertBefore(drawerBody, actionsEl);
+    else body.appendChild(drawerBody);
+  }
+
+  // 3. Bind unified toggle handler once in capture phase so legacy surf-panel-open toggle never conflicts
+  const toggleBtn = $('btn-surf-panel');
+  if (toggleBtn && !toggleBtn.dataset.v10DrawerBound) {
+    toggleBtn.dataset.v10DrawerBound = '1';
+    toggleBtn.addEventListener('click', e => {
+      e.stopPropagation();
+      e.stopImmediatePropagation();
+      setSurfaceHudExpanded(!hud.classList.contains('expanded'));
+      if (typeof audio !== 'undefined') audio?.tick?.();
+    }, true);
+  }
+
+  return drawerBody;
+}
+
 function renderSurfaceHud() {
   if (!surface.active || !surface.mission) return;
   const meta = getBodyMeta(surface.bodyId);
-  $('surface-hud')?.classList.add('v52');
-  if (window.innerWidth <= 680 && pointer?.touchUI && !G._phoneSurfOpened) {
-    document.body.classList.add('surf-panel-open');
-  }
+  const hud = $('surface-hud');
+  hud?.classList.add('v52');
+  const drawerBody = _ensureSurfaceDrawerLayout(hud);
+
   $('surf-world-name').textContent = meta.name;
   setText($('surf-world-meta'), '');
 
@@ -1128,17 +1239,20 @@ function renderSurfaceHud() {
     btn.addEventListener('click', () => {
       surface.walkToFeature(f.def.id);
       showBanner(`Walking to <b>${esc(f.def.name)}</b>`, 1.6);
+      _scheduleSurfaceDrawerAutoCollapse(1200);
     });
     listEl.appendChild(btn);
   }
 
   // Bespoke Field Experiments section (30 planet-specific science activities across showcase worlds)
   let expWrap = $('surf-experiments-wrap');
-  if (!expWrap && listEl?.parentNode) {
+  if (!expWrap && (drawerBody || listEl?.parentNode)) {
     expWrap = document.createElement('div');
     expWrap.id = 'surf-experiments-wrap';
     expWrap.innerHTML = `<div class="sh-exp-hdr"><span>Field Experiments</span><span id="surf-exp-cnt"></span></div><div id="surf-experiments"></div>`;
-    listEl.parentNode.insertBefore(expWrap, listEl.nextSibling);
+    (drawerBody || listEl.parentNode).appendChild(expWrap);
+  } else if (expWrap && drawerBody && expWrap.parentNode !== drawerBody) {
+    drawerBody.appendChild(expWrap);
   }
   const exps = surface._planetInteractables || [];
   if (expWrap) {
@@ -1159,6 +1273,7 @@ function renderSurfaceHud() {
           if (typeof surface.walkTo === 'function') surface.walkTo(it.x, it.z);
           else surface.setWalkTarget(it.x, it.z);
           showBanner(`Walking to <b>${esc(it.label)}</b>`, 1.6);
+          _scheduleSurfaceDrawerAutoCollapse(1200);
         });
         expList.appendChild(btn);
       }
@@ -1168,10 +1283,9 @@ function renderSurfaceHud() {
     }
   }
 
-  // Compact Ring Race (with best saved medal) + NASA Archive quick actions
-  const actParent = $('btn-surf-challenges')?.parentNode;
+  // Compact Ring Race (with best saved medal) + NASA Archive quick actions inside collapsible drawer
   let subRow = $('surf-sub-actions');
-  if (!subRow && actParent) {
+  if (!subRow && drawerBody) {
     subRow = document.createElement('div');
     subRow.id = 'surf-sub-actions';
     subRow.className = 'sh-sub-actions';
@@ -1180,6 +1294,7 @@ function renderSurfaceHud() {
     routeBtn.id = 'btn-surf-route';
     routeBtn.className = 'sh-btn compact route-btn';
     routeBtn.addEventListener('click', () => {
+      setSurfaceHudExpanded(false);
       window.SurfaceExpedition?.startWorldRoute?.();
     });
     const nasaBtn = document.createElement('button');
@@ -1188,6 +1303,7 @@ function renderSurfaceHud() {
     nasaBtn.className = 'sh-btn compact nasa-btn';
     nasaBtn.textContent = '📷 NASA Archive';
     nasaBtn.addEventListener('click', () => {
+      setSurfaceHudExpanded(false);
       const arch = window.NasaMediaArchive;
       if (arch?.openTheater) {
         arch.openTheater(arch.getForWorld ? arch.getForWorld(surface.bodyId) : surface.bodyId);
@@ -1197,7 +1313,9 @@ function renderSurfaceHud() {
     });
     subRow.appendChild(routeBtn);
     subRow.appendChild(nasaBtn);
-    actParent.insertBefore(subRow, $('btn-surf-challenges'));
+    drawerBody.appendChild(subRow);
+  } else if (subRow && drawerBody && subRow.parentNode !== drawerBody) {
+    drawerBody.appendChild(subRow);
   }
   const routeBtnEl = $('btn-surf-route');
   if (routeBtnEl) {
@@ -1218,22 +1336,43 @@ function renderSurfaceHud() {
     routeBtnEl.title = bestMedal ? `Best medal: ${bestMedal.toUpperCase()} — Launch 6-gate Ring Race` : 'Launch 6-gate Jetpack/Rover Ring Race';
   }
 
-  // Two big actions: Trivia Quiz + Back to Ship (plus Stargaze right from Earth!).
-  setText($('btn-surf-challenges'), 'Trivia Quiz');
-  setText($('btn-surf-launch'), 'Back to Ship');
-  for (const id of ['btn-surf-facts', 'btn-surf-next']) { const b = $(id); if (b) b.style.display = 'none'; }
+  // Earth-only Stargaze CTA inside collapsible drawer
   let sgBtn = $('btn-surf-stargaze');
-  if (!sgBtn && actParent) {
+  if (!sgBtn && drawerBody) {
     sgBtn = document.createElement('button');
     sgBtn.type = 'button';
     sgBtn.id = 'btn-surf-stargaze';
     sgBtn.className = 'sh-btn';
     sgBtn.style.cssText = 'background:linear-gradient(135deg,rgba(44,68,142,0.85),rgba(20,38,88,0.92));border-color:rgba(138,205,255,0.52);color:#e6f4ff;';
     sgBtn.textContent = 'Stargaze Night Sky';
-    sgBtn.addEventListener('click', () => { if (typeof openStargaze === 'function') openStargaze('free'); });
-    actParent.insertBefore(sgBtn, $('btn-surf-launch'));
+    sgBtn.addEventListener('click', () => {
+      setSurfaceHudExpanded(false);
+      if (typeof openStargaze === 'function') openStargaze('free');
+    });
+    drawerBody.appendChild(sgBtn);
+  } else if (sgBtn && drawerBody && sgBtn.parentNode !== drawerBody) {
+    drawerBody.appendChild(sgBtn);
   }
   if (sgBtn) sgBtn.style.display = surface.bodyId === 'earth' ? '' : 'none';
+
+  // Compact always-visible 2-button footer: Trivia · Ship
+  const chalBtn = $('btn-surf-challenges');
+  const launchBtn = $('btn-surf-launch');
+  setText(chalBtn, 'Trivia');
+  if (chalBtn) { chalBtn.title = 'Trivia Quiz'; chalBtn.setAttribute('aria-label', 'Trivia Quiz'); }
+  setText(launchBtn, 'Ship');
+  if (launchBtn) { launchBtn.title = 'Back to Ship'; launchBtn.setAttribute('aria-label', 'Back to Ship'); }
+  for (const id of ['btn-surf-facts', 'btn-surf-next']) { const b = $(id); if (b) b.style.display = 'none'; }
+
+  // Default state on surface entry: collapsed capsule on both Desktop & iPad (unless density === 'standard')
+  if (_surfDrawerWorld !== surface.bodyId) {
+    _surfDrawerWorld = surface.bodyId;
+    const density = window.EngineConfig?.v?.hudDensity || document.body?.dataset?.hudDensity || 'clean';
+    setSurfaceHudExpanded(density === 'standard');
+  } else {
+    setSurfaceHudExpanded(!!hud?.classList.contains('expanded'));
+  }
+
   renderSurfaceProgress();
   buildCompass();
 }
@@ -1243,10 +1382,17 @@ function renderSurfaceProgress() {
   const p = worldProgress(surface.bodyId);
   const el = $('surf-progress');
   if (!el) return;
-  const sealChip = SAVE.fieldSeals?.[surface.bodyId] ? '<span class="sp-chip ok">🏅 Seal</span>' : '';
+  const exps = surface._planetInteractables || [];
+  let doneExp = 0;
+  for (let i = 0; i < exps.length; i++) {
+    if (SAVE.planetActs?.[`${surface.bodyId}:${exps[i].id}`]) doneExp++;
+  }
+  const sealChip = SAVE.fieldSeals?.[surface.bodyId] ? '<span class="sp-chip ok">🏅</span>' : '';
   const bestMedal = window.SurfaceExpedition?.getBestRouteMedal?.(surface.bodyId) || null;
   const medalChip = bestMedal ? `<span class="sp-chip ok">${bestMedal === 'gold' ? '🥇' : bestMedal === 'silver' ? '🥈' : '🥉'}</span>` : '';
-  el.innerHTML = `<span class="sp-chip ${p.scans >= p.total ? 'ok' : ''}">${p.scans}/${p.total} Sites</span>${p.quiz ? '<span class="sp-chip ok">Quiz ✓</span>' : ''}${sealChip}${medalChip}`;
+  const mainOk = p.scans >= p.total && (exps.length === 0 || doneExp >= exps.length);
+  const mainTxt = exps.length > 0 ? `${p.scans}/${p.total} · Exp ${doneExp}/${exps.length}` : `${p.scans}/${p.total} Sites`;
+  el.innerHTML = `<span class="sp-chip ${mainOk ? 'ok' : ''}">${mainTxt}</span>${p.quiz ? '<span class="sp-chip ok">Quiz ✓</span>' : ''}${sealChip}${medalChip}`;
 }
 
 // --- Compass strip: bearings to landmarks, experiments, live field events, base & ship ---

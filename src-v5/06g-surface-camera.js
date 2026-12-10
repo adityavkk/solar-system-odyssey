@@ -10,6 +10,8 @@ const SURFACE_INTRO_T = 1.8;
 // Chase-cam framing while driving: a bit closer and higher than walking, aimed
 // just ahead of and above the rover so it sits in the lower-centre third.
 const ROVER_CAM = { distK: 0.86, distAdd: 0.6, pitchMin: 0.27, pitchMax: 0.55, lookH: 1.9, ahead: 3.2, fov: 58 };
+const _CAM_GOAL_POS = new THREE.Vector3();
+const _CAM_GOAL_LOOK = new THREE.Vector3();
 
 Object.assign(PlanetSurfaceWorld.prototype, {
   // Smooth one-shot camera pan framing the low Sun azimuth (e.g. Martian Mie-scattered Blue Sunset)
@@ -100,6 +102,9 @@ Object.assign(PlanetSurfaceWorld.prototype, {
       }
     }
 
+    const ec = typeof window !== 'undefined' ? window.EngineConfig?.v : null;
+    const surfaceFov = ec?.surfaceFov ?? 54;
+    const surfaceZoom = ec?.surfaceZoom ?? 1;
     const reducedMot = !!(PLATFORM.reducedMotion || window.ComfortUI?.isReducedMotion?.());
     const groundNow = this.spec?.mode === 'clouddeck' ? 0 : this.getHeight(this.pos.x, this.pos.z);
     const airH = Math.max(0, this.pos.y - groundNow);
@@ -108,7 +113,7 @@ Object.assign(PlanetSurfaceWorld.prototype, {
     const airGoal = (!reducedMot && isAirborne) ? clamp(0.55 + airH * 0.08 + Math.abs(this.velY || 0) * 0.04, 0.55, 1.0) : 0;
     this._airFovW = damp(this._airFovW || 0, airGoal, airGoal > (this._airFovW || 0) ? 4.2 : 3.0, dt);
 
-    const clampedDist = clamp(this.camDist, 6, 36);
+    const clampedDist = clamp(clamp(this.camDist, 6, 36) * surfaceZoom, 4, 54);
     const baseDist = driving ? clampedDist * ROVER_CAM.distK + ROVER_CAM.distAdd : clampedDist;
     const dist = baseDist + ease * 6 + this.probeCamW * 2 + (this.scanCamW || 0) * 5 + this._airFovW * 1.4;
     let pitch = driving ? clamp(this.camPitch, ROVER_CAM.pitchMin, ROVER_CAM.pitchMax) : this.camPitch;
@@ -130,7 +135,7 @@ Object.assign(PlanetSurfaceWorld.prototype, {
     this.scanCamW = damp(this.scanCamW || 0, this.scan ? 1 : 0, 4, dt);
     pitch = lerp(pitch, Math.max(pitch, 0.62), this.scanCamW);
     const lookY = this.pos.y + (driving ? ROVER_CAM.lookH : 1.55);
-    const goalPos = new THREE.Vector3(
+    const goalPos = _CAM_GOAL_POS.set(
       this.pos.x + Math.sin(this.camYaw) * Math.cos(pitch) * dist,
       lookY + 0.55 + Math.sin(pitch) * dist + ease * 1.4,
       this.pos.z + Math.cos(this.camYaw) * Math.cos(pitch) * dist
@@ -163,12 +168,15 @@ Object.assign(PlanetSurfaceWorld.prototype, {
     // Forward movement look-ahead & subtle over-the-shoulder offset when using science tool
     const spdWalk = Math.hypot(this.vel.x, this.vel.z);
     const walkAhead = !driving ? clamp(spdWalk * 0.14, 0, 1.65) : 0;
-    const goalLook = new THREE.Vector3(
+    const goalLook = _CAM_GOAL_LOOK.set(
       this.pos.x + (spdWalk > 0.6 ? (this.vel.x / spdWalk) * walkAhead : 0),
       lookY + this.camShakeY * 0.35,
       this.pos.z + (spdWalk > 0.6 ? (this.vel.z / spdWalk) * walkAhead : 0)
     );
-    if (driving) goalLook.add(new THREE.Vector3(-Math.sin(this.camYaw) * ROVER_CAM.ahead, 0, -Math.cos(this.camYaw) * ROVER_CAM.ahead));
+    if (driving) {
+      goalLook.x -= Math.sin(this.camYaw) * ROVER_CAM.ahead;
+      goalLook.z -= Math.cos(this.camYaw) * ROVER_CAM.ahead;
+    }
     if (ease > 0 && this.features[0]) {
       // Establishing shot: look past the player toward the hero landmark, but
       // cap the upward tilt so the astronaut stays in the lower part of frame.
@@ -203,9 +211,13 @@ Object.assign(PlanetSurfaceWorld.prototype, {
 
     const spd = Math.hypot(this.vel.x, this.vel.z);
     const airFovAdd = this._airFovW * lerp(4.0, 6.5, clamp((airSpd - 6) / 16, 0, 1));
-    const fovGoal = (driving ? ROVER_CAM.fov : 54) + clamp(spd - 11, 0, 14) * 0.6 + ease * 4 + airFovAdd;
+    const surgeActive = !reducedMot && driving && (this.rover?.driftSurgeT || 0) > 0;
+    this._surgeFovW = damp(this._surgeFovW || 0, surgeActive ? 1 : 0, surgeActive ? 8.5 : 3.6, dt);
+    const surgeFovAdd = this._surgeFovW * 6.5;
+    const baseFov = driving ? (surfaceFov + 4) : surfaceFov;
+    const fovGoal = baseFov + clamp(spd - 11, 0, 14) * 0.6 + ease * 4 + airFovAdd + surgeFovAdd;
     if (Math.abs(camera.fov - fovGoal) > 0.05) {
-      camera.fov = damp(camera.fov, fovGoal, 5, dt);
+      camera.fov = damp(camera.fov, fovGoal, surgeActive ? 8 : 5, dt);
       camera.updateProjectionMatrix();
     }
     camera.position.copy(this.camPos);

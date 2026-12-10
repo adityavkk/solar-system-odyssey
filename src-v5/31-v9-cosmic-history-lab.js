@@ -31,9 +31,10 @@ const CosmicHistoryLab = (() => {
       actionLabel: 'Experience Earth Orbit',
       stats: ['83.6 kg sphere', '96-min orbit', '20 & 40 MHz radio'],
       story: 'An 83.6 kg polished metal sphere orbiting Earth every 96 minutes broadcast twin-frequency radio beeps heard by operators worldwide—launching humanity’s Space Age overnight.',
-      mediaIds: ['sputnik1', 'earth'],
+      mediaIds: ['sputnik1'],
       localPhoto: 'sky-media/photos/aurora_borealis.jpg',
       localVideo: null,
+      photoOnly: true,
       credit: 'NASA / ISS Earth Observation'
     },
     {
@@ -51,9 +52,10 @@ const CosmicHistoryLab = (() => {
       actionLabel: 'Experience Low Earth Orbit',
       stats: ['108 min flight', '327 km apogee', '27,400 km/h'],
       story: '“Poyekhali!” Cosmonaut Yuri Gagarin completed one full orbit of Earth at 27,400 km/h, proving humans could endure launch g-forces, microgravity, and fiery atmospheric re-entry.',
-      mediaIds: ['vostok1', 'earth'],
+      mediaIds: ['vostok1'],
       localPhoto: 'sky-media/textures/earth_day.jpg',
       localVideo: null,
+      photoOnly: true,
       credit: 'NASA Blue Marble / Orbital View'
     },
     {
@@ -324,7 +326,7 @@ const CosmicHistoryLab = (() => {
     triton:    { name: 'Triton',     icon: '🧊', radiusKm: 1353.4, gravityG: 0.079, au: 30.07, color: '#dccad6', accent: '#947e96' },
     pluto:     { name: 'Pluto',      icon: '🤍', radiusKm: 1188.3, gravityG: 0.063, au: 39.48, color: '#dcc7b4', accent: '#8e6854' },
     eris:      { name: 'Eris',       icon: '⚪', radiusKm: 1163.0, gravityG: 0.084, au: 67.86, color: '#edf2fa', accent: '#9fb0c8' },
-    voyager1:  { name: 'Voyager 1',  icon: '🛰️', radiusKm: 0.002,  gravityG: 0.0001, au: 165.0, color: '#ffd166', accent: '#6ee7ff', probe: true, note: 'Interstellar probe ~165 AU (~24.7B km) from Earth' }
+    voyager1:  { name: 'Voyager 1',  icon: '🛰️', radiusKm: 0.002,  gravityG: 0.0001, au: 172.0, color: '#ffd166', accent: '#6ee7ff', probe: true, note: 'Interstellar probe ~172 AU (~25.7B km) from Earth' }
   };
 
   const COMPARE_WORLD_ORDER = [
@@ -405,6 +407,56 @@ const CosmicHistoryLab = (() => {
     { match: /l-band|1\.4|uhf|vhf|mhz/i,   label: 'Deep-Space L-Band', center: 0.28, halfW: 0.13,  color: '#c49bff' }
   ];
 
+  // Hohmann Transfer Planner catalog (Earth 200 km LEO -> target)
+  const HOHMANN_DESTS = [
+    { id: 'moon',    name: 'Moon',    icon: '🌙', color: '#dce2eb', geocentric: true, rKm: 384400, r1px: 30, r2px: 92 },
+    { id: 'mars',    name: 'Mars',    icon: '🔴', color: '#e6693d', au: 1.524, r1px: 52, r2px: 86 },
+    { id: 'jupiter', name: 'Jupiter', icon: '🟠', color: '#e2ae7a', au: 5.204, r1px: 34, r2px: 92 },
+    { id: 'saturn',  name: 'Saturn',  icon: '🪐', color: '#ebd498', au: 9.582, r1px: 28, r2px: 94 },
+    { id: 'uranus',  name: 'Uranus',  icon: '🩵', color: '#82e2ec', au: 19.20, r1px: 24, r2px: 94 },
+    { id: 'neptune', name: 'Neptune', icon: '🔵', color: '#5386ff', au: 30.07, r1px: 22, r2px: 94 },
+    { id: 'pluto',   name: 'Pluto',   icon: '🤍', color: '#dcc7b4', au: 39.48, r1px: 20, r2px: 94 }
+  ];
+
+  // Fluid Roche Limit Simulator catalog: d_R = 2.44 * R_p * (rho_p / rho_m)^(1/3)
+  const ROCHE_BODIES = [
+    {
+      id: 'saturn', name: 'Saturn', icon: '🪐', moonName: 'Icy Moon (Mimas-like)',
+      rhoP: 687, rhoM: 920, radiusKm: 58232, pColor: '#f0d89a', pAccent: '#b88f4c', mColor: '#dff4ff',
+      note: 'Saturn’s sparkling rings (1.24–2.27 R_p) lie right inside its fluid Roche limit (~2.21 R_p) — any loose icy moon drifting inside is stretched apart into a glittering ring!'
+    },
+    {
+      id: 'mars', name: 'Mars (Phobos)', icon: '🔴', moonName: 'Phobos (rubble-pile)',
+      rhoP: 3933, rhoM: 1876, radiusKm: 3389.5, pColor: '#e26a3d', pAccent: '#8e2d15', mColor: '#c2b2a3',
+      note: 'Phobos already orbits at 2.76 R_p — inside Mars’s 3.12 R_p fluid Roche limit! Held together only by weak material strength, tidal decay will shatter Phobos into a Martian ring in ~50 Myr.'
+    },
+    {
+      id: 'jupiter', name: 'Jupiter', icon: '🟠', moonName: 'Comet SL9 (porous ice)',
+      rhoP: 1326, rhoM: 600, radiusKm: 69911, pColor: '#e5b27e', pAccent: '#b45432', mColor: '#c9e8ff',
+      note: 'In 1992, Comet Shoemaker–Levy 9 dipped inside Jupiter’s Roche limit (~3.18 R_p for a fragile comet) and shredded into a 21-fragment “string of pearls” before impacting Jupiter in 1994!'
+    },
+    {
+      id: 'quaoar', name: 'Quaoar', icon: '❄️', moonName: 'Icy Ringlet',
+      rhoP: 1990, rhoM: 900, radiusKm: 555, pColor: '#b99990', pAccent: '#6b4942', mColor: '#c4f0ff',
+      note: 'Cosmic puzzle! Classical fluid theory puts Quaoar’s Roche limit at ~3.18 R_p, yet astronomers spotted a dense outer ring way out at 7.4 R_p — showing super-cold ice particles bounce instead of clumping!'
+    }
+  ];
+
+  // Deterministic crystalline ring shards for smooth 60fps Roche shattering (0 jitter/alloc)
+  const ROCHE_SHARDS = Array.from({ length: 28 }, (_, i) => {
+    const u = (i / 27) * 2 - 1; // -1 .. +1 along arc
+    const hash = Math.sin(i * 12.9898 + 4.1414) * 43758.5453;
+    const f1 = hash - Math.floor(hash);
+    const hash2 = Math.sin(i * 78.233 + 1.618) * 24634.6345;
+    const f2 = hash2 - Math.floor(hash2);
+    return {
+      u,
+      dr: (f1 - 0.5) * 14,
+      r: 1.5 + f2 * 2.6,
+      gold: i % 3 === 0
+    };
+  });
+
   // State
   let _uiBuilt = false;
   let _histOpen = false;
@@ -413,10 +465,17 @@ const CosmicHistoryLab = (() => {
   let _labEl = null;
   let _activeMilestoneId = 'apollo11';
   let _snappedDate = null;
-  let _labTab = 'scale'; // 'scale' | 'light' | 'spectrum'
+  let _labTab = 'scale'; // 'scale' | 'light' | 'spectrum' | 'orbital'
   let _labBodyId = 'jupiter';
   let _massKg = 60;
   let _specBandId = 'optical';
+  let _hohmannDestId = 'mars';
+  let _rocheBodyId = 'saturn';
+  let _rocheRadiusRp = 3.10;
+  let _orbitalRaf = 0;
+  let _orbitalStartMs = 0;
+  let _sputnikFallbackCtx = null;
+  let _sputnikBtnTimer = 0;
   let _pingAnim = null; // { startMs, oneWaySec, visualOneWayMs, running, phase }
   let _pingRaf = 0;
 
@@ -495,7 +554,13 @@ const CosmicHistoryLab = (() => {
       if (!found && typeof archive.getForBody === 'function') {
         try {
           const list = archive.getForBody(m.bodyId);
-          if (Array.isArray(list) && list.length) found = list[0];
+          if (Array.isArray(list) && list.length) {
+            if (m.photoOnly) {
+              found = list.find(it => it && !it.video && !it.videoUrl && !it.mp4 && it.kind !== 'video') || null;
+            } else {
+              found = list[0];
+            }
+          }
         } catch {}
       }
     }
@@ -511,7 +576,9 @@ const CosmicHistoryLab = (() => {
     const fbPhoto = _photoFallback(m.bodyId);
     if (fbPhoto) imgCandidates.push(fbPhoto);
 
-    const videoSrc = (found && (found.video || found.videoUrl || found.mp4 || (found.kind === 'video' ? (found.src || found.url) : null))) || m.localVideo || null;
+    const videoSrc = m.photoOnly
+      ? null
+      : ((found && (found.video || found.videoUrl || found.mp4 || (found.kind === 'video' ? (found.src || found.url) : null))) || m.localVideo || null);
     const theaterId = found?.id || (m.mediaIds && m.mediaIds[0]) || m.bodyId;
     const hasTheater = !!(archive && typeof archive.openTheater === 'function');
     const credit = (found && (found.credit || found.by)) || m.credit || 'NASA / JPL Archive';
@@ -691,6 +758,158 @@ const CosmicHistoryLab = (() => {
     if (_uiBuilt || typeof document === 'undefined' || !document.body) return;
     _uiBuilt = true;
 
+    if (!document.getElementById('v10-orbital-roche-css')) {
+      const st = document.createElement('style');
+      st.id = 'v10-orbital-roche-css';
+      st.textContent = `
+        #v9-compare-modal .v9-lab-tabs {
+          flex-wrap: wrap;
+          overflow-x: auto;
+          -webkit-overflow-scrolling: touch;
+        }
+        #v9-compare-modal .v9-tab {
+          min-height: 44px;
+          min-width: 44px;
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          white-space: nowrap;
+        }
+        #v9-hist-sputnik-beep {
+          min-height: 44px;
+          min-width: 44px;
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          gap: 6px;
+          border-color: rgba(255, 209, 102, 0.58);
+          background: rgba(255, 209, 102, 0.14);
+          color: #ffe8a3;
+        }
+        #v9-hist-sputnik-beep:hover, #v9-hist-sputnik-beep.beeping {
+          border-color: #ffd166;
+          background: rgba(255, 209, 102, 0.28);
+          color: #ffffff;
+          box-shadow: 0 0 14px rgba(255, 209, 102, 0.36);
+        }
+        .v10-orb-grid {
+          display: grid;
+          grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+          gap: 14px;
+        }
+        .v10-pill-row {
+          display: flex;
+          flex-wrap: wrap;
+          gap: 6px;
+        }
+        .v10-pill {
+          min-height: 44px;
+          min-width: 44px;
+          padding: 6px 11px;
+          border-radius: 999px;
+          cursor: pointer;
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          gap: 5px;
+          font-family: inherit;
+          font-size: 11.5px;
+          font-weight: 700;
+          color: #b8d8f2;
+          background: rgba(14, 28, 52, 0.78);
+          border: 1px solid rgba(132, 188, 226, 0.24);
+          transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+        }
+        .v10-pill:hover, .v10-pill.on {
+          color: #ffffff;
+          border-color: #6ee7ff;
+          background: rgba(110, 231, 255, 0.20);
+        }
+        .v10-pill.roche.on, .v10-pill.roche:hover {
+          border-color: #ffb066;
+          background: rgba(255, 176, 102, 0.20);
+        }
+        .v10-orb-svg {
+          width: 100%;
+          height: auto;
+          display: block;
+          border-radius: 10px;
+          background: radial-gradient(circle at 50% 50%, rgba(18, 38, 74, 0.55), rgba(4, 9, 20, 0.90));
+          border: 1px solid rgba(110, 231, 255, 0.16);
+        }
+        .v10-metrics {
+          display: grid;
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+          gap: 8px;
+        }
+        .v10-mbox {
+          padding: 8px 10px;
+          border-radius: 9px;
+          background: rgba(6, 15, 32, 0.84);
+          border: 1px solid rgba(110, 231, 255, 0.18);
+        }
+        .v10-mk {
+          font-family: var(--font-mono, ui-monospace, monospace);
+          font-size: 9px;
+          color: #8eb8d9;
+          letter-spacing: 0.7px;
+          text-transform: uppercase;
+        }
+        .v10-mv {
+          margin-top: 2px;
+          font-family: var(--font-mono, ui-monospace, monospace);
+          font-size: 13.5px;
+          font-weight: 800;
+          color: #7ef0ff;
+        }
+        .v10-mv.gold { color: #ffd166; }
+        .v10-mv.emerald { color: #68f0b8; }
+        .v10-mv.coral { color: #ff9c70; }
+        .v10-roche-slider-wrap {
+          display: flex;
+          flex-direction: column;
+          gap: 4px;
+        }
+        .v10-roche-range {
+          width: 100%;
+          height: 44px;
+          min-height: 44px;
+          margin: 0;
+          accent-color: #ffb066;
+          cursor: pointer;
+          touch-action: pan-y;
+        }
+        .v10-roche-status {
+          font-family: var(--font-mono, ui-monospace, monospace);
+          font-size: 11px;
+          font-weight: 800;
+          padding: 7px 10px;
+          border-radius: 8px;
+          text-align: center;
+          border: 1px solid rgba(110, 231, 255, 0.24);
+          background: rgba(6, 15, 32, 0.80);
+          color: #96f2cc;
+        }
+        .v10-roche-status.stretch {
+          border-color: rgba(255, 209, 102, 0.62);
+          background: rgba(255, 196, 72, 0.14);
+          color: #ffe399;
+        }
+        .v10-roche-status.shatter {
+          border-color: rgba(255, 122, 88, 0.72);
+          background: rgba(255, 104, 72, 0.18);
+          color: #ffb799;
+        }
+        .v10-formula {
+          font-family: var(--font-mono, ui-monospace, monospace);
+          font-size: 10.5px;
+          color: #b7d7f0;
+          opacity: 0.9;
+        }
+      `;
+      document.head.appendChild(st);
+    }
+
     // 1. Spaceflight History Time-Machine Modal
     const hist = document.createElement('div');
     hist.id = MODAL_HIST_ID;
@@ -738,6 +957,8 @@ const CosmicHistoryLab = (() => {
       if (pill) { _selectMilestone(pill.getAttribute('data-ms-id'), true); return; }
       if (e.target.closest('#v9-hist-experience')) { _experienceActiveMilestone(); return; }
       if (e.target.closest('#v9-hist-video')) { _watchActiveMilestoneVideo(); return; }
+      const beepBtn = e.target.closest('#v9-hist-sputnik-beep');
+      if (beepBtn) { _playSputnikBeep(beepBtn); return; }
       if (e.target.closest('#v9-hist-compare-world')) {
         const m = MILESTONES.find(x => x.id === _activeMilestoneId) || MILESTONES[0];
         closeTimeline();
@@ -745,19 +966,19 @@ const CosmicHistoryLab = (() => {
       }
     });
 
-    // 2. True-Scale / Light-Time / Multi-Wavelength Spectrum Lab Modal
+    // 2. True-Scale / Light-Time / Multi-Wavelength Spectrum / Orbital & Roche Lab Modal
     const lab = document.createElement('div');
     lab.id = MODAL_LAB_ID;
     lab.className = 'v9-modal hidden';
     lab.setAttribute('role', 'dialog');
     lab.setAttribute('aria-modal', 'true');
-    lab.setAttribute('aria-label', 'Cosmic Scale, Light-Time & Spectrum Lab');
+    lab.setAttribute('aria-label', 'Cosmic Scale, Light-Time, Spectrum & Orbital Lab');
     lab.innerHTML =
       '<div class="v9-panel v9-lab-panel">' +
         '<div class="v9-head">' +
           '<div class="v9-head-titles">' +
             '<div class="v9-eyebrow">INTERACTIVE ASTROPHYSICS MINI-LAB</div>' +
-            '<h2 class="v9-title">Scale, Light-Time &amp; Spectrum Lab</h2>' +
+            '<h2 class="v9-title">Scale, Light-Time &amp; Orbital Lab</h2>' +
           '</div>' +
           '<div class="v9-head-right">' +
             '<button type="button" class="v9-btn v9-btn-ghost" id="v9-lab-open-hist">⏳ History</button>' +
@@ -768,6 +989,7 @@ const CosmicHistoryLab = (() => {
           '<button type="button" class="v9-tab on" data-lab-tab="scale" role="tab">⚖ True Scale &amp; Gravity</button>' +
           '<button type="button" class="v9-tab" data-lab-tab="light" role="tab">📡 Live Light-Time Radio</button>' +
           '<button type="button" class="v9-tab" data-lab-tab="spectrum" role="tab">🌈 Spectrum Lens</button>' +
+          '<button type="button" class="v9-tab" data-lab-tab="orbital" role="tab">🛰 Orbital &amp; Roche</button>' +
         '</div>' +
         '<div class="v9-lab-worlds" id="v9-lab-worlds"></div>' +
         '<div class="v9-lab-body" id="v9-lab-body"></div>' +
@@ -787,6 +1009,7 @@ const CosmicHistoryLab = (() => {
       if (tabBtn) {
         _labTab = tabBtn.getAttribute('data-lab-tab') || 'scale';
         _stopPingAnim();
+        _stopOrbitalAnim();
         _renderLab();
         _audio()?.tick?.();
         return;
@@ -806,6 +1029,22 @@ const CosmicHistoryLab = (() => {
         _audio()?.tick?.();
         return;
       }
+      const hBtn = e.target.closest('[data-hohmann-dest]');
+      if (hBtn) {
+        _hohmannDestId = hBtn.getAttribute('data-hohmann-dest') || 'mars';
+        _stopOrbitalAnim();
+        _renderLabBody();
+        _audio()?.tick?.();
+        return;
+      }
+      const rBtn = e.target.closest('[data-roche-body]');
+      if (rBtn) {
+        _rocheBodyId = rBtn.getAttribute('data-roche-body') || 'saturn';
+        _rocheRadiusRp = _rocheBodyId === 'mars' ? 3.45 : _rocheBodyId === 'saturn' ? 2.75 : 3.55;
+        _renderLabBody();
+        _audio()?.tick?.();
+        return;
+      }
       if (e.target.closest('#v9-ping-btn')) {
         _triggerRadioPing();
       }
@@ -815,6 +1054,9 @@ const CosmicHistoryLab = (() => {
       if (e.target && e.target.id === 'v9-mass-slider') {
         _massKg = _clamp(Number(e.target.value) || 60, 20, 120);
         _updateGravityReadout();
+      } else if (e.target && e.target.id === 'v10-roche-slider') {
+        _rocheRadiusRp = _clamp(Number(e.target.value) || 2.8, 1.2, 4.5);
+        _updateRocheVisual();
       }
     });
   }
@@ -880,6 +1122,9 @@ const CosmicHistoryLab = (() => {
         `<div class="v9-hist-stats">${m.stats.map(s => `<span class="v9-stat-chip">${_esc(s)}</span>`).join('')}</div>` +
         '<div class="v9-hist-actions">' +
           `<button type="button" class="v9-btn v9-btn-primary" id="v9-hist-experience">🚀 Experience It! <span class="v9-act-sub">(${_esc(m.actionLabel)})</span></button>` +
+          (m.id === 'sputnik1'
+            ? `<button type="button" class="v9-btn v9-btn-ghost" id="v9-hist-sputnik-beep" title="Play authentic 1957 Sputnik 1 20.005 MHz 1000 Hz radio beacon">📻 Hear 1957 Beep</button>`
+            : '') +
           (media.hasVideoOrTheater
             ? `<button type="button" class="v9-btn v9-btn-accent" id="v9-hist-video">${media.videoSrc ? '▶ Watch NASA Video' : '🖼 Open NASA Photo Archive'}</button>`
             : '') +
@@ -982,11 +1227,60 @@ const CosmicHistoryLab = (() => {
     }
   }
 
+  function _playSputnikBeep(btnEl) {
+    const aud = _audio();
+    let played = false;
+    try {
+      aud?.unlock?.();
+      if (aud && typeof aud.sputnikBeep === 'function') {
+        aud.sputnikBeep();
+        played = true;
+      }
+    } catch {}
+    // Inline Web Audio fallback: authentic rhythmic 1000 Hz 0.3s-on / 0.3s-off Sputnik telemetry pulse
+    if (!played && typeof window !== 'undefined') {
+      try {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (AC) {
+          if (!_sputnikFallbackCtx) _sputnikFallbackCtx = new AC();
+          const ctx = _sputnikFallbackCtx;
+          if (ctx.state === 'suspended') ctx.resume?.().catch(() => {});
+          const now = ctx.currentTime + 0.02;
+          for (let i = 0; i < 3; i++) {
+            const t0 = now + i * 0.60;
+            const osc = ctx.createOscillator();
+            const g = ctx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(1000, t0);
+            g.gain.setValueAtTime(0.0001, t0);
+            g.gain.linearRampToValueAtTime(0.16, t0 + 0.008);
+            g.gain.setValueAtTime(0.16, t0 + 0.286);
+            g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.30);
+            osc.connect(g); g.connect(ctx.destination);
+            osc.start(t0);
+            osc.stop(t0 + 0.32);
+          }
+        }
+      } catch {}
+    }
+    if (btnEl) {
+      clearTimeout(_sputnikBtnTimer);
+      btnEl.classList.add('beeping');
+      btnEl.textContent = '📻 20.005 MHz Beeping…';
+      _sputnikBtnTimer = setTimeout(() => {
+        if (btnEl.isConnected) {
+          btnEl.classList.remove('beeping');
+          btnEl.textContent = '📻 Hear 1957 Beep';
+        }
+      }, 1850);
+    }
+  }
+
   function _experienceActiveMilestone() {
     const m = MILESTONES.find(x => x.id === _activeMilestoneId) || MILESTONES[0];
     const game = _game();
     const g = _G();
-    // For modern deep-space signatures positioned at their 2026 coordinates (e.g. Voyager 1 at 166 AU),
+    // For modern deep-space signatures positioned at their 2026 coordinates (e.g. Voyager 1 at ~172 AU),
     // restore live date so the sky matches the spacecraft's actual position!
     if (m.actionMode === 'sig') {
       _returnToLiveDate();
@@ -1055,6 +1349,7 @@ const CosmicHistoryLab = (() => {
   function closeTimeline(fromStack = false) {
     if (!_histOpen && _histEl?.classList.contains('hidden')) return;
     _histOpen = false;
+    clearTimeout(_sputnikBtnTimer);
     // Pause any inline video cleanly to stop audio/decoding
     _histEl?.querySelectorAll('video').forEach(v => { try { v.pause(); } catch {} });
     _histEl?.classList.remove('on');
@@ -1086,8 +1381,9 @@ const CosmicHistoryLab = (() => {
   function _renderLabWorldBar() {
     const host = _labEl?.querySelector('#v9-lab-worlds');
     if (!host) return;
-    host.classList.toggle('hidden', _labTab === 'spectrum');
-    if (_labTab === 'spectrum') return;
+    const hideBar = _labTab === 'spectrum' || _labTab === 'orbital';
+    host.classList.toggle('hidden', hideBar);
+    if (hideBar) return;
     const list = _labTab === 'light'
       ? COMPARE_WORLD_ORDER
       : COMPARE_WORLD_ORDER.filter(id => id !== 'voyager1');
@@ -1371,11 +1667,329 @@ const CosmicHistoryLab = (() => {
     _attachImgFallback(imgEl, chain);
   }
 
+  // --------------------------------------------------------------------------
+  // Tab 4: Orbital Mechanics & Fluid Roche Limit Lab
+  // --------------------------------------------------------------------------
+  function _computeHohmann(destId) {
+    const d = HOHMANN_DESTS.find(x => x.id === destId) || HOHMANN_DESTS[1];
+    const MU_SUN = 1.3271244e11;
+    const MU_EARTH = 398600.44;
+    const R_LEO = 6571.0; // 200 km circular Low Earth Orbit
+    const vCircLeo = Math.sqrt(MU_EARTH / R_LEO);
+    const vEscLeo = Math.sqrt((2 * MU_EARTH) / R_LEO);
+
+    if (d.geocentric) {
+      const aT = (R_LEO + d.rKm) * 0.5;
+      const vPeri = Math.sqrt(MU_EARTH * (2 / R_LEO - 1 / aT));
+      const vApo = Math.sqrt(MU_EARTH * (2 / d.rKm - 1 / aT));
+      const vMoonOrb = Math.sqrt(MU_EARTH / d.rKm);
+      const depDv = vPeri - vCircLeo;
+      const arrDv = Math.max(0, vMoonOrb - vApo);
+      const tSec = Math.PI * Math.sqrt((aT * aT * aT) / MU_EARTH);
+      const tDays = tSec / 86400;
+      const tMoonDays = 27.32;
+      const sweepFrac = tDays / tMoonDays;
+      const phaseLeadDeg = ((180 - 360 * sweepFrac) % 360 + 360) % 360;
+      // Compare burning deep in LEO gravity well vs staging outside Earth's well
+      const oberthSave = 1.24;
+      const oberthPct = 28;
+      return {
+        dest: d,
+        centerLabel: 'Earth',
+        centerColor: '#48a8ff',
+        depDv,
+        arrDv,
+        totalDv: depDv + arrDv,
+        travelStr: `${tDays.toFixed(1)} days`,
+        windowStr: 'Every 27.3 days',
+        oberthSave,
+        oberthPct,
+        phaseLeadDeg,
+        sweepRad: sweepFrac * Math.PI * 2,
+        innerSweepRad: Math.PI * 2 * 1.6,
+        burnNote: 'Trans-Lunar Injection (TLI) from 200 km LEO · Apollo flew a faster 3-day free-return arc.'
+      };
+    }
+
+    const r1 = 1.0;
+    const r2 = d.au;
+    const aT = (r1 + r2) * 0.5;
+    const vEarth = Math.sqrt(MU_SUN / KM_PER_AU);
+    const vTarg = vEarth / Math.sqrt(r2);
+    const vInfDep = vEarth * (Math.sqrt((2 * r2) / (r1 + r2)) - 1);
+    const vInfArr = vTarg * (1 - Math.sqrt((2 * r1) / (r1 + r2)));
+    // Exact LEO hyperbolic departure burn exploiting Earth's Oberth gravity well
+    const depDv = Math.sqrt(vEscLeo * vEscLeo + vInfDep * vInfDep) - vCircLeo;
+    const noOberthDv = (vEscLeo - vCircLeo) + vInfDep;
+    const oberthSave = Math.max(0, noOberthDv - depDv);
+    const oberthPct = Math.round((oberthSave / Math.max(0.01, noOberthDv)) * 100);
+    const tYr = 0.5 * Math.pow(aT, 1.5);
+    const tDays = tYr * 365.25;
+    const travelStr = tYr < 1.5
+      ? `${(tYr * 12).toFixed(1)} months (${Math.round(tDays)} d)`
+      : `${tYr.toFixed(tYr >= 10 ? 1 : 2)} years`;
+    const tTargYr = Math.pow(r2, 1.5);
+    const synYr = 1 / Math.abs(1 - 1 / tTargYr);
+    const windowStr = `Every ${(synYr * 12).toFixed(1)} mo`;
+    const sweepFrac = tYr / tTargYr;
+    const phaseLeadDeg = ((180 - 360 * sweepFrac) % 360 + 360) % 360;
+    return {
+      dest: d,
+      centerLabel: 'Sun',
+      centerColor: '#ffb830',
+      depDv,
+      arrDv: vInfArr,
+      totalDv: depDv + vInfArr,
+      travelStr,
+      windowStr,
+      oberthSave,
+      oberthPct,
+      phaseLeadDeg,
+      sweepRad: sweepFrac * Math.PI * 2,
+      innerSweepRad: Math.min(Math.PI * 6, tYr * Math.PI * 2),
+      burnNote: d.id === 'mars'
+        ? `Earth→Mars windows open every ~26 months when Mars leads Earth by ${phaseLeadDeg.toFixed(0)}°.`
+        : `Burning deep at 200 km Earth periapsis saves ${oberthSave.toFixed(2)} km/s (${oberthPct}%) via the Oberth effect!`
+    };
+  }
+
+  function _stopOrbitalAnim() {
+    if (_orbitalRaf) {
+      cancelAnimationFrame(_orbitalRaf);
+      _orbitalRaf = 0;
+    }
+  }
+
+  function _startOrbitalAnim(hData) {
+    _stopOrbitalAnim();
+    if (!_labOpen || _labTab !== 'orbital' || typeof requestAnimationFrame !== 'function') return;
+    _orbitalStartMs = performance.now();
+    const cx = 180, cy = 110;
+    const r1 = hData.dest.r1px;
+    const r2 = hData.dest.r2px;
+    const ex = cx + (r2 - r1) * 0.5;
+    const rx = (r1 + r2) * 0.5;
+    const ry = Math.sqrt(r1 * r2);
+    const sweepRad = hData.sweepRad;
+    const innerSweep = hData.innerSweepRad;
+
+    const tick = now => {
+      _orbitalRaf = 0;
+      if (!_labOpen || _labTab !== 'orbital') return;
+      const shipDot = _labEl?.querySelector('#v10-hm-ship');
+      const shipGlow = _labEl?.querySelector('#v10-hm-ship-glow');
+      const earthDot = _labEl?.querySelector('#v10-hm-earth');
+      const targDot = _labEl?.querySelector('#v10-hm-target');
+      if (!shipDot || !earthDot || !targDot) return;
+
+      // 4.4s loop: 0..0.84 transfer flight, 0.84..1.0 brief arrival dwell
+      const cycle = ((now - _orbitalStartMs) % 4400) / 4400;
+      const uRaw = _clamp(cycle / 0.84, 0, 1);
+      // Smooth Kepler-like pacing (faster near periapsis, graceful glide toward apoapsis)
+      const u = Math.pow(uRaw, 0.82);
+      const E = Math.PI + u * Math.PI;
+      const sx = ex + rx * Math.cos(E);
+      const sy = cy + ry * Math.sin(E);
+      shipDot.setAttribute('cx', sx.toFixed(1));
+      shipDot.setAttribute('cy', sy.toFixed(1));
+      if (shipGlow) {
+        shipGlow.setAttribute('cx', sx.toFixed(1));
+        shipGlow.setAttribute('cy', sy.toFixed(1));
+      }
+
+      const angE = Math.PI + uRaw * innerSweep;
+      earthDot.setAttribute('cx', (cx + r1 * Math.cos(angE)).toFixed(1));
+      earthDot.setAttribute('cy', (cy + r1 * Math.sin(angE)).toFixed(1));
+
+      const angT = Math.PI * 2 - sweepRad * (1 - uRaw);
+      targDot.setAttribute('cx', (cx + r2 * Math.cos(angT)).toFixed(1));
+      targDot.setAttribute('cy', (cy + r2 * Math.sin(angT)).toFixed(1));
+
+      _orbitalRaf = requestAnimationFrame(tick);
+    };
+    _orbitalRaf = requestAnimationFrame(tick);
+  }
+
+  function _updateRocheVisual() {
+    const rb = ROCHE_BODIES.find(x => x.id === _rocheBodyId) || ROCHE_BODIES[0];
+    const dR = 2.44 * Math.cbrt(rb.rhoP / rb.rhoM);
+    const dRkm = dR * rb.radiusKm;
+    const curR = _rocheRadiusRp;
+    const curKm = curR * rb.radiusKm;
+
+    const valEl = _labEl?.querySelector('#v10-roche-val');
+    if (valEl) valEl.textContent = `${curR.toFixed(2)} R_p (${Math.round(curKm).toLocaleString()} km)`;
+    const limEl = _labEl?.querySelector('#v10-roche-dr');
+    if (limEl) limEl.textContent = `${dR.toFixed(2)} R_p (${Math.round(dRkm).toLocaleString()} km)`;
+
+    const statusEl = _labEl?.querySelector('#v10-roche-status');
+    const moonGrp = _labEl?.querySelector('#v10-roche-moon-grp');
+    const orbArc = _labEl?.querySelector('#v10-roche-orb-arc');
+    if (!moonGrp) return;
+
+    const cx = 56, cy = 95, pxPerRp = 58;
+    const orbPx = curR * pxPerRp;
+    const mx = cx + orbPx;
+    if (orbArc) orbArc.setAttribute('r', orbPx.toFixed(1));
+
+    if (curR <= dR) {
+      // INSIDE FLUID ROCHE LIMIT: Moon shatters into a glittering ring arc!
+      const depth = _clamp((dR - curR) / Math.max(0.25, dR - 1.2), 0, 1);
+      const halfSpanRad = 0.24 + depth * 0.78;
+      const a0 = -halfSpanRad, a1 = halfSpanRad;
+      const x0 = cx + orbPx * Math.cos(a0), y0 = cy + orbPx * Math.sin(a0);
+      const x1 = cx + orbPx * Math.cos(a1), y1 = cy + orbPx * Math.sin(a1);
+      const ribbon = `<path d="M ${x0.toFixed(1)} ${y0.toFixed(1)} A ${orbPx.toFixed(1)} ${orbPx.toFixed(1)} 0 0 1 ${x1.toFixed(1)} ${y1.toFixed(1)}" fill="none" stroke="rgba(255,214,128,${(0.26 + depth * 0.28).toFixed(2)})" stroke-width="${(10 + depth * 8).toFixed(1)}" stroke-linecap="round"/>`;
+      let shardsSvg = '';
+      for (let i = 0; i < ROCHE_SHARDS.length; i++) {
+        const sh = ROCHE_SHARDS[i];
+        const ang = sh.u * halfSpanRad;
+        const sr = orbPx + sh.dr * (0.45 + depth * 0.55);
+        const sx = cx + sr * Math.cos(ang);
+        const sy = cy + sr * Math.sin(ang);
+        const col = sh.gold ? '#ffe399' : rb.mColor;
+        shardsSvg += `<circle cx="${sx.toFixed(1)}" cy="${sy.toFixed(1)}" r="${sh.r.toFixed(1)}" fill="${col}" opacity="${(0.72 + (1 - Math.abs(sh.u)) * 0.28).toFixed(2)}"/>`;
+      }
+      moonGrp.innerHTML = ribbon + shardsSvg;
+      if (statusEl) {
+        statusEl.className = 'v10-roche-status shatter';
+        statusEl.textContent = `💥 SHATTERED INTO RING ARC! (${curR.toFixed(2)} R_p ≤ d_R ${dR.toFixed(2)} R_p)`;
+      }
+    } else if (curR <= dR * 1.18) {
+      // APPROACHING ROCHE LIMIT: Dramatic tidal elongation along the planet-moon radial axis!
+      const prox = _clamp(1 - (curR - dR) / (dR * 0.18), 0, 1);
+      const rx = 10.5 + prox * 9.5;
+      const ry = 10.5 - prox * 3.8;
+      moonGrp.innerHTML =
+        `<line x1="${(mx - rx - 10).toFixed(1)}" y1="${cy}" x2="${(mx - rx - 2).toFixed(1)}" y2="${cy}" stroke="#ff9c70" stroke-width="1.8" stroke-dasharray="2 2"/>` +
+        `<line x1="${(mx + rx + 2).toFixed(1)}" y1="${cy}" x2="${(mx + rx + 10).toFixed(1)}" y2="${cy}" stroke="#ff9c70" stroke-width="1.8" stroke-dasharray="2 2"/>` +
+        `<ellipse cx="${mx.toFixed(1)}" cy="${cy}" rx="${rx.toFixed(1)}" ry="${ry.toFixed(1)}" fill="${rb.mColor}" stroke="#ffb066" stroke-width="1.8"/>`;
+      if (statusEl) {
+        statusEl.className = 'v10-roche-status stretch';
+        statusEl.textContent = `⚠ TIDAL STRETCHING! Approaching d_R (${dR.toFixed(2)} R_p)`;
+      }
+    } else {
+      // OUTSIDE ROCHE LIMIT: Stable intact moon (subtle tidal bulge increases as it approaches)
+      const mild = _clamp(1 - (curR - dR) / 2.2, 0, 1);
+      const rx = 10.2 + mild * 1.5;
+      const ry = 10.2 - mild * 0.6;
+      moonGrp.innerHTML =
+        `<ellipse cx="${mx.toFixed(1)}" cy="${cy}" rx="${rx.toFixed(1)}" ry="${ry.toFixed(1)}" fill="${rb.mColor}" stroke="rgba(140,238,255,0.8)" stroke-width="1.4"/>`;
+      if (statusEl) {
+        statusEl.className = 'v10-roche-status';
+        statusEl.textContent = `✓ INTACT MOON · Self-gravity beats tidal shear (${curR.toFixed(2)} R_p > d_R ${dR.toFixed(2)} R_p)`;
+      }
+    }
+  }
+
+  function _renderOrbitalTab(bodyEl) {
+    const h = _computeHohmann(_hohmannDestId);
+    const rb = ROCHE_BODIES.find(x => x.id === _rocheBodyId) || ROCHE_BODIES[0];
+    const dR = 2.44 * Math.cbrt(rb.rhoP / rb.rhoM);
+
+    const cx = 180, cy = 110;
+    const r1 = h.dest.r1px, r2 = h.dest.r2px;
+    const ex = cx + (r2 - r1) * 0.5;
+    const rx = (r1 + r2) * 0.5;
+    const ry = Math.sqrt(r1 * r2);
+    const pX = cx - r1, aX = cx + r2;
+
+    const rocheCx = 56, rocheCy = 95, pxPerRp = 58;
+    const rocheLimPx = dR * pxPerRp;
+
+    bodyEl.innerHTML =
+      '<div class="v10-orb-grid">' +
+        // Panel A: Animated Hohmann Transfer & Launch Window Planner
+        '<div class="v9-card">' +
+          '<div class="v9-card-kicker">PANEL A · HOHMANN TRANSFER &amp; LAUNCH WINDOW PLANNER</div>' +
+          '<div class="v10-pill-row" role="tablist" aria-label="Hohmann Transfer Destination">' +
+            HOHMANN_DESTS.map(d =>
+              `<button type="button" class="v10-pill ${d.id === h.dest.id ? 'on' : ''}" data-hohmann-dest="${d.id}">${d.icon} ${_esc(d.name)}</button>`
+            ).join('') +
+          '</div>' +
+          `<svg class="v10-orb-svg" viewBox="0 0 360 220" role="img" aria-label="Animated Hohmann transfer ellipse from Earth to ${_esc(h.dest.name)}">` +
+            '<defs>' +
+              `<radialGradient id="v10g-center" cx="35%" cy="35%" r="65%"><stop offset="0%" stop-color="#ffffff"/><stop offset="45%" stop-color="${h.centerColor}"/><stop offset="100%" stop-color="rgba(255,140,30,0.1)"/></radialGradient>` +
+            '</defs>' +
+            `<circle cx="${cx}" cy="${cy}" r="${r1}" fill="none" stroke="rgba(110,231,255,0.42)" stroke-width="1.3"/>` +
+            `<circle cx="${cx}" cy="${cy}" r="${r2}" fill="none" stroke="rgba(255,209,102,0.34)" stroke-width="1.3"/>` +
+            // Full subtle transfer ellipse + bright dashed active upper half-arc
+            `<ellipse cx="${ex.toFixed(1)}" cy="${cy}" rx="${rx.toFixed(1)}" ry="${ry.toFixed(1)}" fill="none" stroke="rgba(255,209,102,0.16)" stroke-dasharray="3 4" stroke-width="1.2"/>` +
+            `<path d="M ${pX.toFixed(1)} ${cy} A ${rx.toFixed(1)} ${ry.toFixed(1)} 0 0 1 ${aX.toFixed(1)} ${cy}" fill="none" stroke="#ffd166" stroke-width="2.2" stroke-dasharray="6 4"/>` +
+            // Periapsis (Burn 1) and Apoapsis (Capture) markers
+            `<circle cx="${pX.toFixed(1)}" cy="${cy}" r="3.2" fill="#6ee7ff"/>` +
+            `<circle cx="${aX.toFixed(1)}" cy="${cy}" r="3.2" fill="#ffd166"/>` +
+            `<text x="${(pX - 6).toFixed(1)}" y="${cy + 16}" text-anchor="end" fill="#8eeeff" font-size="9" font-weight="700">Burn 1 (LEO)</text>` +
+            `<text x="${(aX + 4).toFixed(1)}" y="${cy + 16}" text-anchor="start" fill="#ffd98a" font-size="9" font-weight="700">Arrival</text>` +
+            // Central body (Sun or Earth)
+            `<circle cx="${cx}" cy="${cy}" r="${h.dest.geocentric ? 10 : 12}" fill="url(#v10g-center)"/>` +
+            `<text x="${cx}" y="${cy + 24}" text-anchor="middle" fill="#dceeff" font-size="9.5" font-weight="700">${_esc(h.centerLabel)}</text>` +
+            // Animated Earth, Target World, and Spacecraft
+            `<circle id="v10-hm-earth" cx="${pX.toFixed(1)}" cy="${cy}" r="5.2" fill="#3da4ff" stroke="#ffffff" stroke-width="1"/>` +
+            `<circle id="v10-hm-target" cx="${aX.toFixed(1)}" cy="${cy}" r="6.2" fill="${h.dest.color}" stroke="#ffffff" stroke-width="1"/>` +
+            `<circle id="v10-hm-ship-glow" cx="${pX.toFixed(1)}" cy="${cy}" r="8" fill="rgba(110,231,255,0.28)"/>` +
+            `<circle id="v10-hm-ship" cx="${pX.toFixed(1)}" cy="${cy}" r="3.8" fill="#ffffff" stroke="#6ee7ff" stroke-width="1.5"/>` +
+            `<text x="12" y="18" fill="#9fd8ff" font-size="9.5" font-weight="700">Earth → ${_esc(h.dest.name)} · Phase lead: ${h.phaseLeadDeg.toFixed(0)}°</text>` +
+          '</svg>' +
+          '<div class="v10-metrics">' +
+            `<div class="v10-mbox"><div class="v10-mk">DEPARTURE Δv (LEO)</div><div class="v10-mv gold">${h.depDv.toFixed(2)} km/s</div></div>` +
+            `<div class="v10-mbox"><div class="v10-mk">TRANSFER TIME</div><div class="v10-mv">${_esc(h.travelStr)}</div></div>` +
+            `<div class="v10-mbox"><div class="v10-mk">LAUNCH WINDOW</div><div class="v10-mv">${_esc(h.windowStr)}</div></div>` +
+            `<div class="v10-mbox"><div class="v10-mk">OBERTH BOOST SAVED</div><div class="v10-mv emerald">−${h.oberthSave.toFixed(2)} km/s (${h.oberthPct}%)</div></div>` +
+          '</div>' +
+          `<div class="v9-grav-tip">${_esc(h.burnNote)}</div>` +
+        '</div>' +
+
+        // Panel B: Interactive Fluid Roche Limit Simulator
+        '<div class="v9-card">' +
+          '<div class="v9-card-kicker">PANEL B · INTERACTIVE FLUID ROCHE LIMIT SIMULATOR</div>' +
+          '<div class="v10-pill-row" role="tablist" aria-label="Roche Limit Planet">' +
+            ROCHE_BODIES.map(b =>
+              `<button type="button" class="v10-pill roche ${b.id === rb.id ? 'on' : ''}" data-roche-body="${b.id}">${b.icon} ${_esc(b.name)}</button>`
+            ).join('') +
+          '</div>' +
+          `<div class="v10-formula">d_R = 2.44 · R_p · (ρ_p / ρ_m)^(1/3) = <strong id="v10-roche-dr">${dR.toFixed(2)} R_p</strong></div>` +
+          `<svg class="v10-orb-svg" viewBox="0 0 360 190" role="img" aria-label="Fluid Roche limit simulator for ${_esc(rb.name)}">` +
+            '<defs>' +
+              `<radialGradient id="v10g-roche-p" cx="35%" cy="32%" r="68%"><stop offset="0%" stop-color="${rb.pColor}"/><stop offset="70%" stop-color="${rb.pAccent}"/><stop offset="100%" stop-color="#0d1424"/></radialGradient>` +
+            '</defs>' +
+            // Danger zone tint inside Roche Limit
+            `<circle cx="${rocheCx}" cy="${rocheCy}" r="${rocheLimPx.toFixed(1)}" fill="rgba(255,140,92,0.08)" stroke="#ffb066" stroke-width="1.8" stroke-dasharray="6 4"/>` +
+            // Current moon orbital arc
+            `<circle id="v10-roche-orb-arc" cx="${rocheCx}" cy="${rocheCy}" r="${(_rocheRadiusRp * pxPerRp).toFixed(1)}" fill="none" stroke="rgba(110,231,255,0.28)" stroke-width="1.1"/>` +
+            // Planet body
+            `<circle cx="${rocheCx}" cy="${rocheCy}" r="42" fill="url(#v10g-roche-p)" stroke="rgba(255,220,160,0.45)" stroke-width="1.2"/>` +
+            `<text x="${rocheCx}" y="${rocheCy + 4}" text-anchor="middle" fill="#fff" font-size="10.5" font-weight="800">${_esc(rb.name.split(' ')[0])}</text>` +
+            // Roche boundary label (clamped cleanly within 360px viewBox)
+            `<text x="${_clamp(rocheCx + rocheLimPx, 118, 282).toFixed(1)}" y="17" text-anchor="middle" fill="#ffb066" font-size="9.5" font-weight="800">ROCHE LIMIT d_R (${dR.toFixed(2)} R_p)</text>` +
+            `<line x1="${(rocheCx + rocheLimPx).toFixed(1)}" y1="22" x2="${(rocheCx + rocheLimPx).toFixed(1)}" y2="174" stroke="rgba(255,176,102,0.22)" stroke-dasharray="2 3"/>` +
+            // Dynamic moon / tidally stretched ellipse / shattered ring arc
+            '<g id="v10-roche-moon-grp"></g>' +
+            `<text x="350" y="182" text-anchor="end" fill="#9bc2df" font-size="9">ρ_p: ${rb.rhoP} kg/m³ · ρ_m: ${rb.rhoM} kg/m³ (${_esc(rb.moonName)})</text>` +
+          '</svg>' +
+          '<div class="v10-roche-slider-wrap">' +
+            '<div class="v9-slider-row">' +
+              '<label for="v10-roche-slider">Moon Orbital Radius (1.2 → 4.5 R_p):</label>' +
+              `<strong id="v10-roche-val">${_rocheRadiusRp.toFixed(2)} R_p</strong>` +
+            '</div>' +
+            `<input type="range" id="v10-roche-slider" class="v10-roche-range" min="1.20" max="4.50" step="0.02" value="${_rocheRadiusRp.toFixed(2)}" aria-label="Moon orbital radius in planetary radii"/>` +
+          '</div>' +
+          '<div id="v10-roche-status" class="v10-roche-status"></div>' +
+          `<div class="v9-grav-tip">${_esc(rb.note)}</div>` +
+        '</div>' +
+      '</div>';
+
+    _updateRocheVisual();
+    _startOrbitalAnim(h);
+  }
+
   function _renderLabBody() {
     const bodyEl = _labEl?.querySelector('#v9-lab-body');
     if (!bodyEl) return;
+    _stopOrbitalAnim();
     if (_labTab === 'light') _renderLightTimeTab(bodyEl);
     else if (_labTab === 'spectrum') _renderSpectrumTab(bodyEl);
+    else if (_labTab === 'orbital') _renderOrbitalTab(bodyEl);
     else _renderScaleTab(bodyEl);
   }
 
@@ -1393,7 +2007,7 @@ const CosmicHistoryLab = (() => {
   function openCompare(bodyId, initialTab) {
     _ensureUI();
     if (_histOpen) closeTimeline(false);
-    if (initialTab && ['scale', 'light', 'spectrum'].includes(initialTab)) {
+    if (initialTab && ['scale', 'light', 'spectrum', 'orbital'].includes(initialTab)) {
       _labTab = initialTab;
     }
     const cand = bodyId || _detectCurrentBodyId();
@@ -1411,6 +2025,7 @@ const CosmicHistoryLab = (() => {
       try { window.ModalStack?.push?.(MODAL_LAB_ID, () => closeCompare(true)); } catch {}
     }
     _stopPingAnim();
+    _stopOrbitalAnim();
     _renderLab();
     _audio()?.tick?.();
     return true;
@@ -1418,6 +2033,7 @@ const CosmicHistoryLab = (() => {
 
   function closeCompare(fromStack = false) {
     _stopPingAnim();
+    _stopOrbitalAnim();
     if (!_labOpen && _labEl?.classList.contains('hidden')) return;
     _labOpen = false;
     _labEl?.classList.remove('on');

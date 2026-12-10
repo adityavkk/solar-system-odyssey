@@ -246,6 +246,7 @@ Object.assign(SolarWorld.prototype, {
   // glowing coma and GPU particle ion + dust tails long and wide enough to fly through (tail surfing).
   buildHalleyComet() {
     const group = new THREE.Group();
+    group.visible = !(typeof window !== 'undefined' && window.EngineConfig?.v?.showComet === false);
     this.scene.add(group);
     const nucleusGeo = _buildHalleyNucleusGeo();
     const nucleusMat = _makeHalleyNucleusMat();
@@ -314,6 +315,10 @@ Object.assign(SolarWorld.prototype, {
 
   // Tail surfing: ship position in tail space, shard pickups and respawns.
   updateCometTail(dt, t, shipPos, magnetR, cb) {
+    if (typeof window !== 'undefined' && window.EngineConfig?.v?.showComet === false) {
+      if (this.cometRec?.group) this.cometRec.group.visible = false;
+      return false;
+    }
     const activity = this.cometRec?.cometaryActivity ?? 0;
     if (activity < 0.05) {
       for (const s of this.cometShards) {
@@ -375,6 +380,12 @@ Object.assign(SolarWorld.prototype, {
   updateCometFromEpoch(date = this.epochDate) {
     const rec = this.cometRec;
     if (!rec) return null;
+    const showComet = !(typeof window !== 'undefined' && window.EngineConfig?.v?.showComet === false);
+    rec.group.visible = showComet;
+    if (this.cometTrack) {
+      const trOp = this.cometTrack.material?.uniforms?.uOpacity?.value ?? 1;
+      this.cometTrack.visible = showComet && (this.orbitsEnabled || this._tacticalOrbits) && trOp > 0.01;
+    }
     const st = typeof _j2000State === 'function' ? _j2000State('comet', date || this.epochDate) : null;
     if (!st) return null;
     const rAU = st.rAU;

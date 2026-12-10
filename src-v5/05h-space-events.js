@@ -3,21 +3,105 @@
 // photo capture (detection lives in 09-space-gameplay.js).
 // ============================================================================
 
-function onGravityAssist(rec) {
-  G.boostT = Math.max(G.boostT, 2.2);
-  G.speed = Math.max(G.speed * 1.45, 80);
-  G.shake = Math.max(G.shake, 0.6);
-  composer.warpIntensity = Math.max(composer.warpIntensity, 0.6);
-  audio.slingshot();
+function onGravityAssist(rec, opts = {}) {
+  const nowMs = performance.now();
+  const nowTs = Date.now();
+  G._slingshotBodyUntil = G._slingshotBodyUntil || {};
+  G._slingshotBodyUntil[rec.id] = nowMs + 20000;
+
+  const isOberth = !!(opts?.oberth || G.boostT > 0 || (G.overdriveT || 0) > 0.05);
+  const ec = typeof window !== 'undefined' ? window.EngineConfig?.v : null;
+  const rm = typeof ComfortUI !== 'undefined' && ComfortUI.isReducedMotion?.();
+  const shakeScale = ec?.shakeScale ?? 1;
+
+  // Multi-planet slingshot chain bonus (+6 ◆ when chained to another world within 45 s!)
+  let chainBonus = 0;
+  if (G._lastSlingshot && G._lastSlingshot.bodyId !== rec.id && (nowTs - G._lastSlingshot.ts) <= 45000) {
+    chainBonus = 6;
+    G._slingshotChain = (G._slingshotChain || 1) + 1;
+  } else {
+    G._slingshotChain = 1;
+  }
+  G._lastSlingshot = { bodyId: rec.id, ts: nowTs };
+
+  // Real-physics Oberth periapsis efficiency factor (1.35x - 2.10x) from true body GM & radius
+  const gm = (typeof BODY_GM_KM3_S2 !== 'undefined' && BODY_GM_KM3_S2[rec.id]) || 398600.44;
+  const rKm = (typeof REAL_BODY_RADIUS_KM !== 'undefined' && REAL_BODY_RADIUS_KM[rec.id]) || 6371;
+  const vEsc = Math.sqrt((2 * gm) / Math.max(1, rKm));
+  const periRatio = clamp(opts?.periapsisRatio ?? 0.65, 0, 1);
+  const odBonus = clamp(G.overdriveT || 0, 0, 1) * 0.14;
+  const wellTerm = clamp(Math.log10(Math.max(1.2, vEsc)) / Math.log10(65), 0, 1);
+  const oberthGain = clamp(1.35 + wellTerm * 0.50 + periRatio * 0.16 + odBonus, 1.35, 2.10);
+  const baseBurnKmS = clamp(vEsc * 0.044, 0.35, 3.2);
+  const deltaVKms = baseBurnKmS * oberthGain;
+
+  const baseEnv = G._lastBaseMaxSpd || 5.0;
+  const surgeMul = isOberth ? 1.45 : 1.25;
+  const impulseCap = Math.max(12, baseEnv * (isOberth ? 3.6 : 2.8));
+
+  if (isOberth) {
+    G._oberthT = Math.max(G._oberthT || 0, 2.6);
+    G.boostT = Math.max(G.boostT || 0, 2.6);
+    G.capacitor = Math.min(1, (G.capacitor ?? 1) + 0.35);
+    G.boostCD = 0;
+  } else {
+    G.boostT = Math.max(G.boostT || 0, 1.8);
+    G.capacitor = Math.min(1, (G.capacitor ?? 1) + 0.15);
+  }
+
+  G.speed = Math.min(impulseCap, Math.max((G.speed || 0) * surgeMul, baseEnv * surgeMul));
+  if (typeof V5Flight !== 'undefined' && V5Flight && V5Flight.vel3) {
+    if (V5Flight.vel3.lengthSq() > 0.01) {
+      V5Flight.vel3.multiplyScalar(surgeMul);
+      const len3 = V5Flight.vel3.length();
+      if (len3 > impulseCap) V5Flight.vel3.multiplyScalar(impulseCap / len3);
+    } else {
+      V5Flight.vel3.set(Math.sin(G.heading) * G.speed, 0, Math.cos(G.heading) * G.speed);
+    }
+  }
+
+  if (!rm) {
+    G.shake = Math.max(G.shake, (isOberth ? 0.44 : 0.32) * shakeScale);
+    composer.warpIntensity = Math.max(composer.warpIntensity, isOberth ? 0.46 : 0.36);
+  }
+
+  if (isOberth && typeof audio.oberthSlingshot === 'function') audio.oberthSlingshot();
+  else audio.slingshot();
   audio.crystal(true);
-  SAVE.crystals = (SAVE.crystals || 0) + 6;
+
+  const baseCrystals = isOberth ? 12 : 10;
+  const totalCrystals = baseCrystals + chainBonus;
+  SAVE.crystals = (SAVE.crystals || 0) + totalCrystals;
   SAVE.assists = (SAVE.assists || 0) + 1;
   persistSave();
-  missionEvent('assist', {});
+  missionEvent('assist', { bodyId: rec.id, oberth: isOberth, oberthGain });
   setText($('crystal-count'), String(SAVE.crystals));
-  fx.burst(ship.getExhaustWorld(), { count: 34, speed: 9, size: 0.5, life: 0.8, colors: [0xffc94a, 0xffffff, 0xff9a3a] });
-  const lesson = WORLD_FACTS[rec.id]?.assist || 'Spacecraft steal a little of a planet\'s orbital energy to speed up for free.';
-  showBanner(`<b>Gravity assist from ${rec.def.name}!</b> +6 crystals · ${lesson}`, 5);
+  if (typeof updateHudReadouts === 'function') updateHudReadouts();
+
+  fx.burst(ship.getExhaustWorld(), {
+    count: isOberth ? 44 : 32,
+    speed: isOberth ? 10.5 : 8.5,
+    size: isOberth ? 0.54 : 0.46,
+    life: isOberth ? 0.92 : 0.78,
+    colors: isOberth ? [0xffd166, 0xfff6c8, 0x7ef2ff, 0xff9a3a] : [0xffc94a, 0xffffff, 0xff9a3a]
+  });
+
+  const cinBusy = !!(typeof window !== 'undefined' && (window.CameraDirector?.busy || window.FirstLight?.active));
+  if (!cinBusy) {
+    const name = typeof esc === 'function' ? esc(rec.def?.name || rec.id) : (rec.def?.name || rec.id);
+    const chainTag = chainBonus > 0 ? ` · Chain ×${G._slingshotChain} (+${chainBonus} ◆)` : '';
+    if (isOberth) {
+      showBanner(
+        `<b>⚡ OBERTH SLINGSHOT · ${name}</b> (+${deltaVKms.toFixed(1)} km/s Δv · ${oberthGain.toFixed(1)}× periapsis efficiency · +${totalCrystals} ◆${chainTag})`,
+        5.0
+      );
+    } else {
+      showBanner(
+        `<b>Gravity Slingshot · ${name}</b> (+25% speed · +${totalCrystals} ◆${chainTag}) · Hold <b>Shift</b> at periapsis for Oberth Boost`,
+        4.2
+      );
+    }
+  }
 }
 
 // T key / PHOTO button: frame the selected (if in range) or nearest world through the telescope.

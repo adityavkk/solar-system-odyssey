@@ -9,6 +9,7 @@ const _selPos = new THREE.Vector3();
 const _descDir = new THREE.Vector3();
 const _nozzlePos = new THREE.Vector3();
 const _fieldVel = new THREE.Vector3();
+const _assistState = { pos: null, heading: 0, speed: 0, manual: false, boost: false };
 let spaceSpeedField = null;
 
 function updateRoam(dt, t) {
@@ -35,6 +36,7 @@ function updateRoam(dt, t) {
       G._captureReleaseBodyId = orbTg?.kind === 'world' ? orbTg.id : null;
       G._captureReleaseUntil = performance.now() + 2800;
       G._captureDepartedBodyId = orbTg?.kind === 'world' ? orbTg.id : null;
+      if (orbTg?.kind === 'world' && orbTg.id) G._slingshotDepartedBodyId = orbTg.id;
       if (orbTg && typeof computeOrbitSpeedKmS === 'function') {
         priorOrbKmS = computeOrbitSpeedKmS(orbTg, G.pos, world, signatures, G.boostT > 0 ? 1.32 : 1.0);
       }
@@ -74,20 +76,33 @@ function updateRoam(dt, t) {
     else { G.tapFlyActive = false; G.tapFlyPos = null; }
   }
 
+  // Live v10 EngineConfig tuning hooks (graceful defaults when absent)
+  const ec = typeof window !== 'undefined' ? window.EngineConfig?.v : null;
+  const cruiseMul = ec?.cruiseSpeed ?? 1;
+  const boostPow = ec?.boostPower ?? 1;
+  const thrustResp = ec?.thrustResponse ?? 1;
+  const turnAgil = ec?.turnAgility ?? 1;
+  const driftDamp = ec?.driftDamping ?? 0.08;
+  const baseFov = ec?.baseFov ?? 50;
+  const fovSurgeMul = ec?.boostFovSurge ?? 1;
+  const shakeScale = ec?.shakeScale ?? 1;
+  const photoActive = typeof PhotoStudio !== 'undefined' && !!PhotoStudio.active;
+  const rmRoam = typeof ComfortUI !== 'undefined' && ComfortUI.isReducedMotion?.();
+
   // 3-zone isotropic manual cruise envelope (ship-relative camera eliminates lag at all speeds!):
-  //   1) Near parent planets & Earth-Moon cislunar space (dSurf <= 53 u, i.e., r_earth <= 65 u):
-  //      graceful sub-light 2.85 u/s (fast) / 2.0 u/s (cruise) -> <= 0.19 c at Moon orbit (384,400 km)!
+  //   1) Near parent planets & Earth-Moon cislunar space (dSurf <= 48 u):
+  //      crisp sub-light 5.0 u/s (fast) / 3.6 u/s (cruise) -> ~0.343 c (< 0.35 c) at Moon orbit (384,400 km)!
   //      Parent-body-only clearance ensures flying past the Moon NEVER creates directional dips.
-  //   2) C1 low-slope geometric ramp past cislunar into open interplanetary space (r_earth 65 -> 180+ u):
-  //      smoothly accelerates 2.85 -> 112 u/s (fast) / 2.0 -> 72 u/s (cruise), sweeping 0.2 c -> 0.8 c -> 2.5 c -> 6 c+!
-  //   3) Beyond Oort Cloud or high above ecliptic: Interstellar Cruise up to 1,650 u/s!
+  //   2) C1 low-slope geometric ramp past cislunar into open interplanetary space (dSurf 48 -> 146 u):
+  //      smoothly accelerates 5.0 -> 185 u/s (fast) / 3.6 -> 115 u/s (cruise).
+  //   3) Beyond Oort Cloud or high above ecliptic: Interstellar Cruise up to 2,200 u/s (fast) / 1,250 u/s (cruise)!
   let nearSurfD = 99999;
   for (const rec of world.bodies.values()) {
     if (!rec.worldPos || rec.parentId) continue;
     const d = G.pos.distanceTo(rec.worldPos) - (rec.radius || 0);
     if (d < nearSurfD) nearSurfD = d;
   }
-  const _st = clamp((nearSurfD - 53) / 115, 0, 1);
+  const _st = clamp((nearSurfD - 48) / 98, 0, 1);
   const _dSlope = 0.22;
   const openSpaceT = _st <= _dSlope
     ? (_st * _st) / (2 * _dSlope * (1 - _dSlope))
@@ -98,12 +113,18 @@ function updateRoam(dt, t) {
   const _it = clamp((r3 - 5200) / 5800, 0, 1);
   const _ht = clamp((Math.abs(G.pos.y) - 380) / 2400, 0, 1);
   const deepT = Math.max(_it * _it * (3 - 2 * _it), _ht * _ht * (3 - 2 * _ht) * 0.85);
-  const localFast = 2.85 * Math.pow(112 / 2.85, openSpaceT);
-  const localCruise = 2.0 * Math.pow(72 / 2.0, openSpaceT);
-  const baseMaxSpd = G.speedMode === 'fast'
-    ? lerp(localFast, 1650, deepT)
-    : lerp(localCruise, 850, deepT);
-  const boostMul = G.boostT > 0 ? Math.min(1.55, gearTuning().boostMul) : 1.0;
+  const localFast = 4.85 * Math.pow(185 / 4.85, openSpaceT);
+  const localCruise = 3.5 * Math.pow(115 / 3.5, openSpaceT);
+  const baseMaxSpd = (G.speedMode === 'fast'
+    ? lerp(localFast, 2200, deepT)
+    : lerp(localCruise, 1250, deepT)) * cruiseMul;
+  G._lastBaseMaxSpd = baseMaxSpd;
+  const rawBoostMul = gearTuning().boostMul;
+  const scaledBoostMul = 1 + (rawBoostMul - 1) * boostPow;
+  const odT = clamp(G.overdriveT || 0, 0, 1);
+  const overdriveMul = 1 + 0.15 * odT;
+  const oberthMul = (G._oberthT || 0) > 0 ? 1.45 : 1.0;
+  const boostMul = (G.boostT > 0 ? scaledBoostMul * overdriveMul : 1.0) * oberthMul;
   const flMul = (typeof FirstLight !== 'undefined' && typeof FirstLight.getSpeedMultiplier === 'function')
     ? FirstLight.getSpeedMultiplier() : 1.0;
   let maxSpd = baseMaxSpd * boostMul * flMul;
@@ -162,15 +183,13 @@ function updateRoam(dt, t) {
     } else if (evt === 'enter') {
       hideBanner(); // Clear "Aligning warp vector" toast cleanly on warp tunnel entry
       audio.warpEnter();
-      const rm = typeof ComfortUI !== 'undefined' && ComfortUI.isReducedMotion?.();
-      if (!rm) {
-        G.shake = Math.max(G.shake, 0.34);
+      if (!rmRoam) {
+        G.shake = Math.max(G.shake, 0.34 * shakeScale);
         composer.flash = Math.max(composer.flash, 0.22);
       }
     } else if (evt === 'exit') {
       audio.warpExit();
-      const rm = typeof ComfortUI !== 'undefined' && ComfortUI.isReducedMotion?.();
-      if (!rm) composer.flash = Math.max(composer.flash, 0.16);
+      if (!rmRoam) composer.flash = Math.max(composer.flash, 0.16);
       G.camFollowSoft = false;
     } else if (evt === 'arrived') {
       apHud?.classList.remove('warp');
@@ -215,7 +234,9 @@ function updateRoam(dt, t) {
     G.speed = _kin.speed;
     G.bank = _kin.bank;
     G.pitch = _kin.pitch;
-    G.fovTarget = 50 + (G.boostT > 0 ? 6 : 0);
+    if (!photoActive) {
+      G.fovTarget = baseFov + (G.boostT > 0 ? 6.5 * fovSurgeMul * (rmRoam ? 0.4 : 1.0) : 0);
+    }
 
     const apHud = $('autopilot-hud');
     apHud?.classList.remove('warp');
@@ -277,7 +298,10 @@ function updateRoam(dt, t) {
       show('autopilot-hud', true);
       show('btn-ap-land', false);
     }
-    G.fovTarget = 50 + clamp((G.speed - 20) * 0.10, 0, 7.5) + (G.boostT > 0 ? 4.0 : 0);
+    if (!photoActive) {
+      const wpSurge = clamp((clamp((G.speed - 20) * 0.10, 0, 7.5) + (G.boostT > 0 ? 5.5 : 0)) * fovSurgeMul, 0, 17.5) * (rmRoam ? 0.4 : 1.0);
+      G.fovTarget = baseFov + wpSurge;
+    }
   } else if (G.targetPos) {
     // Manual open-space click approach
     const dx = G.targetPos.x - G.pos.x, dz = G.targetPos.z - G.pos.z;
@@ -306,7 +330,10 @@ function updateRoam(dt, t) {
       show('autopilot-hud', true);
       show('btn-ap-land', false);
     }
-    G.fovTarget = 50 + clamp((G.speed - 20) * 0.10, 0, 7.5) + (G.boostT > 0 ? 4.0 : 0);
+    if (!photoActive) {
+      const apSurge = clamp((clamp((G.speed - 20) * 0.10, 0, 7.5) + (G.boostT > 0 ? 5.5 : 0)) * fovSurgeMul, 0, 17.5) * (rmRoam ? 0.4 : 1.0);
+      G.fovTarget = baseFov + apSurge;
+    }
   } else {
     // v5 True 3D Manual Free Flight (WASD / Arrows / Thumbstick / Cursor-Steer / Gamepad)
     show('autopilot-hud', false);
@@ -318,22 +345,22 @@ function updateRoam(dt, t) {
     const steer = clamp(-mv.x + (cs.active ? cs.yaw * 1.05 : 0), -1.2, 1.2);
     const strafeIn = (keysDown.has('.') ? 1 : 0) - (keysDown.has(',') ? 1 : 0);
     const thrust = mv.y >= 0 ? mv.y : mv.y * 0.55;
-    if ((gp?.boost || pointer.boostHeld) && G.boostCD <= 0) triggerBoost();
 
-    // Smooth angular velocity eliminates digital keyboard tap jerk while staying nimble
-    G.yawVel = damp(G.yawVel || 0, steer * 1.90, 8.2, dt);
+    // Smooth angular velocity eliminates digital keyboard tap jerk while staying crisp & nimble
+    G.yawVel = damp(G.yawVel || 0, steer * 2.20 * turnAgil, 9.0, dt);
     G.heading += G.yawVel * dt;
-    const bankTarget = clamp(-G.yawVel * 0.24 - strafeIn * 0.20, -0.54, 0.54);
+    const bankTarget = clamp(-G.yawVel * 0.24 - strafeIn * 0.20, -0.56, 0.56);
 
-    // Smooth manual engine spool-up V5Flight._wThrottle (0 -> 1 over ~1.8 s cubic ease-in-out,
-    // fast decay on release) so takeoff from orbit or standstill never spikes 78x on Frame 1!
+    // Snappy manual engine spool-up V5Flight._wThrottle (0 -> 1 over 0.72 s / thrustResponse,
+    // fast decay on release) so takeoff from orbit or standstill feels immediate yet silky!
     const thrustHeld = Math.abs(thrust) > 0.05 || G.boostT > 0;
     let wEase = 1;
     if (typeof V5Flight !== 'undefined') {
       const curWt = V5Flight._wThrottle || 0;
+      const spoolDur = Math.max(0.18, 0.72 / Math.max(0.25, thrustResp));
       const nextWt = thrustHeld
-        ? clamp(curWt + dt / 1.8, 0, 1)
-        : Math.max(0, curWt - dt * 3.2);
+        ? clamp(curWt + dt / spoolDur, 0, 1)
+        : Math.max(0, curWt - dt * (3.6 * clamp(thrustResp, 0.5, 2.0)));
       V5Flight._wThrottle = nextWt;
       if (!thrustHeld && nextWt <= 0.001) {
         V5Flight._orbitSeedU = 0;
@@ -409,6 +436,10 @@ function updateRoam(dt, t) {
         const brakeSurf = rec.parentId
           ? Math.max(stopGap + 8.5, r * 2.7)
           : Math.max(stopGap * 1.65, 22);
+        // Re-arm capture for a recently departed world BEFORE the dSurf >= brakeSurf skip!
+        if (rec.id === G._captureDepartedBodyId && dSurf > brakeSurf + 2.0) {
+          G._captureDepartedBodyId = null;
+        }
         if (dSurf >= brakeSurf) continue;
 
         const invD = 1 / dist;
@@ -424,17 +455,17 @@ function updateRoam(dt, t) {
           soiRec = rec;
         }
 
-        // Re-arm capture for a recently departed world only after genuinely leaving its braking envelope!
-        if (rec.id === G._captureDepartedBodyId && dSurf > brakeSurf + 2.0) {
-          G._captureDepartedBodyId = null;
-        }
         const isReleased = rec.id === G._captureDepartedBodyId
           || (rec.id === G._captureReleaseBodyId && nowMs < (G._captureReleaseUntil || 0));
         if (isReleased || closing <= 0.42) continue;
 
         const alignCos = clamp(closeVel > 0.42 ? closeVel : closeWant, 0, 1);
         const missD = dist * Math.sqrt(Math.max(0, 1 - alignCos * alignCos));
-        if (missD >= Math.max(capR * 1.25, r * 2.4)) continue;
+        const isBoostingSkim = !!(G.boostT > 0 || (G.overdriveT || 0) > 0.05);
+        const missLim = isBoostingSkim
+          ? Math.max(r * 1.22, capR * 0.72)
+          : Math.max(capR * 0.98, r * 2.0);
+        if (missD >= missLim) continue;
 
         const u = clamp((dSurf - stopGap) / Math.max(2.5, brakeSurf - stopGap), 0, 1);
         const s = u * u * (3 - 2 * u);
@@ -492,33 +523,33 @@ function updateRoam(dt, t) {
       missionEvent('orbit', { bodyId: captureRec.id });
     } else if (typeof V5Flight !== 'undefined') {
       if (fa) {
-        // Track cubic throttle spool cleanly during takeoff, then smooth responsive cruise & braking
+        // Track cubic throttle spool cleanly during takeoff, then crisp responsive cruise, boost & braking
         const curH = Math.hypot(V5Flight.vel3.x, V5Flight.vel3.z);
         const wantH = Math.hypot(wantVx, wantVz);
         const spooling = thrustHeld && (V5Flight._wThrottle || 0) < 0.99;
         const accelK = wantH > curH + 1e-4
-          ? (spooling ? 8.5 : (G.boostT > 0 ? 3.5 : 3.2))
-          : Math.max(3.6, approachBrakeK);
+          ? (G.boostT > 0 ? 9.0 * thrustResp : (spooling ? Math.max(8.5, 5.0 * thrustResp) : 5.0 * thrustResp))
+          : Math.max(6.0 * thrustResp, approachBrakeK);
         V5Flight.vel3.x = damp(V5Flight.vel3.x, wantVx, accelK, dt);
         V5Flight.vel3.z = damp(V5Flight.vel3.z, wantVz, accelK, dt);
-        V5Flight.vel3.y = damp(V5Flight.vel3.y, climbGoal, Math.max(3.2, approachBrakeK), dt);
+        V5Flight.vel3.y = damp(V5Flight.vel3.y, climbGoal, Math.max(5.0 * thrustResp, approachBrakeK), dt);
       } else {
-        // Newtonian momentum drift: smooth spool-scaled thrust along ship axes with tiny deep-space damping
+        // Newtonian momentum drift: smooth spool-scaled thrust along ship axes with tunable deep-space damping
         if (Math.abs(thrust) > 0.02 || G.boostT > 0) {
-          const accScale = lerp(0.06, 1.0, wEase);
-          const acc = (G.boostT > 0 ? 88 : 48) * accScale * lerp(1, 8, deepT) * (G.boostT > 0 && thrust <= 0 ? 1 : thrust);
+          const accScale = lerp(0.08, 1.0, wEase);
+          const acc = (G.boostT > 0 ? 110 : 58) * thrustResp * accScale * lerp(1, 8, deepT) * (G.boostT > 0 && thrust <= 0 ? 1 : thrust);
           V5Flight.vel3.x += fx_ * acc * dt;
           V5Flight.vel3.z += fz * acc * dt;
         }
         if (Math.abs(strafeIn) > 0.02) {
-          V5Flight.vel3.x += rx * strafeIn * 30 * lerp(1, 5, deepT) * dt;
-          V5Flight.vel3.z += rz * strafeIn * 30 * lerp(1, 5, deepT) * dt;
+          V5Flight.vel3.x += rx * strafeIn * 34 * thrustResp * lerp(1, 5, deepT) * dt;
+          V5Flight.vel3.z += rz * strafeIn * 34 * thrustResp * lerp(1, 5, deepT) * dt;
         }
-        V5Flight.vel3.y += climbIn * 28 * lerp(1, 8, deepT) * dt;
+        V5Flight.vel3.y += climbIn * 32 * thrustResp * lerp(1, 8, deepT) * dt;
         const mag3 = V5Flight.vel3.length();
         const cap3 = maxSpd * 1.15;
         if (mag3 > cap3) V5Flight.vel3.multiplyScalar(cap3 / mag3);
-        V5Flight.vel3.multiplyScalar(Math.exp(-0.08 * dt));
+        V5Flight.vel3.multiplyScalar(Math.exp(-Math.max(0, driftDamp) * dt));
       }
       G.pos.addScaledVector(V5Flight.vel3, dt);
       G.pos.y = clamp(G.pos.y, -16000, 16000);
@@ -538,13 +569,17 @@ function updateRoam(dt, t) {
       G.pos.x += fx_ * G.speed * dt;
       G.pos.z += fz * G.speed * dt;
     }
-    G.bank = damp(G.bank, bankTarget, 6.0, dt);
-    const rmFov = typeof ComfortUI !== 'undefined' && ComfortUI.isReducedMotion?.();
+    G.bank = damp(G.bank, bankTarget, 6.4, dt);
     const isReversing = mv.y < -0.10 && G.boostT <= 0;
-    const manSpdRatio = isReversing ? 0 : clamp(Math.max(0, G.speed) / Math.max(0.5, baseMaxSpd), 0, 1.35);
+    const manSpdRatio = isReversing ? 0 : clamp(Math.max(0, G.speed) / Math.max(0.5, baseMaxSpd), 0, 1.45);
     const manThrDrive = (!isReversing && thrustHeld) ? clamp(Math.max(Math.max(0, thrust), G.boostT > 0 ? 1 : 0), 0.25, 1) : 0;
-    const fovSurge = (manSpdRatio * 5.2 + manThrDrive * 2.4 + (G.boostT > 0 ? 4.8 : 0)) * (rmFov ? 0.45 : 1.0);
-    G.fovTarget = 50 + clamp(fovSurge, 0, 12.5);
+    const boostFovKick = G.boostT > 0 ? (10.5 + 3.0 * odT) : 0;
+    const oberthFovKick = (G._oberthT || 0) > 0 ? 4.0 * clamp(G._oberthT / 0.8, 0, 1) : 0;
+    const rawFovSurge = clamp(manSpdRatio * 4.2 + manThrDrive * 2.0 + boostFovKick + oberthFovKick, 0, 17.5);
+    const fovSurge = clamp(rawFovSurge * fovSurgeMul * (rmRoam ? 0.4 : 1.0), 0, 24);
+    if (!photoActive) {
+      G.fovTarget = baseFov + fovSurge;
+    }
   }
   // Keep 3D velocity synced while on autopilot / orbit / warp so exiting into drift feels seamless
   if (typeof V5Flight !== 'undefined' && (warpDrive.active || orbitPilot.active || G.targetPos || G.tapFlyActive)) {
@@ -603,10 +638,14 @@ function updateRoam(dt, t) {
     }
   }
 
-  // Update 3D volumetric warp tunnel & post-process relativistic stretch
+  // Update 3D volumetric warp tunnel & post-process relativistic stretch (Stage 2 Overdrive ramps to 0.46)
   warpTunnel.update(dt, G.pos, G.heading, warpDrive.tunnelAmt, warpDrive.bubbleAmt);
-  const wantWarpPost = Math.max(warpDrive.tunnelAmt, G.boostT > 0 ? 0.32 : 0, G.inTail ? 0.28 : 0);
-  composer.warpIntensity = damp(composer.warpIntensity, wantWarpPost, 6.0, dt);
+  const oberthDrive = (G._oberthT || 0) > 0 ? clamp(G._oberthT / 1.2, 0, 1) : 0;
+  const boostWarpPost = G.boostT > 0 ? lerp(0.32, 0.46, odT) : 0;
+  const oberthWarpPost = oberthDrive * 0.44;
+  const manualWarpPost = Math.max(boostWarpPost, oberthWarpPost, G.inTail ? 0.28 : 0) * (rmRoam ? 0.35 : 1.0);
+  const wantWarpPost = Math.max(warpDrive.tunnelAmt, manualWarpPost);
+  composer.warpIntensity = damp(composer.warpIntensity, wantWarpPost, 6.5, dt);
 
   // Update Exploration Frigate mesh, visceral volumetric plumes & multi-nozzle ion wake
   ship.root.position.copy(G.pos);
@@ -634,16 +673,18 @@ function updateRoam(dt, t) {
 
   // Kinesthetic camera surge & subtle turn sway state (used in updateSpaceCamera)
   const brakePull = (!warpDrive.active && !orbitPilot.active && mv.y < -0.15) ? -0.055 : 0;
+  const boostPull = G.boostT > 0 ? (0.22 + 0.06 * odT) : (oberthDrive * 0.16);
   const surgeGoal = warpDrive.active
     ? 0.08
     : orbitPilot.active
       ? 0.0
-      : clamp(activeThrust * 0.11 + spdRatio * 0.07 + (G._ignitionKick || 0) * 0.05 + (G.boostT > 0 ? 0.11 : 0) + brakePull, -0.06, 0.26);
-  G._thrustSurge = damp(G._thrustSurge || 0, surgeGoal, 4.2, dt);
+      : clamp(activeThrust * 0.11 + spdRatio * 0.07 + (G._ignitionKick || 0) * 0.05 + boostPull + brakePull, -0.06, 0.35);
+  G._thrustSurge = damp(G._thrustSurge || 0, surgeGoal, G.boostT > 0 ? 5.8 : 4.2, dt);
   G._camSpdRatio = spdRatio;
   G._camActiveThrust = activeThrust;
 
   const thrAmt = isBacking ? 0.08 : clamp(Math.max(spdRatio * 0.92, activeThrust * 1.08), 0.08, 1.35);
+  const isDrifting = typeof V5Flight !== 'undefined' && !V5Flight.flightAssist && spd3 > 1.2;
   ship.update(t, {
     thrust: thrAmt,
     activeThrust,
@@ -651,12 +692,15 @@ function updateRoam(dt, t) {
     pitch: G.pitch,
     yawVel: G.yawVel || 0,
     landed: false,
-    boost: G.boostT > 0,
+    boost: G.boostT > 0 || oberthDrive > 0.1,
+    overdrive: odT,
+    oberth: oberthDrive,
+    drifting: isDrifting,
     warp: warpVisual,
     dt
   });
 
-  // Update 3D parallax space velocity streaks (visceral sense of motion at EVERY speed, including 1-3 u/s cislunar!)
+  // Update 3D parallax space velocity streaks (visceral sense of motion at EVERY speed, including cislunar!)
   if (!spaceSpeedField && typeof SpaceSpeedField !== 'undefined' && typeof scene !== 'undefined') {
     spaceSpeedField = new SpaceSpeedField(scene, 260);
   }
@@ -674,7 +718,8 @@ function updateRoam(dt, t) {
       vel: _fieldVel,
       speedRatio: spdRatio,
       thrust: activeThrust,
-      boost: G.boostT > 0 || !!G.inTail,
+      boost: G.boostT > 0 || !!G.inTail || oberthDrive > 0.1,
+      overdrive: Math.max(odT, oberthDrive),
       visible: fieldVis,
       accentHex: L.thruster.colors[0]
     });
@@ -685,7 +730,8 @@ function updateRoam(dt, t) {
     active: G.state === 'run' && G.phase === 'roam' && !G.challengeOpen && !G.starChartOpen,
     speedRatio: spdRatio,
     thrust: activeThrust,
-    boost: G.boostT > 0 || !!G.inTail,
+    boost: G.boostT > 0 || !!G.inTail || oberthDrive > 0.1,
+    overdrive: Math.max(odT, oberthDrive),
     turn: Math.abs(G.bank) * 1.45 + Math.abs(G.pitch) * 0.7,
     inCockpit: typeof V5Flight !== 'undefined' && V5Flight.camMode === 'cockpit',
     warp: warpVisual
@@ -732,10 +778,15 @@ function updateRoam(dt, t) {
   if (directorBusy) {
     assists.hideAll();
   } else {
-    assists.update(dt, t, { pos: G.pos, heading: G.heading, speed: G.speed, manual: isManual }, onGravityAssist);
+    _assistState.pos = G.pos;
+    _assistState.heading = G.heading;
+    _assistState.speed = Math.max(Math.abs(G.speed || 0), spd3);
+    _assistState.manual = isManual;
+    _assistState.boost = G.boostT > 0 || odT > 0.05;
+    assists.update(dt, t, _assistState, onGravityAssist);
     if (assists.hint && window.PhysicsSandbox?.arcVisible && !G.assistHinted.has(assists.hint.rec.id) && G.bannerTimer <= 0) {
       G.assistHinted.add(assists.hint.rec.id);
-      showBanner(`Skim the <b>gold arc</b> past ${assists.hint.rec.def.name} for a speed boost`, 2.6);
+      showBanner(`Skim the <b>gold arc</b> past ${assists.hint.rec.def.name} — fire <b>Shift Boost</b> at periapsis for an Oberth Slingshot!`, 3.0);
     }
   }
 
@@ -1273,10 +1324,15 @@ function updateDescent(dt, t) {
     warp: hasAtmo && u < 0.58 ? 0.32 : 0.12
   });
 
+  const ecDesc = typeof window !== 'undefined' ? window.EngineConfig?.v : null;
+  const descBaseFov = ecDesc?.baseFov ?? 50;
+  const descShakeScale = ecDesc?.shakeScale ?? 1;
   composer.flash = dq ? Math.max(composer.flash * 0.9, 0.04) : Math.max(composer.flash, clamp((u - 0.84) / 0.16, 0, 1));
   const shakeK = hasAtmo ? (u < 0.60 ? 0.18 * clamp(u * 2, 0, 1) : 0.06) : (u >= 0.15 ? 0.14 : 0.06);
-  G.shake = Math.max(G.shake, dq ? 0.06 : shakeK);
-  G.fovTarget = 50 + (hasAtmo && u > 0.58 ? lerp(18, 6, clamp((u - 0.58) / 0.35, 0, 1)) : e * (dq ? 14 : 22));
+  G.shake = Math.max(G.shake, (dq ? 0.06 : shakeK) * descShakeScale);
+  if (!(typeof PhotoStudio !== 'undefined' && PhotoStudio.active)) {
+    G.fovTarget = descBaseFov + (hasAtmo && u > 0.58 ? lerp(18, 6, clamp((u - 0.58) / 0.35, 0, 1)) : e * (dq ? 14 : 22));
+  }
 
   if (!dq && u >= 1) {
     hideDescentFX();
@@ -1315,6 +1371,12 @@ const camGoalLook = new THREE.Vector3();
 const showcaseCenter = new THREE.Vector3();
 
 function updateSpaceCamera(dt, t) {
+  const ecCam = typeof window !== 'undefined' ? window.EngineConfig?.v : null;
+  const camBaseFov = ecCam?.baseFov ?? 50;
+  const chaseDistMul = ecCam?.chaseDistance ?? 1;
+  const horizonSwayMul = ecCam?.horizonSway ?? 1;
+  const shakeScale = ecCam?.shakeScale ?? 1;
+  const photoActive = typeof PhotoStudio !== 'undefined' && !!PhotoStudio.active;
   if ((G.state !== 'run' || G.phase !== 'descent') && (_descentFX?.visible || _descentState.active)) hideDescentFX();
   if (G.state === 'title' || G.state === 'diffpick' || G.state === 'codex') {
     const earthPos = world.getBodyWorldPos('earth');
@@ -1376,10 +1438,10 @@ function updateSpaceCamera(dt, t) {
         ? 1.0 + (G._thrustSurge || 0) * (rmCam ? 0.4 : 1.0)
         : 1.0;
       const warpPull = warpDrive.stage === 'warp' ? 1.08 : 1.0;
-      const d = G.camDist * surgePull * warpPull;
+      const d = G.camDist * chaseDistMul * surgePull * warpPull;
       // Subtle lateral turn swing so carving turns feels weighty and dynamic
       const isFreeChase = !warpDrive.active && !orbitPilot.active && !pointer.dragging;
-      const latSwayGoal = (isFreeChase && !rmCam) ? clamp(-G.bank * 0.95, -0.52, 0.52) : 0;
+      const latSwayGoal = (isFreeChase && !rmCam) ? clamp(-G.bank * 0.95 * horizonSwayMul, -0.78, 0.78) : 0;
       G._latSway = damp(G._latSway || 0, latSwayGoal, 4.8, dt);
       const rightX = Math.cos(G.heading), rightZ = -Math.sin(G.heading);
       camGoalPos.set(
@@ -1415,12 +1477,12 @@ function updateSpaceCamera(dt, t) {
       const k = clamp(scope.t / 0.42, 0, 1);
       const e = k * k * (3 - 2 * k);
       camGoalLook.lerp(scope.target.worldPos, e);
-      G.fovTarget = 50 - 24 * e;
+      if (!photoActive) G.fovTarget = Math.max(22, camBaseFov - 24 * e);
     } else if (signatures.scanState?.item) {
       const k = clamp(signatures.scanState.t / 0.42, 0, 1);
       const e = k * k * (3 - 2 * k);
       camGoalLook.lerp(signatures.scanState.item.worldPos, e);
-      G.fovTarget = 50 - 20 * e;
+      if (!photoActive) G.fovTarget = Math.max(22, camBaseFov - 20 * e);
     }
   }
 
@@ -1471,19 +1533,21 @@ function updateSpaceCamera(dt, t) {
     G.camLook.y = damp(G.camLook.y, camGoalLook.y, kl, dt);
     G.camLook.z = damp(G.camLook.z, camGoalLook.z, kl, dt);
   }
-  if (Math.abs(camera.fov - G.fovTarget) > 0.04) {
-    camera.fov = damp(camera.fov, G.fovTarget, 4.8, dt);
+  if (!photoActive && Math.abs(camera.fov - G.fovTarget) > 0.04) {
+    const fovRate = G.fovTarget > camera.fov ? 7.6 : 4.0;
+    camera.fov = damp(camera.fov, G.fovTarget, fovRate, dt);
     camera.updateProjectionMatrix();
   }
   camera.position.copy(G.camPos);
   const rmShake = PLATFORM.reducedMotion || (typeof ComfortUI !== 'undefined' && ComfortUI.isReducedMotion?.());
-  if (!rmShake) {
-    // Crisp boost/ignition micro-tremor (zero when parked/orbiting, subtle physical engine rumble on thrust)
+  if (!rmShake && shakeScale > 0.001) {
+    // Crisp boost/overdrive/ignition micro-tremor (zero when parked/orbiting, scaled by EngineConfig.shakeScale)
+    const odVib = clamp(G.overdriveT || 0, 0, 1) * 0.012;
     const engVib = (G.state === 'run' && G.phase === 'roam' && !orbitPilot.active && !warpDrive.active)
-      ? ((G._ignitionKick || 0) * 0.016 + (G.boostT > 0 ? 0.014 : 0))
+      ? ((G._ignitionKick || 0) * 0.016 + (G.boostT > 0 ? 0.014 : 0) + odVib) * shakeScale
       : 0;
     if (G.shake > 0 || engVib > 0.001) {
-      const s = G.shake * 0.48;
+      const s = G.shake * 0.48 * shakeScale;
       camera.position.x += (Math.random() - 0.5) * s + Math.sin(t * 73) * engVib;
       camera.position.y += (Math.random() - 0.5) * s + Math.cos(t * 89) * engVib;
     }
@@ -1492,7 +1556,7 @@ function updateSpaceCamera(dt, t) {
   // Subtle chase-camera horizon bank roll during active flight turns + full 3D Cockpit bridge roll
   const activeCockpit = G.state === 'run' && G.phase === 'roam' && typeof V5Flight !== 'undefined' && V5Flight.camMode === 'cockpit' && scope.state === 'idle' && !signatures.scanState && !(typeof orbitalStation !== 'undefined' && orbitalStation.inspectMode);
   const chaseRollGoal = (!activeCockpit && !rmShake && G.state === 'run' && G.phase === 'roam' && !orbitPilot.active && !warpDrive.active && !pointer.dragging)
-    ? clamp(G.bank * 0.14, -0.075, 0.075)
+    ? clamp(G.bank * 0.14 * horizonSwayMul, -0.14, 0.14)
     : 0;
   G._chaseRoll = damp(G._chaseRoll || 0, chaseRollGoal, 5.2, dt);
   if (!activeCockpit && Math.abs(G._chaseRoll) > 0.0005) {

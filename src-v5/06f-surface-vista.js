@@ -22,6 +22,27 @@ function _isAirlessSunWorld(bodyId, spec) {
   return !!(spec && typeof spec.atmo === 'number' && spec.atmo < 0.08);
 }
 
+// Living Planetary Skies classification (atmospheric meteors/bolides vs vacuum impact flashes & ballistic plumes)
+const ATMO_METEOR_WORLDS = new Set(['earth', 'mars', 'venus', 'titan', 'jupiter', 'saturn', 'uranus', 'neptune']);
+const THICK_ATMO_WORLDS = new Set(['earth', 'venus', 'titan', 'jupiter', 'saturn', 'uranus', 'neptune']);
+const BALLISTIC_PLUME_WORLDS = new Set(['io', 'enceladus', 'triton']);
+
+// Shared geometries for the 4-slot reusable sky-event pool (never disposed by disposeChildren)
+const GEO_SKY_STREAK = (() => {
+  const g = new THREE.CylinderGeometry(0.085, 0.008, 1.0, 6, 1, false);
+  g.rotateX(Math.PI / 2);
+  g.translate(0, 0, -0.5); // thick blazing nose at z=0, razor tail at z=-1
+  return markShared(g);
+})();
+const GEO_SKY_PLUME_ARC = markShared(new THREE.TorusGeometry(1.0, 0.032, 6, 32, Math.PI));
+const _SKY_Z_AXIS = new THREE.Vector3(0, 0, 1);
+const _SKY_EV_A = new THREE.Vector3();
+const _SKY_EV_B = new THREE.Vector3();
+function _skySmooth(e0, e1, x) {
+  const t = clamp((x - e0) / (e1 - e0 || 1e-5), 0, 1);
+  return t * t * (3 - 2 * t);
+}
+
 const SURFACE_VISTA = {
   mars: { az: 26, el: 28, sunCol: 0xfff5e4, glowCol: 0xffcfa3, glow: 0.75, size: 0.022, flare: 0.7,
     skyTop: 0x8c553b, skyMid: 0xc97b55, skyHoriz: 0xe6a57a, fogColor: 0xd99268, fogNear: 78, fogFar: 340, haze: 5 },
@@ -519,6 +540,7 @@ Object.assign(PlanetSurfaceWorld.prototype, {
     const cFar = new THREE.Color(this.spec.fogColor);
     const rng = makeRng(this.bodyId.charCodeAt(1) * 37);
     const peakAmp = { mars: 34, moon: 22, mercury: 20, earth: 40, pluto: 30, europa: 14, titan: 18, venus: 26, io: 32, enceladus: 18, triton: 16, ganymede: 22, phobos: 24, vesta: 28, callisto: 22, mimas: 20, iapetus: 32, miranda: 28, charon: 26, quaoar: 20, gonggong: 22, sedna: 24, deimos: 16, pallas: 24, tethys: 18, dione: 20, rhea: 20, chariklo: 20, ariel: 22, oberon: 26 }[this.bodyId] ?? 20;
+    this._horizonPeakAmp = peakAmp;
     for (let i = 0; i <= segs; i++) {
       const a = (i / segs) * Math.PI * 2;
       const n = fbm2(Math.cos(a) * 3 + 11, Math.sin(a) * 3 + 7, 5) * 0.5 + 0.5;
@@ -1170,7 +1192,412 @@ Object.assign(PlanetSurfaceWorld.prototype, {
     }
     if (this.bodyId === 'neptune') this._skyPlanet('triton', at(34, 28, 240), 10, { frontLit: true });
     if (this.bodyId === 'uranus') this._skyPlanet('titania', at(-38, 24, 240), 8, { frontLit: true });
+    this._buildSkyEvents();
     this._syncAtmoBadge?.(this.bodyId === 'titan' && (this.spec.skyBodyVisibility === 0 || this.spec.opaqueHaze));
+  },
+
+  // --- Living Planetary Skies: 4-Slot Reusable Sky-Event Pool ----------------
+  // Atmospheric worlds: luminous white-gold meteors & emerald-cyan magnesium
+  // bolides (2x brighter/more frequent at dusk/night, faint thick-air shimmer).
+  // Airless rocky/icy worlds: authentic silent micrometeoroid horizon impact
+  // flashes + luminous ballistic plume arcs on Io, Enceladus & Triton!
+  _isDarkSkyMode() {
+    return this.skyTimeMode === 'dusk' || this.skyTimeMode === 'sunset' || this.skyTimeMode === 'night';
+  },
+
+  _nextSkyEventDelay(isFirst = false) {
+    const dark = this._isDarkSkyMode();
+    if (isFirst) return (dark ? 2.8 : 5.0) + Math.random() * (dark ? 2.4 : 3.5);
+    const base = 11.0 + Math.random() * 9.0; // 11-20 s
+    return dark ? base * 0.5 : base;         // 2x more frequent at dusk/night
+  },
+
+  _horizonRidgeY(ux, uz) {
+    if (this.spec?.mode === 'clouddeck') return 8;
+    const n = fbm2(ux * 3 + 11, uz * 3 + 7, 5) * 0.5 + 0.5;
+    return Math.pow(n, 1.6) * (this._horizonPeakAmp || 20) + 4;
+  },
+
+  _buildSkyEvents() {
+    const group = new THREE.Group();
+    const slots = [];
+    for (let i = 0; i < 4; i++) {
+      const root = new THREE.Group();
+      root.visible = false;
+
+      const streakMat = new THREE.MeshBasicMaterial({
+        color: 0xffe296, transparent: true, opacity: 0,
+        blending: THREE.AdditiveBlending, depthWrite: false, fog: false
+      });
+      const streak = new THREE.Mesh(GEO_SKY_STREAK, streakMat);
+      streak.renderOrder = -3;
+      streak.frustumCulled = false;
+
+      const coreMat = new THREE.MeshBasicMaterial({
+        color: 0xffffff, transparent: true, opacity: 0,
+        blending: THREE.AdditiveBlending, depthWrite: false, fog: false
+      });
+      const core = new THREE.Mesh(GEO_SKY_STREAK, coreMat);
+      core.renderOrder = -2;
+      core.frustumCulled = false;
+
+      const arcMat = new THREE.MeshBasicMaterial({
+        color: 0x7ef2ff, transparent: true, opacity: 0,
+        blending: THREE.AdditiveBlending, depthWrite: false, fog: false
+      });
+      const arc = new THREE.Mesh(GEO_SKY_PLUME_ARC, arcMat);
+      arc.renderOrder = -3;
+      arc.frustumCulled = false;
+
+      const headMat = new THREE.SpriteMaterial({
+        map: TEX_STAR, color: 0xffffff, transparent: true, opacity: 0,
+        blending: THREE.AdditiveBlending, depthWrite: false, fog: false
+      });
+      const head = new THREE.Sprite(headMat);
+      head.renderOrder = -2;
+      head.frustumCulled = false;
+
+      const haloMat = new THREE.SpriteMaterial({
+        map: TEX_DOT, color: 0xffd278, transparent: true, opacity: 0,
+        blending: THREE.AdditiveBlending, depthWrite: false, fog: false
+      });
+      const halo = new THREE.Sprite(haloMat);
+      halo.renderOrder = -3;
+      halo.frustumCulled = false;
+
+      root.add(streak, core, arc, head, halo);
+      group.add(root);
+
+      slots.push({
+        root, streak, streakMat, core, coreMat, arc, arcMat, head, headMat, halo, haloMat,
+        active: false, kind: '', label: '', sightable: false,
+        age: 0, dur: 1, bright: 1,
+        tailLen: 26, streakW: 1, headSize: 8,
+        arcW: 24, arcH: 28, arcAz: 0,
+        startPos: new THREE.Vector3(),
+        endPos: new THREE.Vector3(),
+        dir: new THREE.Vector3(0, 0, -1),
+        right: new THREE.Vector3(1, 0, 0),
+        worldPos: new THREE.Vector3()
+      });
+    }
+    this.worldGroup.add(group);
+    this._skyEvents = {
+      group,
+      slots,
+      nextTimer: this._nextSkyEventDelay(true),
+      firstDone: false,
+      sighting: { kind: '', label: '', worldPos: new THREE.Vector3(), remaining: 0 }
+    };
+  },
+
+  _spawnSkyEvent(isCompanion = false) {
+    const ev = this._skyEvents;
+    if (!ev || !this.active) return false;
+    let slot = null;
+    for (let i = 0; i < ev.slots.length; i++) {
+      if (!ev.slots[i].active) { slot = ev.slots[i]; break; }
+    }
+    if (!slot) return false;
+
+    const id = this.bodyId;
+    const dark = this._isDarkSkyMode();
+    const first = !ev.firstDone && !isCompanion;
+    ev.firstDone = true;
+
+    // Favor the player's forward upper sky hemisphere (±54° from current camera gaze)
+    const baseAz = -(this.camYaw || 0);
+    const az = baseAz + (Math.random() - 0.5) * 1.88;
+    const px = this.pos?.x || 0;
+    const pz = this.pos?.z || 0;
+
+    if (ATMO_METEOR_WORLDS.has(id)) {
+      const isMagnesium = !isCompanion && (Math.random() < (dark ? 0.40 : 0.30));
+      const isBolide = !isCompanion && (first || isMagnesium || Math.random() < 0.36);
+      const sideSign = Math.random() < 0.5 ? 1 : -1;
+      const rDome = 195 + Math.random() * 22;
+      const az0 = az + sideSign * (0.16 + Math.random() * 0.14);
+      const el0 = 0.46 + Math.random() * 0.34;
+      const az1 = az - sideSign * (0.28 + Math.random() * 0.24);
+      const el1 = Math.max(0.16, el0 - (0.18 + Math.random() * 0.18));
+
+      const c0 = Math.cos(el0), c1 = Math.cos(el1);
+      slot.startPos.set(px + Math.sin(az0) * c0 * rDome, Math.sin(el0) * rDome, pz - Math.cos(az0) * c0 * rDome);
+      slot.endPos.set(px + Math.sin(az1) * c1 * rDome, Math.sin(el1) * rDome, pz - Math.cos(az1) * c1 * rDome);
+      slot.dir.copy(slot.endPos).sub(slot.startPos).normalize();
+      slot.worldPos.copy(slot.startPos);
+
+      slot.kind = 'bolide';
+      slot.sightable = isBolide;
+      slot.age = 0;
+      slot.dur = isBolide ? (2.8 + Math.random() * 1.1) : (1.5 + Math.random() * 0.8);
+      // 2x brighter / grander prominence at dusk/night
+      const duskMul = dark ? 2.0 : 1.0;
+      slot.bright = clamp((isBolide ? 0.62 : 0.44) * duskMul, 0.38, 1.0);
+      slot.streakW = (isBolide ? 1.32 : 0.72) * (dark ? 1.25 : 1.0);
+      slot.tailLen = (isBolide ? (34 + Math.random() * 16) : (18 + Math.random() * 10)) * (dark ? 1.18 : 1.0);
+      slot.headSize = (isBolide ? 11.5 : 5.8) * (dark ? 1.28 : 1.0);
+
+      const bolideNames = {
+        mars: 'Martian Bolide',
+        earth: isMagnesium ? 'Magnesium Bolide' : 'Terrestrial Bolide',
+        venus: 'Venusian Bolide',
+        titan: 'Titanian Bolide',
+        jupiter: 'Jovian Bolide',
+        saturn: 'Saturnian Bolide',
+        uranus: 'Uranian Bolide',
+        neptune: 'Neptunian Bolide'
+      };
+      slot.label = bolideNames[id] || 'Planetary Bolide';
+
+      if (isMagnesium) {
+        slot.streakMat.color.setHex(0x42ffc4);
+        slot.coreMat.color.setHex(0xf0fffb);
+        slot.headMat.color.setHex(0xe8fff8);
+        slot.haloMat.color.setHex(0x3cffbe);
+      } else {
+        slot.streakMat.color.setHex(0xffd97a);
+        slot.coreMat.color.setHex(0xfffef2);
+        slot.headMat.color.setHex(0xfffcf0);
+        slot.haloMat.color.setHex(0xffc058);
+      }
+      slot.streak.visible = true;
+      slot.core.visible = true;
+      slot.arc.visible = false;
+      slot.head.visible = true;
+      slot.halo.visible = true;
+      slot.active = true;
+      slot.root.visible = true;
+
+      // Subtle distant atmospheric shimmer sound ONLY on thick-air worlds
+      if (!isCompanion && THICK_ATMO_WORLDS.has(id) && typeof audio !== 'undefined') {
+        audio.noise?.({ dur: 0.44, vol: 0.024, freq: isMagnesium ? 3100 : 2400, type: 'bandpass', q: 2.8 });
+        audio.tone?.(isMagnesium ? 1318.5 : 987.8, { type: 'sine', dur: 0.50, vol: 0.018, slide: isMagnesium ? 659.25 : 587.3, lp: 2800, echo: true });
+      }
+      // At dusk/night, occasionally pair with a fainter companion meteor for living shower feel
+      if (!isCompanion && dark && Math.random() < 0.28) this._spawnSkyEvent(true);
+      return true;
+    }
+
+    // Cryovolcanic / Volcanic Moons (Io, Enceladus, Triton) or Sun: Ballistic Plume Arc!
+    const doPlume = id === 'sun' || (BALLISTIC_PLUME_WORLDS.has(id) && (first || Math.random() < 0.62));
+    const ux = Math.sin(az), uz = -Math.cos(az);
+    const ridgeY = this._horizonRidgeY(ux, uz);
+
+    if (doPlume) {
+      const dist = 144;
+      slot.startPos.set(ux * dist, id === 'sun' ? 4 : ridgeY * 0.72, uz * dist);
+      slot.right.set(-uz, 0, ux); // tangent along distant horizon
+      slot.arcAz = az;
+      slot.arcW = (id === 'sun' ? 32 : 22) + Math.random() * 14;
+      slot.arcH = (id === 'sun' ? 38 : 26) + Math.random() * 16;
+      slot.worldPos.set(slot.startPos.x, slot.startPos.y + slot.arcH * 0.78, slot.startPos.z);
+
+      slot.kind = id === 'io' ? 'volcanicPlume' : id === 'sun' ? 'coronalEjecta' : 'cryoPlume';
+      slot.label = id === 'io' ? 'Ionian Volcanic Plume'
+        : id === 'enceladus' ? 'Enceladus Cryo-Plume'
+        : id === 'triton' ? 'Triton Cryo-Plume'
+        : 'Coronal Plasma Ejecta';
+      slot.sightable = true;
+      slot.age = 0;
+      slot.dur = 4.6 + Math.random() * 1.4;
+      slot.bright = dark ? 0.98 : 0.84;
+      slot.headSize = dark ? 11.5 : 9.2;
+
+      if (id === 'io' || id === 'sun') {
+        slot.arcMat.color.setHex(0xff9636);
+        slot.haloMat.color.setHex(0xffb84a);
+        slot.headMat.color.setHex(0xfff2b8);
+      } else if (id === 'triton') {
+        slot.arcMat.color.setHex(0xc8b4ff);
+        slot.haloMat.color.setHex(0xdcd0ff);
+        slot.headMat.color.setHex(0xf8f4ff);
+      } else {
+        slot.arcMat.color.setHex(0x7af0ff);
+        slot.haloMat.color.setHex(0xaaefff);
+        slot.headMat.color.setHex(0xf2feff);
+      }
+      slot.arc.position.copy(slot.startPos);
+      slot.arc.rotation.set(0, -az, 0);
+      slot.streak.visible = false;
+      slot.core.visible = false;
+      slot.arc.visible = true;
+      slot.head.visible = true;
+      slot.halo.visible = true;
+      slot.active = true;
+      slot.root.visible = true;
+      // Eerily silent in vacuum!
+      return true;
+    }
+
+    // Airless Rocky / Icy Worlds: Real NASA Lunar Impact Monitoring micrometeoroid horizon flash!
+    const flashDist = 146;
+    slot.startPos.set(ux * flashDist, ridgeY * 0.88 + 1.2, uz * flashDist);
+    slot.worldPos.copy(slot.startPos);
+    slot.right.set(-uz, 0, ux); // horizontal tangent along distant crater ridge
+    slot.kind = 'impactFlash';
+    slot.sightable = true;
+    slot.age = 0;
+    slot.dur = 2.4 + Math.random() * 0.8;
+    slot.bright = dark ? 1.0 : 0.88;
+    slot.headSize = dark ? 13.5 : 10.5;
+    slot.tailLen = dark ? 15.0 : 11.5;
+
+    const flashNames = {
+      moon: 'Lunar Impact Flash',
+      mercury: 'Mercurian Impact Flash',
+      europa: 'Europan Impact Flash',
+      pluto: 'Plutonian Impact Flash',
+      ceres: 'Cererean Impact Flash',
+      vesta: 'Vestan Impact Flash',
+      phobos: 'Phobos Impact Flash',
+      deimos: 'Deimos Impact Flash',
+      io: 'Ionian Impact Flash',
+      enceladus: 'Enceladus Impact Flash',
+      triton: 'Triton Impact Flash'
+    };
+    const metaNm = (typeof getBodyMeta === 'function' ? getBodyMeta(id)?.name : null) || id;
+    slot.label = flashNames[id] || `${metaNm} Impact Flash`;
+
+    slot.headMat.color.setHex(0xfffef2);
+    slot.haloMat.color.setHex(0xffd270);
+    slot.streakMat.color.setHex(0xffe8a8);
+    slot.coreMat.color.setHex(0xffe8a8);
+    slot.streak.visible = true;
+    slot.core.visible = true;
+    slot.arc.visible = false;
+    slot.head.visible = true;
+    slot.halo.visible = true;
+    slot.active = true;
+    slot.root.visible = true;
+    // Completely silent in vacuum!
+    return true;
+  },
+
+  _updateSkyEvents(dt, t) {
+    const ev = this._skyEvents;
+    if (!ev || !this.active) return;
+    ev.nextTimer -= dt;
+    if (ev.nextTimer <= 0) {
+      this._spawnSkyEvent(false);
+      ev.nextTimer = this._nextSkyEventDelay(false);
+    }
+
+    const slots = ev.slots;
+    for (let i = 0; i < slots.length; i++) {
+      const s = slots[i];
+      if (!s.active) continue;
+      s.age += dt;
+      if (s.age >= s.dur) {
+        s.active = false;
+        s.root.visible = false;
+        continue;
+      }
+      const u = clamp(s.age / s.dur, 0, 1);
+
+      if (s.kind === 'bolide') {
+        const travel = 1 - Math.pow(1 - u, 1.32);
+        s.worldPos.copy(s.startPos).lerp(s.endPos, travel);
+        const fadeIn = _skySmooth(0, 0.12, u);
+        const fadeOut = _skySmooth(1.0, 0.72, u);
+        const flare = 1.0 + Math.exp(-Math.pow((u - 0.56) / 0.11, 2)) * (s.sightable ? 0.78 : 0.22);
+        const op = clamp(fadeIn * fadeOut * s.bright * flare, 0, 1);
+
+        const lenNow = s.tailLen * Math.min(1, u * 4.2) * (1 - u * 0.22);
+        s.streak.position.copy(s.worldPos);
+        s.streak.quaternion.setFromUnitVectors(_SKY_Z_AXIS, s.dir);
+        s.streak.scale.set(s.streakW * (0.85 + flare * 0.25), s.streakW * (0.85 + flare * 0.25), Math.max(1, lenNow));
+        s.streakMat.opacity = op * 0.88;
+
+        s.core.position.copy(s.worldPos);
+        s.core.quaternion.copy(s.streak.quaternion);
+        s.core.scale.set(s.streakW * 0.42, s.streakW * 0.42, Math.max(0.8, lenNow * 0.58));
+        s.coreMat.opacity = op;
+
+        s.head.position.copy(s.worldPos);
+        s.head.scale.setScalar(s.headSize * (0.72 + flare * 0.36));
+        s.headMat.opacity = op;
+
+        s.halo.position.copy(s.worldPos);
+        s.halo.scale.setScalar(s.headSize * (1.85 + flare * 0.55));
+        s.haloMat.opacity = op * 0.46;
+      } else if (s.kind === 'impactFlash') {
+        // Instantaneous star-bright micrometeoroid glint + thermal cooling curve
+        const rise = _skySmooth(0, 0.045, u);
+        const cool = Math.pow(Math.max(0, 1 - u), 1.8);
+        const glint = 0.88 + 0.12 * Math.sin(t * 32 + i * 2.1);
+        const op = clamp(rise * cool * s.bright * glint, 0, 1);
+        const peakSpike = rise * Math.pow(Math.max(0, 1 - u * 1.45), 2.4);
+
+        s.head.position.copy(s.worldPos);
+        s.head.scale.setScalar(s.headSize * (0.55 + peakSpike * 0.95));
+        s.headMat.opacity = op;
+
+        s.halo.position.copy(s.worldPos);
+        s.halo.scale.setScalar(s.headSize * (1.5 + peakSpike * 1.4));
+        s.haloMat.opacity = op * 0.52;
+
+        // Symmetric twin-tapered horizontal optical diffraction star spike
+        const spikeLen = Math.max(0.5, s.tailLen * (0.28 + peakSpike * 0.85));
+        const spikeW = 0.55 + peakSpike * 0.48;
+        s.streak.position.copy(s.worldPos);
+        s.streak.quaternion.setFromUnitVectors(_SKY_Z_AXIS, s.right);
+        s.streak.scale.set(spikeW, spikeW, spikeLen);
+        s.streakMat.opacity = clamp(peakSpike * 0.95 + op * 0.25, 0, 1);
+
+        _SKY_EV_A.copy(s.right).negate();
+        s.core.position.copy(s.worldPos);
+        s.core.quaternion.setFromUnitVectors(_SKY_Z_AXIS, _SKY_EV_A);
+        s.core.scale.set(spikeW, spikeW, spikeLen);
+        s.coreMat.opacity = s.streakMat.opacity;
+      } else {
+        // Luminous ballistic umbrella plume arc (Io / Enceladus / Triton / Sun)
+        const grow = _skySmooth(0, 0.36, u);
+        const fade = _skySmooth(1.0, 0.68, u);
+        const op = clamp(grow * fade * s.bright, 0, 1);
+
+        const wNow = Math.max(1, s.arcW * (0.35 + 0.65 * grow));
+        const hNow = Math.max(1, s.arcH * (0.22 + 0.78 * grow));
+        s.arc.scale.set(wNow, hNow, wNow * 0.35);
+        s.arcMat.opacity = op * 0.72;
+
+        // Ballistic ejecta head rides the parabola from launch to umbrella apex & fall
+        const ang = Math.PI * (1 - u);
+        const localX = Math.cos(ang) * wNow;
+        const localY = Math.sin(ang) * hNow;
+        _SKY_EV_B.copy(s.startPos).addScaledVector(s.right, localX);
+        _SKY_EV_B.y += localY;
+        s.head.position.copy(_SKY_EV_B);
+        s.head.scale.setScalar(s.headSize * (0.65 + 0.55 * Math.sin(u * Math.PI)));
+        s.headMat.opacity = op * 0.95;
+
+        // Soft umbrella glow centered at the plume apex
+        s.worldPos.set(s.startPos.x, s.startPos.y + hNow * 0.88, s.startPos.z);
+        s.halo.position.copy(s.worldPos);
+        s.halo.scale.setScalar(s.headSize * (2.2 + grow * 1.1));
+        s.haloMat.opacity = op * 0.42;
+      }
+    }
+  },
+
+  getActiveSkySighting() {
+    if (!this.active || !this._skyEvents) return null;
+    const slots = this._skyEvents.slots;
+    let best = null;
+    for (let i = 0; i < slots.length; i++) {
+      const s = slots[i];
+      if (!s.active || !s.sightable) continue;
+      const rem = s.dur - s.age;
+      if (rem <= 0.05) continue;
+      if (!best || rem > (best.dur - best.age)) best = s;
+    }
+    if (!best) return null;
+    const out = this._skyEvents.sighting;
+    out.kind = best.kind;
+    out.label = best.label;
+    out.worldPos.copy(best.worldPos);
+    out.remaining = Math.max(0, best.dur - best.age);
+    return out;
   },
 
   _syncAtmoBadge(showBadge) {
@@ -1512,8 +1939,8 @@ Object.assign(PlanetSurfaceWorld.prototype, {
       sunLightCol: this.sunL.color.clone(),
       hemiSky: this.hemi.color.clone(),
       hemiGround: this.hemi.groundColor.clone(),
-      sunIntensity: this.sunL.intensity,
-      hemiIntensity: this.hemi.intensity,
+      sunIntensity: this._baseSunInt ?? this.sunL.intensity,
+      hemiIntensity: this._baseHemiInt ?? this.hemi.intensity,
       glow: b.glow,
       flare: b.flare,
       blueSunset: 0,
@@ -1858,12 +2285,17 @@ Object.assign(PlanetSurfaceWorld.prototype, {
     GLOBAL_SKY_COL.value.copy(s.hemiSky);
     GLOBAL_GROUND_COL.value.copy(s.hemiGround);
 
+    const lb = (typeof window !== 'undefined' ? window.EngineConfig?.v?.lightBrightness : null) ?? 1;
+    this._baseSunInt = s.sunIntensity;
+    this._baseHemiInt = s.hemiIntensity;
+    if (this.sunL.userData) this.sunL.userData.baseInt = s.sunIntensity;
+    if (this.hemi.userData) this.hemi.userData.baseInt = s.hemiIntensity;
     this.sunL.position.copy(s.lightDir).normalize().multiplyScalar(100);
     this.sunL.color.copy(s.sunLightCol);
-    this.sunL.intensity = s.sunIntensity;
+    this.sunL.intensity = s.sunIntensity * lb;
     this.hemi.color.copy(s.hemiSky);
     this.hemi.groundColor.copy(s.hemiGround);
-    this.hemi.intensity = s.hemiIntensity;
+    this.hemi.intensity = s.hemiIntensity * lb;
 
     if (this.scene.background && this.scene.background.isColor) this.scene.background.copy(s.skyTop);
     if (this.scene.fog && this.scene.fog.color) this.scene.fog.color.copy(s.fogColor);
@@ -1938,6 +2370,9 @@ Object.assign(PlanetSurfaceWorld.prototype, {
     // Smooth one-shot camera pan toward the low Sun on dusk/sunset so Mars's Blue Sunset frames immediately!
     if (valid === 'dusk' && !opts?.noPan) {
       this.turnTowardSun?.(to.sunDir, { instant: !!opts?.instant });
+    }
+    if ((valid === 'dusk' || valid === 'night') && this._skyEvents) {
+      this._skyEvents.nextTimer = Math.min(this._skyEvents.nextTimer, 3.6 + Math.random() * 2.4);
     }
     this._syncSkyTimeBtn?.();
     const skyBtn = typeof document !== 'undefined' ? document.getElementById('btn-eva-sky') : null;
@@ -2119,6 +2554,7 @@ Object.assign(PlanetSurfaceWorld.prototype, {
     }
     this._stepSkyTransition(dt);
     this._updateAlienWeather(dt, t);
+    this._updateSkyEvents(dt, t);
   },
 
   // Bake sun shadows (heightfield ray march) and cavity AO into a per-vertex
@@ -2167,6 +2603,8 @@ PlanetSurfaceWorld.prototype.exit = function () {
   this._phobosMat = null;
   this._deimosMat = null;
   this._dayLightingApplied = false;
+  this._skyEvents = null;
+  this._horizonPeakAmp = 20;
   this._surfaceTags = [];
   if (this.scene) this.scene.onBeforeRender = () => {};
   this._syncAtmoBadge?.(false);

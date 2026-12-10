@@ -168,7 +168,7 @@ function updateProbeHud() {
 }
 
 // Surface right-side card stack & Space left-side card stack so NO cards ever overlap.
-const RIGHT_STACK = ['mission-tracker', 'probe-hud', 'discovery-card', 'photo-card'];
+const RIGHT_STACK = ['mission-tracker', 'v9-media-peek', 'probe-hud', 'discovery-card', 'photo-card'];
 const LEFT_SPACE_STACK = ['mission-tracker', 'sig-card', 'photo-card'];
 let _safeProbe = null;
 function getSafeTop() {
@@ -180,9 +180,20 @@ function getSafeTop() {
   return _safeProbe.offsetTop || 0;
 }
 
+function _getStackStartY(safeT) {
+  const compact = document.body.classList.contains('touch-ui') || window.innerWidth <= 1180;
+  let y = (compact ? 56 : 48) + safeT;
+  const hud = $('hud');
+  if (hud && !hud.classList.contains('hidden')) {
+    const r = hud.getBoundingClientRect();
+    if (r && r.bottom > 20 && r.bottom < 96) y = Math.max(y, Math.ceil(r.bottom + 4));
+  }
+  return y;
+}
+
 function layoutLeftStack() {
   const safeT = getSafeTop();
-  let y = 46 + safeT;
+  let y = _getStackStartY(safeT);
   for (const id of LEFT_SPACE_STACK) {
     const el = $(id);
     if (!el) continue;
@@ -197,7 +208,13 @@ function layoutLeftStack() {
 function layoutRightStack() {
   const wide = window.innerWidth > 880;
   const safeT = getSafeTop();
-  let y = 46 + safeT;
+  let y = _getStackStartY(safeT);
+  const visorEl = $('v9-field-visor');
+  if (visorEl && !visorEl.classList.contains('hidden')) {
+    const telem = $('v9-telem');
+    const tr = telem ? telem.getBoundingClientRect() : null;
+    y = Math.max(y, tr && tr.height > 10 ? Math.ceil(tr.bottom + 8) : (302 + safeT));
+  }
   for (const id of RIGHT_STACK) {
     const el = $(id);
     if (!el) continue;
