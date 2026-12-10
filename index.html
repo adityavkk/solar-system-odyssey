@@ -56045,13 +56045,14 @@ if (typeof window !== 'undefined') {
         const tracker = typeof window !== 'undefined' ? window.ObjectTracker : null;
         const trackerTargetId = (tracker && tracker.active) ? tracker.target?.id : null;
         const orbitingMoon = (typeof orbitPilot !== 'undefined' && orbitPilot?.active && orbitPilot?.target?.id === 'moon')
-          || (trackerTargetId === 'moon' && tracker?.state === 'orbiting');
+          || (trackerTargetId === 'moon' && tracker?.phase === 'orbiting');
         const orbitingOther = (typeof orbitPilot !== 'undefined' && orbitPilot?.active && !!orbitPilot?.target?.id && orbitPilot.target.id !== 'moon')
           || (!!trackerTargetId && trackerTargetId !== 'moon')
           || (warping && !!warpDrive?.target?.id && warpDrive.target.id !== 'moon');
+        const boostingAway = G.boostT > 0.25 && !orbitingMoon && !warpingToMoon;
         let nearMoon = false;
         const mRec = typeof world !== 'undefined' ? world?.bodies?.get?.('moon') : null;
-        if (!orbitingOther && mRec?.worldPos) {
+        if (!orbitingOther && !boostingAway && mRec?.worldPos) {
           // Gate strictly on physical lunar distance (< 24,000 km) so Earth-orbit ships
           // (365,000+ km away in real space!) NEVER trigger false "Moon orbit achieved"!
           const moonKm = typeof computeSpaceGapKm === 'function'
@@ -56061,7 +56062,7 @@ if (typeof window !== 'undefined') {
         }
         // Also ensure nearPlanet doesn't contradict Moon landing when tracking/near another world
         const nearNonMoon = !!(G.nearPlanet && G.nearPlanet.id && G.nearPlanet.id !== 'moon' && !nearMoon);
-        this._hiddenForOtherOrbit = orbitingOther || nearNonMoon;
+        this._hiddenForOtherOrbit = orbitingOther || nearNonMoon || boostingAway;
         if (this.step === 'dawn') {
           if (warpingToMoon) this.step = 'approach_moon';
           else if (!warping && !orbitingOther && (orbitingMoon || nearMoon)) {
@@ -56209,7 +56210,8 @@ class PointerRouter {
     this._globalPinchTarget = null;
 
     // Double-tap tracker (for Object Tracking / instant Cosmic Zoom fly-here)
-    this._lastTap = { x: 0, y: 0, t: 0 };
+    this._lastTap = { x: 0, y: 0, t: 0, pick: null };
+    this._pendingTapTimer = null;
 
     this._moveOut = { x: 0, y: 0, mag: 0 };
 
@@ -56719,7 +56721,15 @@ class PointerRouter {
   get pinching() { return this._pinchActive; }
   get stickActive() { return !this._pinchActive && ((this.stick.id !== null && this.stick.engaged) || this.dpad.id !== null); }
 
+  _cancelPendingTap() {
+    if (this._pendingTapTimer) {
+      clearTimeout(this._pendingTapTimer);
+      this._pendingTapTimer = null;
+    }
+  }
+
   reset() {
+    this._cancelPendingTap();
     this._releaseStick();
     this._releaseDpad();
     this._releaseFlightBtns();
@@ -56758,7 +56768,8 @@ class PointerRouter {
     this._pinchActive = true;
     this._pinchSmoothLog = 0;
     this._pinchVel = 0;
-    this._lastTap.t = 0;
+    this._cancelPendingTap();
+    this._lastTap = { x: 0, y: 0, t: 0, pick: null };
     const pair = this._touchPairMetrics();
     this._pinchDist = pair.dist;
     this._pinchCenter.x = pair.cx;
@@ -56877,7 +56888,7 @@ class PointerRouter {
     if (e.pointerId === s.id) {
       if (now < this._pinchReleaseUntil) return;
       const dist = Math.hypot(e.clientX - s.sx, e.clientY - s.sy);
-      if (dist > TAP_SLOP) s.moved = true;
+      if (dist > TAP_SLOP) { s.moved = true; this._cancelPendingTap(); }
       if (!s.engaged && dist > STICK_ACTIVATE_SLOP) {
         const m = 24 + STICK_RADIUS;
         s.ox = _ptClamp(s.sx, m, window.innerWidth - m);
@@ -56890,7 +56901,7 @@ class PointerRouter {
 
     const p = this.looks.get(e.pointerId);
     if (!p) return;
-    if (Math.hypot(e.clientX - p.sx, e.clientY - p.sy) > TAP_SLOP) p.moved = true;
+    if (Math.hypot(e.clientX - p.sx, e.clientY - p.sy) > TAP_SLOP) { p.moved = true; this._cancelPendingTap(); }
 
     // 180ms post-pinch lift guard: lifting Finger 1 slightly before Finger 2 NEVER whips the camera!
     if (now < this._pinchReleaseUntil) {
@@ -56924,17 +56935,37 @@ class PointerRouter {
     }
 
     if (isDouble) {
-      this._lastTap.t = 0;
+      this._cancelPendingTap();
+      const firstPick = this._lastTap.pick || null;
+      this._lastTap = { x: 0, y: 0, t: 0, pick: null };
       let consumed = false;
       if (typeof this.onDoubleTap === 'function') {
-        consumed = this.onDoubleTap(x, y) === true;
+        consumed = this.onDoubleTap(x, y, { firstPick }) === true;
       }
       if (typeof window !== 'undefined' && typeof CustomEvent !== 'undefined') {
         try { window.dispatchEvent(new CustomEvent('sso:doubletap', { detail: { x, y } })); } catch {}
       }
       if (consumed) return;
     } else {
-      this._lastTap = { x, y, t: now };
+      const inSpaceRoam = typeof window !== 'undefined'
+        && window.__cosmicGame?.G?.state === 'run'
+        && window.__cosmicGame?.G?.phase === 'roam'
+        && !window.__cosmicGame?.G?.starChartOpen
+        && !window.__cosmicGame?.G?.challengeOpen;
+      const firstPick = (inSpaceRoam && typeof window.ObjectTracker?.pickAtScreen === 'function')
+        ? (window.ObjectTracker.pickAtScreen(x, y) || null)
+        : null;
+      this._lastTap = { x, y, t: now, pick: firstPick };
+      // During space roam, hold single-tap tap-to-fly briefly (~230ms) so Tap #1 of a
+      // double-tap NEVER whips the camera off the targeted world before Tap #2 lands!
+      if (inSpaceRoam && typeof this.onDoubleTap === 'function') {
+        this._cancelPendingTap();
+        this._pendingTapTimer = setTimeout(() => {
+          this._pendingTapTimer = null;
+          this.onTap?.(x, y);
+        }, 230);
+        return;
+      }
     }
 
     this.onTap?.(x, y);
@@ -101808,8 +101839,8 @@ const CosmicHistoryLab = (() => {
       }
     }
     if (opts.fitAll) {
-      const destLog = _clamp(Math.log10(layout.fitScaleKm), SCALE3D_MIN_LOG, SCALE3D_MAX_LOG);
-      if (_scaleLayout === 'orbit') s.targetPitch = Math.max(s.targetPitch, 0.38);
+      const destLog = _clamp(Math.log10(_aspectFitScaleKm(layout, s.width, s.height)), SCALE3D_MIN_LOG, SCALE3D_MAX_LOG);
+      s.targetPitch = _scaleLayout === 'orbit' ? Math.max(s.targetPitch, 0.38) : 0.24;
       _startScale3DFlight(layout.fitCenterKm, destLog, opts.instant ? 0 : 680);
     }
   }
@@ -102637,7 +102668,7 @@ const CosmicHistoryLab = (() => {
                   if (segHitsCircle(seg.x1, seg.y1, seg.x2, seg.y2, pd.cx, pd.cy, pd.rawR + 0.6, 0, 0.88)) {
                     pen += 14000; hardBad = true;
                   }
-                } else if (segHitsCircle(seg.x1, seg.y1, seg.x2, seg.y2, pd.cx, pd.cy, pd.rawR + 2.4, 0, 1)) {
+                } else if (segHitsCircle(seg.x1, seg.y1, seg.x2, seg.y2, pd.cx, pd.cy, pd.rawR + (pd.rawR >= 10 ? 3.2 : 1.8), 0, 1)) {
                   pen += 14000; hardBad = true;
                 }
               }
@@ -102714,17 +102745,24 @@ const CosmicHistoryLab = (() => {
               }
             }
 
-            // Throat-clearance: prevent early labels from hugging right next to a tight cluster
-            // of OTHER tiny planets (< 10px radius), which would choke off their 360° leader rays!
+            // Throat-clearance & side-of-cluster discipline:
+            // (a) Prevent early labels from hugging right next to a tight cluster of OTHER tiny planets
+            //     (< 10px radius), which would choke off their 360° leader rays.
+            // (b) Keep mid-giants (Neptune/Uranus) from drifting leftward across smaller rocky neighbors
+            //     and stealing the rocky cluster's western sky on narrow Portrait screens!
             if (!isNested) {
               const throatR = isCoarse ? 52 : 38;
-              let nearTinyPeers = 0;
+              let nearTinyPeers = 0, smallerLeftPeers = 0;
               for (let i = 0; i < planetDiscs.length; i++) {
                 const pd = planetDiscs[i];
-                if (pd.idx === c.idx || pd.rawR >= 10) continue;
-                if (boxHitsCircle(box, pd.cx, pd.cy, throatR)) nearTinyPeers++;
+                if (pd.idx === c.idx) continue;
+                if (pd.rawR < 10 && boxHitsCircle(box, pd.cx, pd.cy, throatR)) nearTinyPeers++;
+                if (pd.rawR < c.discR * 0.6 && pd.cx < c.discCx - 6) smallerLeftPeers++;
               }
               if (nearTinyPeers >= 2) pen += nearTinyPeers * 140;
+              if (c.discR >= 11 && c.discR < 26 && smallerLeftPeers >= 2 && tx < c.discCx - 12) {
+                pen += 280;
+              }
             }
 
             const dist = Math.hypot(tx - c.discCx, (ty - lblH * 0.5) - c.discCy);
@@ -102768,74 +102806,116 @@ const CosmicHistoryLab = (() => {
             c.halfW = c.lblW * 0.5;
           }
 
-          // Pass 1: greedy priority placement
-          const placed = [];
-          for (const c of labelCands) {
-            const best = findBestSlot(c, c.halfW, c.lblH, placed, false);
-            if (best) placed.push({ c, ...best });
-          }
-
-          // Pass 2: multi-sweep relaxation + pairwise blocker eviction so boxed-in labels break free cleanly!
-          const countBad = (arr) => {
-            let n = 0;
+          const countBadAndScore = (arr) => {
+            let bad = 0, total = 0;
             for (let k = 0; k < arr.length; k++) {
               const oth = arr.filter((_, m) => m !== k);
               const r = evalSlot(arr[k].tx, arr[k].ty, arr[k].c.halfW, arr[k].c.lblH, arr[k].c, oth);
-              if (!r || r.hardBad) n++;
+              if (!r || r.hardBad) bad++;
+              total += r ? r.score : 99999;
             }
-            return n;
+            return { bad, total };
           };
-          for (let sweep = 0; sweep < 4; sweep++) {
-            let improved = false;
-            for (let i = 0; i < placed.length; i++) {
-              const cur = placed[i];
-              const others = placed.filter((_, j) => j !== i);
-              const recheck = evalSlot(cur.tx, cur.ty, cur.c.halfW, cur.c.lblH, cur.c, others);
-              const needsFix = !recheck || recheck.hardBad || (recheck.seg && recheck.seg.len > 145);
-              if (!needsFix) continue;
-              const better = findBestSlot(cur.c, cur.c.halfW, cur.c.lblH, others, true);
-              if (better && (!recheck || better.score + 2 < recheck.score)) {
-                placed[i] = { c: cur.c, ...better };
-                improved = true;
-              }
-            }
-            // Pairwise blocker eviction: if label i still has a hard conflict with neighbor j,
-            // temporarily lift both {i, j}, place i cleanly first, then re-place j!
-            for (let i = 0; i < placed.length; i++) {
-              const cur = placed[i];
-              const others = placed.filter((_, j) => j !== i);
-              const rec = evalSlot(cur.tx, cur.ty, cur.c.halfW, cur.c.lblH, cur.c, others);
-              if (!rec || !rec.hardBad) continue;
-              // Identify neighbor(s) blocking cur's leader or whose leader hits cur's box
-              for (let j = 0; j < placed.length; j++) {
-                if (j === i) continue;
-                const nb = placed[j];
-                const blocks = (rec.seg && segHitsBox(rec.seg.x1, rec.seg.y1, rec.seg.x2, rec.seg.y2, nb.box, 3.5))
-                  || (nb.seg && segHitsBox(nb.seg.x1, nb.seg.y1, nb.seg.x2, nb.seg.y2, cur.box, 3.5));
-                if (!blocks) continue;
-                const rest = placed.filter((_, m) => m !== i && m !== j);
-                const newI = findBestSlot(cur.c, cur.c.halfW, cur.c.lblH, rest, true);
-                if (!newI || newI.hardBad) continue;
-                const restWithI = rest.concat([{ c: cur.c, ...newI }]);
-                const newJ = findBestSlot(nb.c, nb.c.halfW, nb.c.lblH, restWithI, true);
-                if (!newJ) continue;
-                const trial = placed.slice();
-                trial[i] = { c: cur.c, ...newI };
-                trial[j] = { c: nb.c, ...newJ };
-                if (countBad(trial) < countBad(placed)) {
-                  placed[i] = trial[i];
-                  placed[j] = trial[j];
+
+          const relaxPlacement = (arr, maxSweeps = 4) => {
+            for (let sweep = 0; sweep < maxSweeps; sweep++) {
+              let improved = false;
+              // Step A: single-label relaxation for conflicted or long-leader labels
+              for (let i = 0; i < arr.length; i++) {
+                const cur = arr[i];
+                const others = arr.filter((_, j) => j !== i);
+                const recheck = evalSlot(cur.tx, cur.ty, cur.c.halfW, cur.c.lblH, cur.c, others);
+                const needsFix = !recheck || recheck.hardBad || (recheck.seg && recheck.seg.len > 145);
+                if (!needsFix) continue;
+                const better = findBestSlot(cur.c, cur.c.halfW, cur.c.lblH, others, true);
+                if (better && (!recheck || better.score + 2 < recheck.score)) {
+                  arr[i] = { c: cur.c, ...better };
                   improved = true;
-                  break;
                 }
               }
+              // Step B: generalized pairwise blocker eviction (direct blockers first, then any neighbor!)
+              let curStats = countBadAndScore(arr);
+              if (curStats.bad > 0) {
+                for (let i = 0; i < arr.length && curStats.bad > 0; i++) {
+                  const cur = arr[i];
+                  const others = arr.filter((_, j) => j !== i);
+                  const rec = evalSlot(cur.tx, cur.ty, cur.c.halfW, cur.c.lblH, cur.c, others);
+                  if (rec && !rec.hardBad) continue;
+                  // Order candidate partners: direct blockers first, then remaining neighbors
+                  const partnerIdx = [];
+                  for (let j = 0; j < arr.length; j++) {
+                    if (j === i) continue;
+                    const nb = arr[j];
+                    const direct = (rec && rec.seg && segHitsBox(rec.seg.x1, rec.seg.y1, rec.seg.x2, rec.seg.y2, nb.box, 3.5))
+                      || (nb.seg && segHitsBox(nb.seg.x1, nb.seg.y1, nb.seg.x2, nb.seg.y2, cur.box, 3.5));
+                    partnerIdx.push({ j, direct });
+                  }
+                  partnerIdx.sort((a, b) => (b.direct ? 1 : 0) - (a.direct ? 1 : 0));
+                  for (let p = 0; p < partnerIdx.length; p++) {
+                    const j = partnerIdx[p].j;
+                    const nb = arr[j];
+                    const rest = arr.filter((_, m) => m !== i && m !== j);
+                    const newI = findBestSlot(cur.c, cur.c.halfW, cur.c.lblH, rest, true);
+                    if (!newI || newI.hardBad) continue;
+                    const restWithI = rest.concat([{ c: cur.c, ...newI }]);
+                    const newJ = findBestSlot(nb.c, nb.c.halfW, nb.c.lblH, restWithI, true);
+                    if (!newJ) continue;
+                    const trial = arr.slice();
+                    trial[i] = { c: cur.c, ...newI };
+                    trial[j] = { c: nb.c, ...newJ };
+                    const tStats = countBadAndScore(trial);
+                    if (tStats.bad < curStats.bad || (tStats.bad === curStats.bad && tStats.total + 25 < curStats.total)) {
+                      arr[i] = trial[i];
+                      arr[j] = trial[j];
+                      curStats = tStats;
+                      improved = true;
+                      break;
+                    }
+                  }
+                }
+              }
+              if (!improved) break;
             }
-            if (!improved) break;
+          };
+
+          const runGreedyAndRelax = (orderedCands) => {
+            const arr = [];
+            for (const c of orderedCands) {
+              const best = findBestSlot(c, c.halfW, c.lblH, arr, false);
+              if (best) arr.push({ c, ...best });
+            }
+            relaxPlacement(arr, 4);
+            return arr;
+          };
+
+          // Pass 1 + Pass 2: greedy priority placement + multi-sweep relaxation & pairwise eviction
+          let placed = runGreedyAndRelax(labelCands);
+
+          // Pass 3 (Conflict-First Restart): if ANY label still conflicts, re-solve placing the
+          // previously-conflicted labels FIRST (after Jupiter/Saturn north-pole anchors) and keep the cleaner solution!
+          const p1Stats = countBadAndScore(placed);
+          if (p1Stats.bad > 0 && labelCands.length > 2) {
+            const badIds = new Set();
+            for (let k = 0; k < placed.length; k++) {
+              const oth = placed.filter((_, m) => m !== k);
+              const r = evalSlot(placed[k].tx, placed[k].ty, placed[k].c.halfW, placed[k].c.lblH, placed[k].c, oth);
+              if (!r || r.hardBad) badIds.add(placed[k].c.obj.id);
+            }
+            const altOrder = labelCands.slice().sort((a, b) => {
+              const aG = a.discR >= 26 ? 2 : (badIds.has(a.obj.id) ? 1 : 0);
+              const bG = b.discR >= 26 ? 2 : (badIds.has(b.obj.id) ? 1 : 0);
+              return bG - aG;
+            });
+            const altPlaced = runGreedyAndRelax(altOrder);
+            const altStats = countBadAndScore(altPlaced);
+            if (altStats.bad < p1Stats.bad || (altStats.bad === p1Stats.bad && altStats.total < p1Stats.total)) {
+              placed = altPlaced;
+            }
           }
 
           // Final hygiene: in overcrowded custom views (>8 active objects), hide any secondary
-          // non-focused, non-ref label that STILL cannot fit without colliding, then re-seat any
-          // surviving focused/ref label into the freshly freed space!
+          // non-focused, non-ref label that STILL cannot fit without colliding, then re-relax
+          // the surviving set with pairwise eviction so focused/ref labels sit 100% collision-free!
           const finalPlaced = [];
           for (let i = 0; i < placed.length; i++) {
             const cur = placed[i];
@@ -102845,16 +102925,7 @@ const CosmicHistoryLab = (() => {
             }
           }
           if (finalPlaced.length < placed.length) {
-            for (let i = 0; i < finalPlaced.length; i++) {
-              const cur = finalPlaced[i];
-              const others = finalPlaced.filter((_, j) => j !== i);
-              const rec = evalSlot(cur.tx, cur.ty, cur.c.halfW, cur.c.lblH, cur.c, others);
-              if (rec && !rec.hardBad) continue;
-              const better = findBestSlot(cur.c, cur.c.halfW, cur.c.lblH, others, true);
-              if (better && (!rec || better.score + 2 < rec.score)) {
-                finalPlaced[i] = { c: cur.c, ...better };
-              }
-            }
+            relaxPlacement(finalPlaced, 3);
           }
 
           // Apply DOM positions & build SVG leaders
@@ -109224,7 +109295,7 @@ const ObjectTracker = (() => {
         if (topEl && topEl !== dom && !topEl.closest?.('#game')) return null;
       }
 
-      const hit = this.pickAtScreen(
+      let hit = this.pickAtScreen(
         clientX,
         clientY,
         ctx.camera || (typeof camera !== 'undefined' ? camera : null),
@@ -109232,6 +109303,10 @@ const ObjectTracker = (() => {
         _getSigs(ctx),
         dom
       );
+      const pref = ctx.preferredHit || null;
+      if (pref && (!hit || (hit.id !== pref.id && (pref.pixRadius >= 8 || (hit.dist > 120 && pref.dist < hit.dist * 0.35))))) {
+        hit = pref;
+      }
       if (!hit) return null;
 
       const ok = this.lockAndTrack({ kind: hit.kind, id: hit.id, name: hit.name, entity: hit.entity }, ctx);
@@ -110020,8 +110095,7 @@ const ObjectTracker = (() => {
       const photoOn = !!(ctx.PhotoStudio?.active || (typeof PhotoStudio !== 'undefined' && PhotoStudio?.active) || document.body?.classList?.contains('v6-studio-on'));
       const cinBusy = !!(
         ctx.CameraDirector?.busy || (typeof CameraDirector !== 'undefined' && CameraDirector?.busy) ||
-        ctx.PowersOfTen?.active || (typeof PowersOfTen !== 'undefined' && PowersOfTen?.active) ||
-        ctx.FirstLight?.active || (typeof FirstLight !== 'undefined' && FirstLight?.active)
+        ctx.PowersOfTen?.active || (typeof PowersOfTen !== 'undefined' && PowersOfTen?.active)
       );
       const modalOpen = !!(g?.starChartOpen || g?.challengeOpen || ctx.LB?.open || (typeof LB !== 'undefined' && LB?.open));
       const inRoam = !g || (g.state === 'run' && g.phase === 'roam');
@@ -118141,7 +118215,7 @@ const pointer = new PointerRouter({
   knobEl: $('vstick-knob') || $('knob'),
   canUseStick: () => G.state === 'run' && (G.phase === 'roam' || G.phase === 'surface' || (G.phase === 'galaxy' && typeof galaxyExplorer !== 'undefined' && !!galaxyExplorer?.flyMode)) && !G.challengeOpen && !G.starChartOpen && !LB.open && !(typeof SeamlessCosmicZoom !== 'undefined' && SeamlessCosmicZoom.active),
   onTap: handleTap,
-  onDoubleTap: (x, y) => !!window.ObjectTracker?.handleDoubleTap?.(x, y),
+  onDoubleTap: (x, y, meta) => !!window.ObjectTracker?.handleDoubleTap?.(x, y, meta?.firstPick ? { preferredHit: meta.firstPick } : undefined),
   onDown: handlePointerDown
 });
 
