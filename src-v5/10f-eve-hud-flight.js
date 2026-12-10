@@ -972,6 +972,8 @@ function showSignatureCard(item, isNew) {
   const d = item.def;
   const el = $('sig-card');
   if (!el) return;
+  const mediaEntry = window.NasaMediaArchive?.getForSignature?.(d.id) || null;
+  const mediaHtml = mediaEntry ? (window.NasaMediaArchive.renderInlineStrip(mediaEntry, { compact: true }) || '') : '';
   const firstLore = (d.lore && d.lore[0]) ? `<p class="sg-body" style="opacity:.82;font-size:11.5px;margin-top:4px">${esc(d.lore[0])}</p>` : '';
   el.innerHTML = `
     <div class="sg-head">
@@ -981,6 +983,7 @@ function showSignatureCard(item, isNew) {
     </div>
     <div class="sg-title">${esc(d.name)}</div>
     <div class="sg-sub">${esc(d.kind)} · ${esc(d.au)}</div>
+    ${mediaHtml}
     <p class="sg-body">${esc(d.summary)}</p>
     ${firstLore}
     ${isNew ? `<div class="dc-reward">+${d.rewardCrystals} ◆ · +${d.rewardStars} ★</div>` : ''}
@@ -989,6 +992,15 @@ function showSignatureCard(item, isNew) {
       <button type="button" class="ap-btn land" id="btn-sg-trivia" style="flex:1">❓ Quick Trivia (+15 ◆)</button>
     </div>
   `;
+  if (mediaEntry) {
+    el.querySelectorAll('[data-v9-open-theater]').forEach(btn => {
+      btn.addEventListener('click', e => {
+        e.stopPropagation();
+        const playVideo = btn.getAttribute('data-v9-play-video') === '1';
+        window.NasaMediaArchive?.openTheater?.(mediaEntry, { playVideo });
+      });
+    });
+  }
   $('btn-sg-close').onclick = e => { e.stopPropagation(); hideSignatureCard(); };
   $('btn-sg-read').onclick = e => {
     e.stopPropagation();
@@ -1014,6 +1026,11 @@ function showSignatureCard(item, isNew) {
   G.sigCardT = 15;
   window.ModalStack?.push?.('sig-card', hideSignatureCard);
   layoutLeftStack();
+  try {
+    window.dispatchEvent(new CustomEvent('sso:sig-scan', {
+      detail: { sigId: d.id, rec: item, isNew: !!isNew }
+    }));
+  } catch {}
 }
 
 function hideSignatureCard() {

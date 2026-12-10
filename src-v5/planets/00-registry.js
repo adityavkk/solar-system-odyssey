@@ -261,6 +261,16 @@ function registerPlanetModule(bodyId, mod) {
         colors: [item.color, 0xffd24a, 0xffffff]
       });
     }
+    try {
+      window.dispatchEvent(new CustomEvent('sso:planet-act', {
+        detail: { bodyId: this.bodyId, actId: item.id, label: item.label, firstTime: first }
+      }));
+    } catch {}
+    try {
+      const mediaEntry = window.NasaMediaArchive?.getForInteractable?.(this.bodyId, item.id);
+      if (mediaEntry) window.SurfaceExpedition?.offerMediaPeek?.(mediaEntry);
+    } catch {}
+    if (first && typeof renderSurfaceHud === 'function') renderSurfaceHud();
     return true;
   };
 
@@ -280,9 +290,10 @@ function registerPlanetModule(bodyId, mod) {
       if (!inDrone) {
         const d = Math.hypot(this.pos.x - it.x, this.pos.z - it.z);
         if (it.badge?.material) {
-          const op = clamp(1 - (d - 11) / 15, 0, 0.94);
+          const visorOn = !!(typeof window !== 'undefined' && window.SurfaceExpedition?.visorOpen);
+          const op = visorOn ? 0 : clamp(1 - (d - 11) / 15, 0, 0.94);
           it.badge.material.opacity = op;
-          it.badge.visible = op > 0.04;
+          it.badge.visible = !visorOn && op > 0.04;
         }
         if (d < it.radius && d < bestD) { bestD = d; best = it; }
         if (it.autoTrigger && ready && d < it.autoRadius) {
@@ -303,9 +314,11 @@ function registerPlanetModule(bodyId, mod) {
         callbacks
       });
     }
+    window.SurfaceExpedition?.update?.(dt, t, this);
   };
 
   PlanetSurfaceWorld.prototype._exitPlanetModule = function () {
+    window.SurfaceExpedition?.exit?.();
     const mod = this._planetMod;
     if (mod && typeof mod.exit === 'function') {
       mod.exit(this, this._planetModState);

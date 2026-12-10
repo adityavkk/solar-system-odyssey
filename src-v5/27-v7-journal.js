@@ -21,7 +21,7 @@ const CosmicJournal = (() => {
     milestone:    { icon: '★',  label: 'MILESTONE',   col: '#ffd166', cat: 'events' }
   };
 
-  let _open = false, _filter = 'all', _wonderSkip = 0;
+  let _open = false, _tab = 'journal', _filter = 'all', _wonderSkip = 0;
   let _stylesInjected = false, _keysWired = false, _overlayEl = null, _bodyEl = null, _dbPromise = null;
   const _thumbCache = new Map();
 
@@ -269,13 +269,20 @@ const CosmicJournal = (() => {
     st.textContent = [
       '#v7-journal-modal{position:fixed;inset:0;z-index:48;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(3,7,16,0.76);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);opacity:0;pointer-events:none;visibility:hidden;transition:opacity .2s,visibility .2s}',
       '#v7-journal-modal.on{opacity:1;pointer-events:auto;visibility:visible}',
-      '.v7j-panel{width:min(760px,100%);max-height:min(86vh,760px);display:flex;flex-direction:column;overflow:hidden;border-radius:18px;color:#eef7ff;background:linear-gradient(168deg,rgba(10,18,36,0.96),rgba(6,12,24,0.96));border:1px solid rgba(110,231,255,0.36);box-shadow:0 26px 70px rgba(0,0,0,0.72),0 0 32px rgba(110,231,255,0.12)}',
+      '.v7j-panel{width:min(760px,100%);max-height:min(86vh,760px);display:flex;flex-direction:column;overflow:hidden;border-radius:18px;color:#eef7ff;background:linear-gradient(168deg,rgba(10,18,36,0.96),rgba(6,12,24,0.96));border:1px solid rgba(110,231,255,0.36);box-shadow:0 26px 70px rgba(0,0,0,0.72),0 0 32px rgba(110,231,255,0.12);transition:width .18s ease}',
+      '.v7j-panel.mystery-wide{width:min(1000px,100%);max-height:min(90vh,830px)}',
       '.v7j-head{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:14px 18px 12px;border-bottom:1px solid rgba(110,231,255,0.16)}',
       '.v7j-eyebrow{font-family:var(--font-mono,ui-monospace,monospace);font-size:10px;letter-spacing:1.4px;color:#7cd8ff;opacity:.9}',
-      '.v7j-title{margin:2px 0 0;font-size:19px;font-weight:800}.v7j-tabs{display:flex;align-items:center;gap:6px;margin-left:auto}',
-      '.v7j-tab{padding:6px 12px;border-radius:999px;cursor:pointer;font-family:inherit;font-size:12px;font-weight:700;color:#b9d7f0;background:rgba(18,34,62,0.68);border:1px solid rgba(110,231,255,0.28);transition:background .14s,border-color .14s,color .14s}',
+      '.v7j-title-row{display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin-top:2px}',
+      '.v7j-title{margin:0;font-size:19px;font-weight:800}.v7j-tabs{display:flex;align-items:center;gap:6px;margin-left:auto;flex-wrap:wrap}',
+      '.v7j-mystery-stat{padding:3px 9px;border-radius:999px;cursor:pointer;font-family:var(--font-mono,ui-monospace,monospace);font-size:10.5px;font-weight:800;color:#9eeeff;background:rgba(56,232,255,0.14);border:1px solid rgba(56,232,255,0.36);transition:background .14s,border-color .14s,color .14s}',
+      '.v7j-mystery-stat:hover{background:rgba(56,232,255,0.24);border-color:#7ce8ff;color:#fff}',
+      '.v7j-tab{padding:6px 12px;border-radius:999px;cursor:pointer;font-family:inherit;font-size:12px;font-weight:700;color:#b9d7f0;background:rgba(18,34,62,0.68);border:1px solid rgba(110,231,255,0.28);transition:background .14s,border-color .14s,color .14s;display:inline-flex;align-items:center;justify-content:center;gap:4px}',
+      '.v7j-tab.mystery-tab{border-color:rgba(255,209,102,0.44);color:#ffe4a0;background:rgba(36,30,18,0.58)}',
+      '.v7j-tab.mystery-tab:hover,.v7j-tab.mystery-tab.on{background:rgba(255,209,102,0.22);border-color:#ffd166;color:#fff}',
       '.v7j-tab:hover,.v7j-tab.on{background:rgba(110,231,255,0.18);border-color:#6ee7ff;color:#fff}',
       '.v7j-close{width:32px;height:32px;border-radius:50%;cursor:pointer;background:rgba(255,255,255,0.06);border:1px solid rgba(150,195,235,0.30);color:#dff2ff;font-size:15px;display:inline-flex;align-items:center;justify-content:center}.v7j-close:hover{border-color:#ffd166;color:#fff}',
+      '.v7j-mystery-host{display:flex;flex-direction:column;gap:10px}',
       '.v7j-body{overflow-y:auto;padding:15px 18px 18px;display:flex;flex-direction:column;gap:14px}',
       '.v7j-patches{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}@media(max-width:640px){.v7j-patches{grid-template-columns:repeat(3,minmax(0,1fr))}}',
       '.v7j-patch{padding:9px 6px 8px;border-radius:12px;text-align:center;background:rgba(14,26,50,0.72);border:1px solid rgba(110,231,255,0.18)}',
@@ -297,7 +304,10 @@ const CosmicJournal = (() => {
       '.v7j-badge{font-family:var(--font-mono,ui-monospace,monospace);font-size:9.5px;font-weight:800;padding:1.5px 6px;border-radius:99px;background:rgba(255,255,255,0.08);letter-spacing:.6px}',
       '.v7j-it-t{font-size:13px;font-weight:700;color:#f3faff}.v7j-it-s{font-size:11.5px;color:#a7c8e4;margin-top:2px}',
       '.v7j-time{font-family:var(--font-mono,ui-monospace,monospace);font-size:10.5px;color:#7fa4c4;white-space:nowrap;margin-left:auto}',
-      '.v7j-empty{text-align:center;padding:26px 14px;border-radius:12px;background:rgba(12,22,42,0.45);border:1px dashed rgba(110,231,255,0.24);color:#9ec2e0;font-size:12.5px;line-height:1.5}'
+      '.v7j-empty{text-align:center;padding:26px 14px;border-radius:12px;background:rgba(12,22,42,0.45);border:1px dashed rgba(110,231,255,0.24);color:#9ec2e0;font-size:12.5px;line-height:1.5}',
+      'body.touch-ui .v7j-close,body.touch-ui .v7j-tab,body.touch-ui .v7j-flt,body.touch-ui .v7j-skip,body.touch-ui .v7j-go,body.touch-ui .v7j-mystery-stat{min-width:44px;min-height:44px;display:inline-flex;align-items:center;justify-content:center}',
+      'body.touch-ui .v7j-close{width:44px;height:44px}',
+      '@media (pointer: coarse), (max-width: 1180px){.v7j-close,.v7j-tab,.v7j-flt,.v7j-skip,.v7j-go,.v7j-mystery-stat{min-width:44px;min-height:44px;display:inline-flex;align-items:center;justify-content:center}.v7j-close{width:44px;height:44px}}'
     ].join('\n');
     document.head.appendChild(st);
 
@@ -309,9 +319,16 @@ const CosmicJournal = (() => {
     ov.innerHTML =
       '<div class="v7j-panel">' +
         '<div class="v7j-head">' +
-          '<div><div class="v7j-eyebrow">EXPLORER LOGBOOK · SOLAR SYSTEM ODYSSEY</div><h2 class="v7j-title" id="v7j-title">Cosmic Journal</h2></div>' +
+          '<div>' +
+            '<div class="v7j-eyebrow">EXPLORER LOGBOOK · SOLAR SYSTEM ODYSSEY</div>' +
+            '<div class="v7j-title-row">' +
+              '<h2 class="v7j-title" id="v7j-title">Cosmic Journal</h2>' +
+              '<button type="button" class="v7j-mystery-stat" id="v7j-mystery-stat" data-jtab="mystery" title="Open Cosmic Mystery Board">🕸 0/25 Clues · 0/5 Mysteries</button>' +
+            '</div>' +
+          '</div>' +
           '<div class="v7j-tabs">' +
             '<button type="button" class="v7j-tab on" data-jtab="journal">✦ Scrapbook</button>' +
+            '<button type="button" class="v7j-tab mystery-tab" data-jtab="mystery">🕸 Mystery Board</button>' +
             '<button type="button" class="v7j-tab" data-jtab="codex">📖 World Codex</button>' +
             '<button type="button" class="v7j-close" id="v7j-close" aria-label="Close">✕</button>' +
           '</div>' +
@@ -326,10 +343,30 @@ const CosmicJournal = (() => {
     ov.addEventListener('click', (e) => {
       if (e.target === ov || e.target.closest('#v7j-close')) { close(); return; }
       const tabBtn = e.target.closest('[data-jtab]');
-      if (tabBtn && tabBtn.getAttribute('data-jtab') === 'codex') {
-        close();
-        if (typeof openCodex === 'function') openCodex('classic');
-        return;
+      if (tabBtn) {
+        const targetTab = tabBtn.getAttribute('data-jtab');
+        if (targetTab === 'codex') {
+          close();
+          if (typeof openCodex === 'function') openCodex('classic');
+          return;
+        }
+        if (targetTab === 'mystery') {
+          if (typeof window !== 'undefined' && window.CosmicMystery?.renderInto) {
+            _tab = 'mystery';
+            _render();
+            try { audio?.tick?.(); } catch {}
+          } else if (typeof window !== 'undefined' && window.CosmicMystery?.open) {
+            close();
+            window.CosmicMystery.open();
+          }
+          return;
+        }
+        if (targetTab === 'journal') {
+          _tab = 'journal';
+          _render();
+          try { audio?.tick?.(); } catch {}
+          return;
+        }
       }
       const flt = e.target.closest('[data-jflt]');
       if (flt) { _filter = flt.getAttribute('data-jflt') || 'all'; _render(); return; }
@@ -364,6 +401,32 @@ const CosmicJournal = (() => {
     const titleEl = _overlayEl?.querySelector('#v7j-title');
     const name = (typeof SAVE !== 'undefined' && SAVE?.name) ? String(SAVE.name).trim() : '';
     if (titleEl) titleEl.textContent = name ? `${name}’s Cosmic Journal` : 'Cosmic Journal';
+
+    const panel = _overlayEl?.querySelector('.v7j-panel');
+    if (panel) panel.classList.toggle('mystery-wide', _tab === 'mystery');
+    _overlayEl?.querySelectorAll('.v7j-tab[data-jtab]').forEach((b) => {
+      b.classList.toggle('on', b.getAttribute('data-jtab') === _tab);
+    });
+
+    const statEl = _overlayEl?.querySelector('#v7j-mystery-stat');
+    const mp = (typeof window !== 'undefined' && window.CosmicMystery?.getProgress)
+      ? window.CosmicMystery.getProgress()
+      : null;
+    if (statEl) {
+      if (mp) {
+        statEl.textContent = `🕸 ${mp.discoveredCount}/${mp.totalNodes} Clues · ${mp.solvedCount}/${mp.totalThreads} Mysteries`;
+        statEl.style.display = '';
+      } else {
+        statEl.style.display = 'none';
+      }
+    }
+
+    if (_tab === 'mystery' && typeof window !== 'undefined' && window.CosmicMystery?.renderInto) {
+      _bodyEl.innerHTML = '<div class="v7j-mystery-host" id="v7j-mystery-host"></div>';
+      const host = _bodyEl.querySelector('#v7j-mystery-host');
+      window.CosmicMystery.renderInto(host, { embedded: true, onCloseParent: () => close() });
+      return;
+    }
 
     const patchHtml = _computeStats().map((p) => {
       const pct = Math.min(100, Math.round((p.val / Math.max(1, p.max)) * 100));
@@ -406,6 +469,8 @@ const CosmicJournal = (() => {
       openCodex('classic');
       return true;
     }
+    _tab = (initialTab === 'mystery' && typeof window !== 'undefined' && window.CosmicMystery?.renderInto) ? 'mystery' : 'journal';
+    try { window.CosmicMystery?.syncFromSave?.({ silent: true }); } catch {}
     _ensureUI();
     if (!_open) {
       _open = true;

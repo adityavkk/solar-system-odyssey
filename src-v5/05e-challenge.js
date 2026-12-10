@@ -734,7 +734,7 @@ function _qtInjectStyle() {
   const st = document.createElement('style');
   st.id = 'v52-qc-style';
   st.textContent = `
-#v52-quick-card{position:fixed;left:50%;bottom:calc(96px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:60;width:min(440px,calc(100vw - 32px));
+#v52-quick-card{position:fixed;left:50%;bottom:calc(96px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:60;width:min(440px,calc(100vw - 32px));max-height:calc(100dvh - 116px);overflow-y:auto;
   padding:14px 16px 14px;border-radius:16px;background:linear-gradient(180deg,rgba(14,26,46,.96),rgba(6,12,24,.97));border:1px solid rgba(110,231,255,.34);
   box-shadow:0 18px 50px rgba(0,0,0,.55),0 0 0 1px rgba(255,255,255,.03) inset;color:#e8f4ff;font:500 15px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif;
   animation:v52qcIn .26s cubic-bezier(.2,.9,.3,1.2)}
@@ -745,8 +745,10 @@ function _qtInjectStyle() {
 #v52-quick-card .qc-tag.new{color:#ffd666}
 #v52-quick-card .qc-ico{flex:none;min-width:34px;height:30px;border-radius:9px;border:1px solid rgba(110,231,255,.3);background:rgba(110,231,255,.08);color:#cfefff;font-size:13px;cursor:pointer;padding:0 8px}
 #v52-quick-card .qc-ico:hover{background:rgba(110,231,255,.18)}
+body.touch-ui #v52-quick-card .qc-ico{min-width:44px;min-height:44px;height:44px;display:inline-flex;align-items:center;justify-content:center;font-size:15px}
+@media (pointer:coarse),(max-width:1180px){#v52-quick-card .qc-ico{min-width:44px;min-height:44px;height:44px;display:inline-flex;align-items:center;justify-content:center;font-size:15px}}
 #v52-quick-card .qc-title{font:700 20px/1.2 system-ui,sans-serif;margin:2px 0 4px;color:#fff}
-#v52-quick-card .qc-text{color:#bcd6ec;font-size:14.5px;margin-bottom:12px}
+#v52-quick-card .qc-text{color:#bcd6ec;font-size:14.5px;margin-bottom:10px}
 #v52-quick-card .qc-q{font:600 17px/1.35 system-ui,sans-serif;color:#fff;margin:2px 0 12px}
 #v52-quick-card .qc-opts{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px}
 #v52-quick-card .qc-opt{min-height:50px;padding:10px 12px;border-radius:12px;border:1px solid rgba(160,210,255,.26);background:rgba(255,255,255,.05);color:#eaf6ff;font:600 14.5px/1.25 system-ui,sans-serif;text-align:left;cursor:pointer;display:flex;gap:8px;align-items:center}
@@ -761,6 +763,7 @@ function _qtInjectStyle() {
 #v52-quick-card .qc-acts{display:flex;gap:8px;flex-wrap:wrap}
 #v52-quick-card .qc-btn{flex:1 1 auto;min-height:46px;padding:0 16px;border-radius:12px;border:1px solid rgba(160,210,255,.26);background:rgba(255,255,255,.05);color:#d9ecfb;font:600 14.5px/1 system-ui,sans-serif;cursor:pointer}
 #v52-quick-card .qc-btn.primary{flex:2 1 auto;background:linear-gradient(180deg,#3fd2ff,#1b8fd6);border-color:#7fe9ff;color:#03121f;font-weight:800}
+#v52-quick-card .qc-btn.race{flex:1 1 auto;background:linear-gradient(180deg,rgba(255,209,102,.24),rgba(230,154,36,.18));border-color:rgba(255,209,102,.62);color:#ffe8a3;font-weight:700}
 #v52-quick-card .qc-btn:hover{filter:brightness(1.1)}
 #v52-quick-card.burst{animation:v52qcPop .5s ease}
 @keyframes v52qcPop{0%{box-shadow:0 0 0 0 rgba(255,214,102,.7)}100%{box-shadow:0 0 0 26px rgba(255,214,102,0)}}
@@ -929,7 +932,7 @@ const _qtPendingDiscoveries = [];
 function showFeatureDiscovery(arg = {}) {
   // Accept a raw surface feature ({ def, scanned }) as well as the plain options object.
   if (arg && arg.def && !arg.name) {
-    arg = { bodyId: arg.bodyId || surface?.bodyId, name: arg.def.name, fact: arg.def.fact, isNew: !arg.scanned, kind: arg.def.kind || 'landmark' };
+    arg = { bodyId: arg.bodyId || surface?.bodyId, featId: arg.def.id || '', name: arg.def.name, fact: arg.def.fact, isNew: !arg.scanned, kind: arg.def.kind || 'landmark' };
   }
   // Never clobber an active unanswered trivia question (e.g. walking through a ? orb right before reaching a landmark)
   if (_qtIsQuestionStage()) {
@@ -937,23 +940,62 @@ function showFeatureDiscovery(arg = {}) {
     return false;
   }
   const { bodyId = surface?.bodyId, name, fact, isNew = false, kind = 'landmark', reward = 12, onDone = null } = arg || {};
+  let featId = arg?.featId || arg?.id || arg?.def?.id || '';
+  if (!featId && bodyId && name) {
+    try {
+      const specFeats = (typeof SURFACE_SPECS !== 'undefined' && SURFACE_SPECS[bodyId]?.features) || [];
+      const hit = specFeats.find(f => f && f.name === name);
+      if (hit?.id) featId = hit.id;
+      else if (typeof surface !== 'undefined' && Array.isArray(surface?.features)) {
+        const sf = surface.features.find(f => f?.def?.name === name);
+        if (sf?.def?.id) featId = sf.def.id;
+      }
+    } catch {}
+  }
   const el = _qtCard();
   const world = _qtWorldName(bodyId);
   const short = _qtFirstSentence(fact);
-  QT.opts = { bodyId, name: name || world, fact: short, isNew, kind, onDone, worldName: world, topic: `${name || ''} ${fact || ''}` };
+  QT.opts = { bodyId, featId, name: name || world, fact: short, isNew, kind, onDone, worldName: world, topic: `${name || ''} ${fact || ''}` };
   QT.usedCustom = false; QT.count = 0; QT.correct = 0;
   QT.stage = 'info'; QT.q = null; QT.answered = false; QT.collapsed = false; QT.openedAt = performance.now();
   _qtHidePill(); _qtStopInterruptWatch();
+  const mediaEntry = window.NasaMediaArchive?.getForLandmark?.(bodyId, featId, QT.opts.name)
+    || window.NasaMediaArchive?.getForWorld?.(bodyId) || null;
+  const mediaHtml = mediaEntry ? (window.NasaMediaArchive.renderInlineStrip(mediaEntry, { compact: true }) || '') : '';
+  const canRace = (typeof G !== 'undefined' && G?.phase === 'surface')
+    && !!(window.SurfaceExpedition && typeof window.SurfaceExpedition.startLandmarkRoute === 'function');
   const tag = isNew ? `Discovered · +${reward} ◆` : (world || 'Discovery');
   el.innerHTML = `${_qtHead(tag, isNew)}
     <div class="qc-title">${esc(QT.opts.name)}</div>
     ${short ? `<div class="qc-text">${esc(_qtClean(short))}</div>` : ''}
+    ${mediaHtml}
     <div class="qc-acts">
       <button type="button" class="qc-btn primary" data-qc="trivia">❓ Quick Trivia (+15 ◆) →</button>
+      ${canRace ? '<button type="button" class="qc-btn race" data-qc="race">⚡ Race Rings</button>' : ''}
       <button type="button" class="qc-btn" data-qc="keep">Keep Exploring</button>
     </div>`;
   _qtBindCommon(el);
+  if (mediaEntry) {
+    el.querySelectorAll('[data-v9-open-theater]').forEach(btn => {
+      btn.addEventListener('click', e => {
+        e.stopPropagation();
+        clearTimeout(QT.autoT); QT.autoT = 0;
+        const playVideo = btn.getAttribute('data-v9-play-video') === '1';
+        window.NasaMediaArchive?.openTheater?.(mediaEntry, { playVideo });
+      });
+    });
+  }
   el.querySelector('[data-qc="trivia"]').addEventListener('click', e => { e.stopPropagation(); _qtRenderTrivia(); });
+  el.querySelector('[data-qc="race"]')?.addEventListener('click', e => {
+    e.stopPropagation();
+    closeQuickCard();
+    try { window.SurfaceExpedition?.startLandmarkRoute?.(bodyId, featId); } catch {}
+  });
+  try {
+    window.dispatchEvent(new CustomEvent('sso:landmark-scan', {
+      detail: { bodyId, featId, name: QT.opts.name, isNew: !!isNew, kind }
+    }));
+  } catch {}
   if (_qtCinematicBusy()) {
     collapseActiveTriviaToPill('cinematic');
     return true;

@@ -37,8 +37,9 @@ const HUDFocus = (() => {
     ['WASD', 'Fly / Walk'], ['Q', 'Warp'], ['C', 'Orbit'], ['E', 'Land / Interact'],
     ['X', 'D-Scan Signals'], ['V', 'Camera / View'], ['T', 'Sky Time / Scope'], ['P', 'Photo Studio'],
     ['M', 'Star Chart'], ['G', 'Galaxy Explorer'], ['U', 'Stargaze Sky'], ['J', 'Interstellar Jump'],
-    ['L', 'Cosmic Journal'], ['N', 'Rocket Launch'], ['Z', 'Powers of Ten'], ['Tab', 'Overview'],
-    ['R', 'Rover / Throttle'], ['Esc', 'Back / Close']
+    ['L', 'Cosmic Journal'], ['N', 'Rocket Launch'], ['Z', 'Powers of Ten'],
+    ['K', 'Mystery Board'], ['H', 'Spaceflight History'], ['F', 'Field Visor (surface)'],
+    ['Tab', 'Overview'], ['R', 'Rover / Throttle'], ['Esc', 'Back / Close']
   ];
   const _tmpVec = typeof THREE !== 'undefined' ? new THREE.Vector3() : null;
 
@@ -221,13 +222,15 @@ const HUDFocus = (() => {
       menu = document.createElement('div');
       menu.id = 'v7-modes-menu'; menu.className = 'hidden';
       menu.setAttribute('role', 'menu'); menu.setAttribute('aria-label', 'Modes & Experiences');
-      menu.innerHTML = '<div class="v7-mm-sec">EXPERIENCES</div><div class="v7-mm-grid" id="v7-mm-exp"></div>' +
+      menu.innerHTML =
+        '<div class="v7-mm-sec">DISCOVERY &amp; ARCHIVES</div><div class="v7-mm-grid" id="v7-mm-v9"></div>' +
+        '<div class="v7-mm-sec">EXPERIENCES</div><div class="v7-mm-grid" id="v7-mm-exp"></div>' +
         '<div class="v7-mm-sec">FLIGHT &amp; VIEW</div><div class="v7-mm-grid" id="v7-mm-flt"></div>';
       document.body.appendChild(menu);
     }
     _modesMenu = menu;
 
-    const expHost = _el('v7-mm-exp'), fltHost = _el('v7-mm-flt');
+    const v9Host = _el('v7-mm-v9'), expHost = _el('v7-mm-exp'), fltHost = _el('v7-mm-flt');
     const reparent = (ids, host) => {
       if (!host) return;
       for (const id of ids) {
@@ -241,6 +244,29 @@ const HUDFocus = (() => {
     };
     reparent(MODE_EXP_IDS, expHost);
     reparent(MODE_FLT_IDS, fltHost);
+
+    if (v9Host && !_el('btn-v9-mystery')) {
+      v9Host.appendChild(_makeQuickModeBtn('btn-v9-mystery', '🕸 Mystery Board <kbd>K</kbd>', 'Open Cosmic Mystery Detective Board (K)',
+        () => window.CosmicMystery?.open?.()));
+    }
+    if (v9Host && !_el('btn-v9-history')) {
+      v9Host.appendChild(_makeQuickModeBtn('btn-v9-history', '⏳ Spaceflight History <kbd>H</kbd>', 'Interactive Spaceflight History Time-Machine 1957–2030 (H)',
+        () => window.CosmicHistoryLab?.openTimeline?.()));
+    }
+    if (v9Host && !_el('btn-v9-compare')) {
+      v9Host.appendChild(_makeQuickModeBtn('btn-v9-compare', '⚖ Scale &amp; Spectrum Lab', 'True-Scale Comparator, Live Light-Time Radio & Spectrum Lens',
+        () => window.CosmicHistoryLab?.openCompare?.()));
+    }
+    if (v9Host && !_el('btn-v9-archive')) {
+      v9Host.appendChild(_makeQuickModeBtn('btn-v9-archive', '📷 Real NASA Archive', 'Open Real NASA Media Archive & Theater',
+        () => window.NasaMediaArchive?.openTheater?.()));
+    }
+    if (v9Host && !_el('btn-v9-visor')) {
+      const visorBtn = _makeQuickModeBtn('btn-v9-visor', '◎ Field Analysis Visor <kbd>F</kbd>', 'Toggle Surface Field Analysis Visor (F)',
+        () => window.SurfaceExpedition?.toggleVisor?.());
+      visorBtn.classList.add('hidden', 'v9-mm-span');
+      v9Host.appendChild(visorBtn);
+    }
 
     if (expHost && !_el('btn-v7-p10')) {
       expHost.appendChild(_makeQuickModeBtn('btn-v7-p10', 'Powers of Ten <kbd>Z</kbd>', 'Continuous cosmic scale zoom (Z)',
@@ -259,16 +285,26 @@ const HUDFocus = (() => {
     }, true);
   }
 
+  function _syncSurfaceModeItems(g) {
+    const visorBtn = _el('btn-v9-visor');
+    if (visorBtn) {
+      const onSurface = !!(g?.phase === 'surface' || _mode === 'surface');
+      visorBtn.classList.toggle('hidden', !onSurface);
+    }
+  }
+
   function _positionModesMenu() {
     if (!_modesMenu || !_modesBtn) return;
     const r = _modesBtn.getBoundingClientRect();
-    _modesMenu.style.left = `${Math.round(Math.max(10, Math.min(r.left, window.innerWidth - 310)))}px`;
+    const mw = Math.min(344, window.innerWidth - 20);
+    _modesMenu.style.left = `${Math.round(Math.max(10, Math.min(r.left, window.innerWidth - mw - 10)))}px`;
     _modesMenu.style.top = `${Math.round(r.bottom + 8)}px`;
   }
 
   function openModesMenu() {
     if (!_modesMenu) return;
     if (_legendOpen) closeKeyLegend();
+    _syncSurfaceModeItems(_getGame());
     _positionModesMenu();
     _modesOpen = true;
     _modesMenu.classList.remove('hidden');
@@ -442,7 +478,7 @@ const HUDFocus = (() => {
     if ((typeof galaxyExplorer !== 'undefined' && galaxyExplorer?.active) || window.__cosmicGame?.galaxyExplorer?.active) return true;
     if ((typeof launchSim !== 'undefined' && (launchSim?.active || launchSim?.pickerOpen)) || window.__cosmicGame?.launchSim?.active || window.__cosmicGame?.launchSim?.pickerOpen) return true;
     if ((typeof PhotoStudio !== 'undefined' && PhotoStudio?.active) || window.PhotoStudio?.active || document.body?.classList.contains('v6-studio-on')) return true;
-    if (typeof document !== 'undefined' && document.querySelector('#starchart:not(.hidden), #hangar:not(.hidden), #codex:not(.hidden), #photo-studio:not(.hidden), #v6-studio-bar:not(.hidden), #launch-picker:not(.hidden), #station-modal:not(.hidden), #challenge-modal:not(.hidden)')) return true;
+    if (typeof document !== 'undefined' && document.querySelector('#starchart:not(.hidden), #hangar:not(.hidden), #codex:not(.hidden), #photo-studio:not(.hidden), #v6-studio-bar:not(.hidden), #launch-picker:not(.hidden), #station-modal:not(.hidden), #challenge-modal:not(.hidden), .v9-modal.on, #v9-nasa-theater:not(.hidden), #v9-mystery-modal.on')) return true;
     return false;
   }
 
@@ -510,6 +546,7 @@ const HUDFocus = (() => {
     }
     _lockConsistentScopeLabel();
     _updateTargetChip();
+    _syncSurfaceModeItems(g);
     _syncOverlaySlots(g);
     _sanitizeBeaconUnitPill();
     return _mode;

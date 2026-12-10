@@ -209,6 +209,18 @@ class CodexUI {
     this.countEl = el.querySelector('.codex-count');
     this.subEl = el.querySelector('#codex-sub');
     this.factPanel = el.querySelector('.codex-fact');
+    if (typeof document !== 'undefined' && !document.getElementById('v9-codex-touch-css')) {
+      const st = document.createElement('style');
+      st.id = 'v9-codex-touch-css';
+      st.textContent = `
+        body.touch-ui #codex .cx-tab,
+        body.touch-ui #codex .codex-close { min-width: 44px !important; min-height: 44px !important; display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; }
+        @media (pointer: coarse), (max-width: 1180px) {
+          #codex .cx-tab, #codex .codex-close { min-width: 44px !important; min-height: 44px !important; display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; }
+        }
+      `;
+      document.head.appendChild(st);
+    }
     el.querySelector('.codex-close').addEventListener('click', onClose);
     el.addEventListener('click', e => { if (e.target === el) onClose(); });
     el.querySelectorAll('.cx-tab').forEach(b => {
@@ -275,17 +287,35 @@ class CodexUI {
         const isScan = !!(SAVE.scannedSigs && SAVE.scannedSigs[s.id]);
         const isDisc = isScan || !!(SAVE.discoveredSigs && SAVE.discoveredSigs[s.id]);
         const col = '#' + s.color.toString(16).padStart(6, '0');
+        const media = isDisc ? (window.NasaMediaArchive?.getForSignature?.(s.id) || null) : null;
         const card = document.createElement('button');
         card.className = 'card photo-card-tile' + (isScan ? '' : ' locked');
         const frame = document.createElement('span');
-        frame.className = 'tile-img';
-        frame.innerHTML = `<span class="sig-tile-glyph" style="color:${isDisc ? col : 'rgba(130,175,215,0.28)'}">${isDisc ? sigTypeGlyph(s) : '?'}</span>`;
+        if (isDisc && media) {
+          frame.className = 'tile-img v9-sig-photo';
+          const src = window.NasaMediaArchive.resolvePhotoSrc(media);
+          const fbBody = media.fallbackBodyId || media.bodyId || 'earth';
+          frame.innerHTML = `<img src="${esc(src)}" alt="${esc(formatCodexText(s.name))}" loading="lazy" decoding="async" data-v9-fb-body="${esc(fbBody)}" onerror="window.NasaMediaArchive&&window.NasaMediaArchive._onImgError(this)">` +
+            (media.year ? `<span class="v9-sig-yr">${esc(media.year)}</span>` : '') +
+            (media.video ? `<span class="v9-sig-vid-dot">▶ Video</span>` : '');
+          frame.title = `Open Real NASA View: ${media.title}`;
+          frame.addEventListener('click', e => {
+            e.stopPropagation();
+            this.showSigFact(s, isDisc, isScan);
+            window.NasaMediaArchive?.openTheater?.(media);
+          });
+        } else {
+          frame.className = 'tile-img';
+          frame.innerHTML = `<span class="sig-tile-glyph" style="color:${isDisc ? col : 'rgba(130,175,215,0.28)'}">${isDisc ? sigTypeGlyph(s) : '?'}</span>`;
+        }
         const nm = document.createElement('span');
         nm.className = 'name';
         nm.textContent = isDisc ? formatCodexText(s.name) : `Unresolved (${s.code})`;
         const sub = document.createElement('span');
         sub.className = 'card-sub';
-        sub.textContent = isScan ? `${s.agency} · ${formatCodexText(s.au).split(' (')[0]}` : isDisc ? 'Detected — warp close & scan' : 'Pulse D-Scan (X) to locate';
+        sub.textContent = isScan
+          ? `${media?.year ? media.year + ' · ' : ''}${s.agency} · ${formatCodexText(s.au).split(' (')[0]}`
+          : isDisc ? `${media?.year ? media.year + ' · ' : ''}Detected — warp close & scan` : 'Pulse D-Scan (X) to locate';
         card.append(frame, nm, sub);
         if (isScan) {
           const badge = document.createElement('span');
@@ -312,12 +342,26 @@ class CodexUI {
       const frame = document.createElement('span');
       frame.className = 'tile-img';
       if (unlocked) {
+        const worldMedia = window.NasaMediaArchive?.getForWorld?.(entry.bodyId) || null;
+        frame.className = 'tile-img v9-sig-photo';
         const img = document.createElement('img');
         img.src = photoUrl(entry.bodyId);
         img.alt = entry.displayName || entry.worldName || entry.word;
         img.decoding = 'async';
         img.loading = 'lazy';
         frame.appendChild(img);
+        if (worldMedia?.year) {
+          const yr = document.createElement('span');
+          yr.className = 'v9-sig-yr';
+          yr.textContent = String(worldMedia.year);
+          frame.appendChild(yr);
+        }
+        if (worldMedia?.video) {
+          const vd = document.createElement('span');
+          vd.className = 'v9-sig-vid-dot';
+          vd.textContent = '▶ Video';
+          frame.appendChild(vd);
+        }
       } else {
         frame.style.setProperty('--c1', prof.c1);
         frame.style.setProperty('--c2', prof.c2);
@@ -374,18 +418,31 @@ class CodexUI {
   showSigFact(s, isDisc, isScan) {
     const cleanName = formatCodexText(s.name);
     const cleanAu = formatCodexText(s.au);
+    const media = isDisc ? (window.NasaMediaArchive?.getForSignature?.(s.id) || null) : null;
+    const mediaHtml = media ? (window.NasaMediaArchive.renderInlineStrip(media, { compact: false }) || '') : '';
     if (!isDisc) {
       this.factPanel.innerHTML = `<div class="fact-head"><b>${esc(s.code)}</b> · unresolved cosmic signature</div>
         <div class="fact-text">Launch into space and press <b>X</b> (or tap <b>D-SCAN</b> on the ship HUD) to triangulate this hidden astronomical signal.</div>`;
     } else if (!isScan) {
       this.factPanel.innerHTML = `<div class="fact-head"><b>${esc(cleanName)}</b> · ${esc(s.code)} · signal detected</div>
+        ${mediaHtml}
         <div class="fact-text">Located at ${esc(cleanAu)}. Select it in your <b>Overview → Sigs</b> tab, engage <b>Warp</b>, and press <b>T / E</b> up close to archive its full dossier (+${s.rewardCrystals} crystals, +${s.rewardStars} star${s.rewardStars > 1 ? 's' : ''}).</div>`;
     } else {
       this.factPanel.innerHTML = `
         <div class="fact-head"><b>${esc(cleanName)}</b> · ${esc(s.kind)} · ${esc(s.agency)}</div>
+        ${mediaHtml}
         <div class="fact-text">${esc(formatCodexText(s.summary))}</div>
         <div class="fact-stats"><span>${esc(cleanAu)}</span><span>${esc(s.launched)}</span><span>${esc(s.signalFreq)}</span><span>${esc(formatCodexText(s.telemetry))}</span></div>
         <ul class="sg-lore" style="margin-top:8px">${s.lore.map(l => `<li>${esc(formatCodexText(l))}</li>`).join('')}</ul>`;
+    }
+    if (media) {
+      this.factPanel.querySelectorAll('[data-v9-open-theater]').forEach(btn => {
+        btn.addEventListener('click', e => {
+          e.stopPropagation();
+          const playVideo = btn.getAttribute('data-v9-play-video') === '1';
+          window.NasaMediaArchive?.openTheater?.(media, { playVideo });
+        });
+      });
     }
     this.factPanel.classList.remove('hidden');
     this.factPanel.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
@@ -402,6 +459,8 @@ class CodexUI {
       this.factPanel.classList.remove('hidden');
       return;
     }
+    const worldMedia = window.NasaMediaArchive?.getForWorld?.(id) || null;
+    const worldMediaHtml = worldMedia ? (window.NasaMediaArchive.renderInlineStrip(worldMedia, { compact: false }) || '') : '';
     const stats = meta.au
       ? `<div class="fact-stats">
           <span>${esc(meta.au)}</span><span>${esc(meta.diameter)}</span>
@@ -414,11 +473,21 @@ class CodexUI {
         <div class="codex-info">
           <div class="fact-head"><b>${esc(meta.name)}</b> · ${esc(meta.kind || '')}</div>
           <div class="fact-text">${esc(entry.fact)}</div>
+          ${worldMediaHtml}
           ${stats}
           ${factBlocksHtml(id)}
         </div>
       </div>`;
     bindPhotoButtons(this.factPanel);
+    if (worldMedia) {
+      this.factPanel.querySelectorAll('[data-v9-open-theater]').forEach(btn => {
+        btn.addEventListener('click', e => {
+          e.stopPropagation();
+          const playVideo = btn.getAttribute('data-v9-play-video') === '1';
+          window.NasaMediaArchive?.openTheater?.(worldMedia, { playVideo });
+        });
+      });
+    }
     this.factPanel.classList.remove('hidden');
     this.factPanel.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   }

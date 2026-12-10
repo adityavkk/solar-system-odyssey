@@ -433,6 +433,7 @@ window.addEventListener('keydown', e => {
     else if (k === 'g') { e.preventDefault(); galaxyExplorer.open('milkyway'); }
     else if (k === 'u') { e.preventDefault(); openStargaze('free'); }
     else if (k === 'k') {
+      if (!e.shiftKey && typeof window !== 'undefined' && window.CosmicMystery) return;
       e.preventDefault();
       const on = !(SAVE.constellationsOn !== false);
       SAVE.constellationsOn = on; persistSave();

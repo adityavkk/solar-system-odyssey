@@ -234,6 +234,24 @@ Object.assign(PlanetSurfaceWorld.prototype, {
   _clampSurfaceTags(cam) {
     const tags = this._surfaceTags;
     if (!tags || !tags.length || !cam) return;
+    const visorOn = !!(typeof window !== 'undefined' && window.SurfaceExpedition?.visorOpen);
+    if (visorOn) {
+      for (let i = 0; i < tags.length; i++) {
+        const sp = tags[i]?.sprite;
+        if (sp && sp.visible) {
+          sp.userData._visorHid = true;
+          sp.visible = false;
+        }
+      }
+      return;
+    }
+    for (let i = 0; i < tags.length; i++) {
+      const sp = tags[i]?.sprite;
+      if (sp && sp.userData?._visorHid) {
+        sp.visible = true;
+        sp.userData._visorHid = false;
+      }
+    }
     const W = (typeof window !== 'undefined' && window.innerWidth) || 1280;
     const H = (typeof window !== 'undefined' && window.innerHeight) || 720;
     if (W < 64 || H < 64) return;

@@ -9,17 +9,35 @@
   const st = document.createElement('style');
   st.id = 'v52-surf-style';
   st.textContent = `
+#surface-hud.v52{max-height:calc(100vh - 148px);overflow-y:auto}
 #surface-hud.v52 #surf-world-meta,#surface-hud.v52 .sh-section{display:none!important}
 #surface-hud.v52 .sh-title{font-size:18px;margin-bottom:4px}
 #surface-hud.v52 #surf-landmarks{display:flex!important;flex-direction:column;gap:6px;margin:8px 0}
+#surface-hud.v52 #surf-experiments-wrap{margin:4px 0 8px}
+#surface-hud.v52 .sh-exp-hdr{display:flex;align-items:center;justify-content:space-between;font-size:10px;font-weight:700;letter-spacing:0.8px;text-transform:uppercase;color:#ffd24a;margin:6px 0 4px;font-family:var(--font-mono,ui-monospace,monospace)}
+#surface-hud.v52 #surf-experiments{display:flex!important;flex-direction:column;gap:5px}
 #surface-hud.v52 .sl-item{min-height:44px;font-size:13px;display:flex;align-items:center;gap:8px;text-align:left}
+#surface-hud.v52 .sl-item.exp-item{border-color:rgba(255,210,74,0.34);background:rgba(255,210,74,0.07)}
+#surface-hud.v52 .sl-item.exp-item .sl-dot{color:#ffd24a}
+#surface-hud.v52 .sl-item.exp-item.scanned{border-color:rgba(76,227,160,0.45);background:rgba(76,227,160,0.1)}
+#surface-hud.v52 .sl-item.exp-item.scanned .sl-dot{color:var(--green)}
 #surface-hud.v52 .sh-actions{display:grid!important;grid-template-columns:1fr;gap:6px}
+#surface-hud.v52 .sh-sub-actions{display:grid;grid-template-columns:1fr 1fr;gap:6px}
 #surface-hud.v52 .sh-btn{min-height:46px;font-size:14px}
+#surface-hud.v52 .sh-btn.compact{min-height:44px;padding:6px 7px;font-size:12px;line-height:1.15}
+#surface-hud.v52 .sh-btn.route-btn{border-color:rgba(255,210,74,0.52);background:linear-gradient(135deg,rgba(120,76,12,0.52),rgba(48,32,12,0.72));color:#fff0bd}
+#surface-hud.v52 .sh-btn.nasa-btn{border-color:rgba(110,231,255,0.48);background:linear-gradient(135deg,rgba(16,64,108,0.68),rgba(12,34,68,0.82));color:#dff6ff}
 #surface-hud.v52 .sh-btn.launch{grid-column:auto}
-body.touch-ui.surf-panel-open #surface-hud.v52 #surf-landmarks,body.touch-ui.surf-panel-open #surface-hud.v52 .sh-actions{display:none!important}
-#surf-prompt .ctx-btn.v52{min-height:40px;padding:6px 14px;font-size:13px;gap:8px}
+body.touch-ui.surf-panel-open #surface-hud.v52 #surf-landmarks,body.touch-ui.surf-panel-open #surface-hud.v52 #surf-experiments-wrap,body.touch-ui.surf-panel-open #surface-hud.v52 .sh-actions{display:none!important}
+#surf-prompt .ctx-btn.v52{min-height:44px;padding:6px 14px;font-size:13px;gap:8px}
 #surf-prompt .ctx-btn.v52 .kbd{min-width:22px;padding:0 6px}
 body.v52-stick-known #stick-hint{display:none!important}
+.cmp-mark.exp i{border-radius:2px;transform:rotate(45deg);background:#ffd24a;box-shadow:0 0 8px #ffd24a}
+.cmp-mark.event i{width:9px;height:9px;border-radius:50%;background:#3ef6ff;box-shadow:0 0 12px #3ef6ff,0 0 4px #fff;animation:v9CmpPulse 1.05s ease-in-out infinite}
+.cmp-mark.event span{color:#7ef6ff;font-weight:700}
+@keyframes v9CmpPulse{0%,100%{transform:scale(1);opacity:1}50%{transform:scale(1.45);opacity:0.55}}
+body.reduced-motion .cmp-mark.event i{animation:none}
+@media (prefers-reduced-motion:reduce){.cmp-mark.event i{animation:none}}
 `;
   document.head.appendChild(st);
 })();
@@ -1113,12 +1131,99 @@ function renderSurfaceHud() {
     });
     listEl.appendChild(btn);
   }
+
+  // Bespoke Field Experiments section (30 planet-specific science activities across showcase worlds)
+  let expWrap = $('surf-experiments-wrap');
+  if (!expWrap && listEl?.parentNode) {
+    expWrap = document.createElement('div');
+    expWrap.id = 'surf-experiments-wrap';
+    expWrap.innerHTML = `<div class="sh-exp-hdr"><span>Field Experiments</span><span id="surf-exp-cnt"></span></div><div id="surf-experiments"></div>`;
+    listEl.parentNode.insertBefore(expWrap, listEl.nextSibling);
+  }
+  const exps = surface._planetInteractables || [];
+  if (expWrap) {
+    if (exps.length > 0) {
+      expWrap.style.display = '';
+      const expList = $('surf-experiments');
+      expList.innerHTML = '';
+      let doneCnt = 0;
+      for (const it of exps) {
+        const done = !!SAVE.planetActs?.[`${surface.bodyId}:${it.id}`];
+        if (done) doneCnt++;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'sl-item exp-item' + (done ? ' scanned' : '');
+        btn.innerHTML = `<span class="sl-dot">${done ? '✓' : '✦'}</span><span>${esc(it.label)}</span>`;
+        btn.title = `Walk to ${it.label}`;
+        btn.addEventListener('click', () => {
+          if (typeof surface.walkTo === 'function') surface.walkTo(it.x, it.z);
+          else surface.setWalkTarget(it.x, it.z);
+          showBanner(`Walking to <b>${esc(it.label)}</b>`, 1.6);
+        });
+        expList.appendChild(btn);
+      }
+      setText($('surf-exp-cnt'), `${doneCnt}/${exps.length}`);
+    } else {
+      expWrap.style.display = 'none';
+    }
+  }
+
+  // Compact Ring Race (with best saved medal) + NASA Archive quick actions
+  const actParent = $('btn-surf-challenges')?.parentNode;
+  let subRow = $('surf-sub-actions');
+  if (!subRow && actParent) {
+    subRow = document.createElement('div');
+    subRow.id = 'surf-sub-actions';
+    subRow.className = 'sh-sub-actions';
+    const routeBtn = document.createElement('button');
+    routeBtn.type = 'button';
+    routeBtn.id = 'btn-surf-route';
+    routeBtn.className = 'sh-btn compact route-btn';
+    routeBtn.addEventListener('click', () => {
+      window.SurfaceExpedition?.startWorldRoute?.();
+    });
+    const nasaBtn = document.createElement('button');
+    nasaBtn.type = 'button';
+    nasaBtn.id = 'btn-surf-nasa';
+    nasaBtn.className = 'sh-btn compact nasa-btn';
+    nasaBtn.textContent = '📷 NASA Archive';
+    nasaBtn.addEventListener('click', () => {
+      const arch = window.NasaMediaArchive;
+      if (arch?.openTheater) {
+        arch.openTheater(arch.getForWorld ? arch.getForWorld(surface.bodyId) : surface.bodyId);
+      } else if (typeof openCodex === 'function') {
+        openCodex('photos');
+      }
+    });
+    subRow.appendChild(routeBtn);
+    subRow.appendChild(nasaBtn);
+    actParent.insertBefore(subRow, $('btn-surf-challenges'));
+  }
+  const routeBtnEl = $('btn-surf-route');
+  if (routeBtnEl) {
+    let bestMedal = window.SurfaceExpedition?.getBestRouteMedal?.(surface.bodyId) || null;
+    if (!bestMedal) {
+      const rm = SAVE.routes?.[surface.bodyId] || SAVE.routeMedals?.[surface.bodyId];
+      if (rm) {
+        const rk = { bronze: 1, silver: 2, gold: 3 };
+        let top = 0;
+        for (const v of Object.values(rm)) {
+          const r = rk[v?.medal] || 0;
+          if (r > top) { top = r; bestMedal = v.medal; }
+        }
+      }
+    }
+    const medalIcon = bestMedal === 'gold' ? ' 🥇' : bestMedal === 'silver' ? ' 🥈' : bestMedal === 'bronze' ? ' 🥉' : '';
+    routeBtnEl.textContent = `⚡ Ring Race${medalIcon}`;
+    routeBtnEl.title = bestMedal ? `Best medal: ${bestMedal.toUpperCase()} — Launch 6-gate Ring Race` : 'Launch 6-gate Jetpack/Rover Ring Race';
+  }
+
   // Two big actions: Trivia Quiz + Back to Ship (plus Stargaze right from Earth!).
   setText($('btn-surf-challenges'), 'Trivia Quiz');
   setText($('btn-surf-launch'), 'Back to Ship');
   for (const id of ['btn-surf-facts', 'btn-surf-next']) { const b = $(id); if (b) b.style.display = 'none'; }
   let sgBtn = $('btn-surf-stargaze');
-  if (!sgBtn && $('btn-surf-challenges')?.parentNode) {
+  if (!sgBtn && actParent) {
     sgBtn = document.createElement('button');
     sgBtn.type = 'button';
     sgBtn.id = 'btn-surf-stargaze';
@@ -1126,7 +1231,7 @@ function renderSurfaceHud() {
     sgBtn.style.cssText = 'background:linear-gradient(135deg,rgba(44,68,142,0.85),rgba(20,38,88,0.92));border-color:rgba(138,205,255,0.52);color:#e6f4ff;';
     sgBtn.textContent = 'Stargaze Night Sky';
     sgBtn.addEventListener('click', () => { if (typeof openStargaze === 'function') openStargaze('free'); });
-    $('btn-surf-challenges').parentNode.insertBefore(sgBtn, $('btn-surf-launch'));
+    actParent.insertBefore(sgBtn, $('btn-surf-launch'));
   }
   if (sgBtn) sgBtn.style.display = surface.bodyId === 'earth' ? '' : 'none';
   renderSurfaceProgress();
@@ -1138,21 +1243,73 @@ function renderSurfaceProgress() {
   const p = worldProgress(surface.bodyId);
   const el = $('surf-progress');
   if (!el) return;
-  el.innerHTML = `<span class="sp-chip ${p.scans >= p.total ? 'ok' : ''}">${p.scans}/${p.total} Sites</span>${p.quiz ? '<span class="sp-chip ok">Quiz ✓</span>' : ''}`;
+  const sealChip = SAVE.fieldSeals?.[surface.bodyId] ? '<span class="sp-chip ok">🏅 Seal</span>' : '';
+  const bestMedal = window.SurfaceExpedition?.getBestRouteMedal?.(surface.bodyId) || null;
+  const medalChip = bestMedal ? `<span class="sp-chip ok">${bestMedal === 'gold' ? '🥇' : bestMedal === 'silver' ? '🥈' : '🥉'}</span>` : '';
+  el.innerHTML = `<span class="sp-chip ${p.scans >= p.total ? 'ok' : ''}">${p.scans}/${p.total} Sites</span>${p.quiz ? '<span class="sp-chip ok">Quiz ✓</span>' : ''}${sealChip}${medalChip}`;
 }
 
-// --- Compass strip: bearings to landmarks, base and ship --------------------
+// --- Compass strip: bearings to landmarks, experiments, live field events, base & ship ---
 const COMPASS_FOV = 1.5; // radians either side shown on the strip
 let compassMarks = [];
-function buildCompass() {
+let _compassSig = '';
+
+function _getAugmentedCompassTargets() {
+  const base = surface.getCompassTargets();
+  const camAng = Math.atan2(-Math.sin(surface.camYaw), -Math.cos(surface.camYaw));
+  const rel = (x, z) => {
+    let a = Math.atan2(x - surface.pos.x, z - surface.pos.z) - camAng;
+    while (a > Math.PI) a -= Math.PI * 2;
+    while (a < -Math.PI) a += Math.PI * 2;
+    return -a;
+  };
+  const exps = surface._planetInteractables || [];
+  for (let i = 0; i < exps.length; i++) {
+    const it = exps[i];
+    if (SAVE.planetActs?.[`${surface.bodyId}:${it.id}`]) continue;
+    base.push({
+      id: 'exp:' + it.id,
+      label: it.label,
+      kind: 'exp',
+      done: false,
+      bearing: rel(it.x, it.z),
+      dist: Math.hypot(it.x - surface.pos.x, it.z - surface.pos.z),
+      color: 0xffd24a
+    });
+  }
+  const ev = window.SurfaceExpedition?.getActiveFieldEvent?.();
+  if (ev && ev.bodyId === surface.bodyId) {
+    base.push({
+      id: 'event:' + ev.id,
+      label: ev.shortTitle || ev.title,
+      kind: 'event',
+      done: false,
+      bearing: rel(ev.x, ev.z),
+      dist: Math.hypot(ev.x - surface.pos.x, ev.z - surface.pos.z),
+      color: 0x3ef6ff
+    });
+  }
+  return base;
+}
+
+function _compassSignature(targets) {
+  let sig = String(targets.length);
+  for (let i = 0; i < targets.length; i++) sig += '|' + targets[i].id;
+  return sig;
+}
+
+function buildCompass(preTargets) {
   const track = $('compass-track');
   if (!track) return;
+  const targets = preTargets || _getAugmentedCompassTargets();
+  _compassSig = _compassSignature(targets);
   track.innerHTML = '';
-  compassMarks = surface.getCompassTargets().map(tg => {
+  compassMarks = targets.map(tg => {
     const el = document.createElement('div');
     el.className = `cmp-mark ${tg.kind}`;
     el.style.setProperty('--c', '#' + tg.color.toString(16).padStart(6, '0'));
-    el.innerHTML = `<i></i><span>${tg.kind === 'landmark' ? tg.label : tg.label.toUpperCase()}</span>`;
+    const txt = (tg.kind === 'landmark' || tg.kind === 'exp' || tg.kind === 'event') ? tg.label : tg.label.toUpperCase();
+    el.innerHTML = `<i></i><span>${esc(txt)}</span>`;
     track.appendChild(el);
     return { id: tg.id, el, x: null, done: null, dist: null };
   });
@@ -1160,9 +1317,14 @@ function buildCompass() {
 
 function updateCompass() {
   const track = $('compass-track');
-  if (!track || !compassMarks.length) return;
+  if (!track) return;
+  const targets = _getAugmentedCompassTargets();
+  const sig = _compassSignature(targets);
+  if (sig !== _compassSig || !compassMarks.length) {
+    buildCompass(targets);
+  }
+  if (!compassMarks.length) return;
   const w = track.clientWidth || 300;
-  const targets = surface.getCompassTargets();
   const pad = 22;
   const placed = [];
   const items = [];
@@ -1175,8 +1337,9 @@ function updateCompass() {
     m.el.classList.toggle('edge', !vis);
     if (tg.done !== m.done) { m.done = tg.done; m.el.classList.toggle('done', !!tg.done); }
     m.el.classList.toggle('near', tg.dist < 12);
-    // Priority: center-most undone landmarks get labels first; edge markers show dot only (zero pile-up!)
-    const prio = (tg.kind === 'landmark' ? (tg.done ? 2 : 0) : 3) + Math.abs(tg.bearing) * 0.6;
+    // Priority: live field event -> undone landmarks -> undone experiments -> done landmarks -> base/ship
+    const basePrio = tg.kind === 'event' ? -1 : tg.kind === 'landmark' ? (tg.done ? 2 : 0) : tg.kind === 'exp' ? 0.5 : 3;
+    const prio = basePrio + Math.abs(tg.bearing) * 0.6;
     items.push({ m, x, vis, prio });
   }
   items.sort((a, b) => a.prio - b.prio);
