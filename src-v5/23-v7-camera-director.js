@@ -325,6 +325,7 @@ const CameraDirector = (() => {
 
   const api = {
     get busy() { return _busy; },
+    get active() { return _busy; },
     get shipAlpha() { return _shipAlpha; },
     init, setShipAlpha, frame, release, update
   };

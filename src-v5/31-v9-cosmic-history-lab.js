@@ -458,60 +458,79 @@ const CosmicHistoryLab = (() => {
   });
 
   // --------------------------------------------------------------------------
-  // Universal 3D Multi-Scale Comparison Catalog (35 iconic objects, 10^11x span)
-  // Exact real metric diameters in kilometers (km)
+  // Universal 3D Multi-Scale Comparison Catalog (48 iconic objects, 10^42x span)
+  // Exact real metric diameters in kilometers (km) + surface gravity in m/s²
   // --------------------------------------------------------------------------
   const SCALE_CATEGORIES = [
-    { id: 'all',     label: 'All (35)' },
+    { id: 'all',     label: 'All (48)' },
+    { id: 'micro',   label: 'Micro → Earth' },
     { id: 'human',   label: 'Human & Craft' },
     { id: 'small',   label: 'Comets & Moons' },
     { id: 'planets', label: 'Planets' },
-    { id: 'stars',   label: 'Stars & Giants' }
+    { id: 'stars',   label: 'Stars & Giants' },
+    { id: 'cosmic',  label: 'Cosmic Frontier' }
   ];
 
   const SCALE_CATALOG = [
+    // Micro -> Earth Life & Landmarks (7)
+    { id: 'proton',         name: 'Proton',             shortName: 'Proton',      cat: 'micro',   diameterKm: 1.68e-18,   icon: '⚛️', meshType: 'proton',    color: '#ff6ec7', accent: '#6ee7ff', gravityG: 0,       gravityMs2: 0,       fact: '1.68 femtometers wide — 3 quarks bound by the strong nuclear force.' },
+    { id: 'hydrogen_atom',  name: 'Hydrogen Atom',      shortName: 'H Atom',      cat: 'micro',   diameterKm: 1.06e-13,   icon: '🫧', meshType: 'atom',      color: '#7ef0ff', accent: '#9d7bff', gravityG: 0,       gravityMs2: 0,       fact: '0.106 nm (106 pm) — 63,000× wider than its central proton nucleus!' },
+    { id: 'dna_helix',      name: 'DNA Double Helix',   shortName: 'DNA Helix',   cat: 'micro',   diameterKm: 2.5e-12,    icon: '🧬', meshType: 'dna',       color: '#64f5d2', accent: '#ff70c8', gravityG: 0,       gravityMs2: 0,       fact: '2.5 nm helix width — the spiral molecular blueprint of all life on Earth.' },
+    { id: 'red_blood_cell', name: 'Red Blood Cell',     shortName: 'Blood Cell',  cat: 'micro',   diameterKm: 7.5e-9,     icon: '🩸', meshType: 'bloodcell', color: '#e63946', accent: '#ff8fa3', gravityG: 0,       gravityMs2: 0,       fact: '7.5 μm biconcave disc carrying oxygen through 100,000 km of vessels.' },
+    { id: 'human',          name: 'Human',              shortName: 'Human',       cat: 'micro',   diameterKm: 0.00175,    icon: '🧍', meshType: 'human',     color: '#bfe8ff', accent: '#6ee7ff', gravityG: 1.0,     gravityMs2: 9.81,    fact: '1.75 m tall — perched right near the logarithmic middle of the cosmos!' },
+    { id: 'blue_whale',     name: 'Blue Whale',         shortName: 'Blue Whale',  cat: 'micro',   diameterKm: 0.030,      icon: '🐋', meshType: 'whale',     color: '#3f8cff', accent: '#8ed8ff', gravityG: 1.0,     gravityMs2: 9.81,    fact: '30 m long — largest animal ever known to live on Earth.' },
+    { id: 'mount_everest',  name: 'Mount Everest',      shortName: 'Mt. Everest', cat: 'micro',   diameterKm: 8.849,      icon: '⛰️', meshType: 'mountain',  color: '#edf5ff', accent: '#6a829e', gravityG: 1.0,     gravityMs2: 9.81,    fact: '8.849 km summit elevation — Earth’s highest mountain above sea level.' },
+
     // Human & Spacecraft (8)
-    { id: 'astronaut',    name: 'Astronaut',       shortName: 'Astronaut',   cat: 'human',   diameterKm: 0.0018,     icon: '👨‍🚀', meshType: 'astronaut', color: '#e8f3ff', accent: '#6ee7ff', gravityG: 0,       fact: '1.8 m tall in NASA EMU spacesuit — our human baseline.' },
-    { id: 'rover',        name: 'Hover-Rover',     shortName: 'Hover-Rover', cat: 'human',   diameterKm: 0.0032,     icon: '🚙',  meshType: 'rover',     color: '#ffd166', accent: '#48c9eb', gravityG: 0,       fact: '3.2 m planetary exploration hover-rover.' },
-    { id: 'voyager1',     name: 'Voyager 1',       shortName: 'Voyager 1',   cat: 'human',   diameterKm: 0.013,      icon: '🛰️', meshType: 'voyager',   color: '#ffd166', accent: '#c9d9eb', gravityG: 0,       fact: '13 m magnetometer boom & 3.7 m dish — sailing interstellar space.' },
-    { id: 'jwst',         name: 'JWST',            shortName: 'JWST',        cat: 'human',   diameterKm: 0.021,      icon: '🔭',  meshType: 'jwst',      color: '#f7c948', accent: '#a2bce0', gravityG: 0,       fact: '21 m tennis-court sunshield & 6.5 m gold hexagon mirror.' },
-    { id: 'frigate',      name: 'Starship Frigate',shortName: 'Frigate',     cat: 'human',   diameterKm: 0.030,      icon: '🚀',  meshType: 'frigate',   color: '#9ee0ff', accent: '#ff9e5e', gravityG: 0,       fact: '30 m deep-space exploration frigate hull.' },
-    { id: 'iss',          name: 'ISS',             shortName: 'ISS',         cat: 'human',   diameterKm: 0.109,      icon: '🛸',  meshType: 'iss',       color: '#dbe8f7', accent: '#3b82f6', gravityG: 0,       fact: '109 m orbital laboratory — wider than a football field.' },
-    { id: 'burj_khalifa', name: 'Burj Khalifa',    shortName: 'Burj Khalifa',cat: 'human',   diameterKm: 0.828,      icon: '🏙️', meshType: 'tower',     color: '#bce0f7', accent: '#6ee7ff', gravityG: 1.0,     fact: '828 m spire — Earth’s tallest skyscraper.' },
-    { id: 'everest',      name: 'Mt. Everest',     shortName: 'Everest',     cat: 'human',   diameterKm: 8.85,       icon: '🏔️', meshType: 'mountain',  color: '#e6eff8', accent: '#5f748d', gravityG: 1.0,     fact: '8.85 km summit above sea level — Earth’s highest peak.' },
+    { id: 'astronaut',    name: 'Astronaut',       shortName: 'Astronaut',   cat: 'human',   diameterKm: 0.0018,     icon: '👨‍🚀', meshType: 'astronaut', color: '#e8f3ff', accent: '#6ee7ff', gravityG: 0,       gravityMs2: 0,       fact: '1.8 m tall in NASA EMU spacesuit — our human baseline.' },
+    { id: 'rover',        name: 'Hover-Rover',     shortName: 'Hover-Rover', cat: 'human',   diameterKm: 0.0032,     icon: '🚙',  meshType: 'rover',     color: '#ffd166', accent: '#48c9eb', gravityG: 0,       gravityMs2: 0,       fact: '3.2 m planetary exploration hover-rover.' },
+    { id: 'voyager1',     name: 'Voyager 1',       shortName: 'Voyager 1',   cat: 'human',   diameterKm: 0.013,      icon: '🛰️', meshType: 'voyager',   color: '#ffd166', accent: '#c9d9eb', gravityG: 0,       gravityMs2: 0,       fact: '13 m magnetometer boom & 3.7 m dish — sailing interstellar space.' },
+    { id: 'jwst',         name: 'JWST',            shortName: 'JWST',        cat: 'human',   diameterKm: 0.021,      icon: '🔭',  meshType: 'jwst',      color: '#f7c948', accent: '#a2bce0', gravityG: 0,       gravityMs2: 0,       fact: '21 m tennis-court sunshield & 6.5 m gold hexagon mirror.' },
+    { id: 'frigate',      name: 'Starship Frigate',shortName: 'Frigate',     cat: 'human',   diameterKm: 0.030,      icon: '🚀',  meshType: 'frigate',   color: '#9ee0ff', accent: '#ff9e5e', gravityG: 0,       gravityMs2: 0,       fact: '30 m deep-space exploration frigate hull.' },
+    { id: 'iss',          name: 'ISS',             shortName: 'ISS',         cat: 'human',   diameterKm: 0.109,      icon: '🛸',  meshType: 'iss',       color: '#dbe8f7', accent: '#3b82f6', gravityG: 0,       gravityMs2: 0,       fact: '109 m orbital laboratory — wider than a football field.' },
+    { id: 'burj_khalifa', name: 'Burj Khalifa',    shortName: 'Burj Khalifa',cat: 'human',   diameterKm: 0.828,      icon: '🏙️', meshType: 'tower',     color: '#bce0f7', accent: '#6ee7ff', gravityG: 1.0,     gravityMs2: 9.81,    fact: '828 m spire — Earth’s tallest skyscraper.' },
+    { id: 'everest',      name: 'Mt. Everest',     shortName: 'Everest',     cat: 'human',   diameterKm: 8.85,       icon: '🏔️', meshType: 'mountain',  color: '#e6eff8', accent: '#5f748d', gravityG: 1.0,     gravityMs2: 9.81,    fact: '8.85 km summit above sea level — Earth’s highest peak.' },
 
     // Comets, Asteroids & Moons (12)
-    { id: 'halley',       name: 'Halley’s Comet',  shortName: 'Halley',      cat: 'small',   diameterKm: 11,         icon: '☄️', meshType: 'comet',     color: '#cce7ff', accent: '#5eb0ff', gravityG: 0.00003, fact: '11 km icy nucleus trailing a glowing solar coma & ion tail.' },
-    { id: 'phobos',       name: 'Phobos',          shortName: 'Phobos',      cat: 'small',   diameterKm: 22.5,       icon: '🥔',  meshType: 'asteroid',  color: '#b8a290', accent: '#6f5c4e', gravityG: 0.00058, fact: '22.5 km Martian moon scarred by giant Stickney Crater.' },
-    { id: 'miranda',      name: 'Miranda',         shortName: 'Miranda',     cat: 'small',   diameterKm: 472,        icon: '🧊',  meshType: 'moon',      texKind: 'miranda',   color: '#ced5df', accent: '#7c8696', gravityG: 0.008,   fact: '472 km Uranian moon with Verona Rupes — a 20 km ice cliff.' },
-    { id: 'enceladus',    name: 'Enceladus',       shortName: 'Enceladus',   cat: 'small',   diameterKm: 504,        icon: '❄️', meshType: 'moon',      texKind: 'enceladus', color: '#eef8ff', accent: '#7cc2eb', gravityG: 0.011,   fact: '504 km mirror-bright icy moon erupting salty ocean geysers.' },
-    { id: 'vesta',        name: 'Vesta',           shortName: 'Vesta',       cat: 'small',   diameterKm: 525,        icon: '🪨',  meshType: 'asteroid',  color: '#bab4aa', accent: '#756f66', gravityG: 0.025,   fact: '525 km protoplanet with a 22 km central crater mountain.' },
-    { id: 'ceres',        name: 'Ceres',           shortName: 'Ceres',       cat: 'small',   diameterKm: 940,        icon: '🌑',  meshType: 'moon',      texKind: 'ceres',     color: '#9a9da5', accent: '#60636b', gravityG: 0.029,   fact: '940 km dwarf planet — largest body in the Asteroid Belt.' },
-    { id: 'pluto',        name: 'Pluto',           shortName: 'Pluto',       cat: 'small',   diameterKm: 2377,       icon: '🤍',  meshType: 'planet',    texKind: 'pluto',     color: '#e0c9b5', accent: '#8e624e', gravityG: 0.063,   fact: '2,377 km Kuiper world crowned by Tombaugh Regio’s nitrogen heart.' },
-    { id: 'europa',       name: 'Europa',          shortName: 'Europa',      cat: 'small',   diameterKm: 3121,       icon: '🧊',  meshType: 'moon',      texKind: 'europa',    color: '#e5f1fb', accent: '#a86f4d', gravityG: 0.134,   fact: '3,121 km fractured ice world hiding a global saltwater ocean.' },
-    { id: 'moon',         name: 'The Moon',        shortName: 'Moon',        cat: 'small',   diameterKm: 3474,       icon: '🌙',  meshType: 'moon',      texKind: 'moon',      color: '#d6dce4', accent: '#7e8592', gravityG: 0.165,   fact: '3,474 km wide — over a quarter of Earth’s diameter.' },
-    { id: 'io',           name: 'Io',              shortName: 'Io',          cat: 'small',   diameterKm: 3643,       icon: '🌋',  meshType: 'moon',      texKind: 'io',        color: '#f5dd58', accent: '#d65e1f', gravityG: 0.183,   fact: '3,643 km volcanic moon reshaped by 400+ active sulfur vents.' },
-    { id: 'titan',        name: 'Titan',           shortName: 'Titan',       cat: 'small',   diameterKm: 5150,       icon: '🌫️', meshType: 'moon',      texKind: 'titan',     color: '#e9aa4b', accent: '#a36820', gravityG: 0.138,   fact: '5,150 km orange-hazed giant moon — larger than Mercury!' },
-    { id: 'ganymede',     name: 'Ganymede',        shortName: 'Ganymede',    cat: 'small',   diameterKm: 5268,       icon: '🧲',  meshType: 'moon',      texKind: 'ganymede',  color: '#b7ac9f', accent: '#6f6459', gravityG: 0.146,   fact: '5,268 km — largest moon in the Solar System, with a magnetic field.' },
+    { id: 'halley',       name: 'Halley’s Comet',  shortName: 'Halley',      cat: 'small',   diameterKm: 11,         icon: '☄️', meshType: 'comet',     color: '#cce7ff', accent: '#5eb0ff', gravityG: 0.00003, gravityMs2: 0.0003,  fact: '11 km icy nucleus trailing a glowing solar coma & ion tail.' },
+    { id: 'phobos',       name: 'Phobos',          shortName: 'Phobos',      cat: 'small',   diameterKm: 22.5,       icon: '🥔',  meshType: 'asteroid',  color: '#b8a290', accent: '#6f5c4e', gravityG: 0.00058, gravityMs2: 0.0057,  fact: '22.5 km Martian moon scarred by giant Stickney Crater.' },
+    { id: 'miranda',      name: 'Miranda',         shortName: 'Miranda',     cat: 'small',   diameterKm: 472,        icon: '🧊',  meshType: 'moon',      texKind: 'miranda',   color: '#ced5df', accent: '#7c8696', gravityG: 0.008,   gravityMs2: 0.079,   fact: '472 km Uranian moon with Verona Rupes — a 20 km ice cliff.' },
+    { id: 'enceladus',    name: 'Enceladus',       shortName: 'Enceladus',   cat: 'small',   diameterKm: 504,        icon: '❄️', meshType: 'moon',      texKind: 'enceladus', color: '#eef8ff', accent: '#7cc2eb', gravityG: 0.011,   gravityMs2: 0.113,   fact: '504 km mirror-bright icy moon erupting salty ocean geysers.' },
+    { id: 'vesta',        name: 'Vesta',           shortName: 'Vesta',       cat: 'small',   diameterKm: 525,        icon: '🪨',  meshType: 'asteroid',  color: '#bab4aa', accent: '#756f66', gravityG: 0.025,   gravityMs2: 0.25,    fact: '525 km protoplanet with a 22 km central crater mountain.' },
+    { id: 'ceres',        name: 'Ceres',           shortName: 'Ceres',       cat: 'small',   diameterKm: 940,        icon: '🌑',  meshType: 'moon',      texKind: 'ceres',     color: '#9a9da5', accent: '#60636b', gravityG: 0.029,   gravityMs2: 0.28,    fact: '940 km dwarf planet — largest body in the Asteroid Belt.' },
+    { id: 'pluto',        name: 'Pluto',           shortName: 'Pluto',       cat: 'small',   diameterKm: 2377,       icon: '🤍',  meshType: 'planet',    texKind: 'pluto',     color: '#e0c9b5', accent: '#8e624e', gravityG: 0.063,   gravityMs2: 0.62,    fact: '2,377 km Kuiper world crowned by Tombaugh Regio’s nitrogen heart.' },
+    { id: 'europa',       name: 'Europa',          shortName: 'Europa',      cat: 'small',   diameterKm: 3121,       icon: '🧊',  meshType: 'moon',      texKind: 'europa',    color: '#e5f1fb', accent: '#a86f4d', gravityG: 0.134,   gravityMs2: 1.31,    fact: '3,121 km fractured ice world hiding a global saltwater ocean.' },
+    { id: 'moon',         name: 'The Moon',        shortName: 'Moon',        cat: 'small',   diameterKm: 3474,       icon: '🌙',  meshType: 'moon',      texKind: 'moon',      color: '#d6dce4', accent: '#7e8592', gravityG: 0.165,   gravityMs2: 1.62,    fact: '3,474 km wide — over a quarter of Earth’s diameter.' },
+    { id: 'io',           name: 'Io',              shortName: 'Io',          cat: 'small',   diameterKm: 3643,       icon: '🌋',  meshType: 'moon',      texKind: 'io',        color: '#f5dd58', accent: '#d65e1f', gravityG: 0.183,   gravityMs2: 1.80,    fact: '3,643 km volcanic moon reshaped by 400+ active sulfur vents.' },
+    { id: 'titan',        name: 'Titan',           shortName: 'Titan',       cat: 'small',   diameterKm: 5150,       icon: '🌫️', meshType: 'moon',      texKind: 'titan',     color: '#e9aa4b', accent: '#a36820', gravityG: 0.138,   gravityMs2: 1.35,    fact: '5,150 km orange-hazed giant moon — larger than Mercury!' },
+    { id: 'ganymede',     name: 'Ganymede',        shortName: 'Ganymede',    cat: 'small',   diameterKm: 5268,       icon: '🧲',  meshType: 'moon',      texKind: 'ganymede',  color: '#b7ac9f', accent: '#6f6459', gravityG: 0.146,   gravityMs2: 1.43,    fact: '5,268 km — largest moon in the Solar System, with a magnetic field.' },
 
     // Planets (8)
-    { id: 'mercury',      name: 'Mercury',         shortName: 'Mercury',     cat: 'planets', diameterKm: 4879,       icon: '☿️', meshType: 'planet',    texKind: 'mercury',   color: '#b2ada5', accent: '#6a655f', gravityG: 0.38,    fact: '4,879 km iron-cored innermost planet — smaller than Ganymede.' },
-    { id: 'mars',         name: 'Mars',            shortName: 'Mars',        cat: 'planets', diameterKm: 6779,       icon: '🔴',  meshType: 'planet',    texKind: 'mars',      color: '#e36639', accent: '#993618', gravityG: 0.38,    fact: '6,779 km Red Planet — half Earth’s width, home to Olympus Mons.' },
-    { id: 'venus',        name: 'Venus',           shortName: 'Venus',       cat: 'planets', diameterKm: 12104,      icon: '🟡',  meshType: 'planet',    texKind: 'venus',     color: '#eed18b', accent: '#c98838', gravityG: 0.90,    fact: '12,104 km Earth’s size twin shrouded in golden sulfuric clouds.' },
-    { id: 'earth',        name: 'Earth',           shortName: 'Earth',       cat: 'planets', diameterKm: 12742,      icon: '🌍',  meshType: 'planet',    texKind: 'earth',     color: '#3096f0', accent: '#3ec47c', gravityG: 1.00,    fact: '12,742 km blue ocean homeworld — 1.00 D⊕ planetary reference.' },
-    { id: 'neptune',      name: 'Neptune',         shortName: 'Neptune',     cat: 'planets', diameterKm: 49244,      icon: '🔵',  meshType: 'planet',    texKind: 'neptune',   color: '#4076ff', accent: '#1e3fb8', gravityG: 1.14,    fact: '49,244 km deep-azure ice giant swept by 2,100 km/h winds.' },
-    { id: 'uranus',       name: 'Uranus',          shortName: 'Uranus',      cat: 'planets', diameterKm: 50724,      icon: '🩵',  meshType: 'planet',    texKind: 'uranus',    color: '#88e7f2', accent: '#4ab4cc', rings: true, ringTilt: 1.48, gravityG: 0.89, fact: '50,724 km sideways-spinning ice giant with faint tilted rings.' },
-    { id: 'saturn',       name: 'Saturn',          shortName: 'Saturn',      cat: 'planets', diameterKm: 116460,     icon: '🪐',  meshType: 'planet',    texKind: 'saturn',    color: '#f1db9f', accent: '#c59b54', rings: true, ringTilt: 0.46, gravityG: 1.07, fact: '116,460 km ringed gas giant (9.14× Earth; rings span 282,000 km).' },
-    { id: 'jupiter',      name: 'Jupiter',         shortName: 'Jupiter',     cat: 'planets', diameterKm: 139820,     icon: '🟠',  meshType: 'planet',    texKind: 'jupiter',   color: '#e9b47e', accent: '#c55935', gravityG: 2.53,    fact: '139,820 km king of planets — 1,321 Earths fit inside its volume!' },
+    { id: 'mercury',      name: 'Mercury',         shortName: 'Mercury',     cat: 'planets', diameterKm: 4879,       icon: '☿️', meshType: 'planet',    texKind: 'mercury',   color: '#b2ada5', accent: '#6a655f', gravityG: 0.38,    gravityMs2: 3.70,    fact: '4,879 km iron-cored innermost planet — smaller than Ganymede.' },
+    { id: 'mars',         name: 'Mars',            shortName: 'Mars',        cat: 'planets', diameterKm: 6779,       icon: '🔴',  meshType: 'planet',    texKind: 'mars',      color: '#e36639', accent: '#993618', gravityG: 0.38,    gravityMs2: 3.72,    fact: '6,779 km Red Planet — half Earth’s width, home to Olympus Mons.' },
+    { id: 'venus',        name: 'Venus',           shortName: 'Venus',       cat: 'planets', diameterKm: 12104,      icon: '🟡',  meshType: 'planet',    texKind: 'venus',     color: '#eed18b', accent: '#c98838', gravityG: 0.90,    gravityMs2: 8.87,    fact: '12,104 km Earth’s size twin shrouded in golden sulfuric clouds.' },
+    { id: 'earth',        name: 'Earth',           shortName: 'Earth',       cat: 'planets', diameterKm: 12742,      icon: '🌍',  meshType: 'planet',    texKind: 'earth',     color: '#3096f0', accent: '#3ec47c', gravityG: 1.00,    gravityMs2: 9.81,    fact: '12,742 km blue ocean homeworld — 1.00 D⊕ planetary reference.' },
+    { id: 'neptune',      name: 'Neptune',         shortName: 'Neptune',     cat: 'planets', diameterKm: 49244,      icon: '🔵',  meshType: 'planet',    texKind: 'neptune',   color: '#4076ff', accent: '#1e3fb8', gravityG: 1.14,    gravityMs2: 11.15,   fact: '49,244 km deep-azure ice giant swept by 2,100 km/h winds.' },
+    { id: 'uranus',       name: 'Uranus',          shortName: 'Uranus',      cat: 'planets', diameterKm: 50724,      icon: '🩵',  meshType: 'planet',    texKind: 'uranus',    color: '#88e7f2', accent: '#4ab4cc', rings: true, ringTilt: 1.48, gravityG: 0.89, gravityMs2: 8.69, fact: '50,724 km sideways-spinning ice giant with faint tilted rings.' },
+    { id: 'saturn',       name: 'Saturn',          shortName: 'Saturn',      cat: 'planets', diameterKm: 116460,     icon: '🪐',  meshType: 'planet',    texKind: 'saturn',    color: '#f1db9f', accent: '#c59b54', rings: true, ringTilt: 0.46, gravityG: 1.07, gravityMs2: 10.44, fact: '116,460 km ringed gas giant (9.14× Earth; rings span 282,000 km).' },
+    { id: 'jupiter',      name: 'Jupiter',         shortName: 'Jupiter',     cat: 'planets', diameterKm: 139820,     icon: '🟠',  meshType: 'planet',    texKind: 'jupiter',   color: '#e9b47e', accent: '#c55935', gravityG: 2.53,    gravityMs2: 24.79,   fact: '139,820 km king of planets — 1,321 Earths fit inside its volume!' },
 
     // Stars & Cosmic Giants (7)
-    { id: 'proxima',      name: 'Proxima Centauri',shortName: 'Proxima',     cat: 'stars',   diameterKm: 214550,     icon: '🔥',  meshType: 'star',      color: '#ff5c2e', accent: '#ff2814', starCore: '#ffd6ad', starColor: '#ff4f24', starCorona: '#ff2a14', gravityG: 168,   fact: '214,550 km red dwarf — nearest star to the Sun, just 1.53× Jupiter!' },
-    { id: 'sun',          name: 'The Sun',         shortName: 'Sun',         cat: 'stars',   diameterKm: 1392700,    icon: '☀️', meshType: 'star',      color: '#ffb830', accent: '#ff6400', starCore: '#fff9dc', starColor: '#ffb224', starCorona: '#ff6800', gravityG: 27.9,  fact: '1,392,700 km G-type star — 1.3 million Earths fit inside!' },
-    { id: 'sirius_a',     name: 'Sirius A',        shortName: 'Sirius A',    cat: 'stars',   diameterKm: 2380000,    icon: '✨',  meshType: 'star',      color: '#96d0ff', accent: '#4b9cff', starCore: '#ffffff', starColor: '#8cc9ff', starCorona: '#4492ff', gravityG: 19.6,  fact: '2,380,000 km brightest star in Earth’s night sky (1.71× the Sun).' },
-    { id: 'sgr_a',        name: 'Sagittarius A*',  shortName: 'Sgr A*',      cat: 'stars',   diameterKm: 24000000,   icon: '🕳️', meshType: 'blackhole', color: '#ff9636', accent: '#ff4208', gravityG: 0,       fact: '24,000,000 km event horizon — Milky Way’s 4.3M-solar-mass black hole!' },
-    { id: 'arcturus',     name: 'Arcturus',        shortName: 'Arcturus',    cat: 'stars',   diameterKm: 35300000,   icon: '🟠',  meshType: 'star',      color: '#ff8e36', accent: '#ff4c12', starCore: '#ffebc2', starColor: '#ff8528', starCorona: '#ff4610', gravityG: 0.047, fact: '35,300,000 km orange giant — 25.3× wider than our Sun.' },
-    { id: 'rigel',        name: 'Rigel',           shortName: 'Rigel',       cat: 'stars',   diameterKm: 109800000,  icon: '💎',  meshType: 'star',      color: '#7ac0ff', accent: '#3682ff', starCore: '#f4faff', starColor: '#6eb4ff', starCorona: '#2c78ff', gravityG: 0.095, fact: '109,800,000 km blue supergiant blazing 120,000× brighter than the Sun.' },
-    { id: 'betelgeuse',   name: 'Betelgeuse',      shortName: 'Betelgeuse',  cat: 'stars',   diameterKm: 1064000000, icon: '🔴',  meshType: 'star',      color: '#ff471e', accent: '#cc1404', starCore: '#ffc080', starColor: '#ff3f1a', starCorona: '#d41204', gravityG: 0.0003,fact: '1,064,000,000 km red supergiant — wider than Mars’s entire orbit!' }
+    { id: 'proxima',      name: 'Proxima Centauri',shortName: 'Proxima',     cat: 'stars',   diameterKm: 214550,     icon: '🔥',  meshType: 'star',      color: '#ff5c2e', accent: '#ff2814', starCore: '#ffd6ad', starColor: '#ff4f24', starCorona: '#ff2a14', gravityG: 168,   gravityMs2: 1648,    fact: '214,550 km red dwarf — nearest star to the Sun, just 1.53× Jupiter!' },
+    { id: 'sun',          name: 'The Sun',         shortName: 'Sun',         cat: 'stars',   diameterKm: 1392700,    icon: '☀️', meshType: 'star',      color: '#ffb830', accent: '#ff6400', starCore: '#fff9dc', starColor: '#ffb224', starCorona: '#ff6800', gravityG: 27.9,  gravityMs2: 274.0,   fact: '1,392,700 km G-type star — 1.3 million Earths fit inside!' },
+    { id: 'sirius_a',     name: 'Sirius A',        shortName: 'Sirius A',    cat: 'stars',   diameterKm: 2380000,    icon: '✨',  meshType: 'star',      color: '#96d0ff', accent: '#4b9cff', starCore: '#ffffff', starColor: '#8cc9ff', starCorona: '#4492ff', gravityG: 19.6,  gravityMs2: 192.2,   fact: '2,380,000 km brightest star in Earth’s night sky (1.71× the Sun).' },
+    { id: 'sgr_a',        name: 'Sagittarius A*',  shortName: 'Sgr A*',      cat: 'stars',   diameterKm: 24000000,   icon: '🕳️', meshType: 'blackhole', color: '#ff9636', accent: '#ff4208', gravityG: 0,       gravityMs2: 0,       fact: '24,000,000 km event horizon — Milky Way’s 4.3M-solar-mass black hole!' },
+    { id: 'arcturus',     name: 'Arcturus',        shortName: 'Arcturus',    cat: 'stars',   diameterKm: 35300000,   icon: '🟠',  meshType: 'star',      color: '#ff8e36', accent: '#ff4c12', starCore: '#ffebc2', starColor: '#ff8528', starCorona: '#ff4610', gravityG: 0.047, gravityMs2: 0.46,    fact: '35,300,000 km orange giant — 25.3× wider than our Sun.' },
+    { id: 'rigel',        name: 'Rigel',           shortName: 'Rigel',       cat: 'stars',   diameterKm: 109800000,  icon: '💎',  meshType: 'star',      color: '#7ac0ff', accent: '#3682ff', starCore: '#f4faff', starColor: '#6eb4ff', starCorona: '#2c78ff', gravityG: 0.095, gravityMs2: 0.93,    fact: '109,800,000 km blue supergiant blazing 120,000× brighter than the Sun.' },
+    { id: 'betelgeuse',   name: 'Betelgeuse',      shortName: 'Betelgeuse',  cat: 'stars',   diameterKm: 1064000000, icon: '🔴',  meshType: 'star',      color: '#ff471e', accent: '#cc1404', starCore: '#ffc080', starColor: '#ff3f1a', starCorona: '#d41204', gravityG: 0.0003,gravityMs2: 0.003,   fact: '1,064,000,000 km red supergiant — wider than Mars’s entire orbit!' },
+
+    // Cosmic Frontier: Solar Edge -> Observable Universe (6)
+    { id: 'oort_cloud',          name: 'Oort Cloud',          shortName: 'Oort Cloud',  cat: 'cosmic', diameterKm: 1.5e13,   icon: '❄️', meshType: 'oort',     color: '#88e2ff', accent: '#4da6ff', gravityG: 0, gravityMs2: 0, fact: '~100,000 AU icy cometary shell enveloping our entire Solar System.' },
+    { id: 'pillars_creation',    name: 'Pillars of Creation', shortName: 'Pillars',     cat: 'cosmic', diameterKm: 4.7e13,   icon: '🌫️', meshType: 'nebula',   color: '#ffb066', accent: '#4ad6e8', gravityG: 0, gravityMs2: 0, fact: '~5 light-years tall — towering stellar nursery columns in the Eagle Nebula.' },
+    { id: 'omega_centauri',      name: 'Omega Centauri',      shortName: 'ω Centauri',  cat: 'cosmic', diameterKm: 1.6e15,   icon: '🌟', meshType: 'cluster',  color: '#ffe5a3', accent: '#8ec8ff', gravityG: 0, gravityMs2: 0, fact: '~170 light-years wide — dazzling globular cluster of 10 million stars.' },
+    { id: 'milky_way',           name: 'Milky Way Galaxy',    shortName: 'Milky Way',   cat: 'cosmic', diameterKm: 1.0e18,   icon: '🌌', meshType: 'galaxy',   color: '#8cc9ff', accent: '#ffd480', galaxyStyle: 'mw',  gravityG: 0, gravityMs2: 0, fact: '~105,700 light-years across — our barred spiral home of 200+ billion stars.' },
+    { id: 'andromeda',           name: 'Andromeda (M31)',     shortName: 'Andromeda',   cat: 'cosmic', diameterKm: 2.08e18,  icon: '🌀', meshType: 'galaxy',   color: '#b6a8ff', accent: '#ffe1a8', galaxyStyle: 'm31', gravityG: 0, gravityMs2: 0, fact: '~220,000 light-years wide — 1-trillion-star neighbor approaching at 110 km/s.' },
+    { id: 'observable_universe', name: 'Observable Universe', shortName: 'Universe',    cat: 'cosmic', diameterKm: 8.8e23,   icon: '✨', meshType: 'universe', color: '#c49bff', accent: '#ffd166', gravityG: 0, gravityMs2: 0, fact: '~93 billion light-years across — 2 trillion galaxies woven in a cosmic web!' }
   ];
 
   const SCALE_CATALOG_MAP = new Map(SCALE_CATALOG.map(o => [o.id, o]));
@@ -523,13 +542,15 @@ const CosmicHistoryLab = (() => {
     { id: 'stars',     label: '☀️ Stars & Giants',   ids: ['earth', 'jupiter', 'proxima', 'sun', 'sirius_a', 'sgr_a', 'arcturus', 'rigel', 'betelgeuse'], focus: 'sun', ref: 'earth' },
     { id: 'craft',     label: '🛰️ Craft vs Phobos',  ids: ['astronaut', 'rover', 'voyager1', 'jwst', 'frigate', 'iss', 'burj_khalifa', 'everest', 'halley', 'phobos'], focus: 'iss', ref: 'astronaut' },
     { id: 'giants',    label: '🔥 Sun → Betelgeuse', ids: ['sun', 'sirius_a', 'sgr_a', 'arcturus', 'rigel', 'betelgeuse'], focus: 'sun', ref: 'sun' },
+    { id: 'micro',     label: '🔬 Micro → Human',    ids: ['proton', 'hydrogen_atom', 'dna_helix', 'red_blood_cell', 'human', 'blue_whale', 'mount_everest'], focus: 'dna_helix', ref: 'human' },
+    { id: 'universe',  label: '🌌 Solar → Universe', ids: ['earth', 'sun', 'oort_cloud', 'pillars_creation', 'omega_centauri', 'milky_way', 'andromeda', 'observable_universe'], focus: 'milky_way', ref: 'sun' },
     { id: 'clear',     label: '✨ Custom Clear',     ids: ['earth', 'moon'], focus: 'earth', ref: 'earth' }
   ];
 
   const SCALE3D_CAM_DIST = 6.4;
   const SCALE3D_FOV_DEG = 44;
-  const SCALE3D_MIN_LOG = -3.9; // ~0.000126 km/unit (12.6 cm/unit)
-  const SCALE3D_MAX_LOG = 9.4;  // ~2.5e9 km/unit
+  const SCALE3D_MIN_LOG = -19.0; // 1e-19 km/unit (0.1 fm/unit — resolves subatomic protons!)
+  const SCALE3D_MAX_LOG = 24.5;  // ~3.16e24 km/unit (frames the 93 Gly Observable Universe!)
 
   // State
   let _uiBuilt = false;
@@ -561,6 +582,8 @@ const CosmicHistoryLab = (() => {
   let _scaleCat = 'all';
   let _scaleSearch = '';
   let _scalePresetId = 'planets';
+  let _scaleDropActive = false;
+  let _scaleToastTimer = 0;
   let _scale3d = null; // live WebGL sandbox instance (disposed completely on close / tab leave)
 
   // FSS Tuner state
@@ -1115,6 +1138,7 @@ const CosmicHistoryLab = (() => {
           height: 100%;
           pointer-events: none;
           z-index: 2;
+          transition: opacity 0.14s ease;
         }
         .s3d-tag {
           position: absolute;
@@ -1337,7 +1361,70 @@ const CosmicHistoryLab = (() => {
           border-color: #7ef0ff;
           color: #fff;
         }
+        .s3d-cam-btn.on {
+          background: rgba(255, 209, 102, 0.24);
+          border-color: #ffd166;
+          color: #fff8dc;
+          box-shadow: 0 0 14px rgba(255, 209, 102, 0.34);
+        }
         .s3d-cam-btn:active { transform: scale(0.95); }
+        .s3d-drop-pill {
+          position: absolute;
+          top: 40px;
+          right: 10px;
+          z-index: 6;
+          display: none;
+          align-items: center;
+          gap: 8px;
+          max-width: min(520px, calc(100% - 20px));
+          padding: 7px 12px;
+          border-radius: 999px;
+          font-family: var(--font-mono, ui-monospace, monospace);
+          font-size: 10.5px;
+          font-weight: 700;
+          color: #eef8ff;
+          background: rgba(5, 13, 28, 0.86);
+          border: 1px solid rgba(255, 209, 102, 0.56);
+          backdrop-filter: blur(8px);
+          -webkit-backdrop-filter: blur(8px);
+          box-shadow: 0 6px 20px rgba(0, 0, 0, 0.52);
+          pointer-events: none;
+          white-space: nowrap;
+          overflow: hidden;
+          text-overflow: ellipsis;
+        }
+        .s3d-drop-pill.on { display: inline-flex; }
+        .s3d-drop-pill .d-a { color: #7ef0ff; }
+        .s3d-drop-pill .d-b { color: #ffd166; }
+        .s3d-drop-pill .d-sep { opacity: 0.6; }
+        body.touch-ui .s3d-drop-pill { top: 10px; }
+        @media (max-width: 920px) {
+          .s3d-drop-pill, body.touch-ui .s3d-drop-pill { top: auto; bottom: 62px; right: 10px; }
+        }
+        .s3d-toast {
+          position: absolute;
+          left: 50%;
+          bottom: 64px;
+          transform: translateX(-50%) translateY(8px);
+          z-index: 8;
+          padding: 7px 14px;
+          border-radius: 999px;
+          font-family: var(--font-mono, ui-monospace, monospace);
+          font-size: 11px;
+          font-weight: 700;
+          color: #ecfff8;
+          background: rgba(8, 36, 46, 0.92);
+          border: 1px solid rgba(104, 240, 184, 0.65);
+          box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
+          pointer-events: none;
+          opacity: 0;
+          transition: opacity 0.2s ease, transform 0.2s ease;
+          white-space: nowrap;
+        }
+        .s3d-toast.on {
+          opacity: 1;
+          transform: translateX(-50%) translateY(0);
+        }
         .s3d-tray-wrap {
           display: flex;
           flex-direction: column;
@@ -1523,6 +1610,9 @@ const CosmicHistoryLab = (() => {
           .s3d-hud-tl { max-width: calc(100% - 20px); padding: 7px 10px; }
           .s3d-hud-ratio { font-size: 12px; }
           .s3d-stage { height: clamp(290px, 44dvh, 390px); }
+          .s3d-hud-br { gap: 4px; flex-wrap: wrap; justify-content: flex-end; max-width: calc(100% - 140px); }
+          .s3d-cam-btn { padding: 0 8px; font-size: 11px; }
+          .s3d-drop-pill { top: auto; bottom: 62px; right: 10px; font-size: 9.8px; padding: 6px 10px; }
         }
       `;
       document.head.appendChild(st);
@@ -1730,6 +1820,8 @@ const CosmicHistoryLab = (() => {
         else if (act === 'zoom-out') _scale3dZoomBy(0.28);
         else if (act === 'fit') _scale3dFitAll(false);
         else if (act === 'reset') _scale3dFitAll(true);
+        else if (act === 'drop') _toggleGravityDrop();
+        else if (act === 'snapshot') _captureScalePostcard();
         _audio()?.tick?.();
       }
     });
@@ -2100,17 +2192,56 @@ const CosmicHistoryLab = (() => {
   // --------------------------------------------------------------------------
   // Interactive 3D Universal Size Comparison Sandbox — Pure Math Layer
   // --------------------------------------------------------------------------
+  const KM_PER_LY = 9.4607304725808e12;
+
   function _fmtMetricDiam(km) {
     if (!Number.isFinite(km) || km <= 0) return '0 m';
-    if (km < 0.01) return `${(km * 1000).toFixed(1)} m`;
+    if (km < 1e-15) {
+      const fm = km * 1e18;
+      return `${fm >= 100 ? Math.round(fm).toLocaleString() : fm >= 10 ? fm.toFixed(1) : Number(fm.toFixed(2))} fm`;
+    }
+    if (km < 1e-12) {
+      const pm = km * 1e15;
+      return `${pm >= 100 ? Math.round(pm).toLocaleString() : pm >= 10 ? pm.toFixed(1) : Number(pm.toFixed(2))} pm`;
+    }
+    if (km < 1e-9) {
+      const nm = km * 1e12;
+      return `${nm >= 100 ? Math.round(nm).toLocaleString() : nm >= 10 ? nm.toFixed(1) : Number(nm.toFixed(2))} nm`;
+    }
+    if (km < 1e-6) {
+      const um = km * 1e9;
+      return `${um >= 100 ? Math.round(um).toLocaleString() : um >= 10 ? um.toFixed(1) : Number(um.toFixed(2))} μm`;
+    }
+    if (km < 1e-3) {
+      const mm = km * 1e6;
+      return `${mm >= 100 ? Math.round(mm).toLocaleString() : mm >= 10 ? mm.toFixed(1) : Number(mm.toFixed(2))} mm`;
+    }
+    if (km < 0.01) {
+      const m = km * 1000;
+      return `${m >= 10 ? m.toFixed(1) : Number(m.toFixed(2))} m`;
+    }
     if (km < 1) return `${Math.round(km * 1000).toLocaleString()} m`;
-    if (km < 100) return `${Number(km.toFixed(2))} km`;
+    if (km < 100) return `${Number(km.toFixed(3))} km`;
     if (km < 1e6) return `${Math.round(km).toLocaleString()} km`;
     if (km < 1e9) {
       const m = km / 1e6;
       return `${m >= 100 ? m.toFixed(0) : m >= 10 ? m.toFixed(1) : m.toFixed(2)}M km`;
     }
-    return `${(km / 1e9).toFixed(2)}B km`;
+    if (km < 1e10) return `${(km / 1e9).toFixed(2)}B km`;
+    if (km < 2e13) {
+      const au = km / KM_PER_AU;
+      return `${au >= 1000 ? Math.round(au).toLocaleString() : au >= 10 ? au.toFixed(1) : au.toFixed(2)} AU`;
+    }
+    if (km < KM_PER_LY * 1e6) {
+      const ly = km / KM_PER_LY;
+      return `${ly >= 100 ? Math.round(ly).toLocaleString() : ly >= 10 ? ly.toFixed(1) : ly.toFixed(2)} ly`;
+    }
+    if (km < KM_PER_LY * 1e9) {
+      const mly = km / (KM_PER_LY * 1e6);
+      return `${mly >= 100 ? Math.round(mly).toLocaleString() : mly >= 10 ? mly.toFixed(1) : mly.toFixed(2)} Mly`;
+    }
+    const gly = km / (KM_PER_LY * 1e9);
+    return `${gly >= 100 ? Math.round(gly).toLocaleString() : gly >= 10 ? gly.toFixed(1) : gly.toFixed(2)} Gly`;
   }
 
   function _fmtMultiplier(v) {
@@ -2128,7 +2259,7 @@ const CosmicHistoryLab = (() => {
   function _computeScaleRatios(focusObj, refObj) {
     const f = focusObj || SCALE_CATALOG_MAP.get('earth');
     const r = refObj || SCALE_CATALOG_MAP.get('earth');
-    const diamRatio = f.diameterKm / Math.max(1e-12, r.diameterKm);
+    const diamRatio = f.diameterKm / Math.max(1e-30, r.diameterKm);
     const areaRatio = diamRatio * diamRatio;
     const volRatio = diamRatio * diamRatio * diamRatio;
     let headline, subline;
@@ -2139,8 +2270,8 @@ const CosmicHistoryLab = (() => {
       headline = `${f.name} is ${_fmtMultiplier(diamRatio)} wider and ${_fmtMultiplier(volRatio)} the volume of ${r.name}`;
       subline = `${_fmtMetricDiam(f.diameterKm)} vs ${_fmtMetricDiam(r.diameterKm)} · Surface area ${_fmtMultiplier(areaRatio)}`;
     } else {
-      const invD = 1 / Math.max(1e-18, diamRatio);
-      const invV = 1 / Math.max(1e-36, volRatio);
+      const invD = r.diameterKm / Math.max(1e-30, f.diameterKm);
+      const invV = invD * invD * invD;
       headline = `${r.name} is ${_fmtMultiplier(invD)} wider and ${_fmtMultiplier(invV)} the volume of ${f.name}`;
       subline = `${f.name} is ${diamRatio >= 0.01 ? (diamRatio * 100).toFixed(1) + '%' : diamRatio.toExponential(1) + '×'} of ${r.name}’s width (${_fmtMetricDiam(f.diameterKm)} vs ${_fmtMetricDiam(r.diameterKm)})`;
     }
@@ -2153,6 +2284,7 @@ const CosmicHistoryLab = (() => {
     if (obj.id === 'uranus') return r * 1.32;
     if (obj.id === 'sgr_a') return r * 2.95;
     if (obj.meshType === 'comet') return r * 1.35;
+    if (obj.meshType === 'galaxy') return r * 1.12;
     return r;
   }
 
@@ -2205,12 +2337,12 @@ const CosmicHistoryLab = (() => {
           perim += req;
         }
         ringRadiusKm = Math.max((perim / (2 * Math.PI)) * 1.16, maxOuter * 1.55);
-        const dThetas = reqSegs.map(req => (req / Math.max(1e-12, perim)) * Math.PI * 2);
+        const dThetas = reqSegs.map(req => (req / Math.max(1e-30, perim)) * Math.PI * 2);
         // Guarantee every chord strictly exceeds outerR_i + outerR_j + clearance (even for n=2 or skewed sizes)
         for (let i = 0; i < n; i++) {
           const chord = 2 * ringRadiusKm * Math.sin(Math.min(Math.PI, dThetas[i]) * 0.5);
           if (chord < reqSegs[i] * 1.03) {
-            ringRadiusKm *= (reqSegs[i] * 1.06) / Math.max(1e-12, chord);
+            ringRadiusKm *= (reqSegs[i] * 1.06) / Math.max(1e-30, chord);
           }
         }
         // Also guard all non-adjacent pairs so nothing can ever intersect across the ring
@@ -2227,7 +2359,7 @@ const CosmicHistoryLab = (() => {
             const chord = 2 * ringRadiusKm * Math.sin(dAng * 0.5);
             const minNeed = (outers[i] + outers[j]) * 1.06;
             if (chord < minNeed) {
-              ringRadiusKm *= (minNeed * 1.04) / Math.max(1e-12, chord);
+              ringRadiusKm *= (minNeed * 1.04) / Math.max(1e-30, chord);
             }
           }
         }
@@ -2248,7 +2380,7 @@ const CosmicHistoryLab = (() => {
         }
       }
     } else {
-      // 'lineup': tangent side-by-side resting cleanly on y = 0 floor, zero overlap across 12+ orders of magnitude
+      // 'lineup': tangent side-by-side resting cleanly on y = 0 floor, zero overlap across 42+ orders of magnitude
       let xCur = 0;
       for (let i = 0; i < n; i++) {
         const obj = objs[i];
@@ -2287,9 +2419,9 @@ const CosmicHistoryLab = (() => {
       minZ = Math.min(minZ, it.zKm - it.outerRKm);
       maxZ = Math.max(maxZ, it.zKm + it.outerRKm);
     }
-    const spanX = Math.max(1e-9, maxX - minX);
-    const spanY = Math.max(1e-9, maxY - minY);
-    const spanZ = Math.max(1e-9, maxZ - minZ);
+    const spanX = Math.max(1e-30, maxX - minX);
+    const spanY = Math.max(1e-30, maxY - minY);
+    const spanZ = Math.max(1e-30, maxZ - minZ);
     const centerKm = {
       x: (minX + maxX) * 0.5,
       y: mode === 'nested' ? 0 : (minY + maxY) * 0.5,
@@ -2303,7 +2435,7 @@ const CosmicHistoryLab = (() => {
     const diagSpan = mode === 'orbit' ? Math.max(spanX, spanZ) * 1.15 : spanX;
     const scaleForW = (diagSpan * 1.28) / visWUnits;
     const scaleForH = (spanY * 1.28) / visHUnits;
-    const fitScaleKm = Math.max(1e-4, scaleForW, scaleForH);
+    const fitScaleKm = Math.max(1e-22, scaleForW, scaleForH);
 
     return {
       mode,
@@ -2320,12 +2452,12 @@ const CosmicHistoryLab = (() => {
     const visHUnits = 2 * SCALE3D_CAM_DIST * Math.tan(halfFovRad);
     const diamSpan = Math.max(item.radiusKm * 2, item.outerRKm * 1.38);
     // Target focused object filling ~54% of viewport height so surrounding scale neighbors stay visible!
-    return Math.max(1e-4, diamSpan / (visHUnits * 0.54));
+    return Math.max(1e-22, diamSpan / (visHUnits * 0.54));
   }
 
-  function _computeNormalizedTransform(posKm, radiusKm, camTargetKm, viewScaleKm, camPosUnits, isNested) {
-    const sc = Math.max(1e-6, viewScaleKm);
-    // 64-bit IEEE-754 double subtraction FIRST -> eliminates Float32 vertex jitter across 10^11x!
+  function _computeNormalizedTransform(posKm, radiusKm, camTargetKm, viewScaleKm, camPosUnits, isNested, out) {
+    const sc = Math.max(1e-30, viewScaleKm);
+    // 64-bit IEEE-754 double subtraction FIRST -> eliminates Float32 vertex jitter across 10^42x!
     const rawX = (posKm.x - camTargetKm.x) / sc;
     const rawY = (posKm.y - camTargetKm.y) / sc;
     const rawZ = (posKm.z - camTargetKm.z) / sc;
@@ -2372,6 +2504,12 @@ const CosmicHistoryLab = (() => {
     const meshVisible = renderR >= 0.0035;
     const hitRadius = Math.max(renderR * 1.08, 0.28);
 
+    if (out) {
+      out.sx = sx; out.sy = sy; out.sz = sz; out.renderR = renderR; out.rawR = rawR;
+      out.compressed = compressed; out.insideFade = insideFade;
+      out.beaconAlpha = beaconAlpha; out.meshVisible = meshVisible; out.hitRadius = hitRadius;
+      return out;
+    }
     return { sx, sy, sz, renderR, rawR, compressed, insideFade, beaconAlpha, meshVisible, hitRadius };
   }
 
@@ -2405,27 +2543,42 @@ const CosmicHistoryLab = (() => {
   function _computeScaleBar(viewScaleKm, viewportH, fovDeg = SCALE3D_FOV_DEG, camDist = SCALE3D_CAM_DIST) {
     const h = Math.max(120, viewportH || 400);
     const visHUnits = 2 * camDist * Math.tan((fovDeg * 0.5) * Math.PI / 180);
-    const kmPerPx = (visHUnits / h) * Math.max(1e-6, viewScaleKm);
+    const kmPerPx = (visHUnits / h) * Math.max(1e-30, viewScaleKm);
     const targetPx = 112;
     const rawKm = kmPerPx * targetPx;
-    const exp = Math.floor(Math.log10(Math.max(1e-9, rawKm)));
+    const exp = Math.floor(Math.log10(Math.max(1e-30, rawKm)));
     const pow10 = Math.pow(10, exp);
     const norm = rawKm / pow10;
     const step = norm < 1.5 ? 1 : norm < 3.5 ? 2 : norm < 7.5 ? 5 : 10;
     const niceKm = step * pow10;
-    const barPx = _clamp(niceKm / Math.max(1e-12, kmPerPx), 54, 178);
+    const barPx = _clamp(niceKm / Math.max(1e-35, kmPerPx), 54, 178);
 
     let refLabel = '';
-    if (niceKm < 0.05) {
-      refLabel = `${(niceKm / 0.0018).toFixed(niceKm < 0.005 ? 1 : 0)}× Human`;
+    if (niceKm < 1e-15) {
+      const rP = niceKm / 1.68e-18;
+      refLabel = `${rP >= 10 ? Math.round(rP).toLocaleString() : rP.toFixed(1)}× Proton`;
+    } else if (niceKm < 1e-10) {
+      const rH = niceKm / 1.06e-13;
+      refLabel = `${rH >= 10 ? Math.round(rH).toLocaleString() : rH.toFixed(1)}× H Atom`;
+    } else if (niceKm < 1e-5) {
+      const rRbc = niceKm / 7.5e-9;
+      refLabel = `${rRbc >= 10 ? Math.round(rRbc).toLocaleString() : rRbc.toFixed(1)}× Blood Cell`;
+    } else if (niceKm < 0.05) {
+      refLabel = `${(niceKm / 0.00175).toFixed(niceKm < 0.005 ? 1 : 0)}× Human`;
     } else if (niceKm < 1500) {
       refLabel = `${(niceKm / 8.85).toFixed(niceKm < 20 ? 1 : 0)}× Everest`;
     } else if (niceKm < 450000) {
       const rE = niceKm / 12742;
       refLabel = `${rE >= 10 ? rE.toFixed(1) : rE.toFixed(2)} D⊕`;
-    } else {
+    } else if (niceKm < 1e11) {
       const rS = niceKm / 1392700;
       refLabel = `${rS >= 100 ? Math.round(rS).toLocaleString() : rS >= 10 ? rS.toFixed(1) : rS.toFixed(2)} D☉`;
+    } else if (niceKm < 5e15) {
+      const rO = niceKm / 1.5e13;
+      refLabel = `${rO >= 10 ? Math.round(rO).toLocaleString() : rO.toFixed(2)}× Oort Cloud`;
+    } else {
+      const rM = niceKm / 1.0e18;
+      refLabel = `${rM >= 100 ? Math.round(rM).toLocaleString() : rM >= 10 ? rM.toFixed(1) : rM.toFixed(2)}× Milky Way`;
     }
     return { niceKm, barPx, label: _fmtMetricDiam(niceKm), refLabel };
   }
@@ -3161,8 +3314,384 @@ const CosmicHistoryLab = (() => {
         tail.position.set(1.75, 0.35, -0.2);
         grp.add(tail);
       }
+    } else if (obj.meshType === 'proton') {
+      // Glowing quantum probability sphere + 3 spinning quarks + gluon flux tubes
+      const shellMat = new THREE.ShaderMaterial({
+        uniforms: {
+          uColA: { value: new THREE.Color('#ff6ec7') },
+          uColB: { value: new THREE.Color('#6ee7ff') },
+          uOpacity: { value: 0.85 }
+        },
+        vertexShader:
+          'varying vec3 vNormal; varying vec3 vWorldPos;' +
+          'void main() { vNormal = normalize(mat3(modelMatrix) * normal); vec4 wp = modelMatrix * vec4(position, 1.0); vWorldPos = wp.xyz; gl_Position = projectionMatrix * viewMatrix * wp; }',
+        fragmentShader:
+          'uniform vec3 uColA; uniform vec3 uColB; uniform float uOpacity; varying vec3 vNormal; varying vec3 vWorldPos;' +
+          'void main() {' +
+            'vec3 N = normalize(vNormal); vec3 V = normalize(cameraPosition - vWorldPos);' +
+            'float fres = pow(1.0 - max(dot(N, V), 0.0), 2.1);' +
+            'vec3 col = mix(uColA, uColB, fres);' +
+            'gl_FragColor = vec4(col, (0.14 + fres * 0.72) * uOpacity);' +
+          '}',
+        transparent: true, depthWrite: false, blending: THREE.AdditiveBlending
+      });
+      grp.add(new THREE.Mesh(shared.unitSphereGeo, shellMat));
+      const mUp = mat('quark_up', 0x6ee7ff, true);
+      const mDown = mat('quark_down', 0xffd166, true);
+      const mGluon = mat('gluon', 0xff70c8, true);
+      const qGeo = new THREE.SphereGeometry(0.24, 14, 10);
+      const qPos = [[-0.38, 0.24, 0.14], [0.38, 0.22, -0.14], [0.0, -0.36, 0.06]];
+      for (let i = 0; i < 3; i++) {
+        const q = new THREE.Mesh(qGeo, i < 2 ? mUp : mDown);
+        q.position.set(qPos[i][0], qPos[i][1], qPos[i][2]);
+        grp.add(q);
+      }
+      const pairs = [[0, 1], [1, 2], [2, 0]];
+      const upAxis = new THREE.Vector3(0, 1, 0);
+      for (const [ia, ib] of pairs) {
+        const a = new THREE.Vector3(qPos[ia][0], qPos[ia][1], qPos[ia][2]);
+        const b = new THREE.Vector3(qPos[ib][0], qPos[ib][1], qPos[ib][2]);
+        const dir = b.clone().sub(a);
+        const len = dir.length();
+        const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.042, len, 8), mGluon);
+        tube.position.copy(a).addScaledVector(dir, 0.5);
+        tube.quaternion.setFromUnitVectors(upAxis, dir.normalize());
+        grp.add(tube);
+      }
+    } else if (obj.meshType === 'atom') {
+      // Hydrogen atom: luminous 1s probability cloud + tilted Bohr orbital rings + orbiting electron
+      const cloudMat = new THREE.ShaderMaterial({
+        uniforms: { uOpacity: { value: 0.9 } },
+        vertexShader:
+          'varying vec3 vNormal; varying vec3 vWorldPos;' +
+          'void main() { vNormal = normalize(mat3(modelMatrix) * normal); vec4 wp = modelMatrix * vec4(position, 1.0); vWorldPos = wp.xyz; gl_Position = projectionMatrix * viewMatrix * wp; }',
+        fragmentShader:
+          'uniform float uOpacity; varying vec3 vNormal; varying vec3 vWorldPos;' +
+          'void main() {' +
+            'vec3 N = normalize(vNormal); vec3 V = normalize(cameraPosition - vWorldPos);' +
+            'float ndv = max(dot(N, V), 0.0);' +
+            'float core = pow(ndv, 2.4) * 0.42;' +
+            'float rim = pow(1.0 - ndv, 2.5) * 0.65;' +
+            'vec3 col = vec3(0.45, 0.88, 1.0) * rim + vec3(0.58, 0.46, 1.0) * core;' +
+            'gl_FragColor = vec4(col, clamp((core + rim) * uOpacity, 0.0, 0.88));' +
+          '}',
+        transparent: true, depthWrite: false, blending: THREE.AdditiveBlending
+      });
+      grp.add(new THREE.Mesh(shared.unitSphereGeo, cloudMat));
+      const nuc = new THREE.Mesh(new THREE.SphereGeometry(0.09, 12, 10), mat('atom_nuc', 0xff6ec7, true));
+      grp.add(nuc);
+      const orbMat = new THREE.MeshBasicMaterial({ color: 0x7ef0ff, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false });
+      const orb1 = new THREE.Mesh(new THREE.TorusGeometry(0.92, 0.018, 8, 48), orbMat);
+      orb1.rotation.set(1.15, 0.35, 0);
+      grp.add(orb1);
+      const orb2 = new THREE.Mesh(new THREE.TorusGeometry(0.92, 0.015, 8, 48), orbMat);
+      orb2.rotation.set(-0.85, 0.72, 0.4);
+      grp.add(orb2);
+      const ePivot = new THREE.Group();
+      ePivot.rotation.set(1.15, 0.35, 0);
+      const electron = new THREE.Mesh(new THREE.SphereGeometry(0.085, 12, 10), mat('cyan', 0x6ee7ff, true));
+      electron.position.set(0.92, 0, 0);
+      ePivot.add(electron);
+      grp.add(ePivot);
+      grp.userData.animPivot = ePivot;
+    } else if (obj.meshType === 'dna') {
+      // Glowing Double-Helix DNA: twin twisted backbones + color-coded A-T / G-C base-pair rungs
+      const mStrandA = mat('dna_a', 0x64f5d2, true);
+      const mStrandB = mat('dna_b', 0xff70c8, true);
+      const mGold = mat('gold', 0xf6c94c);
+      const mCyan = mat('cyan', 0x6ee7ff, true);
+      const mEmerald = mat('dna_em', 0x68f0b8);
+      const mCoral = mat('dna_co', 0xff8c66);
+      const beadGeo = new THREE.SphereGeometry(0.095, 10, 8);
+      const rungGeo = new THREE.CylinderGeometry(0.036, 0.036, 0.54, 8);
+      const steps = 13;
+      const rad = 0.56;
+      for (let i = 0; i < steps; i++) {
+        const u = i / (steps - 1);
+        const y = -0.92 + u * 1.84;
+        const ang = u * Math.PI * 2.5;
+        const x1 = Math.cos(ang) * rad, z1 = Math.sin(ang) * rad;
+        const b1 = new THREE.Mesh(beadGeo, mStrandA);
+        b1.position.set(x1, y, z1); grp.add(b1);
+        const b2 = new THREE.Mesh(beadGeo, mStrandB);
+        b2.position.set(-x1, y, -z1); grp.add(b2);
+        const halfA = new THREE.Mesh(rungGeo, i % 2 === 0 ? mGold : mEmerald);
+        halfA.position.set(x1 * 0.5, y, z1 * 0.5);
+        halfA.rotation.z = Math.PI * 0.5;
+        halfA.rotation.y = -ang;
+        grp.add(halfA);
+        const halfB = new THREE.Mesh(rungGeo, i % 2 === 0 ? mCyan : mCoral);
+        halfB.position.set(-x1 * 0.5, y, -z1 * 0.5);
+        halfB.rotation.z = Math.PI * 0.5;
+        halfB.rotation.y = -ang;
+        grp.add(halfB);
+      }
+    } else if (obj.meshType === 'bloodcell') {
+      // Authentic biconcave erythrocyte disc built via LatheGeometry + crimson Fresnel rim shader
+      const pts = [];
+      const segs = 16;
+      for (let i = 0; i <= segs; i++) {
+        const t = i / segs;
+        const r = Math.sin(t * Math.PI);
+        const sgn = t <= 0.5 ? 1 : -1;
+        const r2 = r * r;
+        const y = sgn * (0.14 + 0.34 * r2 - 0.24 * r2 * r2) * Math.sqrt(Math.max(0.001, 1 - 0.12 * r2));
+        pts.push(new THREE.Vector2(Math.max(0.004, r * 0.98), y));
+      }
+      const rbcGeo = new THREE.LatheGeometry(pts, 32);
+      rbcGeo.computeVertexNormals();
+      const rbcMat = new THREE.ShaderMaterial({
+        uniforms: {
+          uSunDir: { value: new THREE.Vector3(0.65, 0.55, 0.52).normalize() },
+          uOpacity: { value: 1.0 }
+        },
+        vertexShader:
+          'varying vec3 vNormal; varying vec3 vWorldPos;' +
+          'void main() { vNormal = normalize(mat3(modelMatrix) * normal); vec4 wp = modelMatrix * vec4(position, 1.0); vWorldPos = wp.xyz; gl_Position = projectionMatrix * viewMatrix * wp; }',
+        fragmentShader:
+          'uniform vec3 uSunDir; uniform float uOpacity; varying vec3 vNormal; varying vec3 vWorldPos;' +
+          'void main() {' +
+            'vec3 N = normalize(vNormal); vec3 V = normalize(cameraPosition - vWorldPos);' +
+            'float ndl = max(dot(N, uSunDir), 0.0);' +
+            'float fres = pow(1.0 - max(dot(N, V), 0.0), 2.4);' +
+            'vec3 base = vec3(0.66, 0.07, 0.12);' +
+            'vec3 lit = vec3(0.95, 0.22, 0.26);' +
+            'vec3 col = mix(base, lit, 0.28 + 0.72 * ndl) + vec3(1.0, 0.56, 0.62) * fres * 0.45;' +
+            'gl_FragColor = vec4(col, uOpacity);' +
+          '}',
+        transparent: false
+      });
+      const rbcMesh = new THREE.Mesh(rbcGeo, rbcMat);
+      rbcMesh.rotation.set(0.48, 0.2, 0.25);
+      grp.add(rbcMesh);
+    } else if (obj.meshType === 'human') {
+      // Stylized 1.75 m human explorer silhouette (normalized y = -1.0 to +1.0)
+      const mBody = mat('human_body', 0x9cd8ff);
+      const mAccent = mat('cyan', 0x6ee7ff, true);
+      const mSuit = mat('human_suit', 0x3b6ea5);
+      const legGeo = new THREE.CapsuleGeometry(0.10, 0.62, 4, 8);
+      const legL = new THREE.Mesh(legGeo, mSuit); legL.position.set(-0.14, -0.58, 0); grp.add(legL);
+      const legR = new THREE.Mesh(legGeo, mSuit); legR.position.set(0.14, -0.58, 0); grp.add(legR);
+      const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.21, 0.44, 4, 10), mBody);
+      torso.position.set(0, 0.14, 0); grp.add(torso);
+      const belt = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.21, 0.08, 12), mAccent);
+      belt.position.set(0, -0.14, 0); grp.add(belt);
+      const armGeo = new THREE.CapsuleGeometry(0.075, 0.48, 4, 8);
+      const armL = new THREE.Mesh(armGeo, mBody); armL.position.set(-0.31, 0.08, 0); armL.rotation.z = 0.16; grp.add(armL);
+      const armR = new THREE.Mesh(armGeo, mBody); armR.position.set(0.31, 0.08, 0); armR.rotation.z = -0.16; grp.add(armR);
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.19, 14, 12), mBody);
+      head.position.set(0, 0.78, 0); grp.add(head);
+    } else if (obj.meshType === 'whale') {
+      // Sculpted 30 m Blue Whale (streamlined horizontal span x = -1.0 to +1.0)
+      const mTop = mat('whale_top', 0x2f74d0);
+      const mBelly = mat('whale_belly', 0xaedcff);
+      const mFin = mat('whale_fin', 0x20549e);
+      const body = new THREE.Mesh(new THREE.SphereGeometry(0.34, 18, 14), mTop);
+      body.scale.set(2.15, 0.66, 0.74); body.position.set(0.16, 0.02, 0); grp.add(body);
+      const belly = new THREE.Mesh(new THREE.SphereGeometry(0.30, 14, 10), mBelly);
+      belly.scale.set(1.95, 0.44, 0.64); belly.position.set(0.22, -0.09, 0); grp.add(belly);
+      const tailStock = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.96, 12), mTop);
+      tailStock.rotation.z = Math.PI * 0.5; tailStock.position.set(-0.46, 0.01, 0); grp.add(tailStock);
+      const fluke = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.04, 0.68), mFin);
+      fluke.position.set(-0.92, 0.02, 0); grp.add(fluke);
+      const finGeo = new THREE.BoxGeometry(0.32, 0.04, 0.44);
+      const finL = new THREE.Mesh(finGeo, mFin); finL.position.set(0.26, -0.12, 0.34); finL.rotation.set(0.22, -0.45, -0.18); grp.add(finL);
+      const finR = new THREE.Mesh(finGeo, mFin); finR.position.set(0.26, -0.12, -0.34); finR.rotation.set(-0.22, 0.45, -0.18); grp.add(finR);
+      const dorsal = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.16, 6), mFin);
+      dorsal.position.set(-0.26, 0.22, 0); dorsal.rotation.z = 0.45; grp.add(dorsal);
+    } else if (obj.meshType === 'oort') {
+      // Vast spherical icy cometary shell + faint translucent boundary + tiny golden solar dot
+      const count = 320;
+      const pos = new Float32Array(count * 3);
+      const col = new Float32Array(count * 3);
+      for (let i = 0; i < count; i++) {
+        const u = _s3dHash(i * 19.3 + 2.1);
+        const v = _s3dHash(i * 41.7 + 7.3);
+        const th = u * Math.PI * 2;
+        const ph = Math.acos(2 * v - 1);
+        const rad = 0.68 + _s3dHash(i * 11.1 + 5.5) * 0.31;
+        pos[i * 3] = rad * Math.sin(ph) * Math.cos(th);
+        pos[i * 3 + 1] = rad * Math.cos(ph);
+        pos[i * 3 + 2] = rad * Math.sin(ph) * Math.sin(th);
+        const br = 0.58 + 0.42 * _s3dHash(i * 23.7);
+        col[i * 3] = 0.64 * br; col[i * 3 + 1] = 0.90 * br; col[i * 3 + 2] = 1.0 * br;
+      }
+      const pGeo = new THREE.BufferGeometry();
+      pGeo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      pGeo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+      const pMat = new THREE.PointsMaterial({ size: 2.6, sizeAttenuation: false, vertexColors: true, transparent: true, opacity: 0.88, depthWrite: false });
+      grp.add(new THREE.Points(pGeo, pMat));
+      const shellMat = new THREE.ShaderMaterial({
+        uniforms: { uOpacity: { value: 0.55 } },
+        vertexShader:
+          'varying vec3 vNormal; varying vec3 vWorldPos;' +
+          'void main() { vNormal = normalize(mat3(modelMatrix) * normal); vec4 wp = modelMatrix * vec4(position, 1.0); vWorldPos = wp.xyz; gl_Position = projectionMatrix * viewMatrix * wp; }',
+        fragmentShader:
+          'uniform float uOpacity; varying vec3 vNormal; varying vec3 vWorldPos;' +
+          'void main() {' +
+            'vec3 N = normalize(vNormal); vec3 V = normalize(cameraPosition - vWorldPos);' +
+            'float fres = pow(1.0 - max(dot(N, V), 0.0), 2.8);' +
+            'gl_FragColor = vec4(vec3(0.48, 0.86, 1.0), fres * 0.58 * uOpacity);' +
+          '}',
+        transparent: true, depthWrite: false, blending: THREE.AdditiveBlending
+      });
+      grp.add(new THREE.Mesh(shared.unitSphereGeo, shellMat));
+      const sunDot = new THREE.Mesh(new THREE.SphereGeometry(0.055, 10, 8), mat('gold', 0xf6c94c, true));
+      grp.add(sunDot);
+    } else if (obj.meshType === 'nebula') {
+      // Pillars of Creation: 3 sculpted golden-amber dust columns + luminous teal/magenta volumetric nebula glow + young stars
+      const mPillar = mat('neb_dust', 0x9b5a2e);
+      const mTip = mat('neb_tip', 0xffc278);
+      const specs = [
+        [-0.42, -0.05, 0.06, 0.26, 1.72, 0.14],
+        [0.06, -0.18, -0.08, 0.23, 1.42, 0.08],
+        [0.48, -0.34, 0.10, 0.19, 1.08, -0.12]
+      ];
+      for (const [px, py, pz, r, h, tilt] of specs) {
+        const col = new THREE.Mesh(new THREE.ConeGeometry(r, h, 8), mPillar);
+        col.position.set(px, py, pz); col.rotation.z = tilt; grp.add(col);
+        const cap = new THREE.Mesh(new THREE.SphereGeometry(r * 0.72, 10, 8), mTip);
+        cap.position.set(px - Math.sin(tilt) * h * 0.36, py + h * 0.38, pz);
+        grp.add(cap);
+      }
+      const glowA = _createScaleGlowTexture('rgba(255,214,132,0.9)', 'rgba(84,210,235,0.48)');
+      const glowB = _createScaleGlowTexture('rgba(255,152,196,0.85)', 'rgba(98,136,255,0.34)');
+      if (glowA && shared?.extraTextures) shared.extraTextures.push(glowA);
+      if (glowB && shared?.extraTextures) shared.extraTextures.push(glowB);
+      const puffs = [
+        [-0.36, 0.42, 0.12, 1.55, glowA],
+        [0.14, 0.12, -0.12, 1.85, glowB],
+        [0.46, -0.12, 0.18, 1.35, glowA]
+      ];
+      for (const [x, y, z, sc, tx] of puffs) {
+        const sp = new THREE.Sprite(new THREE.SpriteMaterial({
+          map: tx, transparent: true, opacity: 0.62, blending: THREE.AdditiveBlending, depthWrite: false
+        }));
+        sp.position.set(x, y, z); sp.scale.set(sc, sc, 1); grp.add(sp);
+      }
+      const sCount = 90;
+      const sPos = new Float32Array(sCount * 3);
+      for (let i = 0; i < sCount; i++) {
+        sPos[i * 3] = (_s3dHash(i * 17.3) - 0.5) * 1.75;
+        sPos[i * 3 + 1] = (_s3dHash(i * 31.1) - 0.5) * 1.85;
+        sPos[i * 3 + 2] = (_s3dHash(i * 47.9) - 0.5) * 1.35;
+      }
+      const sGeo = new THREE.BufferGeometry();
+      sGeo.setAttribute('position', new THREE.Float32BufferAttribute(sPos, 3));
+      grp.add(new THREE.Points(sGeo, new THREE.PointsMaterial({ color: 0xe6f8ff, size: 2.4, sizeAttenuation: false, transparent: true, opacity: 0.9, depthWrite: false })));
+    } else if (obj.meshType === 'cluster') {
+      // Omega Centauri: dazzling r²-concentrated globular star cluster + luminous golden-white core glow
+      const count = 420;
+      const pos = new Float32Array(count * 3);
+      const col = new Float32Array(count * 3);
+      for (let i = 0; i < count; i++) {
+        const u = _s3dHash(i * 13.1 + 3.7);
+        const v = _s3dHash(i * 29.7 + 9.1);
+        const th = u * Math.PI * 2;
+        const ph = Math.acos(2 * v - 1);
+        const rad = Math.pow(_s3dHash(i * 7.7 + 1.3), 1.85) * 0.98;
+        pos[i * 3] = rad * Math.sin(ph) * Math.cos(th);
+        pos[i * 3 + 1] = rad * Math.cos(ph);
+        pos[i * 3 + 2] = rad * Math.sin(ph) * Math.sin(th);
+        const warm = i % 3 !== 0;
+        const br = 0.55 + 0.45 * (1 - rad);
+        col[i * 3] = (warm ? 1.0 : 0.72) * br;
+        col[i * 3 + 1] = (warm ? 0.92 : 0.88) * br;
+        col[i * 3 + 2] = (warm ? 0.72 : 1.0) * br;
+      }
+      const cGeo = new THREE.BufferGeometry();
+      cGeo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      cGeo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+      grp.add(new THREE.Points(cGeo, new THREE.PointsMaterial({ size: 2.5, sizeAttenuation: false, vertexColors: true, transparent: true, opacity: 0.95, depthWrite: false })));
+      const coreTex = _createScaleGlowTexture('#ffffff', 'rgba(255,220,140,0.85)');
+      if (coreTex && shared?.extraTextures) shared.extraTextures.push(coreTex);
+      const core = new THREE.Sprite(new THREE.SpriteMaterial({
+        map: coreTex, transparent: true, opacity: 0.88, blending: THREE.AdditiveBlending, depthWrite: false
+      }));
+      core.scale.set(1.45, 1.45, 1);
+      grp.add(core);
     }
     return grp;
+  }
+
+  function _createGalaxyShaderMaterial(obj) {
+    const isM31 = obj.galaxyStyle === 'm31';
+    return new THREE.ShaderMaterial({
+      uniforms: {
+        uTime: { value: 0 },
+        uCoreCol: { value: new THREE.Color(isM31 ? '#fff4d8' : '#ffe3a8') },
+        uArmCol: { value: new THREE.Color(isM31 ? '#9daeff' : '#64beff') },
+        uKnotCol: { value: new THREE.Color(isM31 ? '#ff9ad5' : '#ff82b8') },
+        uArms: { value: isM31 ? 2.0 : 4.0 },
+        uOpacity: { value: 1.0 }
+      },
+      vertexShader:
+        'varying vec2 vUv;' +
+        'void main() { vUv = uv * 2.0 - 1.0; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader:
+        'uniform float uTime; uniform vec3 uCoreCol; uniform vec3 uArmCol; uniform vec3 uKnotCol; uniform float uArms; uniform float uOpacity;' +
+        'varying vec2 vUv;' +
+        'void main() {' +
+          'float r = length(vUv);' +
+          'if (r > 1.0) discard;' +
+          'float ang = atan(vUv.y, vUv.x) - uTime * 0.14;' +
+          'float spiral = sin(ang * uArms + log(max(r, 0.04)) * 7.2);' +
+          'float arms = smoothstep(-0.25, 0.88, spiral) * smoothstep(1.0, 0.24, r);' +
+          'float knots = pow(max(0.0, sin(ang * (uArms * 2.0) + r * 26.0 - 1.2)), 6.0) * arms * smoothstep(0.12, 0.45, r);' +
+          'float bulge = exp(-r * r * 14.5);' +
+          'float disc = exp(-r * 2.6) * 0.42;' +
+          'vec3 col = uArmCol * (arms * 0.92 + disc) + uCoreCol * bulge * 1.45 + uKnotCol * knots * 0.65;' +
+          'float alpha = clamp((arms * 0.72 + bulge * 1.1 + disc) * (1.0 - smoothstep(0.76, 1.0, r)) * uOpacity, 0.0, 0.96);' +
+          'if (alpha < 0.01) discard;' +
+          'gl_FragColor = vec4(col, alpha);' +
+        '}',
+      transparent: true,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+      blending: THREE.AdditiveBlending
+    });
+  }
+
+  function _createCosmicWebShaderMaterial() {
+    return new THREE.ShaderMaterial({
+      uniforms: {
+        uTime: { value: 0 },
+        uOpacity: { value: 1.0 },
+        uHolo: { value: 0.0 }
+      },
+      vertexShader:
+        'varying vec3 vPos; varying vec3 vNormal; varying vec3 vWorldPos;' +
+        'void main() {' +
+          'vPos = normalize(position);' +
+          'vNormal = normalize(mat3(modelMatrix) * normal);' +
+          'vec4 wp = modelMatrix * vec4(position, 1.0);' +
+          'vWorldPos = wp.xyz;' +
+          'gl_Position = projectionMatrix * viewMatrix * wp;' +
+        '}',
+      fragmentShader:
+        'uniform float uTime; uniform float uOpacity; uniform float uHolo;' +
+        'varying vec3 vPos; varying vec3 vNormal; varying vec3 vWorldPos;' +
+        'float webField(vec3 p, float t) {' +
+          'float a = sin(p.x * 9.5 + t * 0.18) * cos(p.y * 9.2 - t * 0.12) * sin(p.z * 9.8);' +
+          'float b = sin(p.y * 16.0 + p.z * 14.0 - t * 0.14) * cos(p.x * 15.0 - p.y * 11.0);' +
+          'float fil = 1.0 - smoothstep(0.0, 0.24, abs(a + b * 0.55));' +
+          'float nodes = pow(max(0.0, a * b), 3.0) * 3.8;' +
+          'return clamp(fil * 0.85 + nodes, 0.0, 1.4);' +
+        '}' +
+        'void main() {' +
+          'vec3 N = normalize(vNormal); vec3 V = normalize(cameraPosition - vWorldPos);' +
+          'float fres = pow(1.0 - max(dot(N, V), 0.0), 2.2);' +
+          'float w = webField(vPos, uTime);' +
+          'vec3 voidCol = vec3(0.03, 0.04, 0.11);' +
+          'vec3 filCol = vec3(0.62, 0.44, 1.0);' +
+          'vec3 nodeCol = vec3(1.0, 0.84, 0.46);' +
+          'vec3 col = voidCol + filCol * w * 0.88 + nodeCol * smoothstep(0.65, 1.25, w) * 0.95 + vec3(0.45, 0.78, 1.0) * fres * 0.85;' +
+          'float alpha = uOpacity * (uHolo > 0.01 ? clamp(0.24 + w * 0.45 + fres * 0.65, 0.14, 0.88) : clamp(0.84 + fres * 0.16, 0.0, 1.0));' +
+          'gl_FragColor = vec4(col, alpha);' +
+        '}',
+      transparent: true,
+      depthWrite: false
+    });
   }
 
   function _buildScaleObjectEntry(obj, shared) {
@@ -3174,6 +3703,7 @@ const CosmicHistoryLab = (() => {
     let ringMesh = null;
     let coronaSprite = null;
     let accretionMat = null;
+    let animPivot = null;
     let spinSpeed = 0.14;
 
     if (obj.meshType === 'planet' || obj.meshType === 'moon') {
@@ -3256,10 +3786,65 @@ const CosmicHistoryLab = (() => {
       );
       bodyHolder.add(lensRing);
       spinSpeed = 0.0;
+    } else if (obj.meshType === 'galaxy') {
+      // Volumetric spiral galaxy disc + luminous golden bulge + 3D halo stars
+      mainMat = _createGalaxyShaderMaterial(obj);
+      const disc = new THREE.Mesh(new THREE.PlaneGeometry(2.12, 2.12, 1, 1), mainMat);
+      disc.rotation.x = -Math.PI * 0.35;
+      disc.rotation.z = obj.galaxyStyle === 'm31' ? 0.34 : -0.18;
+      bodyHolder.add(disc);
+      const bulgeTex = _createScaleGlowTexture('#ffffff', obj.galaxyStyle === 'm31' ? 'rgba(200,185,255,0.82)' : 'rgba(255,212,128,0.85)');
+      if (bulgeTex) shared.extraTextures.push(bulgeTex);
+      coronaSprite = new THREE.Sprite(new THREE.SpriteMaterial({
+        map: bulgeTex, transparent: true, opacity: 0.84, blending: THREE.AdditiveBlending, depthWrite: false
+      }));
+      coronaSprite.scale.set(1.15, 0.78, 1);
+      bodyHolder.add(coronaSprite);
+      const hCount = 160;
+      const hPos = new Float32Array(hCount * 3);
+      for (let i = 0; i < hCount; i++) {
+        const ang = _s3dHash(i * 15.7) * Math.PI * 2;
+        const rad = Math.pow(_s3dHash(i * 33.1), 0.7) * 0.96;
+        const yOff = (_s3dHash(i * 51.3) - 0.5) * 0.24 * (1 - rad * 0.65);
+        hPos[i * 3] = Math.cos(ang) * rad;
+        hPos[i * 3 + 1] = yOff;
+        hPos[i * 3 + 2] = Math.sin(ang) * rad;
+      }
+      const hGeo = new THREE.BufferGeometry();
+      hGeo.setAttribute('position', new THREE.Float32BufferAttribute(hPos, 3));
+      const hPts = new THREE.Points(hGeo, new THREE.PointsMaterial({ color: obj.galaxyStyle === 'm31' ? 0xd2c8ff : 0xbce6ff, size: 2.0, sizeAttenuation: false, transparent: true, opacity: 0.75, depthWrite: false }));
+      hPts.rotation.x = Math.PI * 0.15;
+      bodyHolder.add(hPts);
+      spinSpeed = 0.05;
+    } else if (obj.meshType === 'universe') {
+      // Cosmic Web sphere + interior supercluster lattice points
+      mainMat = _createCosmicWebShaderMaterial();
+      bodyHolder.add(new THREE.Mesh(shared.unitSphereGeo, mainMat));
+      const uCount = 260;
+      const uPos = new Float32Array(uCount * 3);
+      const uCol = new Float32Array(uCount * 3);
+      for (let i = 0; i < uCount; i++) {
+        const th = _s3dHash(i * 21.3 + 1.1) * Math.PI * 2;
+        const ph = Math.acos(2 * _s3dHash(i * 43.9 + 2.7) - 1);
+        const rad = Math.cbrt(_s3dHash(i * 9.7 + 4.3)) * 0.92;
+        uPos[i * 3] = rad * Math.sin(ph) * Math.cos(th);
+        uPos[i * 3 + 1] = rad * Math.cos(ph);
+        uPos[i * 3 + 2] = rad * Math.sin(ph) * Math.sin(th);
+        const gold = i % 3 === 0;
+        uCol[i * 3] = gold ? 1.0 : 0.72;
+        uCol[i * 3 + 1] = gold ? 0.85 : 0.58;
+        uCol[i * 3 + 2] = gold ? 0.48 : 1.0;
+      }
+      const uGeo = new THREE.BufferGeometry();
+      uGeo.setAttribute('position', new THREE.Float32BufferAttribute(uPos, 3));
+      uGeo.setAttribute('color', new THREE.Float32BufferAttribute(uCol, 3));
+      bodyHolder.add(new THREE.Points(uGeo, new THREE.PointsMaterial({ size: 2.4, sizeAttenuation: false, vertexColors: true, transparent: true, opacity: 0.9, depthWrite: false })));
+      spinSpeed = 0.03;
     } else {
       const customGrp = _buildStylizedObjectGroup(obj, shared);
       bodyHolder.add(customGrp);
-      spinSpeed = (obj.meshType === 'tower' || obj.meshType === 'mountain' || obj.meshType === 'astronaut') ? 0.06 : 0.16;
+      animPivot = customGrp.userData?.animPivot || null;
+      spinSpeed = (obj.meshType === 'tower' || obj.meshType === 'mountain' || obj.meshType === 'astronaut' || obj.meshType === 'human') ? 0.06 : 0.16;
     }
 
     // Glowing micro-locator beacon + pulsing target ring (auto-activates when object is sub-pixel at giant scales!)
@@ -3288,6 +3873,7 @@ const CosmicHistoryLab = (() => {
       ringMesh,
       coronaSprite,
       accretionMat,
+      animPivot,
       beaconGrp,
       bRing,
       bRingMat,
@@ -3322,9 +3908,372 @@ const CosmicHistoryLab = (() => {
     });
   }
 
+  function _destroyGravityDropRig(s) {
+    if (!s) return;
+    if (s.dropGroup) {
+      try { s.scene?.remove?.(s.dropGroup); } catch {}
+      _disposeObject3D(s.dropGroup, null, null);
+      s.dropGroup = null;
+    }
+    s.dropState = null;
+    if (s.dropPillEl) {
+      s.dropPillEl.classList.remove('on');
+      s.dropPillEl.innerHTML = '';
+    }
+    if (s.dropBtnEl) {
+      s.dropBtnEl.classList.remove('on');
+      s.dropBtnEl.setAttribute('aria-pressed', 'false');
+    }
+    s._hudDirty = true;
+    s._needsExactSolve = true;
+  }
+
+  function _getDropGravitySpec(obj) {
+    const o = obj || SCALE_CATALOG_MAP.get('earth');
+    let g = Number(o.gravityMs2);
+    let isFallback = false;
+    if (!Number.isFinite(g) || g <= 0) {
+      if (Number.isFinite(o.gravityG) && o.gravityG > 0) g = o.gravityG * 9.81;
+      else if (o.id === 'sgr_a') { g = 3530; isFallback = true; }
+      else { g = 0.10; isFallback = true; }
+    }
+    const tLand = Math.sqrt(200 / Math.max(1e-4, g)); // h0 = 100m -> t = sqrt(2*100/g)
+    return { obj: o, id: o.id, name: o.shortName || o.name, g, tLand, isFallback };
+  }
+
+  function _pickDropPair(s) {
+    const fObj = SCALE_CATALOG_MAP.get(_scaleFocusId) || SCALE_CATALOG_MAP.get('earth');
+    let rObj = SCALE_CATALOG_MAP.get(_scaleRefId) || SCALE_CATALOG_MAP.get('earth');
+    if (fObj.id === rObj.id) {
+      const items = s?.layout?.items || [];
+      const prefs = ['mars', 'moon', 'jupiter', 'saturn', 'earth', 'venus', 'mercury'];
+      let alt = null;
+      for (const pid of prefs) {
+        if (pid !== fObj.id && items.some(it => it.obj.id === pid)) {
+          alt = SCALE_CATALOG_MAP.get(pid);
+          break;
+        }
+      }
+      if (!alt) {
+        const other = items.find(it => it.obj.id !== fObj.id && (it.obj.gravityMs2 > 0 || it.obj.gravityG > 0));
+        alt = other ? other.obj : SCALE_CATALOG_MAP.get(fObj.id === 'mars' ? 'earth' : 'mars');
+      }
+      rObj = alt || SCALE_CATALOG_MAP.get('mars');
+    }
+    return [_getDropGravitySpec(fObj), _getDropGravitySpec(rObj)];
+  }
+
+  function _ensureGravityDropRig(s) {
+    if (!s || !s.scene || typeof THREE === 'undefined') return null;
+    if (s.dropGroup && s.dropState) return s.dropState;
+
+    const grp = new THREE.Group();
+    grp.renderOrder = 12;
+    const makeTower = (hex, glowMid) => {
+      const tower = new THREE.Group();
+      const railMat = new THREE.MeshBasicMaterial({ color: hex, transparent: true, opacity: 0.42, depthWrite: false });
+      const rail = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 1.0, 10), railMat);
+      tower.add(rail);
+      const topRing = new THREE.Mesh(
+        new THREE.TorusGeometry(0.13, 0.015, 8, 24),
+        new THREE.MeshBasicMaterial({ color: hex, transparent: true, opacity: 0.72, depthWrite: false })
+      );
+      topRing.rotation.x = Math.PI * 0.5;
+      topRing.position.y = 0.5;
+      tower.add(topRing);
+      const pad = new THREE.Mesh(
+        new THREE.RingGeometry(0.055, 0.19, 24),
+        new THREE.MeshBasicMaterial({ color: hex, transparent: true, opacity: 0.78, side: THREE.DoubleSide, depthWrite: false })
+      );
+      pad.rotation.x = -Math.PI * 0.5;
+      pad.position.y = -0.5;
+      tower.add(pad);
+      const pulseMat = new THREE.MeshBasicMaterial({ color: hex, transparent: true, opacity: 0.0, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
+      const pulse = new THREE.Mesh(new THREE.RingGeometry(0.14, 0.25, 24), pulseMat);
+      pulse.rotation.x = -Math.PI * 0.5;
+      pulse.position.y = -0.495;
+      tower.add(pulse);
+      const ball = new THREE.Mesh(
+        new THREE.SphereGeometry(0.095, 16, 12),
+        new THREE.MeshBasicMaterial({ color: hex })
+      );
+      ball.position.y = 0.5;
+      tower.add(ball);
+      const gTex = _createScaleGlowTexture('#ffffff', glowMid);
+      const halo = new THREE.Sprite(new THREE.SpriteMaterial({
+        map: gTex, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false
+      }));
+      halo.scale.set(0.54, 0.54, 1);
+      ball.add(halo);
+      grp.add(tower);
+      return { tower, ball, pulse, pulseMat };
+    };
+
+    const rigA = makeTower(0x6ee7ff, 'rgba(110,231,255,0.85)');
+    const rigB = makeTower(0xffd166, 'rgba(255,209,102,0.85)');
+    s.scene.add(grp);
+    s.dropGroup = grp;
+    s.dropState = {
+      rigA,
+      rigB,
+      tSim: 0,
+      pairKey: '',
+      specA: null,
+      specB: null,
+      speedMul: 1
+    };
+    return s.dropState;
+  }
+
+  function _fmtDropG(spec) {
+    if (spec.isFallback && spec.g <= 0.15) return 'micro-g';
+    if (spec.g >= 100) return `${Math.round(spec.g)} m/s²`;
+    if (spec.g >= 10) return `${spec.g.toFixed(1)} m/s²`;
+    if (spec.g >= 0.1) return `${spec.g.toFixed(2)} m/s²`;
+    return `${spec.g.toFixed(4)} m/s²`;
+  }
+
+  function _fmtDropT(tSec) {
+    if (tSec >= 100) return `${Math.round(tSec)}s`;
+    if (tSec >= 10) return `${tSec.toFixed(1)}s`;
+    return `${tSec.toFixed(2)}s`;
+  }
+
+  function _updateGravityDropRig(s, dt, xfById) {
+    if (!_scaleDropActive || !s) return;
+    const st = _ensureGravityDropRig(s);
+    if (!st) return;
+
+    const [specA, specB] = _pickDropPair(s);
+    const pairKey = `${specA.id}|${specB.id}`;
+    if (st.pairKey !== pairKey) {
+      st.pairKey = pairKey;
+      st.specA = specA;
+      st.specB = specB;
+      st.tSim = 0;
+      const maxT = Math.max(specA.tLand, specB.tLand);
+      st.speedMul = maxT > 14 ? (maxT / 10.5) : 1.0;
+      if (s.dropPillEl) {
+        const rateTag = st.speedMul > 1.05 ? ` · ${st.speedMul.toFixed(0)}×` : '';
+        s.dropPillEl.innerHTML =
+          `<span>🍎 100m:</span>` +
+          `<span class="d-a">${_esc(specA.name)} ${_esc(_fmtDropG(specA))} (${_esc(_fmtDropT(specA.tLand))})</span>` +
+          `<span class="d-sep">vs</span>` +
+          `<span class="d-b">${_esc(specB.name)} ${_esc(_fmtDropG(specB))} (${_esc(_fmtDropT(specB.tLand))})</span>` +
+          (rateTag ? `<span class="d-sep">${_esc(rateTag)}</span>` : '');
+        s.dropPillEl.classList.add('on');
+        s._hudDirty = true;
+        s._needsExactSolve = true;
+      }
+    }
+
+    const maxT = Math.max(specA.tLand, specB.tLand);
+    const holdReal = 1.65 * st.speedMul;
+    st.tSim += dt * st.speedMul;
+    if (st.tSim > maxT + holdReal) st.tSim = 0;
+
+    // Exact free-fall physics: h(t) = h0 - 0.5 * g * t^2 (h0 = 100 m)
+    const stepTower = (rig, spec) => {
+      const t = Math.min(st.tSim, spec.tLand);
+      const h = Math.max(0, 100 - 0.5 * spec.g * t * t);
+      const frac = h / 100; // 1 at top (+0.5), 0 at bottom (-0.5)
+      rig.ball.position.y = -0.5 + frac;
+      const sinceLand = st.tSim - spec.tLand;
+      if (sinceLand >= 0 && sinceLand < 0.75 * st.speedMul) {
+        const p = sinceLand / (0.75 * st.speedMul);
+        rig.pulse.scale.setScalar(1 + p * 1.45);
+        rig.pulseMat.opacity = (1 - p) * 0.85;
+      } else {
+        rig.pulseMat.opacity = 0;
+      }
+    };
+    stepTower(st.rigA, specA);
+    stepTower(st.rigB, specB);
+
+    // Position drop towers right beside the focused & reference objects in 3D (or side-by-side gantry if one is offscreen/subpixel)
+    const xfA = xfById.get(specA.id) || null;
+    const xfB = xfById.get(specB.id) || null;
+    const camRight = s.camRight.setFromMatrixColumn(s.camera.matrixWorld, 0).normalize();
+
+    const baseR = xfA ? _clamp(xfA.renderR, 0.35, 1.45) : 0.85;
+    const towerH = _clamp(baseR * 1.75, 1.05, 2.55);
+    const ax = xfA ? xfA.sx : 0;
+    const ay = xfA ? xfA.sy : 0;
+    const az = xfA ? xfA.sz : 0;
+    const aOff = xfA ? (Math.min(xfA.renderR, 2.2) * 1.18 + 0.34) : 0.9;
+
+    const bUsable = xfB && xfB.meshVisible && xfB.renderR >= 0.14
+      && Math.hypot(xfB.sx - ax, xfB.sy - ay, xfB.sz - az) > 0.75
+      && Math.hypot(xfB.sx, xfB.sy, xfB.sz) < 12;
+
+    if (bUsable) {
+      st.rigA.tower.position.set(ax + camRight.x * aOff, ay, az + camRight.z * aOff);
+      st.rigA.tower.scale.set(towerH * 0.48, towerH, towerH * 0.48);
+      const bH = _clamp(_clamp(xfB.renderR, 0.35, 1.45) * 1.75, 1.05, 2.55);
+      const bOff = Math.min(xfB.renderR, 2.2) * 1.18 + 0.34;
+      st.rigB.tower.position.set(xfB.sx + camRight.x * bOff, xfB.sy, xfB.sz + camRight.z * bOff);
+      st.rigB.tower.scale.set(bH * 0.48, bH, bH * 0.48);
+    } else {
+      // Side-by-side twin race rails right next to the focused body!
+      const off1 = aOff;
+      const off2 = aOff + towerH * 0.44;
+      st.rigA.tower.position.set(ax + camRight.x * off1, ay, az + camRight.z * off1);
+      st.rigA.tower.scale.set(towerH * 0.48, towerH, towerH * 0.48);
+      st.rigB.tower.position.set(ax + camRight.x * off2, ay, az + camRight.z * off2);
+      st.rigB.tower.scale.set(towerH * 0.48, towerH, towerH * 0.48);
+    }
+  }
+
+  function _toggleGravityDrop(forceState) {
+    const next = typeof forceState === 'boolean' ? forceState : !_scaleDropActive;
+    _scaleDropActive = next;
+    const s = _scale3d;
+    if (!s) return _scaleDropActive;
+    if (_scaleDropActive) {
+      _ensureGravityDropRig(s);
+      if (s.dropBtnEl) {
+        s.dropBtnEl.classList.add('on');
+        s.dropBtnEl.setAttribute('aria-pressed', 'true');
+      }
+      if (s.dropState) s.dropState.pairKey = ''; // force immediate pill sync
+    } else {
+      _destroyGravityDropRig(s);
+    }
+    return _scaleDropActive;
+  }
+
+  function _showScaleToast(msg) {
+    const toast = _scale3d?.toastEl || _labEl?.querySelector('#s3d-toast');
+    if (!toast) return;
+    toast.textContent = msg;
+    toast.classList.add('on');
+    clearTimeout(_scaleToastTimer);
+    _scaleToastTimer = setTimeout(() => {
+      if (toast.isConnected) toast.classList.remove('on');
+    }, 2400);
+  }
+
+  function _captureScalePostcard() {
+    const s = _scale3d;
+    if (!s || !s.renderer || !s.scene || !s.camera || typeof document === 'undefined') return null;
+    try {
+      // Render one fresh crisp frame synchronously before reading pixels (keeps preserveDrawingBuffer:false blazing fast!)
+      s.renderer.render(s.scene, s.camera);
+      const src = s.canvas;
+      const outW = Math.min(1920, Math.max(960, src.width || s.width * 2));
+      const outH = Math.round(outW * (s.height / Math.max(1, s.width)));
+      const off = document.createElement('canvas');
+      off.width = outW;
+      off.height = outH;
+      const ctx = off.getContext('2d');
+      if (!ctx) return null;
+
+      ctx.fillStyle = '#040915';
+      ctx.fillRect(0, 0, outW, outH);
+      ctx.drawImage(src, 0, 0, outW, outH);
+
+      const sc = outW / 1200;
+      const hdrH = Math.round(84 * sc);
+      const ftrH = Math.round(64 * sc);
+
+      // Sleek dark translucent header
+      const hg = ctx.createLinearGradient(0, 0, 0, hdrH);
+      hg.addColorStop(0, 'rgba(4, 10, 24, 0.90)');
+      hg.addColorStop(1, 'rgba(4, 10, 24, 0.68)');
+      ctx.fillStyle = hg;
+      ctx.fillRect(0, 0, outW, hdrH);
+      ctx.fillStyle = 'rgba(110, 231, 255, 0.42)';
+      ctx.fillRect(0, hdrH - Math.max(1, Math.round(1.5 * sc)), outW, Math.max(1, Math.round(1.5 * sc)));
+
+      const f = SCALE_CATALOG_MAP.get(_scaleFocusId) || SCALE_CATALOG_MAP.get('earth');
+      const r = SCALE_CATALOG_MAP.get(_scaleRefId) || SCALE_CATALOG_MAP.get('earth');
+      const ratios = _computeScaleRatios(f, r);
+      const padX = Math.round(28 * sc);
+
+      ctx.textBaseline = 'top';
+      ctx.fillStyle = '#7ee3ff';
+      ctx.font = `700 ${Math.round(13 * sc)}px ui-monospace, SFMono-Regular, Menlo, monospace`;
+      ctx.fillText('UNIVERSE SIZE COMPARISON · Solar System Odyssey', padX, Math.round(14 * sc));
+
+      ctx.fillStyle = '#ffffff';
+      ctx.font = `800 ${Math.round(22 * sc)}px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif`;
+      let headline = ratios.headline;
+      const maxTxtW = outW - padX * 2;
+      while (headline.length > 16 && ctx.measureText(headline).width > maxTxtW) {
+        headline = headline.slice(0, -2) + '…';
+      }
+      ctx.fillText(headline, padX, Math.round(38 * sc));
+
+      // Sleek dark translucent footer + metric scale bar
+      const ftrY = outH - ftrH;
+      const fg = ctx.createLinearGradient(0, ftrY, 0, outH);
+      fg.addColorStop(0, 'rgba(4, 10, 24, 0.68)');
+      fg.addColorStop(1, 'rgba(4, 10, 24, 0.92)');
+      ctx.fillStyle = fg;
+      ctx.fillRect(0, ftrY, outW, ftrH);
+      ctx.fillStyle = 'rgba(110, 231, 255, 0.36)';
+      ctx.fillRect(0, ftrY, outW, Math.max(1, Math.round(1.5 * sc)));
+
+      const viewScaleKm = Math.pow(10, s.curLogScale);
+      const sb = _computeScaleBar(viewScaleKm, s.height, SCALE3D_FOV_DEG, SCALE3D_CAM_DIST);
+      const barW = Math.round(sb.barPx * (outW / Math.max(1, s.width)));
+      const barY = outH - Math.round(18 * sc);
+      const tickH = Math.round(9 * sc);
+
+      ctx.fillStyle = '#7ef0ff';
+      ctx.font = `700 ${Math.round(14 * sc)}px ui-monospace, SFMono-Regular, Menlo, monospace`;
+      ctx.fillText(`${sb.label}`, padX, ftrY + Math.round(12 * sc));
+      const lblW = ctx.measureText(`${sb.label}  `).width;
+      ctx.fillStyle = '#ffd98a';
+      ctx.fillText(`· ${sb.refLabel}`, padX + lblW, ftrY + Math.round(12 * sc));
+
+      ctx.strokeStyle = '#7ef0ff';
+      ctx.lineWidth = Math.max(2, Math.round(2.4 * sc));
+      ctx.beginPath();
+      ctx.moveTo(padX, barY - tickH);
+      ctx.lineTo(padX, barY);
+      ctx.lineTo(padX + barW, barY);
+      ctx.lineTo(padX + barW, barY - tickH);
+      ctx.stroke();
+
+      ctx.textAlign = 'right';
+      ctx.fillStyle = '#c8e4fa';
+      ctx.font = `600 ${Math.round(13 * sc)}px ui-monospace, SFMono-Regular, Menlo, monospace`;
+      const rightMeta = `${f.name}: ${_fmtMetricDiam(f.diameterKm)}  ·  Ref: ${r.name} (${_fmtMetricDiam(r.diameterKm)})`;
+      ctx.fillText(rightMeta, outW - padX, ftrY + Math.round(22 * sc));
+      ctx.textAlign = 'left';
+
+      const dataUrl = off.toDataURL('image/png');
+      const a = document.createElement('a');
+      a.href = dataUrl;
+      a.download = 'universe-size-comparison.png';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      _showScaleToast('📸 Saved universe-size-comparison.png');
+      return dataUrl;
+    } catch {
+      _showScaleToast('⚠️ Snapshot unavailable in this browser');
+      return null;
+    }
+  }
+
+  function _getScalePerfStats() {
+    const p = _scale3d?._perf;
+    if (!p) return { avgFrameMs: 0, lastSolveMs: 0, solveCount: 0, fps: 0 };
+    return {
+      avgFrameMs: Number((p.avgFrameMs || 0).toFixed(2)),
+      lastSolveMs: Number((p.lastSolveMs || 0).toFixed(2)),
+      solveCount: p.solveCount || 0,
+      fps: p.fps || 0
+    };
+  }
+
   function _destroyScale3D() {
     const s = _scale3d;
     _scale3d = null;
+    _scaleDropActive = false;
+    clearTimeout(_scaleToastTimer);
     if (!s) return;
     if (s.raf) { try { cancelAnimationFrame(s.raf); } catch {} s.raf = 0; }
     if (s.resizeObs) { try { s.resizeObs.disconnect(); } catch {} s.resizeObs = null; }
@@ -3332,6 +4281,7 @@ const CosmicHistoryLab = (() => {
       try { target.removeEventListener(ev, fn, opts); } catch {}
     }
     s.listeners = [];
+    _destroyGravityDropRig(s);
     if (s.scene) {
       _disposeObject3D(s.scene, null, null);
     }
@@ -3455,6 +4405,8 @@ const CosmicHistoryLab = (() => {
       s.curTargetKm.y = s.destTargetKm.y = destTargetKm.y;
       s.curTargetKm.z = s.destTargetKm.z = destTargetKm.z;
       s.curLogScale = s.targetLogScale = clampedLog;
+      s._needsExactSolve = true;
+      s._lastSolverKey = '';
       return;
     }
     s.flight = {
@@ -3469,6 +4421,7 @@ const CosmicHistoryLab = (() => {
     s.destTargetKm.y = destTargetKm.y;
     s.destTargetKm.z = destTargetKm.z;
     s.targetLogScale = clampedLog;
+    s._needsExactSolve = true;
   }
 
   function _syncScale3DState(opts = {}) {
@@ -3492,6 +4445,9 @@ const CosmicHistoryLab = (() => {
     const s = _scale3d;
     if (!s) return;
     s.layout = layout;
+    s._hudDirty = true;
+    s._needsExactSolve = true;
+    s._lastSolverKey = '';
 
     // Sync 3D meshes incrementally (dispose removed ones immediately, build only newly added ones!)
     const activeSet = new Set(layout.items.map(it => it.obj.id));
@@ -3552,6 +4508,10 @@ const CosmicHistoryLab = (() => {
       `<div class="s3d-hud-ratio">${_esc(res.headline)}</div>` +
       `<div class="s3d-hud-meta">${_esc(res.subline)}</div>` +
       `<div class="s3d-hud-fact">${_esc(f.fact)}</div>`;
+    if (_scale3d) {
+      _scale3d._hudDirty = true;
+      _scale3d._needsExactSolve = true;
+    }
   }
 
   function _renderScaleActiveTray(layoutOpt) {
@@ -3611,15 +4571,25 @@ const CosmicHistoryLab = (() => {
       return;
     }
 
+    const detectCoarse = () => (typeof document !== 'undefined' && !!document.body?.classList?.contains('touch-ui'))
+      || (typeof window !== 'undefined' && !!window.matchMedia?.('(pointer: coarse)')?.matches);
+    const isCoarse0 = detectCoarse();
+    const dpr0 = typeof window !== 'undefined' ? (window.devicePixelRatio || 1) : 1;
+
     let renderer = null;
     try {
-      renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'high-performance' });
+      renderer = new THREE.WebGLRenderer({
+        antialias: !isCoarse0 || dpr0 < 2,
+        alpha: false,
+        powerPreference: 'high-performance',
+        preserveDrawingBuffer: false
+      });
     } catch {
       stageEl.innerHTML = '<div class="s3d-fallback-msg">WebGL context unavailable on this device.</div>';
       return;
     }
     if (THREE.SRGBColorSpace) renderer.outputColorSpace = THREE.SRGBColorSpace;
-    renderer.setPixelRatio(Math.min(typeof window !== 'undefined' ? (window.devicePixelRatio || 1) : 1, 2));
+    renderer.setPixelRatio(Math.min(dpr0, isCoarse0 ? 1.5 : 2));
     renderer.setClearColor(0x040915, 1);
 
     const canvas = renderer.domElement;
@@ -3649,7 +4619,7 @@ const CosmicHistoryLab = (() => {
     const gridMesh = _createHoloGridMesh();
     scene.add(gridMesh);
 
-    const unitSphereGeo = new THREE.SphereGeometry(1, 36, 24);
+    const unitSphereGeo = new THREE.SphereGeometry(1, isCoarse0 ? 26 : 36, isCoarse0 ? 18 : 24);
     const beaconRingGeo = new THREE.RingGeometry(0.14, 0.185, 32);
     const beaconDotGeo = new THREE.CircleGeometry(0.055, 16);
     const hitSphereGeo = new THREE.SphereGeometry(1, 14, 10);
@@ -3661,6 +4631,7 @@ const CosmicHistoryLab = (() => {
     const layout = _computeScaleLayout(_scaleIds, _scaleLayout);
     const initRect = stageEl.getBoundingClientRect();
     const initLog = _clamp(Math.log10(_aspectFitScaleKm(layout, initRect.width || 800, initRect.height || 450)), SCALE3D_MIN_LOG, SCALE3D_MAX_LOG);
+    const now0 = typeof performance !== 'undefined' ? performance.now() : Date.now();
 
     const s = {
       stageEl,
@@ -3671,6 +4642,13 @@ const CosmicHistoryLab = (() => {
       rulerLabelEl: stageEl.querySelector('#s3d-ruler-label'),
       rulerRefEl: stageEl.querySelector('#s3d-ruler-ref'),
       hintPillEl: stageEl.querySelector('#s3d-hint-pill'),
+      infoCardEl: stageEl.querySelector('.s3d-hud-tl'),
+      hintEl: stageEl.querySelector('.s3d-hint-pill'),
+      rulerEl: stageEl.querySelector('.s3d-hud-bl'),
+      camBtnsEl: stageEl.querySelector('.s3d-hud-br'),
+      dropPillEl: stageEl.querySelector('#s3d-drop-pill'),
+      dropBtnEl: stageEl.querySelector('#s3d-drop-btn'),
+      toastEl: stageEl.querySelector('#s3d-toast'),
       renderer,
       scene,
       camera,
@@ -3693,6 +4671,7 @@ const CosmicHistoryLab = (() => {
       curTargetKm: { x: layout.fitCenterKm.x, y: layout.fitCenterKm.y, z: layout.fitCenterKm.z },
       destTargetKm: { x: layout.fitCenterKm.x, y: layout.fitCenterKm.y, z: layout.fitCenterKm.z },
       flight: null,
+      dragging: false,
       pointers: new Map(),
       pinchDist: 0,
       pinchMid: { x: 0, y: 0 },
@@ -3705,8 +4684,50 @@ const CosmicHistoryLab = (() => {
       tmpCamPos: new THREE.Vector3(),
       tmpRight: new THREE.Vector3(),
       tmpUp: new THREE.Vector3(),
-      startMs: typeof performance !== 'undefined' ? performance.now() : Date.now(),
-      lastFrameMs: typeof performance !== 'undefined' ? performance.now() : Date.now(),
+      // Hoisted solver scratch vectors (ZERO per-frame Vector3 allocations!)
+      camRight: new THREE.Vector3(),
+      camUp: new THREE.Vector3(),
+      _pCen: new THREE.Vector3(),
+      _pR: new THREE.Vector3(),
+      _pU: new THREE.Vector3(),
+      _pRing: new THREE.Vector3(),
+      _posKm: { x: 0, y: 0, z: 0 },
+      _xf: { sx: 0, sy: 0, sz: 0, renderR: 0, rawR: 0, compressed: false, insideFade: 1, beaconAlpha: 0, meshVisible: true, hitRadius: 0.28 },
+      _xfCache: new Map(),
+      // Dual motion-vs-settle label solver & HUD cache state
+      _camMotion: 0,
+      _prevYaw: undefined,
+      _prevPitch: undefined,
+      _prevLog: undefined,
+      _prevTx: undefined,
+      _prevTy: undefined,
+      _prevTz: undefined,
+      _needsExactSolve: true,
+      _hasInitialSolve: false,
+      _settleFrames: 2,
+      _hudDirty: true,
+      _lblDimsDirty: true,
+      _cachedIsCoarse: isCoarse0,
+      _cachedHudBoxes: [],
+      _cachedCardBottomObs: 0,
+      _cachedHudKey: '',
+      _lastSolverKey: '',
+      _lastLeaderSvg: '',
+      _lastBarLog: 999,
+      dropGroup: null,
+      dropState: null,
+      _perf: {
+        workRing: new Float64Array(60),
+        dtRing: new Float64Array(60),
+        ringIdx: 0,
+        ringCount: 0,
+        avgFrameMs: 0,
+        lastSolveMs: 0,
+        solveCount: 0,
+        fps: 0
+      },
+      startMs: now0,
+      lastFrameMs: now0,
       raf: 0,
       resizeObs: null,
       listeners: []
@@ -3726,16 +4747,55 @@ const CosmicHistoryLab = (() => {
       }
     };
 
+    const refreshHudBoxes = () => {
+      s._cachedIsCoarse = detectCoarse();
+      const cvRect = (s.canvas || s.stageEl).getBoundingClientRect();
+      const hudBoxes = [];
+      let cardBottomObs = 0;
+      const addHudObs = (el, isCard) => {
+        if (!el || el.offsetWidth <= 0 || el.offsetHeight <= 0) return;
+        const cs = getComputedStyle(el);
+        if (cs.display === 'none' || cs.visibility === 'hidden') return;
+        const r = el.getBoundingClientRect();
+        const raw = { l: r.left - cvRect.left, t: r.top - cvRect.top, r: r.right - cvRect.left, b: r.bottom - cvRect.top };
+        if (isCard) cardBottomObs = raw.b + 6;
+        hudBoxes.push({
+          raw,
+          pad: { l: raw.l - 5, t: raw.t - 5, r: raw.r + 5, b: raw.b + 5 },
+          seg: { l: raw.l - 2.5, t: raw.t - 2.5, r: raw.r + 2.5, b: raw.b + 2.5 }
+        });
+      };
+      addHudObs(s.infoCardEl, true);
+      addHudObs(s.hintEl, false);
+      addHudObs(s.rulerEl, false);
+      addHudObs(s.camBtnsEl, false);
+      addHudObs(s.dropPillEl, false);
+      s._cachedHudBoxes = hudBoxes;
+      s._cachedCardBottomObs = cardBottomObs;
+      s._cachedHudKey = hudBoxes.map(h => `${Math.round(h.raw.l)},${Math.round(h.raw.t)},${Math.round(h.raw.r)},${Math.round(h.raw.b)}`).join(';');
+      s._hudDirty = false;
+    };
+
     const doResize = () => {
       if (_scale3d !== s) return;
       const rw = Math.max(200, stageEl.clientWidth || 720);
       const rh = Math.max(200, stageEl.clientHeight || 420);
-      if (rw === s.width && rh === s.height) return;
+      const nextCoarse = detectCoarse();
+      const coarseChanged = nextCoarse !== s._cachedIsCoarse;
+      if (rw === s.width && rh === s.height && !coarseChanged) return;
       s.width = rw;
       s.height = rh;
+      s._cachedIsCoarse = nextCoarse;
       camera.aspect = rw / rh;
       camera.updateProjectionMatrix();
+      const dpr = typeof window !== 'undefined' ? (window.devicePixelRatio || 1) : 1;
+      renderer.setPixelRatio(Math.min(dpr, nextCoarse ? 1.5 : 2));
       renderer.setSize(rw, rh, false);
+      s._hudDirty = true;
+      s._lblDimsDirty = true;
+      s._needsExactSolve = true;
+      s._lastSolverKey = '';
+      s._lastBarLog = 999;
     };
 
     if (typeof ResizeObserver !== 'undefined') {
@@ -3903,7 +4963,9 @@ const CosmicHistoryLab = (() => {
 
     const tick = now => {
       if (_scale3d !== s || !_labOpen || _labTab !== 'scale') return;
-      const dt = Math.min(0.05, Math.max(0.001, (now - s.lastFrameMs) / 1000));
+      const frameT0 = typeof performance !== 'undefined' ? performance.now() : now;
+      const rawDtMs = Math.max(1, now - s.lastFrameMs);
+      const dt = Math.min(0.05, Math.max(0.001, rawDtMs / 1000));
       s.lastFrameMs = now;
       const elapsedSec = (now - s.startMs) * 0.001;
       const damp = 1 - Math.exp(-10.5 * dt);
@@ -3923,7 +4985,14 @@ const CosmicHistoryLab = (() => {
         s.curTargetKm.y = step.targetKm.y;
         s.curTargetKm.z = step.targetKm.z;
         s.curLogScale = step.logScale;
-        if (u >= 1) s.flight = null;
+        if (u >= 1) {
+          s.curTargetKm.x = s.destTargetKm.x = s.flight.destTargetKm.x;
+          s.curTargetKm.y = s.destTargetKm.y = s.flight.destTargetKm.y;
+          s.curTargetKm.z = s.destTargetKm.z = s.flight.destTargetKm.z;
+          s.curLogScale = s.targetLogScale = s.flight.destLogScale;
+          s.pitch = s.targetPitch;
+          s.flight = null;
+        }
       } else {
         s.curLogScale += (s.targetLogScale - s.curLogScale) * damp;
         s.curTargetKm.x += (s.destTargetKm.x - s.curTargetKm.x) * damp;
@@ -3932,6 +5001,44 @@ const CosmicHistoryLab = (() => {
       }
 
       const viewScaleKm = Math.pow(10, s.curLogScale);
+
+      // Track camera motion to pick ultra-fast O(N) live projection vs exact 0-collision solver!
+      const isDragging = s.pointers.size > 0;
+      s.dragging = isDragging;
+      const invScale = 1 / Math.max(1e-30, viewScaleKm);
+      const camMotion =
+        Math.abs(s.yaw - (s._prevYaw ?? s.yaw)) +
+        Math.abs(s.pitch - (s._prevPitch ?? s.pitch)) +
+        Math.abs(s.curLogScale - (s._prevLog ?? s.curLogScale)) +
+        (Math.abs(s.curTargetKm.x - (s._prevTx ?? s.curTargetKm.x)) +
+         Math.abs(s.curTargetKm.y - (s._prevTy ?? s.curTargetKm.y)) +
+         Math.abs(s.curTargetKm.z - (s._prevTz ?? s.curTargetKm.z))) * invScale * 0.04 +
+        (s.flight ? 1 : 0) +
+        (isDragging ? 1 : 0);
+      s._camMotion = camMotion;
+      s._prevYaw = s.yaw;
+      s._prevPitch = s.pitch;
+      s._prevLog = s.curLogScale;
+      s._prevTx = s.curTargetKm.x;
+      s._prevTy = s.curTargetKm.y;
+      s._prevTz = s.curTargetKm.z;
+
+      const inMotion = camMotion > 0.0008;
+      let runFastLabels = false;
+      let runExactSolver = false;
+      if (inMotion) {
+        s._needsExactSolve = true;
+        s._lastSolverKey = '';
+        s._settleFrames = 0;
+        runFastLabels = true;
+      } else {
+        s._settleFrames = (s._settleFrames || 0) + 1;
+        if ((!s._hasInitialSolve && s.flight == null) || ((s._needsExactSolve || s._hudDirty) && s._settleFrames >= 2)) {
+          runExactSolver = true;
+        } else if (s._needsExactSolve && s._settleFrames < 2) {
+          runFastLabels = true;
+        }
+      }
 
       // Camera stays at fixed comfortable radius around Floating Origin (0,0,0)!
       const cosP = Math.cos(s.pitch), sinP = Math.sin(s.pitch);
@@ -3946,44 +5053,47 @@ const CosmicHistoryLab = (() => {
 
       // Update Self-Similar Logarithmic Holographic Grid Floor (always pinned to y=0 km floor!)
       const isNested = _scaleLayout === 'nested';
-      const floorYUnits = isNested ? 0 : (-s.curTargetKm.y / viewScaleKm);
+      const floorYUnits = isNested ? 0 : (-s.curTargetKm.y / Math.max(1e-30, viewScaleKm));
       gridMesh.visible = Math.abs(floorYUnits) < 38;
       if (gridMesh.visible) {
         gridMesh.position.set(0, floorYUnits, 0);
         const decade = Math.floor(s.curLogScale);
         const frac = s.curLogScale - decade;
         const step1Km = Math.pow(10, decade);
-        const step2Km = step1Km * 10;
+        const step2Km = Math.max(1e-30, step1Km * 10);
         const gu = gridMesh.material.uniforms;
-        gu.uStep1.value = step1Km / viewScaleKm;
-        gu.uStep2.value = step2Km / viewScaleKm;
+        gu.uStep1.value = step1Km / Math.max(1e-30, viewScaleKm);
+        gu.uStep2.value = step2Km / Math.max(1e-30, viewScaleKm);
         // Wrap offset modulo step2Km in 64-bit double precision so Float32 shader never jitters!
         const modX = ((s.curTargetKm.x % step2Km) + step2Km) % step2Km;
         const modZ = ((s.curTargetKm.z % step2Km) + step2Km) % step2Km;
-        gu.uOffX.value = modX / viewScaleKm;
-        gu.uOffZ.value = modZ / viewScaleKm;
+        gu.uOffX.value = modX / Math.max(1e-30, viewScaleKm);
+        gu.uOffZ.value = modZ / Math.max(1e-30, viewScaleKm);
         gu.uBlend.value = frac;
         gu.uOpacity.value = isNested ? 0.42 : 0.85;
       }
 
-      // Update every 3D object transform, shader uniforms, micro-locator beacons & gather 2D label candidates
+      // Update every 3D object transform, shader uniforms, micro-locator beacons & gather 2D label candidates only when needed
       const items = s.layout?.items || [];
-      const placedLabels = [];
-      const labelCands = [];
-      const focusIdx = items.findIndex(x => x.obj.id === _scaleFocusId);
+      const needLabels = runFastLabels || runExactSolver;
+      const labelCands = needLabels ? [] : null;
+      const posKm = s._posKm;
+      const xfScratch = s._xf;
 
       for (let i = 0; i < items.length; i++) {
         const it = items[i];
         const entry = s.entries.get(it.obj.id);
         if (!entry) continue;
 
+        posKm.x = it.xKm; posKm.y = it.yKm; posKm.z = it.zKm;
         const xf = _computeNormalizedTransform(
-          { x: it.xKm, y: it.yKm, z: it.zKm },
+          posKm,
           it.radiusKm,
           s.curTargetKm,
           viewScaleKm,
           s.tmpCamPos,
-          isNested
+          isNested,
+          xfScratch
         );
 
         entry.root.position.set(xf.sx, xf.sy, xf.sz);
@@ -3995,12 +5105,18 @@ const CosmicHistoryLab = (() => {
         if (xf.meshVisible) {
           entry.bodyHolder.scale.setScalar(xf.renderR);
           entry.bodyHolder.rotation.y += entry.spinSpeed * dt;
+          if (entry.animPivot) entry.animPivot.rotation.z += dt * 2.8;
         }
         entry.hitMesh.scale.setScalar(xf.hitRadius);
 
+        if (_scaleDropActive) {
+          let rec = s._xfCache.get(it.obj.id);
+          if (!rec) { rec = { sx: 0, sy: 0, sz: 0, renderR: 0, meshVisible: false }; s._xfCache.set(it.obj.id, rec); }
+          rec.sx = xf.sx; rec.sy = xf.sy; rec.sz = xf.sz; rec.renderR = xf.renderR; rec.meshVisible = xf.meshVisible;
+        }
+
         // Nested mode holographic translucency: EVERY outer shell larger than the smallest
-        // stays translucent glass/hologram so inner worlds remain crisply visible even when
-        // the outer giant (e.g. Jupiter/Sun) is focused!
+        // stays translucent glass/hologram so inner worlds remain crisply visible!
         const isFocused = it.obj.id === _scaleFocusId;
         const isRef = it.obj.id === _scaleRefId;
         const isOuterNested = isNested && i > 0;
@@ -4014,7 +5130,8 @@ const CosmicHistoryLab = (() => {
           if (u.uSelected) u.uSelected.value = isFocused ? 1.0 : 0.0;
           if (u.uHolo) u.uHolo.value = holo;
           if (u.uOpacity) u.uOpacity.value = opacity;
-          const wantTrans = isOuterNested;
+          const alwaysTrans = it.obj.meshType === 'galaxy' || it.obj.meshType === 'universe';
+          const wantTrans = alwaysTrans || isOuterNested;
           if (entry.mainMat.transparent !== wantTrans) {
             entry.mainMat.transparent = wantTrans;
             entry.mainMat.depthWrite = !wantTrans;
@@ -4044,627 +5161,704 @@ const CosmicHistoryLab = (() => {
           entry.bDotMat.opacity = xf.beaconAlpha * 0.95;
         }
 
-        // Gather 2D HTML label candidate above object (placed in priority order below using exact translate(-50%,-100%) box!)
-        const lbl = s.labelEls.get(it.obj.id);
-        if (lbl) {
-          const labelOffsetY = Math.max(xf.renderR * 1.12, showBeacon ? 0.24 : 0.12);
-          s.tmpProj.set(xf.sx, xf.sy + labelOffsetY, xf.sz);
-          s.tmpProj.project(camera);
-          const inFront = s.tmpProj.z > -1 && s.tmpProj.z < 1;
-          const px = (s.tmpProj.x * 0.5 + 0.5) * s.width;
-          const py = (-s.tmpProj.y * 0.5 + 0.5) * s.height;
-          const onScreen = inFront && px > -20 && px < s.width + 20 && py > 24 && py < s.height - 16;
-          if (onScreen && !(isNested && !isFocused && !isRef && i !== items.length - 1 && items.length > 4)) {
-            const prio = (isFocused ? 1000 : 0) + (isRef ? 500 : 0) + i;
-            labelCands.push({ lbl, entry, obj: it.obj, px, py, sx: xf.sx, sy: xf.sy, sz: xf.sz, renderR: xf.renderR, idx: i, isFocused, isRef, showBeacon, prio });
-          } else {
-            lbl.style.display = 'none';
+        // Gather 2D HTML label candidate ONLY when fast-projecting or running exact solver (0 work in steady state!)
+        if (needLabels) {
+          const lbl = s.labelEls.get(it.obj.id);
+          if (lbl) {
+            const labelOffsetY = Math.max(xf.renderR * 1.12, showBeacon ? 0.24 : 0.12);
+            s.tmpProj.set(xf.sx, xf.sy + labelOffsetY, xf.sz);
+            s.tmpProj.project(camera);
+            const inFront = s.tmpProj.z > -1 && s.tmpProj.z < 1;
+            const px = (s.tmpProj.x * 0.5 + 0.5) * s.width;
+            const py = (-s.tmpProj.y * 0.5 + 0.5) * s.height;
+            const onScreen = inFront && px > -20 && px < s.width + 20 && py > -48 && py < s.height - 16;
+            if (onScreen && !(isNested && !isFocused && !isRef && i !== items.length - 1 && items.length > 4)) {
+              const prio = (isFocused ? 1000 : 0) + (isRef ? 500 : 0) + i;
+              labelCands.push({ lbl, entry, obj: it.obj, px, py: Math.max(16, py), sx: xf.sx, sy: xf.sy, sz: xf.sz, renderR: xf.renderR, idx: i, isFocused, isRef, showBeacon, prio });
+            } else {
+              lbl.style.display = 'none';
+            }
           }
         }
       }
 
-      // Place 2D labels with exact 4-edge pill-to-planet leaders, full mutual clearance
-      // (zero label-label, label-HUD, label-disc, label-ring, leader-disc, leader-ring,
-      // leader-self, leader-label, and leader-HUD collisions) + cached steady-state solve!
-      if (labelCands.length) {
-        if (!s.infoCardEl && s.stageEl) s.infoCardEl = s.stageEl.querySelector('.s3d-hud-tl');
-        if (!s.hintEl && s.stageEl) s.hintEl = s.stageEl.querySelector('.s3d-hint-pill');
-        if (!s.rulerEl && s.stageEl) s.rulerEl = s.stageEl.querySelector('.s3d-hud-bl');
-        if (!s.camBtnsEl && s.stageEl) s.camBtnsEl = s.stageEl.querySelector('.s3d-hud-br');
-        const isCoarse = document.body.classList.contains('touch-ui')
-          || (typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)')?.matches);
+      // Update optional live 3D Gravity Drop Test race
+      if (_scaleDropActive) {
+        _updateGravityDropRig(s, dt, s._xfCache);
+      }
 
-        const cvRect = (s.canvas || s.stageEl).getBoundingClientRect();
-        const hudBoxes = [];
-        let cardBottomObs = 0;
-        const addHudObs = (el, isCard) => {
-          if (!el || el.offsetWidth <= 0 || el.offsetHeight <= 0) return;
-          const cs = getComputedStyle(el);
-          if (cs.display === 'none' || cs.visibility === 'hidden') return;
-          const r = el.getBoundingClientRect();
-          const raw = { l: r.left - cvRect.left, t: r.top - cvRect.top, r: r.right - cvRect.left, b: r.bottom - cvRect.top };
-          if (isCard) cardBottomObs = raw.b + 6;
-          hudBoxes.push({
-            raw,
-            pad: { l: raw.l - 5, t: raw.t - 5, r: raw.r + 5, b: raw.b + 5 },
-            seg: { l: raw.l - 2.5, t: raw.t - 2.5, r: raw.r + 2.5, b: raw.b + 2.5 }
-          });
-        };
-        addHudObs(s.infoCardEl, true);
-        addHudObs(s.hintEl, false);
-        addHudObs(s.rulerEl, false);
-        addHudObs(s.camBtnsEl, false);
+      // Dual-Path 2D Label Engine:
+      //   Path A (Motion): Ultra-fast O(N) <0.15ms live projection, leaders dimmed to 0.25
+      //   Path B (Settle / Initial Frame 1): Exact 0-collision solver run ONCE, cached until next motion/HUD update!
+      if (runFastLabels) {
+        if (s.leadersSvg && s.leadersSvg.style.opacity !== '0.25') s.leadersSvg.style.opacity = '0.25';
+        const isCoarse = s._cachedIsCoarse;
+        for (let i = 0; i < labelCands.length; i++) {
+          const c = labelCands[i];
+          const halfW = (c.lbl._s3dW || (isCoarse ? 132 : 112)) * 0.5;
+          const lblH = c.lbl._s3dH || (isCoarse ? 44 : 24);
+          const lx = _clamp(c.px, halfW + 5, Math.max(halfW + 5, s.width - halfW - 5));
+          const ly = _clamp(c.py - 6, lblH + 5, Math.max(lblH + 5, s.height - 5));
+          c.lbl.style.display = '';
+          c.lbl.style.left = `${lx.toFixed(1)}px`;
+          c.lbl.style.top = `${ly.toFixed(1)}px`;
+          c.lbl.classList.toggle('focused', c.isFocused);
+          c.lbl.classList.toggle('ref', c.isRef);
+          c.lbl.classList.toggle('beacon', c.showBeacon);
+        }
+      } else if (runExactSolver) {
+        if (labelCands && labelCands.length) {
+          if (s._hudDirty || !s._cachedHudBoxes.length) refreshHudBoxes();
+          const isCoarse = s._cachedIsCoarse;
+          const hudBoxes = s._cachedHudBoxes;
+          const cardBottomObs = s._cachedCardBottomObs;
 
-        // Cache key: skip grid re-solve when camera, layout, viewport & HUD bounds are unchanged
-        const solverKey = [
-          Math.round(s.width), Math.round(s.height), isCoarse ? 1 : 0, isNested ? 1 : 0,
-          _scaleLayout, _scaleFocusId, _scaleRefId,
-          s.yaw.toFixed(4), s.pitch.toFixed(4), s.curLogScale.toFixed(4),
-          s.curTargetKm.x.toFixed(1), s.curTargetKm.y.toFixed(1), s.curTargetKm.z.toFixed(1),
-          items.map(x => x.obj.id).join(','),
-          hudBoxes.map(h => `${Math.round(h.raw.l)},${Math.round(h.raw.t)},${Math.round(h.raw.r)},${Math.round(h.raw.b)}`).join(';')
-        ].join('|');
+          // Scale-normalized cache key (accurate across 10^-18 km to 10^24 km!)
+          const solverKey = [
+            Math.round(s.width), Math.round(s.height), isCoarse ? 1 : 0, isNested ? 1 : 0,
+            _scaleLayout, _scaleFocusId, _scaleRefId,
+            s.yaw.toFixed(4), s.pitch.toFixed(4), s.curLogScale.toFixed(4),
+            (s.curTargetKm.x * invScale).toFixed(3), (s.curTargetKm.y * invScale).toFixed(3), (s.curTargetKm.z * invScale).toFixed(3),
+            items.map(x => x.obj.id).join(','),
+            s._cachedHudKey
+          ].join('|');
 
-        if (s._lastSolverKey !== solverKey) {
-          s._lastSolverKey = solverKey;
+          if (s._lastSolverKey !== solverKey) {
+            const solveT0 = typeof performance !== 'undefined' ? performance.now() : Date.now();
+            s._lastSolverKey = solverKey;
 
-          // Project ALL visible 3D sphere silhouettes (max of right/up radius down to 0.5px)
-          // and ALL visible 32-vertex ring perimeter polygons from ringMesh.matrixWorld!
-          camera.updateMatrixWorld();
-          const camRight = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 0).normalize();
-          const camUp = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 1).normalize();
-          const _pCen = new THREE.Vector3();
-          const _pR = new THREE.Vector3();
-          const _pU = new THREE.Vector3();
-          const _pRing = new THREE.Vector3();
-          const planetDiscs = [];
-          const discByIdx = new Map();
-          const ringPolys = [];
-          const ringByIdx = new Map();
+            // Project ALL visible 3D sphere silhouettes & 16-vertex outer-hull ring polygons using hoisted scratch vectors!
+            const camRight = s.camRight.setFromMatrixColumn(camera.matrixWorld, 0).normalize();
+            const camUp = s.camUp.setFromMatrixColumn(camera.matrixWorld, 1).normalize();
+            const _pCen = s._pCen;
+            const _pR = s._pR;
+            const _pU = s._pU;
+            const _pRing = s._pRing;
+            const planetDiscs = [];
+            const discByIdx = new Map();
+            const ringPolys = [];
+            const ringByIdx = new Map();
 
-          for (let i = 0; i < items.length; i++) {
-            const it = items[i];
-            const entry = s.entries.get(it.obj.id);
-            if (!entry || !entry.bodyHolder?.visible) continue;
-            entry.root.updateMatrixWorld(true);
-            entry.bodyHolder.getWorldPosition(_pCen);
-            const rWorld = entry.bodyHolder.scale.x;
-            _pR.copy(_pCen).addScaledVector(camRight, rWorld).project(camera);
-            _pU.copy(_pCen).addScaledVector(camUp, rWorld).project(camera);
-            _pCen.project(camera);
-            const scx = (_pCen.x * 0.5 + 0.5) * s.width;
-            const scy = (-_pCen.y * 0.5 + 0.5) * s.height;
-            const erx = (_pR.x * 0.5 + 0.5) * s.width, ery = (-_pR.y * 0.5 + 0.5) * s.height;
-            const eux = (_pU.x * 0.5 + 0.5) * s.width, euy = (-_pU.y * 0.5 + 0.5) * s.height;
-            const trueRPx = Math.max(Math.hypot(erx - scx, ery - scy), Math.hypot(eux - scx, euy - scy));
-            const disc = { idx: i, id: it.obj.id, cx: scx, cy: scy, rawR: trueRPx, r: trueRPx + 4 };
-            discByIdx.set(i, disc);
-            if (trueRPx >= 0.4 && scx + trueRPx > -4 && scx - trueRPx < s.width + 4 && scy + trueRPx > -4 && scy - trueRPx < s.height + 4) {
-              planetDiscs.push(disc);
-            }
-
-            const rm = entry.ringMesh;
-            if (rm && rm.userData?.ringHolder?.visible) {
-              const rOut = (rm.userData.ringOuterR || (it.obj.id === 'saturn' ? 2.38 : 1.72)) * 1.02;
-              let minRx = Infinity, maxRx = -Infinity, minRy = Infinity, maxRy = -Infinity;
-              const pts = [];
-              for (let k = 0; k < 32; k++) {
-                const a = (k / 32) * Math.PI * 2;
-                _pRing.set(Math.cos(a) * rOut, Math.sin(a) * rOut, 0).applyMatrix4(rm.matrixWorld).project(camera);
-                const rx = (_pRing.x * 0.5 + 0.5) * s.width;
-                const ry = (-_pRing.y * 0.5 + 0.5) * s.height;
-                pts.push({ x: rx, y: ry });
-                if (rx < minRx) minRx = rx;
-                if (rx > maxRx) maxRx = rx;
-                if (ry < minRy) minRy = ry;
-                if (ry > maxRy) maxRy = ry;
+            for (let i = 0; i < items.length; i++) {
+              const it = items[i];
+              const entry = s.entries.get(it.obj.id);
+              if (!entry || !entry.bodyHolder?.visible) continue;
+              entry.root.updateMatrixWorld(true);
+              entry.bodyHolder.getWorldPosition(_pCen);
+              const rWorld = entry.bodyHolder.scale.x;
+              _pR.copy(_pCen).addScaledVector(camRight, rWorld).project(camera);
+              _pU.copy(_pCen).addScaledVector(camUp, rWorld).project(camera);
+              _pCen.project(camera);
+              const scx = (_pCen.x * 0.5 + 0.5) * s.width;
+              const scy = (-_pCen.y * 0.5 + 0.5) * s.height;
+              const erx = (_pR.x * 0.5 + 0.5) * s.width, ery = (-_pR.y * 0.5 + 0.5) * s.height;
+              const eux = (_pU.x * 0.5 + 0.5) * s.width, euy = (-_pU.y * 0.5 + 0.5) * s.height;
+              const trueRPx = Math.max(Math.hypot(erx - scx, ery - scy), Math.hypot(eux - scx, euy - scy));
+              const disc = { idx: i, id: it.obj.id, cx: scx, cy: scy, rawR: trueRPx, r: trueRPx + 4 };
+              discByIdx.set(i, disc);
+              if (trueRPx >= 0.4 && scx + trueRPx > -4 && scx - trueRPx < s.width + 4 && scy + trueRPx > -4 && scy - trueRPx < s.height + 4) {
+                planetDiscs.push(disc);
               }
-              if (maxRx - minRx >= 4 || maxRy - minRy >= 4) {
-                const rp = { idx: i, id: it.obj.id, l: minRx - 4, r: maxRx + 4, t: minRy - 4, b: maxRy + 4, pts };
-                ringPolys.push(rp);
-                ringByIdx.set(i, rp);
-              }
-            }
-          }
 
-          for (const c of labelCands) {
-            const d = discByIdx.get(c.idx);
-            if (d) { c.discCx = d.cx; c.discCy = d.cy; c.discR = d.rawR; }
-            else { c.discCx = c.px; c.discCy = c.py; c.discR = 0; }
-            c.ownRing = ringByIdx.get(c.idx) || null;
-          }
-
-          // Order: Largest gas giants first (so Jupiter & Saturn immediately claim their crisp north-pole
-          // perches!), then mid-giants (Uranus/Neptune), then focused/ref & inner rocky worlds!
-          labelCands.sort((a, b) => {
-            const aGiant = a.discR >= 26 ? 200000 + a.discR : (a.discR >= 11 ? 50000 + a.discR : 0);
-            const bGiant = b.discR >= 26 ? 200000 + b.discR : (b.discR >= 11 ? 50000 + b.discR : 0);
-            const aKey = aGiant + (a.isFocused ? 10000 : 0) + (a.isRef ? 5000 : 0) + a.idx;
-            const bKey = bGiant + (b.isFocused ? 10000 : 0) + (b.isRef ? 5000 : 0) + b.idx;
-            return bKey - aKey;
-          });
-
-          const boxesOverlap = (a, b) => !(a.r <= b.l || a.l >= b.r || a.b <= b.t || a.t >= b.b);
-          const boxHitsCircle = (box, cx, cy, r) => {
-            const dx = _clamp(cx, box.l, box.r) - cx;
-            const dy = _clamp(cy, box.t, box.b) - cy;
-            return dx * dx + dy * dy < r * r;
-          };
-          const segHitsCircle = (x1, y1, x2, y2, cx, cy, r, uMin = 0, uMax = 1) => {
-            const vx = x2 - x1, vy = y2 - y1;
-            const len2 = vx * vx + vy * vy;
-            if (len2 < 1e-4) return false;
-            const u = _clamp(((cx - x1) * vx + (cy - y1) * vy) / len2, uMin, uMax);
-            const dx = x1 + u * vx - cx, dy = y1 + u * vy - cy;
-            return dx * dx + dy * dy < r * r;
-          };
-          const segHitsBox = (x1, y1, x2, y2, box, pad = 0) => {
-            const bl = box.l - pad, br = box.r + pad, bt = box.t - pad, bb = box.b + pad;
-            let tmin = 0.015, tmax = 0.985;
-            const dx = x2 - x1, dy = y2 - y1;
-            if (Math.abs(dx) < 1e-5) { if (x1 <= bl || x1 >= br) return false; }
-            else {
-              let t1 = (bl - x1) / dx, t2 = (br - x1) / dx;
-              if (t1 > t2) { const tmp = t1; t1 = t2; t2 = tmp; }
-              tmin = Math.max(tmin, t1); tmax = Math.min(tmax, t2);
-              if (tmin > tmax) return false;
-            }
-            if (Math.abs(dy) < 1e-5) { if (y1 <= bt || y1 >= bb) return false; }
-            else {
-              let t1 = (bt - y1) / dy, t2 = (bb - y1) / dy;
-              if (t1 > t2) { const tmp = t1; t1 = t2; t2 = tmp; }
-              tmin = Math.max(tmin, t1); tmax = Math.min(tmax, t2);
-              if (tmin > tmax) return false;
-            }
-            return true;
-          };
-          const segsCross = (a, b) => {
-            const ccw = (ax, ay, bx, by, cx, cy) => (cy - ay) * (bx - ax) > (by - ay) * (cx - ax);
-            return ccw(a.x1, a.y1, b.x1, b.y1, b.x2, b.y2) !== ccw(a.x2, a.y2, b.x1, b.y1, b.x2, b.y2)
-              && ccw(a.x1, a.y1, a.x2, a.y2, b.x1, b.y1) !== ccw(a.x1, a.y1, a.x2, a.y2, b.x2, b.y2);
-          };
-          const pointInPoly = (px0, py0, pts) => {
-            let inside = false;
-            for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
-              const a = pts[i], b = pts[j];
-              if (((a.y > py0) !== (b.y > py0)) && (px0 < (b.x - a.x) * (py0 - a.y) / (b.y - a.y) + a.x)) inside = !inside;
-            }
-            return inside;
-          };
-          const pointNearPoly = (px0, py0, pts, pad) => {
-            if (pointInPoly(px0, py0, pts)) return true;
-            if (pad <= 0) return false;
-            const pad2 = pad * pad;
-            for (let k = 0; k < pts.length; k++) {
-              const a = pts[k], b = pts[(k + 1) % pts.length];
-              const ex = b.x - a.x, ey = b.y - a.y;
-              const el2 = ex * ex + ey * ey;
-              if (el2 > 1e-4) {
-                const u = _clamp(((px0 - a.x) * ex + (py0 - a.y) * ey) / el2, 0, 1);
-                const dx = a.x + u * ex - px0, dy = a.y + u * ey - py0;
-                if (dx * dx + dy * dy < pad2) return true;
-              }
-            }
-            return false;
-          };
-          const boxHitsRingPoly = (box, rp, pad = 3) => {
-            if (box.r < rp.l - pad || box.l > rp.r + pad || box.b < rp.t - pad || box.t > rp.b + pad) return false;
-            const pts = rp.pts;
-            for (let k = 0; k < pts.length; k++) {
-              const p = pts[k];
-              if (p.x >= box.l - pad && p.x <= box.r + pad && p.y >= box.t - pad && p.y <= box.b + pad) return true;
-            }
-            const mx = (box.l + box.r) * 0.5, my = (box.t + box.b) * 0.5;
-            const probes = [
-              [box.l, box.t], [mx, box.t], [box.r, box.t],
-              [box.l, my], [mx, my], [box.r, my],
-              [box.l, box.b], [mx, box.b], [box.r, box.b]
-            ];
-            for (let k = 0; k < probes.length; k++) {
-              if (pointNearPoly(probes[k][0], probes[k][1], pts, pad)) return true;
-            }
-            return false;
-          };
-          const segHitsRingPoly = (x1, y1, x2, y2, rp, pad = 2, uMax = 1) => {
-            // Fast AABB reject
-            const sxMin = Math.min(x1, x2), sxMax = Math.max(x1, x2);
-            const syMin = Math.min(y1, y2), syMax = Math.max(y1, y2);
-            if (sxMax < rp.l - pad || sxMin > rp.r + pad || syMax < rp.t - pad || syMin > rp.b + pad) return false;
-            const pts = rp.pts;
-            const steps = 20;
-            for (let k = 0; k <= steps; k++) {
-              const u = (k / steps) * uMax;
-              if (pointNearPoly(x1 + (x2 - x1) * u, y1 + (y2 - y1) * u, pts, pad)) return true;
-            }
-            return false;
-          };
-
-          const computeLeaderVariants = (cx, by, halfW, lblH, c) => {
-            const cyP = by - lblH * 0.5;
-            let ax = c.px, ay = c.py + 2;
-            if (isNested) {
-              if (cardBottomObs > 0 && ax < (hudBoxes[0]?.raw.r || 0) + 6 && ay < cardBottomObs + 6) {
-                ay = Math.min(s.height - 64, cardBottomObs + 10);
-              }
-            } else if (c.discR >= 2.5) {
-              const dx0 = cx - c.discCx, dy0 = cyP - c.discCy;
-              const d0 = Math.hypot(dx0, dy0) || 1;
-              let ux = dx0 / d0, uy = dy0 / d0;
-              if (c.discR >= 18 && Math.abs(cx - c.discCx) < c.discR * 0.65 && by <= c.discCy - c.discR) {
-                ux = 0; uy = -1;
-              }
-              let aR = c.discR + 3.0;
-              if (c.ownRing) {
-                for (let step = 0; step < 12; step++) {
-                  const tx = c.discCx + ux * aR, ty = c.discCy + uy * aR;
-                  if (!pointNearPoly(tx, ty, c.ownRing.pts, 2.5)) break;
-                  aR += Math.max(3, c.discR * 0.22);
+              const rm = entry.ringMesh;
+              if (rm && rm.userData?.ringHolder?.visible) {
+                // 16-vertex outer-hull ellipse (1.03 >= 1/cos(pi/16) guarantees full containment of Saturn's true ring edge!)
+                const rOut = (rm.userData.ringOuterR || (it.obj.id === 'saturn' ? 2.38 : 1.72)) * 1.03;
+                let minRx = Infinity, maxRx = -Infinity, minRy = Infinity, maxRy = -Infinity;
+                const pts = [];
+                for (let k = 0; k < 16; k++) {
+                  const a = (k / 16) * Math.PI * 2;
+                  _pRing.set(Math.cos(a) * rOut, Math.sin(a) * rOut, 0).applyMatrix4(rm.matrixWorld).project(camera);
+                  const rx = (_pRing.x * 0.5 + 0.5) * s.width;
+                  const ry = (-_pRing.y * 0.5 + 0.5) * s.height;
+                  pts.push({ x: rx, y: ry });
+                  if (rx < minRx) minRx = rx;
+                  if (rx > maxRx) maxRx = rx;
+                  if (ry < minRy) minRy = ry;
+                  if (ry > maxRy) maxRy = ry;
+                }
+                if (maxRx - minRx >= 4 || maxRy - minRy >= 4) {
+                  const rp = {
+                    idx: i, id: it.obj.id,
+                    minRx, maxRx, minRy, maxRy,
+                    l: minRx - 4, r: maxRx + 4, t: minRy - 4, b: maxRy + 4,
+                    pts
+                  };
+                  ringPolys.push(rp);
+                  ringByIdx.set(i, rp);
                 }
               }
-              ax = _clamp(c.discCx + ux * aR, 4, s.width - 4);
-              ay = _clamp(c.discCy + uy * aR, 4, s.height - 4);
-            } else {
-              const dx0 = cx - c.discCx, dy0 = cyP - c.discCy;
-              const d0 = Math.hypot(dx0, dy0) || 1;
-              ax = _clamp(c.discCx + (dx0 / d0) * (c.discR + 2.2), 4, s.width - 4);
-              ay = _clamp(c.discCy + (dy0 / d0) * (c.discR + 2.2), 4, s.height - 4);
             }
 
-            const vx = ax - cx, vy = ay - cyP;
-            if (Math.hypot(vx, vy) < 1e-3) return [];
-            const tX = Math.abs(vx) > 1e-4 ? (halfW - 0.5) / Math.abs(vx) : Infinity;
-            const tY = Math.abs(vy) > 1e-4 ? (lblH * 0.5 - 0.5) / Math.abs(vy) : Infinity;
-            const tEdge = Math.min(tX, tY);
-            if (tEdge >= 1.0) return [];
-            const sx0 = cx + vx * tEdge, sy0 = cyP + vy * tEdge;
-            const len0 = Math.hypot(ax - sx0, ay - sy0);
-            if (len0 <= 5.5) return [];
+            for (const c of labelCands) {
+              const d = discByIdx.get(c.idx);
+              if (d) { c.discCx = d.cx; c.discCy = d.cy; c.discR = d.rawR; }
+              else { c.discCx = c.px; c.discCy = c.py; c.discR = 0; }
+              c.ownRing = ringByIdx.get(c.idx) || null;
+            }
 
-            const out = [{ x1: sx0, y1: sy0, x2: ax, y2: ay, len: len0 }];
-            // Also offer facing pill corners/side midpoints so a leader can gracefully step past a neighbor edge
-            const l = cx - halfW + 10, r = cx + halfW - 10;
-            const t = by - lblH + 1, b = by - 1;
-            const edgeY = ay < cyP ? t : b;
-            const edgeX = ax < cx ? (cx - halfW + 1) : (cx + halfW - 1);
-            const alts = [
-              [r, edgeY], [l, edgeY], [edgeX, cyP]
-            ];
-            for (let k = 0; k < alts.length; k++) {
-              const [sx, sy] = alts[k];
-              const lAlt = Math.hypot(ax - sx, ay - sy);
-              if (lAlt > 5.5 && Math.hypot(sx - sx0, sy - sy0) > 8) {
-                out.push({ x1: sx, y1: sy, x2: ax, y2: ay, len: lAlt });
-              }
-            }
-            return out;
-          };
+            // Order: Largest gas giants first, then mid-giants, then focused/ref & inner rocky worlds!
+            labelCands.sort((a, b) => {
+              const aGiant = a.discR >= 26 ? 200000 + a.discR : (a.discR >= 11 ? 50000 + a.discR : 0);
+              const bGiant = b.discR >= 26 ? 200000 + b.discR : (b.discR >= 11 ? 50000 + b.discR : 0);
+              const aKey = aGiant + (a.isFocused ? 10000 : 0) + (a.isRef ? 5000 : 0) + a.idx;
+              const bKey = bGiant + (b.isFocused ? 10000 : 0) + (b.isRef ? 5000 : 0) + b.idx;
+              return bKey - aKey;
+            });
 
-          const scoreLeader = (seg, c, others) => {
-            let pen = 0, hardBad = false;
-            for (let i = 0; i < hudBoxes.length; i++) {
-              if (segHitsBox(seg.x1, seg.y1, seg.x2, seg.y2, hudBoxes[i].seg, 0)) {
-                pen += 14000; hardBad = true;
+            const boxHitsCircleRaw = (bl, br, bt, bb, cx, cy, r) => {
+              const dx = (cx < bl ? bl : cx > br ? br : cx) - cx;
+              const dy = (cy < bt ? bt : cy > bb ? bb : cy) - cy;
+              return dx * dx + dy * dy < r * r;
+            };
+            const segHitsCircle = (x1, y1, x2, y2, cx, cy, r, uMin = 0, uMax = 1) => {
+              const vx = x2 - x1, vy = y2 - y1;
+              const len2 = vx * vx + vy * vy;
+              if (len2 < 1e-4) return false;
+              let u = ((cx - x1) * vx + (cy - y1) * vy) / len2;
+              if (u < uMin) u = uMin; else if (u > uMax) u = uMax;
+              const dx = x1 + u * vx - cx, dy = y1 + u * vy - cy;
+              return dx * dx + dy * dy < r * r;
+            };
+            const segHitsBoxRaw = (x1, y1, x2, y2, bl0, br0, bt0, bb0, pad = 0) => {
+              const bl = bl0 - pad, br = br0 + pad, bt = bt0 - pad, bb = bb0 + pad;
+              let tmin = 0.015, tmax = 0.985;
+              const dx = x2 - x1, dy = y2 - y1;
+              if (Math.abs(dx) < 1e-5) { if (x1 <= bl || x1 >= br) return false; }
+              else {
+                let t1 = (bl - x1) / dx, t2 = (br - x1) / dx;
+                if (t1 > t2) { const tmp = t1; t1 = t2; t2 = tmp; }
+                if (t1 > tmin) tmin = t1;
+                if (t2 < tmax) tmax = t2;
+                if (tmin > tmax) return false;
               }
-            }
-            for (let i = 0; i < others.length; i++) {
-              if (segHitsBox(seg.x1, seg.y1, seg.x2, seg.y2, others[i].box, 3.0)) {
-                pen += 13000; hardBad = true;
+              if (Math.abs(dy) < 1e-5) { if (y1 <= bt || y1 >= bb) return false; }
+              else {
+                let t1 = (bt - y1) / dy, t2 = (bb - y1) / dy;
+                if (t1 > t2) { const tmp = t1; t1 = t2; t2 = tmp; }
+                if (t1 > tmin) tmin = t1;
+                if (t2 < tmax) tmax = t2;
+                if (tmin > tmax) return false;
               }
-            }
-            if (!isNested) {
-              for (let i = 0; i < planetDiscs.length; i++) {
-                const pd = planetDiscs[i];
-                if (pd.idx === c.idx) {
-                  if (segHitsCircle(seg.x1, seg.y1, seg.x2, seg.y2, pd.cx, pd.cy, pd.rawR + 0.6, 0, 0.88)) {
+              return true;
+            };
+            const segsCross = (a, b) => {
+              const ccw = (ax, ay, bx, by, cx, cy) => (cy - ay) * (bx - ax) > (by - ay) * (cx - ax);
+              return ccw(a.x1, a.y1, b.x1, b.y1, b.x2, b.y2) !== ccw(a.x2, a.y2, b.x1, b.y1, b.x2, b.y2)
+                && ccw(a.x1, a.y1, a.x2, a.y2, b.x1, b.y1) !== ccw(a.x1, a.y1, a.x2, a.y2, b.x2, b.y2);
+            };
+            const pointInPoly = (px0, py0, pts) => {
+              let inside = false;
+              const len = pts.length;
+              for (let i = 0, j = len - 1; i < len; j = i++) {
+                const a = pts[i], b = pts[j];
+                if (((a.y > py0) !== (b.y > py0)) && (px0 < (b.x - a.x) * (py0 - a.y) / (b.y - a.y) + a.x)) inside = !inside;
+              }
+              return inside;
+            };
+            // Tight AABB fast-reject on ring poly before point-in-poly / edge-distance scan!
+            const pointNearPoly = (px0, py0, rp, pad) => {
+              if (px0 < rp.minRx - pad || px0 > rp.maxRx + pad || py0 < rp.minRy - pad || py0 > rp.maxRy + pad) return false;
+              const pts = rp.pts;
+              if (pointInPoly(px0, py0, pts)) return true;
+              if (pad <= 0) return false;
+              const pad2 = pad * pad;
+              const len = pts.length;
+              for (let k = 0; k < len; k++) {
+                const a = pts[k], b = pts[k + 1 < len ? k + 1 : 0];
+                const ex = b.x - a.x, ey = b.y - a.y;
+                const el2 = ex * ex + ey * ey;
+                if (el2 > 1e-4) {
+                  let u = ((px0 - a.x) * ex + (py0 - a.y) * ey) / el2;
+                  if (u < 0) u = 0; else if (u > 1) u = 1;
+                  const dx = a.x + u * ex - px0, dy = a.y + u * ey - py0;
+                  if (dx * dx + dy * dy < pad2) return true;
+                }
+              }
+              return false;
+            };
+            const boxHitsRingPolyRaw = (bl, br, bt, bb, rp, pad = 3) => {
+              if (br < rp.l - pad || bl > rp.r + pad || bb < rp.t - pad || bt > rp.b + pad) return false;
+              const pts = rp.pts;
+              for (let k = 0; k < pts.length; k++) {
+                const p = pts[k];
+                if (p.x >= bl - pad && p.x <= br + pad && p.y >= bt - pad && p.y <= bb + pad) return true;
+              }
+              const mx = (bl + br) * 0.5, my = (bt + bb) * 0.5;
+              if (pointNearPoly(bl, bt, rp, pad) || pointNearPoly(mx, bt, rp, pad) || pointNearPoly(br, bt, rp, pad) ||
+                  pointNearPoly(bl, my, rp, pad) || pointNearPoly(mx, my, rp, pad) || pointNearPoly(br, my, rp, pad) ||
+                  pointNearPoly(bl, bb, rp, pad) || pointNearPoly(mx, bb, rp, pad) || pointNearPoly(br, bb, rp, pad)) {
+                return true;
+              }
+              return false;
+            };
+            const segHitsRingPoly = (x1, y1, x2, y2, rp, pad = 2, uMax = 1) => {
+              const sxMin = x1 < x2 ? x1 : x2, sxMax = x1 > x2 ? x1 : x2;
+              const syMin = y1 < y2 ? y1 : y2, syMax = y1 > y2 ? y1 : y2;
+              if (sxMax < rp.l - pad || sxMin > rp.r + pad || syMax < rp.t - pad || syMin > rp.b + pad) return false;
+              const steps = 12;
+              const dx = x2 - x1, dy = y2 - y1;
+              for (let k = 0; k <= steps; k++) {
+                const u = (k / steps) * uMax;
+                if (pointNearPoly(x1 + dx * u, y1 + dy * u, rp, pad)) return true;
+              }
+              return false;
+            };
+
+            const computeLeaderVariants = (cx, by, halfW, lblH, c) => {
+              const cyP = by - lblH * 0.5;
+              let ax = c.px, ay = c.py + 2;
+              if (isNested) {
+                if (cardBottomObs > 0 && ax < (hudBoxes[0]?.raw.r || 0) + 6 && ay < cardBottomObs + 6) {
+                  ay = Math.min(s.height - 64, cardBottomObs + 10);
+                }
+              } else if (c.discR >= 2.5) {
+                const dx0 = cx - c.discCx, dy0 = cyP - c.discCy;
+                const d0 = Math.hypot(dx0, dy0) || 1;
+                let ux = dx0 / d0, uy = dy0 / d0;
+                if (c.discR >= 18 && Math.abs(cx - c.discCx) < c.discR * 0.65 && by <= c.discCy - c.discR) {
+                  ux = 0; uy = -1;
+                }
+                let aR = c.discR + 3.0;
+                if (c.ownRing) {
+                  for (let step = 0; step < 12; step++) {
+                    const tx = c.discCx + ux * aR, ty = c.discCy + uy * aR;
+                    if (!pointNearPoly(tx, ty, c.ownRing, 2.5)) break;
+                    aR += Math.max(3, c.discR * 0.22);
+                  }
+                }
+                ax = _clamp(c.discCx + ux * aR, 4, s.width - 4);
+                ay = _clamp(c.discCy + uy * aR, 4, s.height - 4);
+              } else {
+                const dx0 = cx - c.discCx, dy0 = cyP - c.discCy;
+                const d0 = Math.hypot(dx0, dy0) || 1;
+                ax = _clamp(c.discCx + (dx0 / d0) * (c.discR + 2.2), 4, s.width - 4);
+                ay = _clamp(c.discCy + (dy0 / d0) * (c.discR + 2.2), 4, s.height - 4);
+              }
+
+              const vx = ax - cx, vy = ay - cyP;
+              if (Math.hypot(vx, vy) < 1e-3) return null;
+              const tX = Math.abs(vx) > 1e-4 ? (halfW - 0.5) / Math.abs(vx) : Infinity;
+              const tY = Math.abs(vy) > 1e-4 ? (lblH * 0.5 - 0.5) / Math.abs(vy) : Infinity;
+              const tEdge = tX < tY ? tX : tY;
+              if (tEdge >= 1.0) return null;
+              const sx0 = cx + vx * tEdge, sy0 = cyP + vy * tEdge;
+              const len0 = Math.hypot(ax - sx0, ay - sy0);
+              if (len0 <= 5.5) return null;
+
+              const out = [{ x1: sx0, y1: sy0, x2: ax, y2: ay, len: len0 }];
+              const l = cx - halfW + 10, r = cx + halfW - 10;
+              const t = by - lblH + 1, b = by - 1;
+              const edgeY = ay < cyP ? t : b;
+              const edgeX = ax < cx ? (cx - halfW + 1) : (cx + halfW - 1);
+              const alts = [[r, edgeY], [l, edgeY], [edgeX, cyP]];
+              for (let k = 0; k < 3; k++) {
+                const sx = alts[k][0], sy = alts[k][1];
+                const lAlt = Math.hypot(ax - sx, ay - sy);
+                if (lAlt > 5.5 && Math.hypot(sx - sx0, sy - sy0) > 8) {
+                  out.push({ x1: sx, y1: sy, x2: ax, y2: ay, len: lAlt });
+                }
+              }
+              return out;
+            };
+
+            const scoreLeader = (seg, c, others, failFast) => {
+              let pen = 0, hardBad = false;
+              for (let i = 0; i < hudBoxes.length; i++) {
+                const hb = hudBoxes[i].seg;
+                if (segHitsBoxRaw(seg.x1, seg.y1, seg.x2, seg.y2, hb.l, hb.r, hb.t, hb.b, 0)) {
+                  if (failFast) return { pen: 14000, hardBad: true };
+                  pen += 14000; hardBad = true;
+                }
+              }
+              for (let i = 0; i < others.length; i++) {
+                const ob = others[i].box;
+                if (segHitsBoxRaw(seg.x1, seg.y1, seg.x2, seg.y2, ob.l, ob.r, ob.t, ob.b, 3.0)) {
+                  if (failFast) return { pen: 13000, hardBad: true };
+                  pen += 13000; hardBad = true;
+                }
+              }
+              if (!isNested) {
+                for (let i = 0; i < planetDiscs.length; i++) {
+                  const pd = planetDiscs[i];
+                  if (pd.idx === c.idx) {
+                    if (segHitsCircle(seg.x1, seg.y1, seg.x2, seg.y2, pd.cx, pd.cy, pd.rawR + 0.6, 0, 0.88)) {
+                      if (failFast) return { pen: 14000, hardBad: true };
+                      pen += 14000; hardBad = true;
+                    }
+                  } else if (segHitsCircle(seg.x1, seg.y1, seg.x2, seg.y2, pd.cx, pd.cy, pd.rawR + (pd.rawR >= 10 ? 3.2 : 1.8), 0, 1)) {
+                    if (failFast) return { pen: 14000, hardBad: true };
                     pen += 14000; hardBad = true;
                   }
-                } else if (segHitsCircle(seg.x1, seg.y1, seg.x2, seg.y2, pd.cx, pd.cy, pd.rawR + (pd.rawR >= 10 ? 3.2 : 1.8), 0, 1)) {
-                  pen += 14000; hardBad = true;
                 }
-              }
-              for (let i = 0; i < ringPolys.length; i++) {
-                const rp = ringPolys[i];
-                if (rp.idx === c.idx) {
-                  if (segHitsRingPoly(seg.x1, seg.y1, seg.x2, seg.y2, rp, 1.5, 0.85)) {
-                    pen += 12000; hardBad = true;
+                for (let i = 0; i < ringPolys.length; i++) {
+                  const rp = ringPolys[i];
+                  if (rp.idx === c.idx) {
+                    if (segHitsRingPoly(seg.x1, seg.y1, seg.x2, seg.y2, rp, 1.5, 0.85)) {
+                      if (failFast) return { pen: 12000, hardBad: true };
+                      pen += 12000; hardBad = true;
+                    }
+                  } else if (segHitsRingPoly(seg.x1, seg.y1, seg.x2, seg.y2, rp, 2.5, 1)) {
+                    if (failFast) return { pen: 14000, hardBad: true };
+                    pen += 14000; hardBad = true;
                   }
-                } else if (segHitsRingPoly(seg.x1, seg.y1, seg.x2, seg.y2, rp, 2.5, 1)) {
-                  pen += 14000; hardBad = true;
                 }
               }
-            }
-            for (let i = 0; i < others.length; i++) {
-              if (others[i].seg && segsCross(seg, others[i].seg)) pen += 180;
-            }
-            return { pen, hardBad };
-          };
+              for (let i = 0; i < others.length; i++) {
+                if (others[i].seg && segsCross(seg, others[i].seg)) pen += 180;
+              }
+              return { pen, hardBad };
+            };
 
-          const evalSlot = (tx, ty, halfW, lblH, c, others) => {
-            const box = { l: tx - halfW, r: tx + halfW, t: ty - lblH, b: ty };
-            const padBox = { l: box.l - 3, r: box.r + 3, t: box.t - 3, b: box.b + 3 };
-            for (let i = 0; i < hudBoxes.length; i++) {
-              if (boxesOverlap(padBox, hudBoxes[i].pad)) return null;
-            }
-            for (let i = 0; i < others.length; i++) {
-              if (boxesOverlap(padBox, others[i].padBox)) return null;
-            }
+            const evalSlot = (tx, ty, halfW, lblH, c, others, bestCleanScore = Infinity) => {
+              const requireClean = bestCleanScore < Infinity;
+              const dxC = tx - c.discCx, dyC = (ty - lblH * 0.5) - c.discCy;
+              // Exact lossless branch-and-bound: since score = dist + segCost + pen >= dist, prune immediately!
+              if (requireClean && (dxC * dxC + dyC * dyC >= bestCleanScore * bestCleanScore)) return null;
 
-            let pen = 0;
-            let hardBad = false;
-            if (!isNested) {
-              for (let i = 0; i < planetDiscs.length; i++) {
-                const pd = planetDiscs[i];
-                if (boxHitsCircle(box, pd.cx, pd.cy, pd.rawR + 2.8)) {
-                  pen += pd.idx === c.idx ? 14000 : 18000;
-                  hardBad = true;
+              const bl = tx - halfW, br = tx + halfW, bt = ty - lblH, bb = ty;
+              const pl = bl - 3, pr = br + 3, pt = bt - 3, pb = bb + 3;
+              for (let i = 0; i < hudBoxes.length; i++) {
+                const hp = hudBoxes[i].pad;
+                if (!(pr <= hp.l || pl >= hp.r || pb <= hp.t || pt >= hp.b)) return null;
+              }
+              for (let i = 0; i < others.length; i++) {
+                const op = others[i].padBox;
+                if (!(pr <= op.l || pl >= op.r || pb <= op.t || pt >= op.b)) return null;
+              }
+
+              let pen = 0;
+              let hardBad = false;
+              if (!isNested) {
+                for (let i = 0; i < planetDiscs.length; i++) {
+                  const pd = planetDiscs[i];
+                  if (boxHitsCircleRaw(bl, br, bt, bb, pd.cx, pd.cy, pd.rawR + 2.8)) {
+                    if (requireClean) return null;
+                    pen += pd.idx === c.idx ? 14000 : 18000;
+                    hardBad = true;
+                  }
+                }
+                for (let i = 0; i < ringPolys.length; i++) {
+                  if (boxHitsRingPolyRaw(bl, br, bt, bb, ringPolys[i], 3.2)) {
+                    if (requireClean) return null;
+                    pen += 18000;
+                    hardBad = true;
+                  }
                 }
               }
-              for (let i = 0; i < ringPolys.length; i++) {
-                if (boxHitsRingPoly(box, ringPolys[i], 3.2)) {
-                  pen += 18000;
-                  hardBad = true;
+
+              // Ensure this label box never covers ANY already-placed leader segment!
+              for (let i = 0; i < others.length; i++) {
+                const os = others[i].seg;
+                if (os && segHitsBoxRaw(os.x1, os.y1, os.x2, os.y2, bl, br, bt, bb, 3.0)) {
+                  if (requireClean) return null;
+                  pen += 13000; hardBad = true;
                 }
               }
-            }
 
-            const variants = computeLeaderVariants(tx, ty, halfW, lblH, c);
-            let seg = null;
-            if (variants.length) {
-              let bestSeg = null, bestSegScore = Infinity, bestSegHard = false;
-              for (let v = 0; v < variants.length; v++) {
-                const cand = variants[v];
-                const sc = scoreLeader(cand, c, others);
-                const total = sc.pen + cand.len * 0.55 + (v > 0 ? 18 : 0);
-                if (total < bestSegScore) {
-                  bestSegScore = total;
-                  bestSeg = cand;
-                  bestSegHard = sc.hardBad;
+              const variants = computeLeaderVariants(tx, ty, halfW, lblH, c);
+              let seg = null;
+              if (variants) {
+                let bestSeg = null, bestSegScore = Infinity, bestSegHard = false;
+                for (let v = 0; v < variants.length; v++) {
+                  const cand = variants[v];
+                  const sc = scoreLeader(cand, c, others, requireClean);
+                  const total = sc.pen + cand.len * 0.55 + (v > 0 ? 18 : 0);
+                  if (total < bestSegScore) {
+                    bestSegScore = total;
+                    bestSeg = cand;
+                    bestSegHard = sc.hardBad;
+                  }
+                  if (!sc.hardBad && v === 0) break;
                 }
-                if (!sc.hardBad && v === 0) break; // Default center-ray is clean!
+                if (requireClean && bestSegHard) return null;
+                seg = bestSeg;
+                pen += bestSegScore - (bestSeg ? bestSeg.len * 0.55 : 0);
+                if (bestSegHard) hardBad = true;
               }
-              seg = bestSeg;
-              pen += bestSegScore - (bestSeg ? bestSeg.len * 0.55 : 0);
-              if (bestSegHard) hardBad = true;
-            }
 
-            // Ensure this label box never covers ANY already-placed leader segment!
-            for (let i = 0; i < others.length; i++) {
-              const os = others[i].seg;
-              if (os && segHitsBox(os.x1, os.y1, os.x2, os.y2, box, 3.0)) {
-                pen += 13000; hardBad = true;
+              if (!isNested) {
+                const throatR = isCoarse ? 52 : 38;
+                let nearTinyPeers = 0, smallerLeftPeers = 0;
+                for (let i = 0; i < planetDiscs.length; i++) {
+                  const pd = planetDiscs[i];
+                  if (pd.idx === c.idx) continue;
+                  if (pd.rawR < 10 && boxHitsCircleRaw(bl, br, bt, bb, pd.cx, pd.cy, throatR)) nearTinyPeers++;
+                  if (pd.rawR < c.discR * 0.6 && pd.cx < c.discCx - 6) smallerLeftPeers++;
+                }
+                if (nearTinyPeers >= 2) pen += nearTinyPeers * 140;
+                if (c.discR >= 11 && c.discR < 26 && smallerLeftPeers >= 2 && tx < c.discCx - 12) {
+                  pen += 280;
+                }
               }
-            }
 
-            // Throat-clearance & side-of-cluster discipline:
-            // (a) Prevent early labels from hugging right next to a tight cluster of OTHER tiny planets
-            //     (< 10px radius), which would choke off their 360° leader rays.
-            // (b) Keep mid-giants (Neptune/Uranus) from drifting leftward across smaller rocky neighbors
-            //     and stealing the rocky cluster's western sky on narrow Portrait screens!
-            if (!isNested) {
-              const throatR = isCoarse ? 52 : 38;
-              let nearTinyPeers = 0, smallerLeftPeers = 0;
-              for (let i = 0; i < planetDiscs.length; i++) {
-                const pd = planetDiscs[i];
-                if (pd.idx === c.idx) continue;
-                if (pd.rawR < 10 && boxHitsCircle(box, pd.cx, pd.cy, throatR)) nearTinyPeers++;
-                if (pd.rawR < c.discR * 0.6 && pd.cx < c.discCx - 6) smallerLeftPeers++;
+              const dist = Math.hypot(dxC, dyC);
+              const segCost = seg ? seg.len * 0.55 : 0;
+              const score = dist + segCost + pen;
+              if (requireClean && score >= bestCleanScore) return null;
+              const box = { l: bl, r: br, t: bt, b: bb };
+              const padBox = { l: pl, r: pr, t: pt, b: pb };
+              return { tx, ty, box, padBox, seg, score, hardBad };
+            };
+
+            const findBestSlot = (c, halfW, lblH, others, fine = false) => {
+              const minX = halfW + 5, maxX = Math.max(minX, s.width - halfW - 5);
+              const minBottomY = lblH + 5, maxBottomY = Math.max(minBottomY, s.height - 5);
+
+              // Fast-path canonical spot right above planet (especially Saturn & Jupiter!)
+              const canonX = _clamp(c.discCx, minX, maxX);
+              const canonY = _clamp(isNested ? (c.py - 8) : (c.discCy - c.discR - 10), minBottomY, maxBottomY);
+              let best = evalSlot(canonX, canonY, halfW, lblH, c, others, Infinity);
+              if (best && !best.hardBad && (!best.seg || best.seg.len <= 18)) return best;
+
+              // Pass 1 uses coarser 22x18 grid; fine 10x8 grid runs only when hardBad refinement is needed!
+              const gxStep = fine ? 10 : 22;
+              const gyStep = fine ? 8 : 18;
+              let bestClean = (best && !best.hardBad) ? best.score : Infinity;
+              for (let ty = minBottomY; ty <= maxBottomY; ty += gyStep) {
+                for (let tx = minX; tx <= maxX; tx += gxStep) {
+                  const res = evalSlot(tx, ty, halfW, lblH, c, others, bestClean);
+                  if (res && (!best || res.score < best.score)) {
+                    best = res;
+                    if (!res.hardBad && res.score < bestClean) bestClean = res.score;
+                  }
+                }
               }
-              if (nearTinyPeers >= 2) pen += nearTinyPeers * 140;
-              if (c.discR >= 11 && c.discR < 26 && smallerLeftPeers >= 2 && tx < c.discCx - 12) {
-                pen += 280;
-              }
-            }
-
-            const dist = Math.hypot(tx - c.discCx, (ty - lblH * 0.5) - c.discCy);
-            const segCost = seg ? seg.len * 0.55 : 0;
-            const score = dist + segCost + pen;
-            return { tx, ty, box, padBox, seg, score, hardBad };
-          };
-
-          const findBestSlot = (c, halfW, lblH, others, fine = false) => {
-            const minX = halfW + 5, maxX = Math.max(minX, s.width - halfW - 5);
-            const minBottomY = lblH + 5, maxBottomY = Math.max(minBottomY, s.height - 5);
-
-            // Fast-path canonical spot right above planet (especially Saturn & Jupiter!)
-            const canonX = _clamp(c.discCx, minX, maxX);
-            const canonY = _clamp(isNested ? (c.py - 8) : (c.discCy - c.discR - 10), minBottomY, maxBottomY);
-            let best = evalSlot(canonX, canonY, halfW, lblH, c, others);
-            if (best && !best.hardBad && (!best.seg || best.seg.len <= 18)) return best;
-
-            // Fine full-stage grid search (includes canonical x/y anchor alignment)
-            const gxStep = fine ? 10 : Math.max(14, Math.round(halfW * 0.24));
-            const gyStep = fine ? 8 : Math.max(12, Math.round(lblH * 0.28));
-            for (let ty = minBottomY; ty <= maxBottomY; ty += gyStep) {
+              // Probe exact bottom margin too
               for (let tx = minX; tx <= maxX; tx += gxStep) {
-                const res = evalSlot(tx, ty, halfW, lblH, c, others);
-                if (res && (!best || res.score < best.score)) best = res;
-              }
-            }
-            // Also probe exact bottom margin & exact HUD edges
-            for (let tx = minX; tx <= maxX; tx += gxStep) {
-              const res = evalSlot(tx, maxBottomY, halfW, lblH, c, others);
-              if (res && (!best || res.score < best.score)) best = res;
-            }
-            return best;
-          };
-
-          // Measure every candidate label's real DOM box first
-          for (const c of labelCands) {
-            c.lbl.style.display = '';
-            c.lblW = Math.max(c.lbl.offsetWidth || 0, isCoarse ? 132 : 112);
-            c.lblH = Math.max(c.lbl.offsetHeight || 0, isCoarse ? 44 : 24);
-            c.halfW = c.lblW * 0.5;
-          }
-
-          const countBadAndScore = (arr) => {
-            let bad = 0, total = 0;
-            for (let k = 0; k < arr.length; k++) {
-              const oth = arr.filter((_, m) => m !== k);
-              const r = evalSlot(arr[k].tx, arr[k].ty, arr[k].c.halfW, arr[k].c.lblH, arr[k].c, oth);
-              if (!r || r.hardBad) bad++;
-              total += r ? r.score : 99999;
-            }
-            return { bad, total };
-          };
-
-          const relaxPlacement = (arr, maxSweeps = 4) => {
-            for (let sweep = 0; sweep < maxSweeps; sweep++) {
-              let improved = false;
-              // Step A: single-label relaxation for conflicted or long-leader labels
-              for (let i = 0; i < arr.length; i++) {
-                const cur = arr[i];
-                const others = arr.filter((_, j) => j !== i);
-                const recheck = evalSlot(cur.tx, cur.ty, cur.c.halfW, cur.c.lblH, cur.c, others);
-                const needsFix = !recheck || recheck.hardBad || (recheck.seg && recheck.seg.len > 145);
-                if (!needsFix) continue;
-                const better = findBestSlot(cur.c, cur.c.halfW, cur.c.lblH, others, true);
-                if (better && (!recheck || better.score + 2 < recheck.score)) {
-                  arr[i] = { c: cur.c, ...better };
-                  improved = true;
+                const res = evalSlot(tx, maxBottomY, halfW, lblH, c, others, bestClean);
+                if (res && (!best || res.score < best.score)) {
+                  best = res;
+                  if (!res.hardBad && res.score < bestClean) bestClean = res.score;
                 }
               }
-              // Step B: generalized pairwise blocker eviction (direct blockers first, then any neighbor!)
-              let curStats = countBadAndScore(arr);
-              if (curStats.bad > 0) {
-                for (let i = 0; i < arr.length && curStats.bad > 0; i++) {
+              return best;
+            };
+
+            // Measure cached label DOM box dimensions ONLY once (or after resize/coarse toggle!)
+            const minW = isCoarse ? 132 : 112;
+            const minH = isCoarse ? 44 : 24;
+            for (const c of labelCands) {
+              if (!c.lbl._s3dW || s._lblDimsDirty) {
+                c.lbl.style.display = '';
+                c.lbl._s3dW = Math.max(c.lbl.offsetWidth || 0, minW);
+                c.lbl._s3dH = Math.max(c.lbl.offsetHeight || 0, minH);
+              }
+              c.lblW = c.lbl._s3dW;
+              c.lblH = c.lbl._s3dH;
+              c.halfW = c.lblW * 0.5;
+            }
+            s._lblDimsDirty = false;
+
+            const countBadAndScore = (arr) => {
+              let bad = 0, total = 0;
+              for (let k = 0; k < arr.length; k++) {
+                const oth = arr.filter((_, m) => m !== k);
+                const r = evalSlot(arr[k].tx, arr[k].ty, arr[k].c.halfW, arr[k].c.lblH, arr[k].c, oth, Infinity);
+                if (!r || r.hardBad) bad++;
+                total += r ? r.score : 99999;
+              }
+              return { bad, total };
+            };
+
+            const relaxPlacement = (arr, maxSweeps = 4) => {
+              for (let sweep = 0; sweep < maxSweeps; sweep++) {
+                let improved = false;
+                for (let i = 0; i < arr.length; i++) {
                   const cur = arr[i];
                   const others = arr.filter((_, j) => j !== i);
-                  const rec = evalSlot(cur.tx, cur.ty, cur.c.halfW, cur.c.lblH, cur.c, others);
-                  if (rec && !rec.hardBad) continue;
-                  // Order candidate partners: direct blockers first, then remaining neighbors
-                  const partnerIdx = [];
-                  for (let j = 0; j < arr.length; j++) {
-                    if (j === i) continue;
-                    const nb = arr[j];
-                    const direct = (rec && rec.seg && segHitsBox(rec.seg.x1, rec.seg.y1, rec.seg.x2, rec.seg.y2, nb.box, 3.5))
-                      || (nb.seg && segHitsBox(nb.seg.x1, nb.seg.y1, nb.seg.x2, nb.seg.y2, cur.box, 3.5));
-                    partnerIdx.push({ j, direct });
+                  const recheck = evalSlot(cur.tx, cur.ty, cur.c.halfW, cur.c.lblH, cur.c, others, Infinity);
+                  const isBad = !recheck || recheck.hardBad;
+                  const longLeader = !isBad && recheck.seg && recheck.seg.len > 145;
+                  if (!isBad && !longLeader) continue;
+                  // Only engage fine 10x8 refinement when hardBad === true!
+                  const better = findBestSlot(cur.c, cur.c.halfW, cur.c.lblH, others, isBad);
+                  if (better && (!recheck || better.score + 2 < recheck.score)) {
+                    arr[i] = { c: cur.c, ...better };
+                    improved = true;
                   }
-                  partnerIdx.sort((a, b) => (b.direct ? 1 : 0) - (a.direct ? 1 : 0));
-                  for (let p = 0; p < partnerIdx.length; p++) {
-                    const j = partnerIdx[p].j;
-                    const nb = arr[j];
-                    const rest = arr.filter((_, m) => m !== i && m !== j);
-                    const newI = findBestSlot(cur.c, cur.c.halfW, cur.c.lblH, rest, true);
-                    if (!newI || newI.hardBad) continue;
-                    const restWithI = rest.concat([{ c: cur.c, ...newI }]);
-                    const newJ = findBestSlot(nb.c, nb.c.halfW, nb.c.lblH, restWithI, true);
-                    if (!newJ) continue;
-                    const trial = arr.slice();
-                    trial[i] = { c: cur.c, ...newI };
-                    trial[j] = { c: nb.c, ...newJ };
-                    const tStats = countBadAndScore(trial);
-                    if (tStats.bad < curStats.bad || (tStats.bad === curStats.bad && tStats.total + 25 < curStats.total)) {
-                      arr[i] = trial[i];
-                      arr[j] = trial[j];
-                      curStats = tStats;
-                      improved = true;
-                      break;
+                }
+                let curStats = countBadAndScore(arr);
+                if (curStats.bad > 0) {
+                  for (let i = 0; i < arr.length && curStats.bad > 0; i++) {
+                    const cur = arr[i];
+                    const others = arr.filter((_, j) => j !== i);
+                    const rec = evalSlot(cur.tx, cur.ty, cur.c.halfW, cur.c.lblH, cur.c, others, Infinity);
+                    if (rec && !rec.hardBad) continue;
+                    const partnerIdx = [];
+                    for (let j = 0; j < arr.length; j++) {
+                      if (j === i) continue;
+                      const nb = arr[j];
+                      const direct = (rec && rec.seg && segHitsBoxRaw(rec.seg.x1, rec.seg.y1, rec.seg.x2, rec.seg.y2, nb.box.l, nb.box.r, nb.box.t, nb.box.b, 3.5))
+                        || (nb.seg && segHitsBoxRaw(nb.seg.x1, nb.seg.y1, nb.seg.x2, nb.seg.y2, cur.box.l, cur.box.r, cur.box.t, cur.box.b, 3.5));
+                      partnerIdx.push({ j, direct });
+                    }
+                    partnerIdx.sort((a, b) => (b.direct ? 1 : 0) - (a.direct ? 1 : 0));
+                    for (let p = 0; p < partnerIdx.length; p++) {
+                      const j = partnerIdx[p].j;
+                      const nb = arr[j];
+                      const rest = arr.filter((_, m) => m !== i && m !== j);
+                      let newI = findBestSlot(cur.c, cur.c.halfW, cur.c.lblH, rest, false);
+                      if (!newI || newI.hardBad) newI = findBestSlot(cur.c, cur.c.halfW, cur.c.lblH, rest, true);
+                      if (!newI || newI.hardBad) continue;
+                      const restWithI = rest.concat([{ c: cur.c, ...newI }]);
+                      let newJ = findBestSlot(nb.c, nb.c.halfW, nb.c.lblH, restWithI, false);
+                      if (!newJ || newJ.hardBad) newJ = findBestSlot(nb.c, nb.c.halfW, nb.c.lblH, restWithI, true);
+                      if (!newJ) continue;
+                      const trial = arr.slice();
+                      trial[i] = { c: cur.c, ...newI };
+                      trial[j] = { c: nb.c, ...newJ };
+                      const tStats = countBadAndScore(trial);
+                      if (tStats.bad < curStats.bad || (tStats.bad === curStats.bad && tStats.total + 25 < curStats.total)) {
+                        arr[i] = trial[i];
+                        arr[j] = trial[j];
+                        curStats = tStats;
+                        improved = true;
+                        break;
+                      }
                     }
                   }
                 }
+                if (!improved) break;
               }
-              if (!improved) break;
-            }
-          };
+            };
 
-          const runGreedyAndRelax = (orderedCands) => {
-            const arr = [];
-            for (const c of orderedCands) {
-              const best = findBestSlot(c, c.halfW, c.lblH, arr, false);
-              if (best) arr.push({ c, ...best });
-            }
-            relaxPlacement(arr, 4);
-            return arr;
-          };
+            const runGreedyAndRelax = (orderedCands) => {
+              const arr = [];
+              for (const c of orderedCands) {
+                let best = findBestSlot(c, c.halfW, c.lblH, arr, false);
+                if (!best || best.hardBad) {
+                  const fineBest = findBestSlot(c, c.halfW, c.lblH, arr, true);
+                  if (fineBest && (!best || fineBest.score < best.score)) best = fineBest;
+                }
+                if (best) arr.push({ c, ...best });
+              }
+              relaxPlacement(arr, 3);
+              return arr;
+            };
 
-          // Pass 1 + Pass 2: greedy priority placement + multi-sweep relaxation & pairwise eviction
-          let placed = runGreedyAndRelax(labelCands);
+            let placed = runGreedyAndRelax(labelCands);
 
-          // Pass 3 (Conflict-First Restart): if ANY label still conflicts, re-solve placing the
-          // previously-conflicted labels FIRST (after Jupiter/Saturn north-pole anchors) and keep the cleaner solution!
-          const p1Stats = countBadAndScore(placed);
-          if (p1Stats.bad > 0 && labelCands.length > 2) {
-            const badIds = new Set();
-            for (let k = 0; k < placed.length; k++) {
-              const oth = placed.filter((_, m) => m !== k);
-              const r = evalSlot(placed[k].tx, placed[k].ty, placed[k].c.halfW, placed[k].c.lblH, placed[k].c, oth);
-              if (!r || r.hardBad) badIds.add(placed[k].c.obj.id);
+            const p1Stats = countBadAndScore(placed);
+            if (p1Stats.bad > 0 && labelCands.length > 2) {
+              const badIds = new Set();
+              for (let k = 0; k < placed.length; k++) {
+                const oth = placed.filter((_, m) => m !== k);
+                const r = evalSlot(placed[k].tx, placed[k].ty, placed[k].c.halfW, placed[k].c.lblH, placed[k].c, oth, Infinity);
+                if (!r || r.hardBad) badIds.add(placed[k].c.obj.id);
+              }
+              const altOrder = labelCands.slice().sort((a, b) => {
+                const aG = a.discR >= 26 ? 2 : (badIds.has(a.obj.id) ? 1 : 0);
+                const bG = b.discR >= 26 ? 2 : (badIds.has(b.obj.id) ? 1 : 0);
+                return bG - aG;
+              });
+              const altPlaced = runGreedyAndRelax(altOrder);
+              const altStats = countBadAndScore(altPlaced);
+              if (altStats.bad < p1Stats.bad || (altStats.bad === p1Stats.bad && altStats.total < p1Stats.total)) {
+                placed = altPlaced;
+              }
             }
-            const altOrder = labelCands.slice().sort((a, b) => {
-              const aG = a.discR >= 26 ? 2 : (badIds.has(a.obj.id) ? 1 : 0);
-              const bG = b.discR >= 26 ? 2 : (badIds.has(b.obj.id) ? 1 : 0);
-              return bG - aG;
-            });
-            const altPlaced = runGreedyAndRelax(altOrder);
-            const altStats = countBadAndScore(altPlaced);
-            if (altStats.bad < p1Stats.bad || (altStats.bad === p1Stats.bad && altStats.total < p1Stats.total)) {
-              placed = altPlaced;
-            }
-          }
 
-          // Final hygiene: in overcrowded custom views (>8 active objects), hide any secondary
-          // non-focused, non-ref label that STILL cannot fit without colliding, then re-relax
-          // the surviving set with pairwise eviction so focused/ref labels sit 100% collision-free!
-          const finalPlaced = [];
-          for (let i = 0; i < placed.length; i++) {
-            const cur = placed[i];
-            const check = evalSlot(cur.tx, cur.ty, cur.c.halfW, cur.c.lblH, cur.c, finalPlaced);
-            if (check && (!check.hardBad || (items.length <= 8 && !isNested) || cur.c.isFocused || cur.c.isRef)) {
-              finalPlaced.push({ ...cur, seg: check.seg });
+            const finalPlaced = [];
+            for (let i = 0; i < placed.length; i++) {
+              const cur = placed[i];
+              const check = evalSlot(cur.tx, cur.ty, cur.c.halfW, cur.c.lblH, cur.c, finalPlaced, Infinity);
+              if (check && (!check.hardBad || (items.length <= 8 && !isNested) || cur.c.isFocused || cur.c.isRef)) {
+                finalPlaced.push({ ...cur, seg: cur.seg || check.seg });
+              }
             }
-          }
-          if (finalPlaced.length < placed.length) {
-            relaxPlacement(finalPlaced, 3);
-          }
+            if (finalPlaced.length < placed.length) {
+              relaxPlacement(finalPlaced, 3);
+            }
+            // Final full-peer leader anchor refinement (<0.05ms): ensures every leader avoids ALL final labels!
+            for (let i = 0; i < finalPlaced.length; i++) {
+              const p = finalPlaced[i];
+              const oth = finalPlaced.filter((_, j) => j !== i);
+              const variants = computeLeaderVariants(p.tx, p.ty, p.c.halfW, p.c.lblH, p.c);
+              if (!variants) { p.seg = null; continue; }
+              let bestSeg = null, bestScore = Infinity;
+              for (let v = 0; v < variants.length; v++) {
+                const cand = variants[v];
+                const sc = scoreLeader(cand, p.c, oth, false);
+                const tot = sc.pen + cand.len * 0.55 + (v > 0 ? 18 : 0);
+                if (tot < bestScore) { bestScore = tot; bestSeg = cand; }
+              }
+              p.seg = bestSeg;
+            }
 
-          // Apply DOM positions & build SVG leaders
-          const shownIds = new Set();
-          const leaderSegments = [];
-          for (const p of finalPlaced) {
-            const { c, tx, ty, seg } = p;
-            shownIds.add(c.obj.id);
-            c.lbl.style.display = '';
-            c.lbl.style.left = `${tx.toFixed(1)}px`;
-            c.lbl.style.top = `${ty.toFixed(1)}px`;
-            c.lbl.classList.toggle('focused', c.isFocused);
-            c.lbl.classList.toggle('ref', c.isRef);
-            c.lbl.classList.toggle('beacon', c.showBeacon);
-            if (seg) {
-              const col = (c.isFocused || c.idx < 4) ? '#ffd466' : '#7ef2ff';
-              leaderSegments.push(
-                `<line x1="${seg.x1.toFixed(1)}" y1="${seg.y1.toFixed(1)}" x2="${seg.x2.toFixed(1)}" y2="${seg.y2.toFixed(1)}" stroke="rgba(4,10,24,0.88)" stroke-width="3.6" stroke-linecap="round"/>` +
-                `<line x1="${seg.x1.toFixed(1)}" y1="${seg.y1.toFixed(1)}" x2="${seg.x2.toFixed(1)}" y2="${seg.y2.toFixed(1)}" stroke="${col}" stroke-opacity="0.92" stroke-width="1.65" stroke-dasharray="4 3" stroke-linecap="round"/>` +
-                `<circle cx="${seg.x2.toFixed(1)}" cy="${seg.y2.toFixed(1)}" r="3.6" fill="rgba(4,10,24,0.9)" stroke="${col}" stroke-width="1.6"/>`
-              );
+            const shownIds = new Set();
+            const leaderSegments = [];
+            for (const p of finalPlaced) {
+              const { c, tx, ty, seg } = p;
+              shownIds.add(c.obj.id);
+              c.lbl.style.display = '';
+              c.lbl.style.left = `${tx.toFixed(1)}px`;
+              c.lbl.style.top = `${ty.toFixed(1)}px`;
+              c.lbl.classList.toggle('focused', c.isFocused);
+              c.lbl.classList.toggle('ref', c.isRef);
+              c.lbl.classList.toggle('beacon', c.showBeacon);
+              if (seg) {
+                const col = (c.isFocused || c.idx < 4) ? '#ffd466' : '#7ef2ff';
+                leaderSegments.push(
+                  `<line x1="${seg.x1.toFixed(1)}" y1="${seg.y1.toFixed(1)}" x2="${seg.x2.toFixed(1)}" y2="${seg.y2.toFixed(1)}" stroke="rgba(4,10,24,0.88)" stroke-width="3.6" stroke-linecap="round"/>` +
+                  `<line x1="${seg.x1.toFixed(1)}" y1="${seg.y1.toFixed(1)}" x2="${seg.x2.toFixed(1)}" y2="${seg.y2.toFixed(1)}" stroke="${col}" stroke-opacity="0.92" stroke-width="1.65" stroke-dasharray="4 3" stroke-linecap="round"/>` +
+                  `<circle cx="${seg.x2.toFixed(1)}" cy="${seg.y2.toFixed(1)}" r="3.6" fill="rgba(4,10,24,0.9)" stroke="${col}" stroke-width="1.6"/>`
+                );
+              }
             }
-          }
-          for (const c of labelCands) {
-            if (!shownIds.has(c.obj.id)) c.lbl.style.display = 'none';
-          }
-          if (s.leadersSvg) {
-            const svgMarkup = leaderSegments.join('');
-            if (s._lastLeaderSvg !== svgMarkup) {
-              s._lastLeaderSvg = svgMarkup;
-              s.leadersSvg.innerHTML = svgMarkup;
+            for (const c of labelCands) {
+              if (!shownIds.has(c.obj.id)) c.lbl.style.display = 'none';
             }
+            if (s.leadersSvg) {
+              const svgMarkup = leaderSegments.join('');
+              if (s._lastLeaderSvg !== svgMarkup) {
+                s._lastLeaderSvg = svgMarkup;
+                s.leadersSvg.innerHTML = svgMarkup;
+              }
+            }
+            const solveT1 = typeof performance !== 'undefined' ? performance.now() : Date.now();
+            s._perf.lastSolveMs = Math.max(0, solveT1 - solveT0);
+            s._perf.solveCount++;
           }
-        }
-      } else {
-        s._lastSolverKey = '';
-        if (s.leadersSvg && s._lastLeaderSvg) {
-          s._lastLeaderSvg = '';
-          s.leadersSvg.innerHTML = '';
+          if (s.leadersSvg && s.leadersSvg.style.opacity !== '1') s.leadersSvg.style.opacity = '1';
+          s._needsExactSolve = false;
+          s._hasInitialSolve = true;
+        } else {
+          s._lastSolverKey = '';
+          if (s.leadersSvg && s._lastLeaderSvg) {
+            s._lastLeaderSvg = '';
+            s.leadersSvg.innerHTML = '';
+          }
+          if (s.leadersSvg && s.leadersSvg.style.opacity !== '1') s.leadersSvg.style.opacity = '1';
+          s._needsExactSolve = false;
+          s._hasInitialSolve = true;
         }
       }
 
-      // Update live calibrated metric Scale Bar (bottom-left)
-      const sb = _computeScaleBar(viewScaleKm, s.height, SCALE3D_FOV_DEG, SCALE3D_CAM_DIST);
-      if (s.rulerBarEl) s.rulerBarEl.style.width = `${sb.barPx.toFixed(1)}px`;
-      if (s.rulerLabelEl) s.rulerLabelEl.textContent = sb.label;
-      if (s.rulerRefEl) s.rulerRefEl.textContent = `· ${sb.refLabel}`;
+      // Update live calibrated metric Scale Bar (bottom-left) only when zoom changes!
+      if (Math.abs(s.curLogScale - s._lastBarLog) > 1e-4) {
+        s._lastBarLog = s.curLogScale;
+        const sb = _computeScaleBar(viewScaleKm, s.height, SCALE3D_FOV_DEG, SCALE3D_CAM_DIST);
+        if (s.rulerBarEl) s.rulerBarEl.style.width = `${sb.barPx.toFixed(1)}px`;
+        if (s.rulerLabelEl) s.rulerLabelEl.textContent = sb.label;
+        if (s.rulerRefEl) s.rulerRefEl.textContent = `· ${sb.refLabel}`;
+      }
 
       renderer.render(scene, camera);
+
+      // Record rolling performance metrics (avgFrameMs = actual CPU+WebGL frame work, fps = achieved Hz)
+      const frameT1 = typeof performance !== 'undefined' ? performance.now() : now;
+      const perf = s._perf;
+      perf.workRing[perf.ringIdx] = Math.max(0, frameT1 - frameT0);
+      perf.dtRing[perf.ringIdx] = rawDtMs;
+      perf.ringIdx = (perf.ringIdx + 1) % 60;
+      if (perf.ringCount < 60) perf.ringCount++;
+      let sumWork = 0, sumDt = 0;
+      for (let k = 0; k < perf.ringCount; k++) { sumWork += perf.workRing[k]; sumDt += perf.dtRing[k]; }
+      perf.avgFrameMs = sumWork / perf.ringCount;
+      const avgDt = sumDt / perf.ringCount;
+      perf.fps = avgDt > 0 ? Math.min(120, Math.round(1000 / avgDt)) : 0;
+
       s.raf = requestAnimationFrame(tick);
     };
 
@@ -4701,11 +5895,15 @@ const CosmicHistoryLab = (() => {
           '<div class="s3d-hud-tr">' +
             '<div class="s3d-hint-pill" id="s3d-hint-pill">Drag: Orbit · Shift/2-Finger: Pan · Scroll/Pinch: Zoom · Tap: Focus</div>' +
           '</div>' +
+          '<div class="s3d-drop-pill" id="s3d-drop-pill" aria-live="polite"></div>' +
+          '<div class="s3d-toast" id="s3d-toast" role="status" aria-live="polite"></div>' +
           '<div class="s3d-hud-bl" aria-label="Dynamic Metric Scale Bar">' +
             '<div class="s3d-ruler-top"><span id="s3d-ruler-label">10,000 km</span><span class="s3d-ruler-ref" id="s3d-ruler-ref">· 0.78 D⊕</span></div>' +
             '<div class="s3d-ruler-bar" id="s3d-ruler-bar"></div>' +
           '</div>' +
           '<div class="s3d-hud-br">' +
+            '<button type="button" class="s3d-cam-btn" id="s3d-drop-btn" data-s3d-action="drop" title="Live Gravity Drop Comparison" aria-pressed="false">🍎 Drop</button>' +
+            '<button type="button" class="s3d-cam-btn" id="s3d-snap-btn" data-s3d-action="snapshot" title="Save Postcard Snapshot" aria-label="Save Postcard Snapshot">📸</button>' +
             '<button type="button" class="s3d-cam-btn" data-s3d-action="zoom-in" title="Zoom In" aria-label="Zoom In">+</button>' +
             '<button type="button" class="s3d-cam-btn" data-s3d-action="zoom-out" title="Zoom Out" aria-label="Zoom Out">−</button>' +
             '<button type="button" class="s3d-cam-btn" data-s3d-action="fit" title="Fit All Objects in View">⤢ Fit All</button>' +
@@ -4725,7 +5923,7 @@ const CosmicHistoryLab = (() => {
             SCALE_CATEGORIES.map(c =>
               `<button type="button" class="s3d-cat-btn ${c.id === _scaleCat ? 'on' : ''}" data-s3d-cat="${c.id}">${_esc(c.label)}</button>`
             ).join('') +
-            `<input type="search" id="s3d-search-input" class="s3d-search" placeholder="Search 35 cosmic objects (e.g. ISS, Saturn, Betelgeuse)…" value="${_esc(_scaleSearch)}" aria-label="Search cosmic objects to add"/>` +
+            `<input type="search" id="s3d-search-input" class="s3d-search" placeholder="Search 48 cosmic objects (e.g. Proton, DNA, Saturn, Milky Way)…" value="${_esc(_scaleSearch)}" aria-label="Search cosmic objects to add"/>` +
           '</div>' +
           '<div class="s3d-add-grid" id="s3d-add-grid"></div>' +
         '</div>' +
@@ -5653,6 +6851,7 @@ const CosmicHistoryLab = (() => {
     SCALE_CATEGORIES,
     get timelineOpen() { return _histOpen; },
     get compareOpen() { return _labOpen; },
+    get shouldPauseMainRender() { return !!(_labOpen && _labTab === 'scale' && _scale3d); },
     get fssActive() { return _fssActive; },
     get activeMilestoneId() { return _activeMilestoneId; },
     scaleSandbox: {
@@ -5663,6 +6862,10 @@ const CosmicHistoryLab = (() => {
       computeScaleBar: _computeScaleBar,
       computeObjectFocusScaleKm: _computeObjectFocusScaleKm,
       fmtMetricDiam: _fmtMetricDiam,
+      getPerfStats: _getScalePerfStats,
+      capturePostcard: _captureScalePostcard,
+      toggleGravityDrop: _toggleGravityDrop,
+      get gravityDropActive() { return _scaleDropActive; },
       mount: _mountScale3D,
       destroy: _destroyScale3D,
       get activeInstance() { return _scale3d; }

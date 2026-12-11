@@ -91,6 +91,8 @@ const JS_FILES = [
   '32-v10-engine-config.js',
   '33-v11-discovery-fog.js',
   '34-v11-object-tracking.js',
+  '35-v12-cosmic-events.js',
+  '36-v12-profiles-tour.js',
   '05b-hud-ui.js',
   '05k-ops-puzzles.js',
   '05e-challenge.js',
@@ -343,9 +345,13 @@ ${gameCode}
     .replace('{{CSS}}', () => css)
     .replace('{{SCRIPT}}', () => fullScript);
   fs.writeFileSync(outHtmlPath, html, 'utf8');
+  if (!EMBED) {
+    // Also emit index.html at repo root so PWA start_url ("./index.html") & static HTTP servers work directly
+    fs.writeFileSync(path.join(rootDir, 'index.html'), html, 'utf8');
+  }
 
   const audioB64 = narr.stats ? Object.values(narr.stats.data).reduce((s, v) => s + v.length, 0) : 0;
-  console.log(`Wrote ${path.basename(outHtmlPath)}: ${mb(Buffer.byteLength(html))}`);
+  console.log(`Wrote ${path.basename(outHtmlPath)}${EMBED ? '' : ' + index.html'}: ${mb(Buffer.byteLength(html))}`);
   console.log(`  three.js ${kb(threePart.length)} · font ${kb(fontCss.length)} · css ${kb(css.length)} · game ${kb(gameCode.length)}` +
     (audioB64 ? ` · narration ${mb(audioB64)} base64` : ''));
 }

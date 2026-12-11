@@ -345,7 +345,12 @@ function warpToWorld(bodyId, autoLand = true) {
   if (G.state !== 'run') return;
   const base = findBaseByBody(bodyId);
   if (!base) return;
-  if (G.phase === 'surface') surface.exit();
+  if (G.phase === 'surface') {
+    surface.exit();
+    G.curBase = null;
+    G._returnToExoSys = null;
+    G._returnToExoFlyMode = false;
+  }
   hidePhotoCard();
   hideSignatureCard();
   if (typeof speech !== 'undefined') speech.stop();
@@ -388,7 +393,12 @@ function warpToSignature(sigId) {
   if (G.state !== 'run') return;
   const it = signatures.get(sigId);
   if (!it) return;
-  if (G.phase === 'surface') surface.exit();
+  if (G.phase === 'surface') {
+    surface.exit();
+    G.curBase = null;
+    G._returnToExoSys = null;
+    G._returnToExoFlyMode = false;
+  }
   hidePhotoCard();
   hideSignatureCard();
   if (typeof speech !== 'undefined') speech.stop();
@@ -469,6 +479,8 @@ function enterPlanetSurface(base) {
   audio.land();
 
   const meta = getBodyMeta(base.bodyId);
+  if (typeof CosmicEvents !== 'undefined') CosmicEvents.clearEntryFX?.();
+  if (typeof window !== 'undefined') window.Progression?.recordTourVisit?.(base.bodyId, { kind: 'land' });
   const fogStats = window.DiscoveryFog?.getWorldDiscoveryStats?.(base.bodyId);
   const unch = fogStats ? (fogStats.unexploredFeatures ?? ((fogStats.landmarksUnexplored || 0) + (fogStats.experimentsUnexplored || 0))) : 0;
   if (unch > 0 && !window.DiscoveryFog?.isEducatorRevealAll?.()) {
@@ -480,15 +492,67 @@ function enterPlanetSurface(base) {
   }
 }
 
+function landOnExoplanet(rawExoId) {
+  const exoId = typeof resolveExoplanetSurfaceId === 'function' ? resolveExoplanetSurfaceId(rawExoId) : rawExoId;
+  const exoMap = typeof EXOPLANET_SURFACE_META !== 'undefined' ? EXOPLANET_SURFACE_META : (typeof window !== 'undefined' ? window.EXOPLANET_SURFACE_META : null);
+  const meta = exoMap?.[exoId];
+  if (!meta) return false;
+  const EXO_TO_SYS = { exo_trappist1e: 'trappist1', exo_proxima_b: 'proxima', exo_kepler186f: 'kepler186' };
+  const gx = typeof galaxyExplorer !== 'undefined' ? galaxyExplorer : null;
+  const sysId = (gx && gx.view === 'exoplanets' && gx.subId)
+    || meta.sysId || meta.systemId || EXO_TO_SYS[exoId] || 'trappist1';
+  G._returnToExoSys = sysId;
+  G._returnToExoFlyMode = !!(gx && gx.flyMode);
+  if (gx && gx.active) {
+    try { gx.exit(true); } catch {}
+  }
+  const base = {
+    bodyId: exoId,
+    isExoplanet: true,
+    mission: Object.assign(
+      { bodyId: exoId, word: meta.name.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8), name: meta.name, friendName: meta.friendName || `${meta.name} Base`, color: meta.color || '#7ef0ff', landmark: meta.landmark || meta.name, facts: meta.facts || [] },
+      meta.mission || {}
+    )
+  };
+  enterPlanetSurface(base);
+  return true;
+}
+
 function leaveSurfaceToSpace(instant = false) {
+  const wasExo = !!(G.curBase && G.curBase.isExoplanet);
+  const returnSys = G._returnToExoSys || null;
+  const returnFlyMode = !!G._returnToExoFlyMode;
+  G._returnToExoSys = null;
+  G._returnToExoFlyMode = false;
   resetTransient();
   surface.exit();
+  if (typeof CosmicEvents !== 'undefined') CosmicEvents.clearEntryFX?.();
 
   const fade = $('entry-flash');
   fade.classList.remove('go'); void fade.offsetWidth; fade.classList.add('go');
 
+  if (wasExo && !instant && typeof galaxyExplorer !== 'undefined' && typeof galaxyExplorer.open === 'function') {
+    const EXO_TO_SYS = { exo_trappist1e: 'trappist1', exo_proxima_b: 'proxima', exo_kepler186f: 'kepler186' };
+    const sysId = returnSys || EXO_TO_SYS[G.curBase?.bodyId] || 'trappist1';
+    G.curBase = null;
+    ship.setPilotVisible(true);
+    astronaut.root.visible = false;
+    G.phase = 'roam';
+    G.phaseT = 0;
+    updateControlVisibility();
+    audio.liftoff();
+    if (returnFlyMode && typeof galaxyExplorer.startSystemFlight === 'function') {
+      galaxyExplorer.startSystemFlight(sysId);
+    } else {
+      galaxyExplorer.open('exoplanets', sysId);
+    }
+    return;
+  }
+
   ship.root.scale.setScalar(typeof SPACE_SHIP_SCALE !== 'undefined' ? SPACE_SHIP_SCALE : 0.40);
-  if (G.curBase) {
+  if (wasExo) {
+    G.curBase = null;
+  } else if (G.curBase) {
     const arr = computeArrivalPose(world, signatures, { kind: 'world', id: G.curBase.bodyId });
     if (arr) {
       G.pos.copy(arr.pos);

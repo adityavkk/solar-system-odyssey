@@ -445,7 +445,10 @@ Object.assign(EveHud.prototype, {
         e.preventDefault();
         e.stopPropagation();
         window.__cosmicGame?.pointer?.cancelPendingTap?.();
-        window.ObjectTracker.lockAndTrack({ kind, id });
+        const ot = window.ObjectTracker;
+        const nowMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
+        if (ot?.active && ot._lastLockAt && (nowMs - ot._lastLockAt) < 280) return;
+        ot.lockAndTrack({ kind, id });
       }, true);
     }
   },

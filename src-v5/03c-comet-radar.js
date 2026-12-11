@@ -261,6 +261,14 @@ Object.assign(SolarWorld.prototype, {
     this.cometIon = buildCometTail('ion', 1100);
     this.cometDust = buildCometTail('dust', 900);
     this.cometTailPivot.add(this.cometIon, this.cometDust);
+    // Crisp volumetric anti-solar twin tail beams (razor-straight blue ion beam + broader golden dust veil)
+    this._buildHalleyTailVolumetrics();
+    // Sun-facing active sublimation cryo-jets anchored on sunlit hemisphere of Halley's nucleus
+    this._buildHalleyCryoJets(group);
+    // Reusable scratch vectors for exact anti-solar tail orientation (zero per-frame GC)
+    this._cometAwayDir = new THREE.Vector3(0, 0, 1);
+    this._cometSunDir = new THREE.Vector3(0, 0, -1);
+    this._cometZAxis = new THREE.Vector3(0, 0, 1);
     // Collectible cometary ice shards ride inside the tail
     this.cometShards = [];
     const shardMat = markShared(iceShardMat(0xa8f4ff));
@@ -313,6 +321,223 @@ Object.assign(SolarWorld.prototype, {
     rec._prevWorldPos.copy(rec.worldPos);
   },
 
+  // Crisp volumetric anti-solar twin tails (electric-blue ion streamer + curved golden-white dust veil)
+  _buildHalleyTailVolumetrics() {
+    if (!this.cometTailPivot) return;
+    const tUni = typeof GLOBAL_TIME !== 'undefined' ? GLOBAL_TIME : { value: 0 };
+
+    // 1. Electric-blue razor-straight Ion Tail volumetric cone (+Z = strictly anti-solar, flares 0.32 -> 3.6)
+    const ionGeo = markShared(new THREE.CylinderGeometry(3.6, 0.32, 1, 24, 16, true));
+    ionGeo.rotateX(Math.PI * 0.5);
+    ionGeo.translate(0, 0, 0.5);
+    const ionMat = new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, side: THREE.DoubleSide,
+      blending: THREE.AdditiveBlending, fog: false,
+      uniforms: {
+        uTime: tUni,
+        uActivity: { value: 0.0 },
+        uColorCore: { value: new THREE.Color(0x9ff2ff) },
+        uColorOuter: { value: new THREE.Color(0x2da8ff) }
+      },
+      vertexShader: `
+        varying vec2 vUv;
+        varying vec3 vNormalW;
+        varying vec3 vWorldPos;
+        void main() {
+          vUv = uv;
+          vec4 wp = modelMatrix * vec4(position, 1.0);
+          vWorldPos = wp.xyz;
+          vNormalW = normalize(mat3(modelMatrix) * normal);
+          gl_Position = projectionMatrix * viewMatrix * wp;
+        }`,
+      fragmentShader: `
+        uniform float uTime;
+        uniform float uActivity;
+        uniform vec3 uColorCore;
+        uniform vec3 uColorOuter;
+        varying vec2 vUv;
+        varying vec3 vNormalW;
+        varying vec3 vWorldPos;
+        void main() {
+          if (uActivity <= 0.01) discard;
+          // uv.y runs 0 (nucleus at z=0) -> 1 (far anti-solar tip at z=1) after rotateX(+PI/2) + translateZ(0.5)
+          float along = clamp(vUv.y, 0.0, 1.0);
+          vec3 N = normalize(vNormalW);
+          vec3 V = normalize(cameraPosition - vWorldPos);
+          float edgeSoft = pow(abs(dot(N, V)), 1.35);
+          float headFade = smoothstep(0.0, 0.06, along);
+          float tailFade = pow(max(1.0 - along, 0.0), 1.65);
+          float rayA = 0.65 + 0.35 * sin(vUv.x * 25.1327 + uTime * 1.8 - along * 11.0);
+          float rayB = 0.72 + 0.28 * sin(vUv.x * 50.2654 - uTime * 2.9 - along * 18.0);
+          float streamer = rayA * rayB;
+          float a = headFade * tailFade * edgeSoft * streamer * uActivity * 0.42;
+          if (a < 0.003) discard;
+          vec3 col = mix(uColorOuter, uColorCore, smoothstep(0.55, 0.02, along) * (0.65 + 0.35 * edgeSoft));
+          gl_FragColor = vec4(col * a * 1.45, clamp(a, 0.0, 0.85));
+        }`
+    });
+    const ionBeam = new THREE.Mesh(ionGeo, ionMat);
+    ionBeam.frustumCulled = false;
+    ionBeam.renderOrder = 1;
+    ionBeam.visible = false;
+    this.cometTailPivot.add(ionBeam);
+    this.cometIonBeam = ionBeam;
+
+    // 2. Broader gently curved warm golden-white Dust Tail volumetric veil (flares 0.45 -> 7.2)
+    const dustGeo = markShared(new THREE.CylinderGeometry(7.2, 0.45, 1, 24, 18, true));
+    dustGeo.rotateX(Math.PI * 0.5);
+    dustGeo.translate(0, 0, 0.5);
+    // Gently curve the dust veil laterally along +X (matching buildCometTail dust curvature uCurve = 0.012)
+    const dPos = dustGeo.attributes.position;
+    for (let i = 0; i < dPos.count; i++) {
+      const z = dPos.getZ(i);
+      dPos.setX(i, dPos.getX(i) + z * z * 8.5);
+      dPos.setY(i, dPos.getY(i) * 0.72);
+    }
+    dPos.needsUpdate = true;
+    dustGeo.computeVertexNormals();
+    const dustMat = new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, side: THREE.DoubleSide,
+      blending: THREE.AdditiveBlending, fog: false,
+      uniforms: {
+        uTime: tUni,
+        uActivity: { value: 0.0 },
+        uColorA: { value: new THREE.Color(0xfff1cf) },
+        uColorB: { value: new THREE.Color(0xf4b96c) }
+      },
+      vertexShader: `
+        varying vec2 vUv;
+        varying vec3 vNormalW;
+        varying vec3 vWorldPos;
+        void main() {
+          vUv = uv;
+          vec4 wp = modelMatrix * vec4(position, 1.0);
+          vWorldPos = wp.xyz;
+          vNormalW = normalize(mat3(modelMatrix) * normal);
+          gl_Position = projectionMatrix * viewMatrix * wp;
+        }`,
+      fragmentShader: `
+        uniform float uTime;
+        uniform float uActivity;
+        uniform vec3 uColorA;
+        uniform vec3 uColorB;
+        varying vec2 vUv;
+        varying vec3 vNormalW;
+        varying vec3 vWorldPos;
+        void main() {
+          if (uActivity <= 0.01) discard;
+          float along = clamp(vUv.y, 0.0, 1.0);
+          vec3 N = normalize(vNormalW);
+          vec3 V = normalize(cameraPosition - vWorldPos);
+          float edgeSoft = pow(abs(dot(N, V)), 1.5);
+          float headFade = smoothstep(0.0, 0.08, along);
+          float tailFade = pow(max(1.0 - along, 0.0), 1.9);
+          float wisp = 0.74 + 0.26 * sin(vUv.x * 18.8495 - along * 8.0 - uTime * 1.1);
+          float a = headFade * tailFade * edgeSoft * wisp * uActivity * 0.28;
+          if (a < 0.003) discard;
+          vec3 col = mix(uColorB, uColorA, smoothstep(0.65, 0.05, along));
+          gl_FragColor = vec4(col * a * 1.25, clamp(a, 0.0, 0.65));
+        }`
+    });
+    const dustVeil = new THREE.Mesh(dustGeo, dustMat);
+    dustVeil.frustumCulled = false;
+    dustVeil.renderOrder = 1;
+    dustVeil.visible = false;
+    this.cometTailPivot.add(dustVeil);
+    this.cometDustVeil = dustVeil;
+  },
+
+  // Sun-facing localized outgassing cryo-jets on Halley's Comet (auto-hidden when dormant)
+  _buildHalleyCryoJets(parentGroup) {
+    const tUni = typeof GLOBAL_TIME !== 'undefined' ? GLOBAL_TIME : { value: 0 };
+    const pivot = new THREE.Group();
+    pivot.visible = false;
+    parentGroup.add(pivot);
+    const jetGeo = markShared(new THREE.CylinderGeometry(0.68, 0.07, 1.0, 14, 6, true));
+    jetGeo.rotateX(Math.PI * 0.5);
+    jetGeo.translate(0, 0, 0.5);
+    const jetMat = new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, side: THREE.DoubleSide,
+      blending: THREE.AdditiveBlending, fog: false,
+      uniforms: {
+        uTime: tUni,
+        uActivity: { value: 0.0 },
+        uColor: { value: new THREE.Color(0x9cf4ff) }
+      },
+      vertexShader: `
+        varying vec2 vUv;
+        varying vec3 vNormalW;
+        varying vec3 vWorldPos;
+        void main() {
+          vUv = uv;
+          vec4 wp = modelMatrix * vec4(position, 1.0);
+          vWorldPos = wp.xyz;
+          vNormalW = normalize(mat3(modelMatrix) * normal);
+          gl_Position = projectionMatrix * viewMatrix * wp;
+        }`,
+      fragmentShader: `
+        uniform float uTime;
+        uniform float uActivity;
+        uniform vec3 uColor;
+        varying vec2 vUv;
+        varying vec3 vNormalW;
+        varying vec3 vWorldPos;
+        void main() {
+          if (uActivity <= 0.02) discard;
+          float along = clamp(vUv.y, 0.0, 1.0);
+          vec3 N = normalize(vNormalW);
+          vec3 V = normalize(cameraPosition - vWorldPos);
+          float soft = pow(abs(dot(N, V)), 1.15);
+          float pulse = 0.72 + 0.28 * sin(uTime * 5.2 - along * 12.0 + vUv.x * 12.566);
+          float fade = smoothstep(0.0, 0.10, along) * pow(max(1.0 - along, 0.0), 1.7);
+          float a = fade * soft * pulse * uActivity * 0.58;
+          if (a < 0.004) discard;
+          vec3 col = mix(uColor, vec3(0.95, 0.99, 1.0), smoothstep(0.45, 0.0, along));
+          gl_FragColor = vec4(col * a * 1.4, clamp(a, 0.0, 0.85));
+        }`
+    });
+    const specs = [
+      { pos: [ 0.08,  0.14, 0.82], rot: [ 0.14,  0.08, 0], len: 3.4, rad: 0.85 },
+      { pos: [-0.34,  0.10, 0.64], rot: [ 0.10, -0.44, 0], len: 2.7, rad: 0.72 },
+      { pos: [ 0.30, -0.18, 0.68], rot: [-0.26,  0.38, 0], len: 2.5, rad: 0.68 }
+    ];
+    for (let i = 0; i < specs.length; i++) {
+      const sp = specs[i];
+      const jm = new THREE.Mesh(jetGeo, jetMat);
+      jm.position.set(sp.pos[0], sp.pos[1], sp.pos[2]);
+      jm.rotation.set(sp.rot[0], sp.rot[1], sp.rot[2]);
+      jm.scale.set(sp.rad, sp.rad, sp.len);
+      jm.frustumCulled = false;
+      jm.renderOrder = 1;
+      pivot.add(jm);
+    }
+    this.cometJetPivot = pivot;
+    this.cometJetMat = jetMat;
+  },
+
+  // Orient comet tails strictly AWAY from the Sun (0,0,0) and cryo-jets strictly TOWARD the Sun
+  _orientCometTails(rec) {
+    if (!rec || !rec.worldPos || rec.worldPos.lengthSq() <= 1e-4) return;
+    const awayDir = (this._cometAwayDir || (this._cometAwayDir = new THREE.Vector3())).copy(rec.worldPos).normalize();
+    const zAxis = this._cometZAxis || (this._cometZAxis = new THREE.Vector3(0, 0, 1));
+    if (this.cometTailPivot) {
+      this.cometTailPivot.quaternion.setFromUnitVectors(zAxis, awayDir);
+    }
+    if (this.cometJetPivot) {
+      const sunDir = (this._cometSunDir || (this._cometSunDir = new THREE.Vector3())).copy(awayDir).negate();
+      this.cometJetPivot.quaternion.setFromUnitVectors(zAxis, sunDir);
+    }
+  },
+
+  // Expose active flyable comet target (integrates cleanly with window.CosmicEvents)
+  getActiveCometTarget() {
+    if (typeof window !== 'undefined' && window.CosmicEvents && typeof window.CosmicEvents.getCometTarget === 'function') {
+      const t = window.CosmicEvents.getCometTarget();
+      if (t) return t;
+    }
+    return this.cometRec || null;
+  },
+
   // Tail surfing: ship position in tail space, shard pickups and respawns.
   updateCometTail(dt, t, shipPos, magnetR, cb) {
     if (typeof window !== 'undefined' && window.EngineConfig?.v?.showComet === false) {
@@ -320,6 +545,8 @@ Object.assign(SolarWorld.prototype, {
       return false;
     }
     const activity = this.cometRec?.cometaryActivity ?? 0;
+    // Keep twin anti-solar tails & sun-facing jets strictly oriented every frame
+    if (this.cometRec) this._orientCometTails(this.cometRec);
     if (activity < 0.05) {
       for (const s of this.cometShards) {
         if (s.mesh) s.mesh.visible = false;
@@ -434,6 +661,20 @@ Object.assign(SolarWorld.prototype, {
       if (this.cometDust.material?.uniforms?.uBright) this.cometDust.material.uniforms.uBright.value = 0.7 * activity;
       if (this.cometDust.material?.uniforms?.uLen) this.cometDust.material.uniforms.uLen.value = tailLen;
     }
+    if (this.cometIonBeam) {
+      this.cometIonBeam.visible = showComet && activity > 0.02;
+      this.cometIonBeam.scale.set(lerp(0.45, 1.0, activity), lerp(0.45, 1.0, activity), tailLen * 0.96);
+      if (this.cometIonBeam.material?.uniforms?.uActivity) this.cometIonBeam.material.uniforms.uActivity.value = activity;
+    }
+    if (this.cometDustVeil) {
+      this.cometDustVeil.visible = showComet && activity > 0.02;
+      this.cometDustVeil.scale.set(lerp(0.45, 1.0, activity), lerp(0.45, 1.0, activity), tailLen * 0.84);
+      if (this.cometDustVeil.material?.uniforms?.uActivity) this.cometDustVeil.material.uniforms.uActivity.value = activity;
+    }
+    if (this.cometJetPivot) {
+      this.cometJetPivot.visible = showComet && activity > 0.04;
+      if (this.cometJetMat?.uniforms?.uActivity) this.cometJetMat.uniforms.uActivity.value = activity;
+    }
     if (this.cometShards) {
       const showShards = activity >= 0.15;
       for (let i = 0; i < this.cometShards.length; i++) {
@@ -458,10 +699,10 @@ Object.assign(SolarWorld.prototype, {
       }
     }
 
-    // Point comet tail strictly AWAY from the Sun (0,0,0) — cosmically accurate!
-    if (this.cometTailPivot && rec.worldPos.lengthSq() > 1e-4) {
-      const away = this._tmpV.copy(rec.worldPos).normalize().multiplyScalar(10).add(rec.worldPos);
-      this.cometTailPivot.lookAt(away);
+    // Point comet tail strictly AWAY from the Sun (0,0,0) and cryo-jets strictly TOWARD the Sun!
+    this._orientCometTails(rec);
+    if (typeof window !== 'undefined' && window.CosmicEvents && typeof window.CosmicEvents.onHalleyEpochUpdate === 'function') {
+      window.CosmicEvents.onHalleyEpochUpdate(this, rec, date || this.epochDate);
     }
     return st;
   },
@@ -532,6 +773,37 @@ Object.assign(SolarWorld.prototype, {
       const r = (rec.id === 'sun' ? 5.5 : Math.max(2.0, Math.sqrt(rec.radius) * 0.72)) * u;
       const [px_, pz_] = P(rec.worldPos.x, rec.worldPos.z);
       ctx.beginPath(); ctx.arc(px_, pz_, r, 0, Math.PI * 2); ctx.fill();
+    }
+
+    // Active comets on radar: icy-cyan nucleus blip + crisp anti-solar twin tail streak (Halley + 67P/C-G)
+    if (!(typeof window !== 'undefined' && window.EngineConfig?.v?.showComet === false)) {
+      const cometBlips = [];
+      if (this.cometRec?.worldPos) cometBlips.push({ pos: this.cometRec.worldPos, act: this.cometRec.cometaryActivity || 0 });
+      const ceComet = typeof window !== 'undefined' && window.CosmicEvents?.getCometTarget
+        ? window.CosmicEvents.getCometTarget('comet_67p')
+        : null;
+      if (ceComet?.worldPos) cometBlips.push({ pos: ceComet.worldPos, act: ceComet.activity ?? 0.85 });
+      for (let i = 0; i < cometBlips.length; i++) {
+        const cb = cometBlips[i];
+        const [bx, bz] = P(cb.pos.x, cb.pos.z);
+        const rLen = Math.hypot(bx - cx, bz - cy);
+        if (rLen > 2 * u && cb.act > 0.04) {
+          const ux = (bx - cx) / rLen, uz = (bz - cy) / rLen;
+          const tLen = (5.5 + 6.5 * Math.min(1, cb.act)) * u;
+          ctx.strokeStyle = 'rgba(110, 231, 255, 0.72)';
+          ctx.lineWidth = 1.4 * u;
+          ctx.beginPath(); ctx.moveTo(bx, bz); ctx.lineTo(bx + ux * tLen, bz + uz * tLen); ctx.stroke();
+          // Subtle curved warm dust tail tick
+          ctx.strokeStyle = 'rgba(255, 224, 160, 0.45)';
+          ctx.lineWidth = 1.1 * u;
+          ctx.beginPath();
+          ctx.moveTo(bx, bz);
+          ctx.lineTo(bx + (ux * 0.92 - uz * 0.24) * tLen * 0.82, bz + (uz * 0.92 + ux * 0.24) * tLen * 0.82);
+          ctx.stroke();
+        }
+        ctx.fillStyle = '#9ef4ff';
+        ctx.beginPath(); ctx.arc(bx, bz, 2.2 * u, 0, Math.PI * 2); ctx.fill();
+      }
     }
 
     const [sx, sy] = P(shipPos.x, shipPos.z);

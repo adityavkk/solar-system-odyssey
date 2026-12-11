@@ -112,6 +112,15 @@ class SpaceportLaunchSim {
     this._tColGoldHot = new THREE.Color(0xfff3b8);
     this._tKeysBound = false;
     this._tCssInjected = false;
+
+    // Live 2D Canvas Mini-Orbital Trajectory Map & Osculating Orbit Visualizer (v12.0)
+    this._orbAngle = 0;
+    this._orbitAchieved = false;
+    this._orbitPulseT = 0;
+    this._orbMapCollapsed = false;
+    this._orbMapCssInjected = false;
+    this._orbMapCv = null;
+    this._orbMapCtx = null;
   }
 
   // --- Spaceport & Mission Picker Modal ------------------------------------
@@ -281,6 +290,9 @@ class SpaceportLaunchSim {
     this._hideCockpitRig();
     this._hintText = '';
     this._hintTimer = 0;
+    this._orbAngle = 0;
+    this._orbitAchieved = false;
+    this._orbitPulseT = 0;
 
     this._buildLaunchEnvironment();
     this.pad = buildLaunchPadScene(this.port);
@@ -445,40 +457,424 @@ class SpaceportLaunchSim {
   }
 
   _computeApPe() {
-    const RE = 6371.0;
-    const MU = 398600.44;
+    const orb = this._computeOsculatingOrbit();
     if (this.mode === 'orbit') {
-      const r = RE + Math.max(120, this.altKm);
-      const vx = Number.isFinite(this.vx) && this.vx > 1 ? this.vx : this.velKms;
-      const vy = Number.isFinite(this.vy) ? this.vy : 0;
-      const specE = 0.5 * (vx * vx + vy * vy) - MU / r;
-      const hAng = r * Math.abs(vx);
-      if (specE < -1e-4) {
-        const a = -MU / (2 * specE);
-        const ecc = Math.sqrt(Math.max(0, 1 + (2 * specE * hAng * hAng) / (MU * MU)));
-        const ap = Math.round(Math.max(this.altKm, a * (1 + ecc) - RE));
-        const pe = Math.round(clamp(a * (1 - ecc) - RE, 150, ap));
-        return { ap, pe };
-      }
-      const a = Math.round(this.altKm);
-      return { ap: a, pe: Math.max(150, a - 1) };
-    }
-    if (this.mode !== 'ascent') return { ap: 0, pe: -6371 };
-    const r = RE + Math.max(0, this.altKm);
-    const pr = THREE.MathUtils.degToRad(this.pitchDeg);
-    const vx = Number.isFinite(this.vx) ? this.vx : this.velKms * Math.sin(pr);
-    const vy = Number.isFinite(this.vy) ? this.vy : this.velKms * Math.cos(pr);
-    const v2 = vx * vx + vy * vy;
-    const specE = 0.5 * v2 - MU / r;
-    const hAng = r * Math.abs(vx);
-    if (specE < -1e-4) {
-      const a = -MU / (2 * specE);
-      const ecc = Math.sqrt(Math.max(0, 1 + (2 * specE * hAng * hAng) / (MU * MU)));
-      const ap = Math.round(Math.max(this.altKm, a * (1 + ecc) - RE));
-      const pe = Math.round(clamp(a * (1 - ecc) - RE, -RE, ap));
+      const ap = Number.isFinite(orb.ap) ? Math.round(orb.ap) : Math.round(this.altKm);
+      const pe = Number.isFinite(orb.pe) ? Math.round(clamp(orb.pe, 150, ap)) : Math.max(150, ap - 1);
       return { ap, pe };
     }
-    return { ap: Math.round(this.altKm), pe: Math.round(this.altKm) };
+    if (this.mode !== 'ascent') return { ap: 0, pe: -6371 };
+    const ap = Number.isFinite(orb.ap) ? Math.round(orb.ap) : Math.round(this.altKm);
+    const pe = Number.isFinite(orb.pe) ? Math.round(clamp(orb.pe, -6371, ap)) : Math.round(this.altKm);
+    return { ap, pe };
+  }
+
+  // Exact Tsiolkovsky-matched remaining launch Delta-V (km/s) from live stage propellant
+  _computeRemainingDvKms() {
+    const G0 = 9.80665;
+    let dv = 0;
+    if (this.stageNum === 1 && this.fuel1 > 0.001) {
+      const steps = 6;
+      const df = this.fuel1 / steps;
+      const s1EffDur = 155.0;
+      for (let i = 0; i < steps; i++) {
+        const fMid = (i + 0.5) * df;
+        const mFrac = 0.28 + 0.72 * fMid;
+        const twr = Math.min(4.2, 1.42 / mFrac);
+        dv += (twr * G0 / 1000) * (s1EffDur * df);
+      }
+    }
+    if (this.fuel2 > 0.001) {
+      const steps = 6;
+      const df = this.fuel2 / steps;
+      const s2EffDur = 345.0;
+      for (let i = 0; i < steps; i++) {
+        const fMid = (i + 0.5) * df;
+        const mFrac = 0.22 + 0.78 * fMid;
+        const twr = Math.min(3.8, 1.04 / mFrac);
+        dv += (twr * G0 / 1000) * (s2EffDur * df);
+      }
+    }
+    return Math.max(0, dv);
+  }
+
+  // Exact real-time 2D Keplerian osculating orbit computed from (altKm, radialVel=vy, tangentialVel=vx)
+  _computeOsculatingOrbit() {
+    const RE = 6371.0;
+    const MU = 398600.44;
+    const ATMO_TOP = 100.0; // Karman line (km)
+    const dvRemKms = this._computeRemainingDvKms();
+
+    if (this.mode === 'pad' || this.mode === 'countdown') {
+      return {
+        RE, MU, ATMO_TOP,
+        r: RE, altKm: 0, vr: 0, vt: this.vx0 || 0, v: this.vx0 || 0,
+        h: RE * Math.abs(this.vx0 || 0), p: 0, a: RE * 0.5,
+        er: -1, et: 0, ecc: 1, ap: 0, pe: -RE,
+        isEscape: false, orbitAchieved: false, dvRemKms
+      };
+    }
+
+    const altKm = Math.max(0, this.altKm || 0);
+    const r = RE + altKm;
+    const pr = THREE.MathUtils.degToRad(this.pitchDeg || 0);
+    const vt = Number.isFinite(this.vx) ? this.vx : (this.velKms || 0) * Math.sin(pr);
+    const vr = Number.isFinite(this.vy) ? this.vy : (this.velKms || 0) * Math.cos(pr);
+    const v2 = vt * vt + vr * vr;
+    const v = Math.sqrt(v2);
+    const h = r * Math.abs(vt);
+    const p = (h * h) / MU;
+    // Exact eccentricity vector in local (rHat, tHat) frame: e = (v x h)/mu - rHat
+    const er = (r * vt * vt) / MU - 1.0;
+    const et = -(r * vr * vt) / MU;
+    const ecc = Math.hypot(er, et);
+    const specE = 0.5 * v2 - MU / r;
+    const isEscape = specE >= -1e-4 || ecc >= 0.9998;
+
+    let a, ap, pe;
+    if (!isEscape) {
+      a = -MU / (2 * specE);
+      ap = Math.max(altKm, a * (1 + ecc) - RE);
+      pe = clamp(a * (1 - ecc) - RE, -RE, ap);
+      if (this.mode === 'orbit') pe = clamp(pe, 150, ap);
+    } else {
+      a = Infinity;
+      ap = Infinity;
+      pe = Math.max(-RE, p / (1 + ecc) - RE);
+    }
+    const orbitAchieved = this.mode === 'orbit' || pe > ATMO_TOP;
+    return {
+      RE, MU, ATMO_TOP,
+      r, altKm, vr, vt, v, h, p, a,
+      er, et, ecc, ap, pe, isEscape, orbitAchieved, dvRemKms
+    };
+  }
+
+  _injectOrbMapCss() {
+    if (this._orbMapCssInjected || typeof document === 'undefined') return;
+    this._orbMapCssInjected = true;
+    if (document.getElementById('v12-orbmap-css')) return;
+    const st = document.createElement('style');
+    st.id = 'v12-orbmap-css';
+    st.textContent = `
+      .lh-orb-box {
+        position: absolute; top: calc(106px + var(--safe-t, 0px)); right: 16px;
+        width: 222px; pointer-events: auto; z-index: 4;
+        background: rgba(4, 11, 24, 0.84); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+        border: 1px solid rgba(110, 231, 255, 0.34); border-radius: 12px;
+        padding: 6px 8px 8px; box-shadow: 0 10px 28px rgba(0, 0, 0, 0.52);
+        transition: border-color 0.25s ease, box-shadow 0.25s ease;
+      }
+      .lh-orb-box.achieved {
+        border-color: rgba(52, 211, 153, 0.85);
+        box-shadow: 0 0 24px rgba(52, 211, 153, 0.32), 0 10px 28px rgba(0, 0, 0, 0.55);
+      }
+      .lh-orb-box.collapsed .lh-orb-body { display: none; }
+      .lh-orb-hdr {
+        display: flex; align-items: center; justify-content: space-between; gap: 6px;
+        width: 100%; min-height: 28px; padding: 2px 4px; margin: 0; border: none; background: transparent;
+        color: #bce8ff; font: 700 10px/1.1 var(--font-mono, ui-monospace, monospace);
+        letter-spacing: 0.75px; text-transform: uppercase; cursor: pointer; text-align: left;
+      }
+      body.touch-ui .lh-orb-box { top: calc(118px + var(--safe-t, 0px)); }
+      body.touch-ui #launch-hud #lh-orb-toggle {
+        min-height: 44px !important; min-width: 44px !important; width: 100%;
+        justify-content: space-between !important; padding: 8px 10px !important; font-size: 11px;
+      }
+      .lh-orb-hdr .lh-orb-badge {
+        padding: 2px 6px; border-radius: 99px; font-size: 9px; font-weight: 800;
+        background: rgba(91, 228, 255, 0.14); border: 1px solid rgba(91, 228, 255, 0.42); color: #7ef0ff;
+      }
+      .lh-orb-box.achieved .lh-orb-badge {
+        background: rgba(16, 185, 129, 0.26); border-color: #34d399; color: #a7f3d0;
+        box-shadow: 0 0 10px rgba(52, 211, 153, 0.45);
+      }
+      .lh-orb-cv-wrap {
+        position: relative; width: 100%; height: 138px; margin: 4px 0 6px;
+        border-radius: 8px; overflow: hidden;
+        background: radial-gradient(circle at 50% 54%, rgba(12, 28, 56, 0.92), rgba(3, 8, 18, 0.96));
+        border: 1px solid rgba(110, 231, 255, 0.18);
+      }
+      .lh-orb-cv-wrap canvas { width: 100%; height: 100%; display: block; }
+      .lh-orb-win {
+        position: absolute; left: 50%; top: 6px; transform: translateX(-50%);
+        padding: 2px 9px; border-radius: 99px; pointer-events: none;
+        background: rgba(6, 48, 34, 0.92); border: 1px solid #34d399; color: #a7f3d0;
+        font: 800 9.5px/1.25 var(--font-mono, ui-monospace, monospace); letter-spacing: 0.6px;
+        box-shadow: 0 0 14px rgba(52, 211, 153, 0.62); white-space: nowrap;
+      }
+      .lh-orb-win.hidden { display: none; }
+      .lh-orb-grid {
+        display: grid; grid-template-columns: 1fr 1fr; gap: 4px 8px;
+        font-family: var(--font-mono, ui-monospace, monospace);
+      }
+      .lh-orb-cell { display: flex; flex-direction: column; padding: 2px 4px; border-radius: 5px; background: rgba(255,255,255,0.035); }
+      .lh-orb-cell span { font-size: 8.5px; color: #8cb2d4; letter-spacing: 0.6px; }
+      .lh-orb-cell b { font-size: 11.5px; color: #6ee7ff; font-weight: 700; }
+      .lh-orb-cell b.warn { color: #fb923c; }
+      .lh-orb-cell b.ok { color: #34d399; }
+      @media (max-width: 680px) {
+        .lh-orb-box { width: 196px; top: calc(98px + var(--safe-t, 0px)); right: 10px; }
+        .lh-orb-cv-wrap { height: 122px; }
+      }
+    `;
+    document.head.appendChild(st);
+  }
+
+  _drawOrbitalTrajectoryMap(t = performance.now() * 0.001) {
+    const cv = this._orbMapCv || $('lh-orb-cv');
+    if (!cv) return;
+    this._orbMapCv = cv;
+    const orb = this._computeOsculatingOrbit();
+
+    // Detect exact moment Pe rises above Kármán atmosphereTop (100 km) -> celebratory green arc pulse!
+    if (orb.orbitAchieved && !this._orbitAchieved) {
+      this._orbitAchieved = true;
+      this._orbitPulseT = 1.0;
+      if (this.mode === 'ascent' && typeof audio !== 'undefined') audio?.crystal?.(true);
+    }
+
+    const box = $('lh-orb-box');
+    if (box) box.classList.toggle('achieved', orb.orbitAchieved);
+    const badge = $('lh-orb-badge');
+    if (badge) {
+      badge.textContent = orb.orbitAchieved ? 'ORBIT'
+        : this.mode === 'pad' ? 'PAD'
+        : this.mode === 'countdown' ? 'IGNITION'
+        : 'SUBORBIT';
+    }
+    const winTag = $('lh-orb-win');
+    if (winTag) winTag.classList.toggle('hidden', !orb.orbitAchieved);
+
+    // Update live Ap, Pe, Orbital Vel, and Δv Remaining readouts
+    const apEl = $('lh-om-ap'), peEl = $('lh-om-pe'), velEl = $('lh-om-vel'), dvEl = $('lh-om-dv');
+    if (apEl) {
+      apEl.textContent = this.mode === 'pad' || this.mode === 'countdown'
+        ? '0 km'
+        : (!Number.isFinite(orb.ap) ? 'ESCAPE' : `${Math.round(orb.ap).toLocaleString()} km`);
+      apEl.classList.toggle('ok', orb.orbitAchieved);
+    }
+    if (peEl) {
+      peEl.textContent = this.mode === 'pad' || this.mode === 'countdown'
+        ? '-- km'
+        : `${Math.round(orb.pe).toLocaleString()} km`;
+      peEl.classList.toggle('ok', orb.orbitAchieved);
+      peEl.classList.toggle('warn', !orb.orbitAchieved && this.mode === 'ascent');
+    }
+    if (velEl) velEl.textContent = `${(orb.v || 0).toFixed(2)} km/s`;
+    if (dvEl) dvEl.textContent = `${orb.dvRemKms.toFixed(2)} km/s`;
+
+    if (this._orbMapCollapsed) return;
+
+    const cssW = cv.clientWidth || 204;
+    const cssH = cv.clientHeight || 138;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const pw = Math.max(1, Math.round(cssW * dpr));
+    const ph = Math.max(1, Math.round(cssH * dpr));
+    if (cv.width !== pw || cv.height !== ph) {
+      cv.width = pw;
+      cv.height = ph;
+      this._orbMapCtx = null;
+    }
+    const ctx = this._orbMapCtx || (this._orbMapCtx = cv.getContext('2d'));
+    if (!ctx) return;
+
+    const u = dpr;
+    const cx = pw * 0.5;
+    const cy = ph * 0.54;
+    const minDim = Math.min(pw, ph);
+    const rEarth = minDim * 0.215;
+    const rAtmo = minDim * 0.285;
+    const maxR = minDim * 0.465;
+    const RE = orb.RE;
+
+    // Monotonic altitude-exaggerated radial projection so 0 -> 100 km Karman -> 200 km LEO reads crisply!
+    const altToPx = alt => {
+      if (alt < 0) return rEarth * Math.max(0.06, 1 + alt / RE);
+      if (alt <= 100) return rEarth + (rAtmo - rEarth) * (alt / 100);
+      return Math.min(maxR, rAtmo + (maxR - rAtmo) * (1 - Math.exp(-(alt - 100) / 280)));
+    };
+
+    ctx.clearRect(0, 0, pw, ph);
+
+    // Subtle polar range crosshairs
+    ctx.strokeStyle = 'rgba(110, 185, 240, 0.12)';
+    ctx.lineWidth = 1 * u;
+    ctx.beginPath();
+    ctx.moveTo(cx - maxR, cy); ctx.lineTo(cx + maxR, cy);
+    ctx.moveTo(cx, cy - maxR); ctx.lineTo(cx, cy + maxR);
+    ctx.stroke();
+
+    // Target LEO reference circle (dashed gold)
+    const targetAlt = this.mission?.targetAlt || 190;
+    const rTgt = altToPx(targetAlt);
+    ctx.save();
+    ctx.setLineDash([2.5 * u, 3 * u]);
+    ctx.strokeStyle = 'rgba(255, 209, 102, 0.32)';
+    ctx.lineWidth = 1 * u;
+    ctx.beginPath();
+    ctx.arc(cx, cy, rTgt, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+
+    // Atmospheric Karman ring (100 km) + faint atmospheric fill glow
+    const atmoGrad = ctx.createRadialGradient(cx, cy, rEarth * 0.94, cx, cy, rAtmo * 1.06);
+    atmoGrad.addColorStop(0, 'rgba(66, 174, 255, 0.24)');
+    atmoGrad.addColorStop(0.75, 'rgba(66, 174, 255, 0.08)');
+    atmoGrad.addColorStop(1, 'rgba(66, 174, 255, 0)');
+    ctx.fillStyle = atmoGrad;
+    ctx.beginPath(); ctx.arc(cx, cy, rAtmo * 1.06, 0, Math.PI * 2); ctx.fill();
+
+    ctx.save();
+    ctx.setLineDash([3 * u, 2.5 * u]);
+    ctx.strokeStyle = orb.orbitAchieved ? 'rgba(52, 211, 153, 0.50)' : 'rgba(91, 228, 255, 0.52)';
+    ctx.lineWidth = 1.15 * u;
+    ctx.beginPath(); ctx.arc(cx, cy, rAtmo, 0, Math.PI * 2); ctx.stroke();
+    ctx.restore();
+
+    // Circular Blue-Marble Planet Disc (Earth)
+    const eGrad = ctx.createRadialGradient(cx - rEarth * 0.32, cy - rEarth * 0.34, rEarth * 0.12, cx, cy, rEarth);
+    eGrad.addColorStop(0, '#3ca0f8');
+    eGrad.addColorStop(0.55, '#1957a8');
+    eGrad.addColorStop(1, '#09224d');
+    ctx.fillStyle = eGrad;
+    ctx.beginPath(); ctx.arc(cx, cy, rEarth, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = 'rgba(130, 212, 255, 0.72)';
+    ctx.lineWidth = 1.1 * u;
+    ctx.stroke();
+
+    // Tiny subtle Karman label
+    ctx.fillStyle = 'rgba(150, 215, 250, 0.66)';
+    ctx.font = `600 ${Math.round(7.5 * u)}px ui-monospace, monospace`;
+    ctx.textAlign = 'left';
+    ctx.fillText('100km', cx + rAtmo + 2.5 * u, cy + 2.5 * u);
+
+    // Rocket local polar unit vectors in canvas coords (+X right, +Y down; angle=0 at 12 o'clock, CW prograde)
+    const th = this._orbAngle || 0;
+    const rHatX = Math.sin(th), rHatY = -Math.cos(th);
+    const tHatX = Math.cos(th), tHatY = Math.sin(th);
+
+    // Draw Real-Time Keplerian Osculating Orbit Ellipse when in flight!
+    if ((this.mode === 'ascent' || this.mode === 'orbit') && orb.p > 1e-2) {
+      const eMag = orb.ecc;
+      let upX, upY, uqX, uqY;
+      if (eMag > 1e-4) {
+        const erN = orb.er / eMag, etN = orb.et / eMag;
+        upX = erN * rHatX + etN * tHatX;
+        upY = erN * rHatY + etN * tHatY;
+        uqX = -etN * rHatX + erN * tHatX;
+        uqY = -etN * rHatY + erN * tHatY;
+      } else {
+        upX = rHatX; upY = rHatY;
+        uqX = tHatX; uqY = tHatY;
+      }
+
+      const steps = 96;
+      const pulseGlow = orb.orbitAchieved ? (0.45 + 0.55 * Math.sin(t * 5.2)) : 0;
+
+      // Celebratory expanding green shock-ring pulse the instant Pe > atmosphereTop!
+      if (this._orbitPulseT > 0.01) {
+        const k = 1 - this._orbitPulseT;
+        ctx.save();
+        ctx.strokeStyle = `rgba(52, 211, 153, ${(this._orbitPulseT * 0.78).toFixed(3)})`;
+        ctx.lineWidth = (2.6 * this._orbitPulseT + 0.8) * u;
+        ctx.beginPath();
+        ctx.arc(cx, cy, rAtmo + k * (maxR - rAtmo) * 1.1, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Draw orbit arc segments color-coded by regime (green once Pe > 100 km!)
+      let prevX = 0, prevY = 0, hasPrev = false;
+      for (let i = 0; i <= steps; i++) {
+        const nu = (i / steps) * Math.PI * 2;
+        const denom = 1 + eMag * Math.cos(nu);
+        if (denom <= 0.04) { hasPrev = false; continue; }
+        const rKm = orb.p / denom;
+        const alt = rKm - RE;
+        const pxR = altToPx(alt);
+        const dirX = Math.cos(nu) * upX + Math.sin(nu) * uqX;
+        const dirY = Math.cos(nu) * upY + Math.sin(nu) * uqY;
+        const px = cx + dirX * pxR;
+        const py = cy + dirY * pxR;
+        if (hasPrev) {
+          ctx.beginPath();
+          ctx.moveTo(prevX, prevY);
+          ctx.lineTo(px, py);
+          if (orb.orbitAchieved) {
+            ctx.strokeStyle = `rgba(52, 211, 153, ${(0.82 + 0.18 * pulseGlow).toFixed(2)})`;
+            ctx.lineWidth = (1.9 + 0.7 * this._orbitPulseT) * u;
+          } else if (alt < 0) {
+            ctx.strokeStyle = 'rgba(248, 113, 113, 0.36)';
+            ctx.lineWidth = 1.0 * u;
+          } else if (alt < orb.ATMO_TOP) {
+            ctx.strokeStyle = 'rgba(251, 146, 60, 0.85)';
+            ctx.lineWidth = 1.5 * u;
+          } else {
+            ctx.strokeStyle = 'rgba(91, 228, 255, 0.92)';
+            ctx.lineWidth = 1.7 * u;
+          }
+          ctx.stroke();
+        }
+        prevX = px; prevY = py; hasPrev = true;
+      }
+
+      // Draw Ap (Apoapsis, nu = PI, direction -up) and Pe (Periapsis, nu = 0, direction +up) markers
+      const drawNode = (label, altVal, dirX, dirY, col) => {
+        if (!Number.isFinite(altVal)) return;
+        const pxR = altToPx(altVal);
+        const nx = cx + dirX * pxR;
+        const ny = cy + dirY * pxR;
+        ctx.fillStyle = col;
+        ctx.beginPath();
+        ctx.moveTo(nx, ny - 3.2 * u);
+        ctx.lineTo(nx + 3.2 * u, ny);
+        ctx.lineTo(nx, ny + 3.2 * u);
+        ctx.lineTo(nx - 3.2 * u, ny);
+        ctx.closePath();
+        ctx.fill();
+        ctx.font = `700 ${Math.round(8 * u)}px ui-monospace, monospace`;
+        ctx.textAlign = dirX >= 0 ? 'left' : 'right';
+        ctx.fillText(label, nx + (dirX >= 0 ? 4.5 : -4.5) * u, ny + 2.8 * u);
+      };
+      if (Number.isFinite(orb.ap) && orb.ap > 4) {
+        drawNode('Ap', orb.ap, -upX, -upY, orb.orbitAchieved ? '#34d399' : '#ffd166');
+      }
+      if (Number.isFinite(orb.pe) && orb.pe > -RE * 0.85) {
+        drawNode('Pe', orb.pe, upX, upY, orb.orbitAchieved ? '#34d399' : '#fb923c');
+      }
+    }
+
+    // Live Rocket Position Dot + Pulsing Halo + Heading Vector Tick
+    const rktR = altToPx(orb.altKm);
+    const rx = cx + rHatX * rktR;
+    const ry = cy + rHatY * rktR;
+    const prRad = THREE.MathUtils.degToRad(clamp(this.pitchDeg || 0, 0, 90));
+    const headX = Math.cos(prRad) * rHatX + Math.sin(prRad) * tHatX;
+    const headY = Math.cos(prRad) * rHatY + Math.sin(prRad) * tHatY;
+
+    // Velocity / nose direction tick
+    ctx.strokeStyle = orb.orbitAchieved ? '#6ee7b7' : '#ffd166';
+    ctx.lineWidth = 1.5 * u;
+    ctx.beginPath();
+    ctx.moveTo(rx, ry);
+    ctx.lineTo(rx + headX * 7.5 * u, ry + headY * 7.5 * u);
+    ctx.stroke();
+
+    // Pulsing glow halo around rocket dot
+    const dotPulse = 0.65 + 0.35 * Math.sin(t * 7.0);
+    ctx.fillStyle = orb.orbitAchieved
+      ? `rgba(52, 211, 153, ${(0.34 + 0.25 * dotPulse).toFixed(2)})`
+      : `rgba(91, 228, 255, ${(0.32 + 0.25 * dotPulse).toFixed(2)})`;
+    ctx.beginPath();
+    ctx.arc(rx, ry, (4.8 + dotPulse * 2.2) * u, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Crisp bright rocket core dot
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(rx, ry, 2.6 * u, 0, Math.PI * 2);
+    ctx.fill();
   }
 
   exit(silent = false) {
@@ -492,6 +888,8 @@ class SpaceportLaunchSim {
     this.tBtnHeld = false;
     this.tAutoBurn = false;
     this.tWasBurning = false;
+    this._orbMapCv = null;
+    this._orbMapCtx = null;
     this._clearScene();
     show('launch-hud', false);
     if (!silent) {
@@ -1301,6 +1699,9 @@ class SpaceportLaunchSim {
     this.vy = velKms * Math.cos(pr);
     this.throttle = 0.85;
     this._effThrottle = 0.85;
+    this._orbAngle = clamp((altKm / 190) * 0.28, 0, 0.45);
+    this._orbitAchieved = false;
+    this._orbitPulseT = 0;
     if (stage === 2 && this.stageNum === 1) this.separateStage(true);
     this._updateVisuals(0.016, performance.now() * 0.001);
   }
@@ -1446,6 +1847,7 @@ class SpaceportLaunchSim {
       this.vy += ay * dT;
       if (this.altKm <= 0 && this.vy < 0) this.vy = 0;
       this.altKm = Math.max(0, this.altKm + this.vy * dT);
+      this._orbAngle = (this._orbAngle + (Math.max(0, this.vx) / r) * dT) % (Math.PI * 2);
       this.velKms = Math.hypot(this.vx, this.vy);
       this.gLoad = clamp(aThrustMs2 / G0, 0.0, 5.4);
 
@@ -1558,7 +1960,11 @@ class SpaceportLaunchSim {
         this.tCoast = clamp(this.tCoast + dt / 6.8, 0, 1);
         if (this.tCoast >= 1) this._completeTransfer();
       }
+    } else if (this.mode === 'orbit') {
+      const rNow = 6371.0 + Math.max(120, this.altKm || 190);
+      this._orbAngle = (this._orbAngle + ((this.velKms || 7.78) / rNow) * dt * 28) % (Math.PI * 2);
     }
+    if (this._orbitPulseT > 0) this._orbitPulseT = Math.max(0, this._orbitPulseT - dt * 0.42);
 
     this._updateVisuals(dt, t);
     const nowBooster = this.mode === 'booster' || this.mode === 'landed' || this.mode === 'crash';
@@ -1887,11 +2293,15 @@ class SpaceportLaunchSim {
     }
     const fl = $('lh-fuel');
     if (fl) fl.style.width = `${Math.round((this.stageNum === 1 ? this.fuel1 : this.fuel2) * 100)}%`;
+    this._drawOrbitalTrajectoryMap();
   }
 
   _renderHud() {
     const el = $('launch-hud');
     if (!el || !this.mission) return;
+    this._injectOrbMapCss();
+    this._orbMapCv = null;
+    this._orbMapCtx = null;
     const ms = this.mission;
     const isB = this.mode === 'booster' || this.mode === 'landed' || this.mode === 'crash';
     const isT = this.mode === 'transfer' || this.mode === 'transfer_done';
@@ -1942,6 +2352,7 @@ class SpaceportLaunchSim {
     const sepArmed = this.mode === 'ascent' && this.stageNum === 1 && this.fuel1 <= 0.14;
     const fairArmed = this.mode === 'ascent' && !this.fairingGone && this.altKm >= 45;
     const showApPe = this.mode === 'ascent' || this.mode === 'orbit';
+    const showOrbMap = !isB && !isT;
     const tSubTitle = this.tTarget === 'mars' ? 'Trans-Mars Injection (TMI) · Hohmann Transfer' : 'Trans-Lunar Injection (TLI) · Hohmann Transfer';
     el.innerHTML = `
       <div class="lh-top">
@@ -1954,6 +2365,24 @@ class SpaceportLaunchSim {
           <button type="button" class="ap-btn land" id="lh-exit">← Sol System</button>
         </div>
       </div>
+      ${showOrbMap ? `<aside class="lh-orb-box${this._orbitAchieved ? ' achieved' : ''}${this._orbMapCollapsed ? ' collapsed' : ''}" id="lh-orb-box" aria-label="Live Orbital Insertion Trajectory Map">
+        <button type="button" class="lh-orb-hdr" id="lh-orb-toggle" aria-expanded="${!this._orbMapCollapsed}">
+          <span>ORBITAL ARC</span>
+          <span class="lh-orb-badge" id="lh-orb-badge">${this._orbitAchieved ? 'ORBIT' : 'PAD'}</span>
+        </button>
+        <div class="lh-orb-body">
+          <div class="lh-orb-cv-wrap">
+            <canvas id="lh-orb-cv" width="204" height="138"></canvas>
+            <div class="lh-orb-win${this._orbitAchieved ? '' : ' hidden'}" id="lh-orb-win">✓ ORBIT ACHIEVED!</div>
+          </div>
+          <div class="lh-orb-grid">
+            <div class="lh-orb-cell"><span>APOAPSIS (Ap)</span><b id="lh-om-ap">0 km</b></div>
+            <div class="lh-orb-cell"><span>PERIAPSIS (Pe)</span><b id="lh-om-pe">-- km</b></div>
+            <div class="lh-orb-cell"><span>ORB VEL</span><b id="lh-om-vel">0.00 km/s</b></div>
+            <div class="lh-orb-cell"><span>Δv REM</span><b id="lh-om-dv">9.30 km/s</b></div>
+          </div>
+        </div>
+      </aside>` : ''}
       <div class="lh-center${this.mode === 'pad' ? ' pad-low' : (this.mode === 'landed' || this.mode === 'crash' || this.mode === 'transfer_done') ? ' land-top' : ''}">${centerHtml}</div>
       <div class="lh-bot">
         <div class="lh-tel">
@@ -2025,6 +2454,15 @@ class SpaceportLaunchSim {
 
     $('lh-exit').onclick = () => this.exit();
     $('lh-pick').onclick = () => { this.exit(true); this.openPicker(ms.id); };
+    if ($('lh-orb-toggle')) $('lh-orb-toggle').onclick = () => {
+      this._orbMapCollapsed = !this._orbMapCollapsed;
+      const box = $('lh-orb-box');
+      if (box) box.classList.toggle('collapsed', this._orbMapCollapsed);
+      const tgl = $('lh-orb-toggle');
+      if (tgl) tgl.setAttribute('aria-expanded', String(!this._orbMapCollapsed));
+      if (!this._orbMapCollapsed) this._drawOrbitalTrajectoryMap();
+      audio?.tick?.();
+    };
     if ($('lh-cockpit')) $('lh-cockpit').onclick = () => this.toggleCockpit();
     if ($('lh-ignite')) $('lh-ignite').onclick = () => this.ignite();
     if ($('lh-thr')) $('lh-thr').oninput = e => { this.throttle = parseFloat(e.target.value); };

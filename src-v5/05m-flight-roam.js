@@ -281,7 +281,7 @@ function updateRoam(dt, t) {
     setText($('ap-label'), `ORBITING ${tName.toUpperCase()} · ${orbLbl}`);
     // Cinematic flyby: once the pilot leaves the camera alone for a few seconds,
     // drift the azimuth so the orbited world stays framed beside the frigate.
-    if (!pointer.dragging && (G.camIdleT || 0) > 3.2 && _orbCenter) {
+    if (!pointer.dragging && !window.PlanetariumTour?.paused && (G.camIdleT || 0) > 3.2 && _orbCenter) {
       const ideal = Math.atan2(G.pos.x - _orbCenter.x, G.pos.z - _orbCenter.z) + camFrameAz(G.pos.distanceTo(_orbCenter));
       let da = ideal - G.camAz;
       while (da > Math.PI) da -= Math.PI * 2;
@@ -334,7 +334,7 @@ function updateRoam(dt, t) {
           signatures,
           orbitalStation: typeof orbitalStation !== 'undefined' ? orbitalStation : null
         });
-        if (!pointer.dragging && (G.camIdleT || 0) > 3.2 && otCenter) {
+        if (!pointer.dragging && !window.PlanetariumTour?.paused && (G.camIdleT || 0) > 3.2 && otCenter) {
           const ideal = Math.atan2(G.pos.x - otCenter.x, G.pos.z - otCenter.z) + camFrameAz(G.pos.distanceTo(otCenter));
           let da = ideal - G.camAz;
           while (da > Math.PI) da -= Math.PI * 2;
@@ -1248,6 +1248,10 @@ function updateDescent(dt, t) {
   if (window.ObjectTracker?.active) window.ObjectTracker.release({ reason: 'descent', silent: true });
   const dq = typeof V5Learning !== 'undefined' && V5Learning.descent;
   if (dq) V5Learning.updateDescent(dt);
+  if (G.phase !== 'descent') {
+    if (typeof CosmicEvents !== 'undefined') CosmicEvents.clearEntryFX?.();
+    return;
+  }
 
   const bodyId = G.curBase?.bodyId || 'mars';
   const hasAtmo = DESCENT_ATMO_WORLDS.has(bodyId);
@@ -1293,6 +1297,9 @@ function updateDescent(dt, t) {
   const heading = Math.atan2(G.descentTo.x - G.descentFrom.x, G.descentTo.z - G.descentFrom.z);
   G.heading = damp(G.heading, heading, 4, dt);
   ship.root.rotation.set(0, G.heading, 0);
+  if (typeof CosmicEvents !== 'undefined' && CosmicEvents.updateEntryFX) {
+    CosmicEvents.updateEntryFX(bodyId, u, ship.root, camera);
+  }
 
   // Attitude choreography: aerodynamic nose-forward re-entry -> chute sway OR nose-up powered retro-burn!
   let pitchAmt, bankAmt, thrustAmt, boostOn;

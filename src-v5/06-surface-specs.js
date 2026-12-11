@@ -699,5 +699,205 @@ const SURFACE_SPECS = {
       { id: 'oberon_limb_peak', name: '11-km Limb Mountain Spire', kind: 'ridge', x: -35, z: -15, r: 18, h: 15.5, len: 46, w: 13, dir: 0.38, curve: 3.0, snowCap: true, ringR: 4.8, col: 0xc8baba, glow: 0xffd0c2,
         fact: 'During its brief 1986 flyby, Voyager 2 caught a towering 11-kilometer mountain poking straight off Oberon’s edge — taller than Mount Everest! It is likely the giant central rebound peak of an enormous hidden impact basin.' }
     ]
+  },
+
+  // ==========================================================================
+  // Bespoke Landable Exoplanet Worlds (v12.0 — Galaxy Explorer Landable Worlds)
+  // Canonical IDs shared 100% across 06-surface-specs.js, planets/exoplanets.js,
+  // 13-v5-galaxy.js, and window.__cosmicGame.landOnExoplanet(exoId)!
+  // ==========================================================================
+  exo_trappist1e: {
+    mode: 'solid', gravity: 19.5, jumpVel: 10.8, isExoplanet: true,
+    skyTop: 0x14081d, skyMid: 0x5c1c30, skyHoriz: 0xd45a44, // Perpetual crimson-violet M-dwarf twilight!
+    fogColor: 0x7a2b34, fogNear: 68, fogFar: 300,
+    groundA: 0x4b5c6e, groundB: 0x2b3a4a, rockCol: 0x3b4858,
+    skyProp: 'exoTrappist1eSky', weather: 'sparkle',
+    features: [
+      { id: 't1e_archipelago_bay', name: 'Twilight Archipelago Lagoon', kind: 'lake', x: 0, z: -34, r: 22, h: -2.6, ringR: 5.0, col: 0x166b85, glow: 0x5ef2e6,
+        fact: 'TRAPPIST-1e orbits in the sweet spot of its ultra-cool red dwarf’s habitable zone — where a temperate liquid ocean can pool across volcanic island archipelagos beneath perpetual twilight!' },
+      { id: 't1e_basalt_atoll', name: 'Eyeball-Ocean Basalt Spire', kind: 'ridge', x: -34, z: -14, r: 17, h: 13.5, len: 44, w: 12, dir: 0.42, ringR: 4.8, col: 0x45586b, glow: 0xff8a65,
+        fact: 'Because TRAPPIST-1e is tidally locked with a 6.1-day year, warm winds flow continuously from the sunlit ocean sea toward icy nightside glaciers, sculpting dramatic basalt sea-stacks!' },
+      { id: 't1e_resonance_beacon', name: '7-World Resonance Observatory', kind: 'beacon', x: 32, z: -12, r: 11, h: 2.5, ringR: 4.6, col: 0xff7b66, glow: 0x6ef2ff,
+        fact: 'All seven Earth-sized TRAPPIST-1 worlds pack inside Mercury’s orbit in a musical resonance chain — from here, sibling planets d, f, and g loom across the sky bigger than Earth’s full Moon!' }
+    ]
+  },
+  exo_proxima_b: {
+    mode: 'solid', gravity: 21.5, jumpVel: 11.0, isExoplanet: true,
+    skyTop: 0x0b0418, skyMid: 0x3b0e2e, skyHoriz: 0xa82e3e, // Tidally locked crimson-aurora terminator sky!
+    fogColor: 0x58182b, fogNear: 68, fogFar: 295,
+    groundA: 0x593a47, groundB: 0x2d1c2e, rockCol: 0x45283a,
+    skyProp: 'exoProximaBSky', weather: 'sparkle',
+    features: [
+      { id: 'proxb_terminator_ridge', name: 'Terminator Twilight Divide', kind: 'ridge', x: 0, z: -38, r: 18, h: 14.0, len: 50, w: 13, dir: 0.14, ringR: 4.8, col: 0x6e3a54, glow: 0xff5286,
+        fact: 'Just 4.24 light-years away, Proxima Centauri b is the closest known exoplanet to Earth! Along this narrow terminator ring between endless day and night, temperatures stay mild enough for liquid water.' },
+      { id: 'proxb_aurora_spire', name: 'Superflare Magneto-Spire', kind: 'spire', x: -34, z: -14, r: 14, h: 12.5, ringR: 4.6, col: 0x8b4675, glow: 0xd966ff,
+        fact: 'Proxima Centauri unleashes fierce magnetic superflares that sweep charged plasma across Proxima b — painting its twilight skies with blazing crimson, violet, and magenta auroral ribbons!' },
+      { id: 'proxb_glacier_chasm', name: 'Nightside Shadow-Ice Rift', kind: 'canyon', x: 33, z: -10, cx: 45, cz: -12, r: 15, h: -12.0, len: 72, w: 11.2, dir: 0.18, curve: 4.4, ringR: 4.8, col: 0x38284a, glow: 0x70c8ff,
+        fact: 'Look into the dark violet sky beyond this rift to spot Alpha Centauri A and B gleaming like twin golden stars — Proxima b orbits their companion red dwarf every 11.2 Earth days!' }
+    ]
+  },
+  exo_kepler186f: {
+    mode: 'solid', gravity: 20.5, jumpVel: 10.9, isExoplanet: true,
+    skyTop: 0x381512, skyMid: 0x943b20, skyHoriz: 0xeb8a46, // Perpetual warm amber-red M1V sunset sky!
+    fogColor: 0xb0532a, fogNear: 68, fogFar: 295,
+    groundA: 0x8c4530, groundB: 0x52261c, rockCol: 0x633126,
+    skyProp: 'exoKepler186fSky', weather: 'embers',
+    features: [
+      { id: 'k186f_rededge_mesa', name: 'Red-Edge Basalt Plateau', kind: 'cliff', x: 0, z: -38, r: 18, h: 12.0, len: 50, w: 14, dir: 0.15, curve: 3.0, ringR: 4.8, col: 0x8a3a26, glow: 0xff7043,
+        fact: 'Discovered in 2014 in Cygnus (582 light-years away), Kepler-186f was the very first validated Earth-sized planet ever found orbiting inside another star’s habitable zone!' },
+      { id: 'k186f_crimson_grove', name: 'Crimson Crystal Garden Basin', kind: 'saltcrater', x: -34, z: -14, r: 16, h: -2.4, ringR: 4.6, col: 0xb8382e, glow: 0xff5252,
+        fact: 'Kepler-186 is a cool M1V red dwarf that bathes Kepler-186f in warm sunset-red starlight — astrobiologists predict any photosynthetic organisms here might evolve rich crimson or amber pigments!' },
+      { id: 'k186f_amber_arch', name: 'Cygnus Sunset Overlook', kind: 'ridge', x: 32, z: -12, r: 16, h: 13.0, len: 44, w: 12, dir: -0.35, curve: 3.2, ringR: 4.6, col: 0x7a3424, glow: 0xffb74d,
+        fact: 'Orbiting near the outer edge of its habitable zone every 129.9 days, Kepler-186f receives about one-third as much sunlight as Earth — keeping high noon glowing like a warm golden-amber hour!' }
+    ]
   }
 };
+
+// Rich Exoplanet Surface World Metadata, Mission Cards & Trivia (shared by Galaxy Explorer & Game Flow)
+const EXOPLANET_SURFACE_META = {
+  exo_trappist1e: {
+    id: 'exo_trappist1e',
+    bodyId: 'exo_trappist1e',
+    sysId: 'trappist1',
+    planetName: 'TRAPPIST-1 e',
+    name: 'TRAPPIST-1e',
+    icon: '🌊',
+    category: 'exoplanet',
+    color: 0x4fd1c5,
+    accent: 0xff7b66,
+    distLy: 40.7,
+    spectral: 'M8V',
+    gravityG: 0.93,
+    landmark: 'Twilight Archipelago & 5 Giant Sibling Crescents',
+    summary: 'A temperate ocean-archipelago twilight world circled by a huge crimson M-dwarf star and five giant sibling planets hanging across the sky.',
+    facts: [
+      'TRAPPIST-1e is nearly Earth-sized (0.92 Earth radii) with a dense iron-rich core and 0.93g surface gravity.',
+      'All 7 TRAPPIST-1 worlds orbit closer to their ultra-cool red dwarf than Mercury orbits our Sun!',
+      'From TRAPPIST-1e’s beaches, neighboring planets d, f, and g shine bigger in the sky than Earth’s full Moon.'
+    ],
+    trivia: [
+      { q: 'How do neighboring TRAPPIST-1 planets look in the sky from TRAPPIST-1e?',
+        options: ['Invisible without a giant telescope', 'As huge glowing crescents bigger than our full Moon', 'Smaller than distant stars', 'Only visible once a century'],
+        ans: 1, explain: 'Because all 7 worlds orbit so tightly together, siblings like TRAPPIST-1d and 1f appear larger than Earth’s full Moon!' },
+      { q: 'How long is one full year (orbit) on TRAPPIST-1e?',
+        options: ['365 Earth days', '6.1 Earth days', '12 Earth years', '100 Earth days'],
+        ans: 1, explain: 'Hugging its cool M8V red dwarf closely, TRAPPIST-1e completes a full temperate orbit in just 6.1 Earth days!' }
+    ],
+    mission: {
+      bodyId: 'exo_trappist1e',
+      word: 'TRAPPIST',
+      name: 'TRAPPIST-1e',
+      color: 0x4fd1c5,
+      landmark: 'Twilight Archipelago Lagoon',
+      facts: [
+        'TRAPPIST-1e orbits in the heart of its ultra-cool red dwarf’s habitable zone 40.7 light-years away.',
+        'Five glowing sibling worlds cross the twilight sky like giant planetary moons!'
+      ]
+    }
+  },
+  exo_proxima_b: {
+    id: 'exo_proxima_b',
+    bodyId: 'exo_proxima_b',
+    sysId: 'proxima',
+    planetName: 'Proxima b',
+    name: 'Proxima Centauri b',
+    icon: '🌌',
+    category: 'exoplanet',
+    color: 0xd966ff,
+    accent: 0xff5286,
+    distLy: 4.24,
+    spectral: 'M5.5Ve',
+    gravityG: 1.10,
+    landmark: 'Crimson-Aurora Terminator Ridge',
+    summary: 'Our closest exoplanet neighbor (4.24 ly) — a tidally locked world with iridescent crystal formations, blazing crimson-violet auroras, and twin golden Alpha Centauri A & B stars.',
+    facts: [
+      'At 4.24 light-years away, Proxima Centauri b is the closest known exoplanet outside our Solar System.',
+      'Tidally locked to its flaring M5.5Ve red dwarf, it boasts a permanent twilight terminator ring between eternal day and endless night.',
+      'Bright twin golden stars Alpha Centauri A and B gleam together in Proxima b’s twilight sky.'
+    ],
+    trivia: [
+      { q: 'Why does Proxima Centauri b have a permanent twilight "terminator" ring?',
+        options: ['It is tidally locked so one face always points at its star', 'It has ten suns surrounding it', 'It stops spinning once a week', 'Its sky is made of mirrors'],
+        ans: 0, explain: 'Strong tidal gravity locks one hemisphere in permanent crimson daylight and the other in endless night — with mild twilight right along the dividing ridge!' },
+      { q: 'Which famous bright twin stars shine in Proxima Centauri b’s sky?',
+        options: ['Betelgeuse and Rigel', 'Alpha Centauri A and B', 'Sirius B and Vega', 'Polaris and Antares'],
+        ans: 1, explain: 'Proxima Centauri is the third, faintest member of the Alpha Centauri triple-star system, so golden stars A and B gleam brilliantly overhead!' }
+    ],
+    mission: {
+      bodyId: 'exo_proxima_b',
+      word: 'PROXIMA',
+      name: 'Proxima Centauri b',
+      color: 0xd966ff,
+      landmark: 'Terminator Twilight Divide',
+      facts: [
+        'Just 4.24 light-years away, Proxima Centauri b is humanity’s nearest habitable-zone exoplanet.',
+        'Superflares ignite sweeping crimson-violet auroras beneath twin golden stars Alpha Centauri A and B!'
+      ]
+    }
+  },
+  exo_kepler186f: {
+    id: 'exo_kepler186f',
+    bodyId: 'exo_kepler186f',
+    sysId: 'kepler186',
+    planetName: 'Kepler-186 f',
+    name: 'Kepler-186f',
+    icon: '🍁',
+    category: 'exoplanet',
+    color: 0xff7043,
+    accent: 0xffb74d,
+    distLy: 582,
+    spectral: 'M1V',
+    gravityG: 1.05,
+    landmark: 'Amber Basalt Plateaus & Red-Edge Crystal Gardens',
+    summary: 'The first validated Earth-sized planet discovered in another star’s habitable zone — bathed in perpetual warm amber-red sunset light over rusty-crimson mineral gardens.',
+    facts: [
+      'Kepler-186f sits 582 light-years away in Cygnus and was the first Earth-sized world confirmed in a habitable zone (2014).',
+      'Because its cool M1V red dwarf peaks in orange-red wavelengths, any plant-like life could evolve crimson or amber "red-edge" pigments.',
+      'High noon on Kepler-186f shines about as brightly as Earth’s sky one hour before sunset.'
+    ],
+    trivia: [
+      { q: 'Why was Kepler-186f a historic discovery in 2014?',
+        options: ['First Earth-sized planet found in another star’s habitable zone', 'Largest gas giant ever seen', 'Closest moon to Saturn', 'First asteroid with rings'],
+        ans: 0, explain: 'Kepler-186f proved that truly Earth-sized rocky worlds exist inside the habitable zones of distant stars!' },
+      { q: 'Under Kepler-186’s warm reddish sunlight, what color might leaves or mineral flora appear?',
+        options: ['Transparent glass', 'Rich crimson, rust-red, or warm amber', 'Pure neon blue', 'Pitch black charcoal'],
+        ans: 1, explain: 'Red-dwarf stars emit more red and orange photons, shifting the photosynthetic "red edge" toward crimson and amber hues!' }
+    ],
+    mission: {
+      bodyId: 'exo_kepler186f',
+      word: 'KEPLER',
+      name: 'Kepler-186f',
+      color: 0xff7043,
+      landmark: 'Red-Edge Basalt Plateau',
+      facts: [
+        'Kepler-186f orbits 582 light-years away in Cygnus as the first validated Earth-sized habitable-zone exoplanet.',
+        'Warm amber-red M1V starlight illuminates stepped basalt plateaus and shimmering crimson crystal gardens!'
+      ]
+    }
+  }
+};
+
+function resolveExoplanetSurfaceId(rawId) {
+  if (!rawId) return null;
+  const s = String(rawId).trim().toLowerCase();
+  if (EXOPLANET_SURFACE_META[s]) return s;
+  const compact = s.replace(/[^a-z0-9]/g, '');
+  if (compact === 'trappist1e' || compact === 'exotrappist1e' || compact.endsWith('trappist1e')) return 'exo_trappist1e';
+  if (compact === 'proximab' || compact === 'proximacentaurib' || compact === 'exoproximab' || compact.endsWith('proximab')) return 'exo_proxima_b';
+  if (compact === 'kepler186f' || compact === 'exokepler186f' || compact.endsWith('kepler186f')) return 'exo_kepler186f';
+  return null;
+}
+
+if (typeof window !== 'undefined') {
+  window.EXOPLANET_SURFACE_META = EXOPLANET_SURFACE_META;
+  window.resolveExoplanetSurfaceId = resolveExoplanetSurfaceId;
+  window.WORLD_BY_ID = window.WORLD_BY_ID || {};
+  for (const [exoKey, exoVal] of Object.entries(EXOPLANET_SURFACE_META)) {
+    window.WORLD_BY_ID[exoKey] = exoVal;
+  }
+}
+if (typeof WORLD_BY_ID !== 'undefined' && WORLD_BY_ID) {
+  for (const [exoKey, exoVal] of Object.entries(EXOPLANET_SURFACE_META)) {
+    if (!WORLD_BY_ID[exoKey]) WORLD_BY_ID[exoKey] = exoVal;
+  }
+}

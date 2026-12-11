@@ -1693,7 +1693,7 @@ Object.assign(PlanetSurfaceWorld.prototype, {
     this.companion.position.set(3.2, 0.15, 2.2);
     this.companion.lookAt(0, 0.15, 14);
     baseGroup.add(this.companion);
-    const bTag = makeSurfaceBadgeSprite(`${this.mission.friendName} • Challenges`, 'rgba(10,13,32,0.84)', '#ffd24a', 0.66, 'friend');
+    const bTag = makeSurfaceBadgeSprite(`${this.mission.friendName || this.mission.name || 'Base'} • Challenges`, 'rgba(10,13,32,0.84)', '#ffd24a', 0.66, 'friend');
     bTag.position.set(0, 3.5, 0);
     baseGroup.add(bTag);
     this._trackSurfaceTag?.(bTag);

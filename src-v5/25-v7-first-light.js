@@ -431,7 +431,12 @@
         return;
       }
       this._setFirstLightOn(true);
-      const key = `${this.step}:${G.phase}`;
+      const eRec = this.step === 'dawn' && typeof world !== 'undefined' ? world?.bodies?.get?.('earth') : null;
+      const earthKm = (eRec?.worldPos && typeof G !== 'undefined' && G?.pos)
+        ? (typeof computeSpaceGapKm === 'function' ? computeSpaceGapKm(G.pos, eRec.worldPos, eRec.radius || 0, eRec) : G.pos.distanceTo(eRec.worldPos) * 528)
+        : 0;
+      const farFromEarth = this.step === 'dawn' && earthKm > 260000 ? 1 : 0;
+      const key = `${this.step}:${G.phase}:${farFromEarth}`;
       if (!force && key === this._lastKey && !el.classList.contains('hidden')) return;
       this._lastKey = key;
 
@@ -441,11 +446,7 @@
         return;
       }
       if (this.step === 'dawn') {
-        const eRec = typeof world !== 'undefined' ? world?.bodies?.get?.('earth') : null;
-        const earthKm = (eRec?.worldPos && typeof G !== 'undefined' && G?.pos)
-          ? (typeof computeSpaceGapKm === 'function' ? computeSpaceGapKm(G.pos, eRec.worldPos, eRec.radius || 0, eRec) : G.pos.distanceTo(eRec.worldPos) * 528)
-          : 0;
-        const lead = earthKm > 260000
+        const lead = farFromEarth
           ? 'Free flight active · Ready to visit the Moon?'
           : 'Welcome to Earth Orbit · Ready for your first voyage?';
         el.innerHTML = `<span class="v7fl-dot"></span><span class="v7fl-msg">${lead}</span><button type="button" class="v7fl-cta" id="v7fl-act">🌙 Warp to the Moon [Q]</button><button type="button" class="v7fl-skip" id="v7fl-skip">Skip</button>`;

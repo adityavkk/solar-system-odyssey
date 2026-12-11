@@ -189,6 +189,10 @@ function plasmaAuraMat(color = 0x62f2ff) {
 class AstronautModel {
   constructor(look) {
     this.root = new THREE.Group(); this.bodyPivot = new THREE.Group(); this.root.add(this.bodyPivot);
+    this.userData = this.root.userData;
+    this.root.userData.upgradeModel = this;
+    this.bodyPivot.userData.upgradeModel = this;
+    this.root.userData.modelKind = 'astronaut';
     this.parts = {}; this._tools = {}; this._beams = []; this._lamps = []; this._rcsPuffs = [];
     this._groundPool = null; this._groundPoolMat = null; this._airFade = 1;
     this._dustCol = { value: new THREE.Color(0x8d7b6b) }; this._dustAmt = { value: 0 }; this._baseY = { value: 0 };
@@ -200,6 +204,7 @@ class AstronautModel {
     this._ikL = { hip: 0, knee: 0.06 }; this._ikR = { hip: 0, knee: 0.06 };
     this.upgradeGroups = {}; this._bootShockRings = []; this._quantumTrims = [];
     this._gliderL = null; this._gliderR = null; this._gliderMat = null; this._wingDeploy = 0;
+    this._hasGliderGadget = false; this._commsHoloRing = null; this._shoulderBeacon = null;
     this._dashAura = null; this._dashAuraMat = null; this._haloRing = null;
     this._hangarDrone = null; this._hangarDroneRings = []; this._hangarDroneBeam = null;
     this._scanDemoBeam = null; this._suitPrism = false; this._suitMats = [];
@@ -213,6 +218,7 @@ class AstronautModel {
     this._groundPool = null; this._groundPoolMat = null;
     this.upgradeGroups = {}; this._bootShockRings = []; this._quantumTrims = []; this._suitMats = [];
     this._gliderL = null; this._gliderR = null; this._gliderMat = null;
+    this._commsHoloRing = null; this._shoulderBeacon = null;
     this._dashAura = null; this._dashAuraMat = null; this._haloRing = null;
     this._hangarDrone = null; this._hangarDroneRings = []; this._hangarDroneBeam = null;
     this._scanDemoBeam = null;
@@ -276,44 +282,104 @@ class AstronautModel {
     const ant = mkG(pack, 0.155, 0.245, -0.04, 'antenna'); ap(ant, G.cyl, mtM, [0, 0.165, 0], [0.009, 0.33, 0.009]);
     const antTip = navLight(0x55f2ff, 0.11); antTip.position.set(0, 0.34, 0); ant.add(antTip);
 
-    // --- EVA UPGRADE Mk.II: Twin angled brushed-gold PLSS auxiliary booster pods ---
+    // --- EVA UPGRADE Mk.II: Twin angled upgraded EVA jetpack nozzles & brushed-gold PLSS booster pods ---
     const gSuit2 = new THREE.Group();
     pack.add(gSuit2);
     this.upgradeGroups.suit2 = gSuit2;
     for (const [s, ak] of [[1, 'jetAuxL'], [-1, 'jetAuxR']]) {
       const pod = new THREE.Group();
       pod.position.set(s * 0.245, 0.02, -0.04);
-      pod.rotation.set(0.14, 0, -s * 0.22);
-      ap(pod, G.box, dkM, [-s * 0.04, 0.05, 0.01], [0.08, 0.045, 0.08]);
+      pod.rotation.set(0.16, 0, -s * 0.25);
+      ap(pod, G.box, dkM, [-s * 0.04, 0.05, 0.01], [0.085, 0.048, 0.085]);
       ap(pod, G.capsule, flM, [0, 0, 0], [0.058, 0.155, 0.058]);
-      ap(pod, G.torusThin, dkM, [0, 0.08, 0], 0.062, [H, 0, 0]);
-      ap(pod, G.cyl, dkM, [0, -0.175, 0], [0.054, 0.065, 0.054]);
-      ap(pod, G.torusThin, flM, [0, -0.205, 0], 0.058, [H, 0, 0]);
-      const afl = ap(pod, GEO_PLUME, plM, [0, -0.22, 0], [0.064, 0.064, 0.38], [-H, 0, 0]);
+      ap(pod, G.torusThin, dkM, [0, 0.08, 0], 0.064, [H, 0, 0]);
+      // Upgraded twin-stage vectored EVA jetpack nozzle bell + cyan plasma throat collar
+      ap(pod, G.cyl, dkM, [0, -0.175, 0], [0.054, 0.068, 0.054]);
+      ap(pod, G.cyl, mtM, [0, -0.222, -0.012], [0.064, 0.052, 0.064], [0.18, 0, 0]);
+      ap(pod, G.torusThin, flM, [0, -0.205, 0], 0.060, [H, 0, 0]);
+      ap(pod, G.torusThin, cyG, [0, -0.244, -0.016], 0.056, [H + 0.18, 0, 0]);
+      const afl = ap(pod, GEO_PLUME, plM, [0, -0.25, -0.018], [0.066, 0.066, 0.40], [-H + 0.14, 0, 0]);
       afl.visible = false;
       this.parts[ak] = afl;
       gSuit2.add(pod);
     }
 
-    // --- EVA UPGRADE Mk.III: Folding dorsal holographic glider wings ---
+    // --- EVA UPGRADE Mk.III: Sleek holographic comms antenna & shoulder beacon ---
     const gSuit3 = new THREE.Group();
     pack.add(gSuit3);
     this.upgradeGroups.suit3 = gSuit3;
-    ap(gSuit3, G.box, dkM, [0, 0.17, -0.115], [0.22, 0.10, 0.045]);
-    ap(gSuit3, G.cyl, flM, [0, 0.17, -0.135], [0.032, 0.24, 0.032], [0, 0, H]);
+    // Port-side sleek telescoping holographic comms antenna with rotating cyan telemetry ring
+    const commsMast = new THREE.Group();
+    commsMast.position.set(-0.165, 0.24, -0.04);
+    ap(commsMast, G.box, dkM, [0, 0.02, 0], [0.055, 0.06, 0.055]);
+    ap(commsMast, G.cyl, mtM, [0, 0.22, 0], [0.011, 0.38, 0.011]);
+    ap(commsMast, G.torusThin, flM, [0, 0.34, 0], 0.042, [H, 0, 0]);
+    const commsRing = ap(commsMast, G.torusThin, holoRingMat(0x5ef2ff), [0, 0.39, 0], 0.095, [H - 0.28, 0, 0]);
+    const commsOrb = navLight(0x5ef2ff, 0.15);
+    commsOrb.position.set(0, 0.43, 0);
+    commsMast.add(commsOrb);
+    this._commsHoloRing = commsRing;
+    gSuit3.add(commsMast);
+    // Right-shoulder elevated holographic telemetry beacon pod (attached to pack upper-right forward mount)
+    const beaconPod = new THREE.Group();
+    beaconPod.position.set(0.205, 0.23, 0.14);
+    ap(beaconPod, G.box, dkM, [0, 0, 0], [0.068, 0.042, 0.088]);
+    ap(beaconPod, G.cyl, mtM, [0, 0.048, 0.01], [0.024, 0.055, 0.024]);
+    ap(beaconPod, G.sphere, cyG, [0, 0.086, 0.01], 0.022);
+    const shHalo = navLight(0xffcf54, 0.20);
+    shHalo.position.set(0, 0.092, 0.01);
+    beaconPod.add(shHalo);
+    this._shoulderBeacon = shHalo;
+    gSuit3.add(beaconPod);
+
+    // --- LOW-G JET-GLIDER WINGS (unlocked by jet_glider gadget OR Suit Mk.III+; exposed at userData.gliderWings) ---
+    const gliderWings = new THREE.Group();
+    gliderWings.name = 'gliderWings';
+    pack.add(gliderWings);
+    this.upgradeGroups.gliderWings = gliderWings;
+    ap(gliderWings, G.box, dkM, [0, 0.17, -0.115], [0.24, 0.105, 0.052]);
+    ap(gliderWings, G.cyl, flM, [0, 0.17, -0.138], [0.034, 0.26, 0.034], [0, 0, H]);
+    ap(gliderWings, G.box, cyG, [0, 0.17, -0.152], [0.16, 0.016, 0.012]);
     this._gliderMat = holoWingMat(L.thruster.colors[0] ?? 0x5aeaff);
     for (const [s, key] of [[1, '_gliderL'], [-1, '_gliderR']]) {
       const hinge = new THREE.Group();
-      hinge.position.set(s * 0.11, 0.17, -0.13);
-      // Swept structural wing spar + translucent holographic aerofoil panel
-      ap(hinge, G.box, mtM, [s * 0.38, 0.09, 0], [0.76, 0.022, 0.022], [0, 0, s * 0.14]);
-      ap(hinge, G.box, flM, [s * 0.22, 0.06, 0.012], [0.36, 0.014, 0.012], [0, 0, s * 0.14]);
+      hinge.position.set(s * 0.115, 0.17, -0.135);
+      // Carbon-titanium primary & secondary swept aero spars + translucent cyan-trimmed glider panel
+      ap(hinge, G.box, dkM, [s * 0.42, 0.10, 0], [0.84, 0.026, 0.026], [0, 0, s * 0.14]);
+      ap(hinge, G.box, mtM, [s * 0.36, 0.088, 0.012], [0.72, 0.012, 0.012], [0, 0, s * 0.14]);
+      ap(hinge, G.box, cyG, [s * 0.46, 0.112, 0.014], [0.78, 0.010, 0.010], [0, 0, s * 0.14]);
+      ap(hinge, G.box, flM, [s * 0.24, -0.05, 0.008], [0.42, 0.014, 0.014], [0, 0, -s * 0.16]);
       const panel = new THREE.Mesh(GEO_GLIDER_PANEL, this._gliderMat);
-      panel.scale.set(s, 1, 1);
+      panel.scale.set(s * 1.08, 1.06, 1);
       hinge.add(panel);
-      gSuit3.add(hinge);
+      gliderWings.add(hinge);
       this[key] = hinge;
     }
+    const selfModel = this;
+    gliderWings.userData = {
+      left: this._gliderL,
+      right: this._gliderR,
+      mat: this._gliderMat,
+      deploy: 0,
+      setDeploy(amount) {
+        const d = clamp(Number(amount) || 0, 0, 1);
+        selfModel._wingDeploy = d;
+        gliderWings.userData.deploy = d;
+        if (selfModel._gliderL) {
+          selfModel._gliderL.rotation.y = lerp(-1.28, -0.18, d);
+          selfModel._gliderL.rotation.z = lerp(-0.34, 0.12, d);
+        }
+        if (selfModel._gliderR) {
+          selfModel._gliderR.rotation.y = lerp(1.28, 0.18, d);
+          selfModel._gliderR.rotation.z = lerp(0.34, -0.12, d);
+        }
+        if (selfModel._gliderMat?.uniforms?.uAlpha) {
+          selfModel._gliderMat.uniforms.uAlpha.value = 0.16 + d * 0.76;
+        }
+      }
+    };
+    this.root.userData.gliderWings = gliderWings;
+    this.userData = this.root.userData;
 
     // --- EVA UPGRADE Mk.IV: Luminous quantum trim filaments + plasma dash aura ---
     const gSuit4 = new THREE.Group();
@@ -494,12 +560,20 @@ class AstronautModel {
     this._demoOverrides = overrides || null;
     const g = this.upgradeGroups;
     if (!g) return;
-    const suitT = overrides?.all ?? overrides?.suit ?? overrides?.eva ?? (typeof getUpgradePillarTier === 'function' ? getUpgradePillarTier('suit') : 1);
-    this._activeSuitTier = suitT;
-    if (g.suit2) g.suit2.visible = suitT >= 2;
-    if (g.suit3) g.suit3.visible = suitT >= 3;
-    if (g.suit4) g.suit4.visible = suitT >= 4;
-    for (const r of this._bootShockRings) r.visible = suitT >= 3;
+    const resolved = (typeof getResolvedUpgradeTiers === 'function') ? getResolvedUpgradeTiers(overrides) : null;
+    const suitT = overrides?.all ?? overrides?.suit ?? overrides?.eva ?? resolved?.suit ?? (typeof getUpgradePillarTier === 'function' ? getUpgradePillarTier('suit') : 1);
+    const prog = (typeof window !== 'undefined') ? (window.Progression || window.RPGProgression) : null;
+    const hasGlider = (overrides && overrides.jet_glider !== undefined)
+      ? !!overrides.jet_glider
+      : (!!(prog && typeof prog.hasGadget === 'function' && prog.hasGadget('jet_glider'))
+         || !!(typeof SAVE !== 'undefined' && SAVE && SAVE.gadgets && SAVE.gadgets.jet_glider));
+    this._activeSuitTier = clamp(Math.floor(suitT || 1), 1, 4);
+    this._hasGliderGadget = hasGlider;
+    if (g.suit2) g.suit2.visible = this._activeSuitTier >= 2;
+    if (g.suit3) g.suit3.visible = this._activeSuitTier >= 3;
+    if (g.gliderWings) g.gliderWings.visible = this._activeSuitTier >= 3 || hasGlider;
+    if (g.suit4) g.suit4.visible = this._activeSuitTier >= 4;
+    for (const r of this._bootShockRings) r.visible = this._activeSuitTier >= 3;
   }
 
   setHangarDemo(pillar, tier = 2, dt = 0.016, t = 0) {
@@ -659,6 +733,14 @@ class AstronautModel {
       for (const m of this._suitMats) if (m?.uniforms?.uRimColor) m.uniforms.uRimColor.value.setHSL((t * 0.14) % 1, 0.82, 0.68);
     }
     if (this._haloRing) this._haloRing.rotation.z = t * 0.85;
+    if (this._commsHoloRing && this.upgradeGroups?.suit3?.visible) {
+      this._commsHoloRing.rotation.z = t * 1.9;
+    }
+    if (this._shoulderBeacon && this.upgradeGroups?.suit3?.visible) {
+      const bp = 0.65 + 0.35 * Math.sin(t * 4.4);
+      this._shoulderBeacon.scale.setScalar(0.16 + bp * 0.08);
+      if (this._shoulderBeacon.material) this._shoulderBeacon.material.opacity = 0.45 + bp * 0.5;
+    }
     this._baseY.value = this.root.position.y;
     const step = opts.dt ?? clamp(t - (this._lastT ?? t), 0, 0.05); this._lastT = t;
     const g = opts.gait ?? t * 9, stride = opts.stride ?? 1, lean = opts.lean ?? 0, turnBank = opts.turnBank ?? 0;
@@ -680,13 +762,16 @@ class AstronautModel {
       if (showAux) { const fl = 0.85 + Math.sin(t * 38) * 0.15; P.jetAuxL.scale.set(0.064, 0.064, 0.42 * fl); P.jetAuxR.scale.set(0.064, 0.064, 0.42 * (1.78 - fl)); }
     }
     if (!demoSuit && this._gliderL && this._gliderR) {
-      const wantGlide = (this._activeSuitTier || 1) >= 3 && (eff === 'jet' || eff === 'fall' || (eff === 'jump' && velY < 0.8));
+      const canGlide = (this._activeSuitTier || 1) >= 3 || !!this._hasGliderGadget;
+      const wantGlide = canGlide && (!!opts.gliding || eff === 'jet' || eff === 'fall' || (eff === 'jump' && velY < 0.8));
       this._wingDeploy = damp(this._wingDeploy || 0, wantGlide ? 1 : 0, 6.0, step || 0.016);
-      this._gliderL.rotation.y = lerp(-1.26, -0.22, this._wingDeploy);
-      this._gliderL.rotation.z = lerp(-0.34, 0.10, this._wingDeploy);
-      this._gliderR.rotation.y = lerp(1.26, 0.22, this._wingDeploy);
-      this._gliderR.rotation.z = lerp(0.34, -0.10, this._wingDeploy);
-      if (this._gliderMat?.uniforms?.uAlpha) this._gliderMat.uniforms.uAlpha.value = 0.16 + this._wingDeploy * 0.72;
+      const flutter = wantGlide ? Math.sin(t * 6.5) * 0.035 * this._wingDeploy : 0;
+      this._gliderL.rotation.y = lerp(-1.28, -0.18 + flutter, this._wingDeploy);
+      this._gliderL.rotation.z = lerp(-0.34, 0.12 + flutter * 0.5, this._wingDeploy);
+      this._gliderR.rotation.y = lerp(1.28, 0.18 - flutter, this._wingDeploy);
+      this._gliderR.rotation.z = lerp(0.34, -0.12 - flutter * 0.5, this._wingDeploy);
+      if (this._gliderMat?.uniforms?.uAlpha) this._gliderMat.uniforms.uAlpha.value = 0.16 + this._wingDeploy * 0.76;
+      if (this.root.userData.gliderWings?.userData) this.root.userData.gliderWings.userData.deploy = this._wingDeploy;
     }
     for (let i = 0; i < this._rcsPuffs.length; i++) {
       const pf = this._rcsPuffs[i]; pf.visible = jet && (Math.sin(t * 27 + i * 2.1) > 0.1 || Math.abs(turnBank) > 0.05);

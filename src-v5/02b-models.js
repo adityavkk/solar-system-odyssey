@@ -23,28 +23,88 @@ function resolveLook(look = DEFAULT_LOOK) {
   return { suit: get('suit'), visor: get('visor'), hull: get('hull'), wings: get('wings'), hat: get('hat'), thruster: get('thruster') };
 }
 
-function getUpgradePillarTier(pillar) {
-  const norm = pillar === 'eva' ? 'suit' : pillar;
-  let tier = 1;
-  if (typeof window !== 'undefined' && window.RPGProgression) {
-    const rp = window.RPGProgression;
-    const raw = (typeof rp.getTier === 'function')
-      ? (rp.getTier(norm) || (norm === 'suit' ? rp.getTier('eva') : 0))
-      : (rp.tiers?.[norm] ?? (norm === 'suit' ? rp.tiers?.eva : undefined));
-    if (Number.isFinite(raw) && raw >= 1) tier = Math.max(tier, Math.floor(raw));
+function getResolvedUpgradeTiers(overrides = null) {
+  const base = { thrust: 1, warp: 1, scanner: 1, suit: 1, rover: 1, ship: 1, science: 1, drone: 1 };
+  const prog = (typeof window !== 'undefined') ? (window.Progression || window.RPGProgression) : null;
+  if (prog && typeof prog.getUpgradeTiers === 'function') {
+    const gt = prog.getUpgradeTiers();
+    if (gt && typeof gt === 'object') {
+      if (Number.isFinite(gt.thrust))  base.thrust  = clamp(Math.floor(gt.thrust), 1, 4);
+      if (Number.isFinite(gt.warp))    base.warp    = clamp(Math.floor(gt.warp), 1, 4);
+      if (Number.isFinite(gt.scanner)) base.scanner = clamp(Math.floor(gt.scanner), 1, 4);
+      if (Number.isFinite(gt.suit))    base.suit    = clamp(Math.floor(gt.suit), 1, 4);
+      if (Number.isFinite(gt.rover))   base.rover   = clamp(Math.floor(gt.rover), 1, 4);
+      base.ship = Math.max(base.thrust, base.warp);
+      base.science = base.scanner;
+    }
+  }
+  if (prog && typeof prog.getTier === 'function') {
+    base.ship = Math.max(base.ship, clamp(Math.floor(prog.getTier('ship') || 1), 1, 4));
+    base.thrust = Math.max(base.thrust, base.ship);
+    base.warp = Math.max(base.warp, base.ship);
+    base.science = Math.max(base.science, clamp(Math.floor(prog.getTier('science') || 1), 1, 4));
+    base.scanner = Math.max(base.scanner, base.science);
+    base.suit = Math.max(base.suit, clamp(Math.floor(prog.getTier('suit') || 1), 1, 4));
+    base.rover = Math.max(base.rover, clamp(Math.floor(prog.getTier('rover') || 1), 1, 4));
+    base.drone = Math.max(base.drone, clamp(Math.floor(prog.getTier('drone') || 1), 1, 4));
   }
   if (typeof SAVE !== 'undefined' && SAVE) {
     const su = SAVE.upgrades;
-    const sv = su ? (su[norm] ?? (norm === 'suit' ? su.eva : undefined)) : undefined;
-    if (Number.isFinite(sv) && sv >= 1) tier = Math.max(tier, Math.floor(sv));
+    if (su && typeof su === 'object') {
+      if (Number.isFinite(su.ship))    { const v = clamp(Math.floor(su.ship), 1, 4); base.ship = Math.max(base.ship, v); base.thrust = Math.max(base.thrust, v); base.warp = Math.max(base.warp, v); }
+      if (Number.isFinite(su.thrust))  base.thrust  = Math.max(base.thrust, clamp(Math.floor(su.thrust), 1, 4));
+      if (Number.isFinite(su.warp))    base.warp    = Math.max(base.warp, clamp(Math.floor(su.warp), 1, 4));
+      if (Number.isFinite(su.science)) { const v = clamp(Math.floor(su.science), 1, 4); base.science = Math.max(base.science, v); base.scanner = Math.max(base.scanner, v); }
+      if (Number.isFinite(su.scanner)) base.scanner = Math.max(base.scanner, clamp(Math.floor(su.scanner), 1, 4));
+      if (Number.isFinite(su.suit ?? su.eva)) base.suit = Math.max(base.suit, clamp(Math.floor(su.suit ?? su.eva), 1, 4));
+      if (Number.isFinite(su.rover))   base.rover   = Math.max(base.rover, clamp(Math.floor(su.rover), 1, 4));
+      if (Number.isFinite(su.drone))   base.drone   = Math.max(base.drone, clamp(Math.floor(su.drone), 1, 4));
+    }
     if (typeof hasGear === 'function') {
-      if (norm === 'ship' && hasGear('afterburner')) tier = Math.max(tier, 2);
-      if (norm === 'rover' && hasGear('turbo')) tier = Math.max(tier, 2);
-      if (norm === 'suit' && hasGear('geyserJets')) tier = Math.max(tier, 2);
-      if (norm === 'science' && (hasGear('telephoto') || hasGear('sweeper'))) tier = Math.max(tier, 2);
+      if (hasGear('afterburner')) { base.ship = Math.max(base.ship, 2); base.thrust = Math.max(base.thrust, 2); base.warp = Math.max(base.warp, 2); }
+      if (hasGear('turbo')) base.rover = Math.max(base.rover, 2);
+      if (hasGear('geyserJets')) base.suit = Math.max(base.suit, 2);
+      if (hasGear('telephoto') || hasGear('sweeper')) { base.science = Math.max(base.science, 2); base.scanner = Math.max(base.scanner, 2); }
     }
   }
-  return clamp(tier, 1, 4);
+  if (overrides && typeof overrides === 'object') {
+    if (Number.isFinite(overrides.all)) {
+      const a = clamp(Math.floor(overrides.all), 1, 4);
+      base.thrust = base.warp = base.scanner = base.suit = base.rover = base.ship = base.science = base.drone = a;
+    }
+    if (Number.isFinite(overrides.ship)) {
+      const v = clamp(Math.floor(overrides.ship), 1, 4);
+      base.ship = base.thrust = base.warp = v;
+    }
+    if (Number.isFinite(overrides.thrust))  base.thrust  = clamp(Math.floor(overrides.thrust), 1, 4);
+    if (Number.isFinite(overrides.warp))    base.warp    = clamp(Math.floor(overrides.warp), 1, 4);
+    if (!Number.isFinite(overrides.ship) && (Number.isFinite(overrides.thrust) || Number.isFinite(overrides.warp))) {
+      base.ship = Math.max(
+        Number.isFinite(overrides.thrust) ? base.thrust : 1,
+        Number.isFinite(overrides.warp) ? base.warp : 1
+      );
+    }
+    if (Number.isFinite(overrides.science)) {
+      const v = clamp(Math.floor(overrides.science), 1, 4);
+      base.science = base.scanner = v;
+    }
+    if (Number.isFinite(overrides.scanner)) {
+      base.scanner = clamp(Math.floor(overrides.scanner), 1, 4);
+      if (!Number.isFinite(overrides.science)) base.science = base.scanner;
+    }
+    if (Number.isFinite(overrides.suit ?? overrides.eva)) base.suit = clamp(Math.floor(overrides.suit ?? overrides.eva), 1, 4);
+    if (Number.isFinite(overrides.rover))   base.rover   = clamp(Math.floor(overrides.rover), 1, 4);
+    if (Number.isFinite(overrides.drone))   base.drone   = clamp(Math.floor(overrides.drone), 1, 4);
+  }
+  return base;
+}
+
+function getUpgradePillarTier(pillar) {
+  const norm = pillar === 'eva' ? 'suit' : pillar;
+  const tiers = getResolvedUpgradeTiers();
+  if (norm === 'ship') return Math.max(tiers.ship, tiers.thrust, tiers.warp);
+  if (norm === 'science') return Math.max(tiers.science, tiers.scanner);
+  return clamp(tiers[norm] || 1, 1, 4);
 }
 
 // ============================================================================
@@ -345,6 +405,9 @@ class SpaceshipModel {
     this.root = new THREE.Group();
     this.shipBody = new THREE.Group();
     this.root.add(this.shipBody);
+    this.root.userData.upgradeModel = this;
+    this.shipBody.userData.upgradeModel = this;
+    this.root.userData.modelKind = 'ship';
     this.trailGroup = new THREE.Group();
     this.root.add(this.trailGroup);
     this.flames = [];
@@ -425,6 +488,7 @@ class SpaceshipModel {
     this.flames = []; this.nozzleHalos = []; this.nozzleLocals = []; this.legs = []; this.rings = []; this.warpCoils = []; this.strobes = [];
     this.dscanRing = null; this.plumeMat = null; this.bowShock = null;
     this.upgradeGroups = {}; this._vectorVanes = []; this._plasmaRails = []; this._aftHoloRings = [];
+    this._statorRings = []; this._gravRing = null;
     this._sciDish = null; this._interfBeams = []; this._demoScanSphere = null; this._demoScanMat = null;
     this._wingmanGroup = null; this._wingmanBeam = null; this._wingmanRings = []; this._wingmanEye = null;
     this._smoothThrust = 0.2; this._smoothBoost = 0; this._smoothOverdrive = 0; this._smoothOberth = 0; this._trailValid = 0;
@@ -728,7 +792,7 @@ class SpaceshipModel {
       return g;
     };
 
-    // --- SHIP PROPULSION Mk.II: Articulated gold vector vanes + gold afterburner collars ---
+    // --- SHIP PROPULSION Mk.II: Articulated gold vector vanes + twin secondary outrigger booster pods ---
     const gShip2 = mkGrp('ship2');
     for (const eng of engines) {
       const nz = eng.z - eng.len * 0.5;
@@ -749,21 +813,40 @@ class SpaceshipModel {
         }
       }
     }
+    // Twin secondary outrigger booster pods flanking main nacelles (Mk.II+)
+    for (const s of [-1, 1]) {
+      const bx = s * 1.18, by = 0.46, bz = -1.06;
+      addPart(gShip2, GEO.box, titaniumM, [s * 0.94, 0.49, -1.02], { scale: [0.46, 0.055, 0.34], rot: [0, 0, -s * 0.12] });
+      addPart(gShip2, GEO.cyl, titaniumM, [bx, by, bz], { scale: [0.135, 1.12, 0.135], rot: [Math.PI / 2, 0, 0] });
+      addPart(gShip2, GEO.cyl, hullSoftM, [bx, by + 0.055, bz + 0.06], { scale: [0.12, 0.86, 0.085], rot: [Math.PI / 2, 0, 0] });
+      addPart(gShip2, GEO.sphere, chromeM, [bx, by, bz + 0.56], { scale: [0.12, 0.12, 0.24] });
+      addPart(gShip2, GEO.torus, goldFoilM, [bx, by, bz - 0.54], { scale: [0.145, 0.145, 0.55] });
+      addPart(gShip2, GEO.cyl, glowM, [bx, by, bz - 0.58], { scale: [0.105, 0.025, 0.105], rot: [Math.PI / 2, 0, 0] });
+    }
 
-    // --- SHIP PROPULSION Mk.III: Cyan-gold wing leading-edge plasma rails + overcharge bridge ---
+    // --- SHIP PROPULSION Mk.III: Cyan-gold wing plasma rails + plasma stator rings ---
     const gShip3 = mkGrp('ship3');
     const railGlowM = new THREE.MeshBasicMaterial({ color: 0x6ef2ff });
     for (const s of [-1, 1]) {
-      const railHousing = addPart(gShip3, GEO.box, titaniumM, [s * 1.16, 0.56, 0.14], { scale: [0.84, 0.055, 0.12], rot: [0, -s * 0.48, -s * 0.05] });
+      addPart(gShip3, GEO.box, titaniumM, [s * 1.16, 0.56, 0.14], { scale: [0.84, 0.055, 0.12], rot: [0, -s * 0.48, -s * 0.05] });
       const railEmit = addPart(gShip3, GEO.box, railGlowM.clone(), [s * 1.16, 0.59, 0.18], { scale: [0.78, 0.026, 0.045], rot: [0, -s * 0.48, -s * 0.05] });
       this._plasmaRails.push(railEmit);
       // Forward plasma rail emitter tips
       addPart(gShip3, GEO.cyl, goldFoilM, [s * 1.48, 0.56, -0.02], { scale: [0.036, 0.34, 0.036], rot: [Math.PI / 2, 0, 0] });
+      // Twin glowing plasma stator rings encircling outboard booster pods
+      for (const rz of [-0.76, -1.32]) {
+        const stator = new THREE.Group();
+        stator.position.set(s * 1.18, 0.46, rz);
+        addPart(stator, GEO.torusThin, holoRingMat(0x5ef2ff), [0, 0, 0], { scale: 0.21 });
+        addPart(stator, GEO.torusThin, goldFoilM, [0, 0, 0], { scale: 0.235 });
+        gShip3.add(stator);
+        this._statorRings.push({ grp: stator, dir: s * (rz < -1 ? -1.4 : 1.1) });
+      }
     }
     const bridgeRail = addPart(gShip3, GEO.box, new THREE.MeshBasicMaterial({ color: 0xffd466 }), [0, 1.00, -0.45], { scale: [0.05, 0.025, 1.38] });
     this._plasmaRails.push(bridgeRail);
 
-    // --- SHIP PROPULSION Mk.IV: Counter-rotating aft holo-field rings + dorsal warp conduits ---
+    // --- SHIP PROPULSION Mk.IV: Counter-rotating aft holo-field rings + quad-nozzle ion manifold ---
     const gShip4 = mkGrp('ship4');
     const aftRingM1 = holoRingMat(0x6ee7ff);
     const aftRingM2 = holoRingMat(0xf6c85f);
@@ -784,13 +867,20 @@ class SpaceshipModel {
     }
     gShip4.add(aftInner);
     this._aftHoloRings.push({ grp: aftOuter, dir: 1 }, { grp: aftInner, dir: -1.45 });
+    // Quad-nozzle ion manifold arrayed symmetrically around aft drive bulkhead (Mk.IV)
+    addPart(gShip4, GEO.cyl, titaniumM, [0, 0.52, -1.78], { scale: [0.36, 0.16, 0.30], rot: [Math.PI / 2, 0, 0] });
+    for (const [qx, qy] of [[-0.26, 0.69], [0.26, 0.69], [-0.26, 0.35], [0.26, 0.35]]) {
+      addPart(gShip4, GEO.cyl, chromeM, [qx, qy, -1.86], { scale: [0.088, 0.28, 0.088], rot: [Math.PI / 2, 0, 0] });
+      addPart(gShip4, GEO.torus, goldFoilM, [qx, qy, -1.99], { scale: [0.094, 0.094, 0.52] });
+      addPart(gShip4, GEO.cyl, glowM, [qx, qy, -2.01], { scale: [0.068, 0.02, 0.068], rot: [Math.PI / 2, 0, 0] });
+    }
     for (const s of [-1, 1]) {
       addPart(gShip4, GEO.cyl, chromeM, [s * 0.18, 0.99, -0.52], { scale: [0.024, 1.48, 0.024], rot: [Math.PI / 2, 0, 0] });
       const cRail = addPart(gShip4, GEO.box, new THREE.MeshBasicMaterial({ color: 0x7ef2ff }), [s * 0.18, 1.02, -0.52], { scale: [0.018, 0.018, 1.38] });
       this._plasmaRails.push(cRail);
     }
 
-    // --- SCIENCE ARRAY Mk.II: Ventral chrome telephoto barrel + emerald bow collector forks ---
+    // --- SCIENCE / SCANNER Mk.II: Ventral telephoto barrel + deployable gold-foil deep-space sensor array fins ---
     const gSci2 = mkGrp('sci2');
     addPart(gSci2, GEO.box, titaniumM, [0, 0.21, 1.18], { scale: [0.18, 0.12, 0.26] });
     addPart(gSci2, GEO.cyl, chromeM, [0, 0.18, 1.56], { scale: [0.095, 0.64, 0.095], rot: [Math.PI / 2, 0, 0] });
@@ -799,11 +889,20 @@ class SpaceshipModel {
     for (const s of [-1, 1]) {
       addPart(gSci2, GEO.box, chromeM, [s * 0.34, 0.44, 2.14], { scale: [0.032, 0.032, 0.62], rot: [0, s * 0.14, 0] });
       addPart(gSci2, GEO.sphereLo, new THREE.MeshBasicMaterial({ color: 0x52ff9b }), [s * 0.39, 0.44, 2.46], { scale: 0.034 });
+      // Deployable gold-foil deep-space sensor array fins mounted along dorsal-aft pylons
+      const finGrp = new THREE.Group();
+      finGrp.position.set(s * 0.56, 0.88, -0.52);
+      finGrp.rotation.set(0.08, -s * 0.26, -s * 0.46);
+      addPart(finGrp, GEO.box, titaniumM, [s * 0.22, 0, 0], { scale: [0.44, 0.024, 0.05] });
+      addPart(finGrp, GEO.box, goldFoilM, [s * 0.44, 0.01, -0.04], { scale: [0.62, 0.014, 0.30] });
+      addPart(finGrp, GEO.box, chromeM, [s * 0.44, 0.018, -0.04], { scale: [0.64, 0.008, 0.024] });
+      addPart(finGrp, GEO.sphereLo, new THREE.MeshBasicMaterial({ color: 0x6ef4ff }), [s * 0.76, 0.01, -0.04], { scale: 0.032 });
+      gSci2.add(finGrp);
     }
     const bowArc = addPart(gSci2, GEO.torusThin, holoRingMat(0x52ff9b), [0, 0.48, 2.12], { scale: 0.36 });
     this.rings.push(bowArc);
 
-    // --- SCIENCE ARRAY Mk.III: Gold-foil ventral resonance dish ---
+    // --- SCIENCE / SCANNER Mk.III: Gold-foil ventral resonance dish + glowing cyan gravimetric ring dish ---
     const gSci3 = mkGrp('sci3');
     addPart(gSci3, GEO.cyl, titaniumM, [0, 0.17, 0.12], { scale: [0.06, 0.18, 0.06] });
     const dishGrp = new THREE.Group();
@@ -812,11 +911,22 @@ class SpaceshipModel {
     addPart(dishGrp, GEO.torusThin, chromeM, [0, -0.02, 0], { scale: 0.43, rot: [Math.PI / 2, 0, 0] });
     addPart(dishGrp, GEO.cyl, chromeM, [0, -0.14, 0], { scale: [0.018, 0.24, 0.018] });
     addPart(dishGrp, GEO.sphereLo, new THREE.MeshBasicMaterial({ color: 0x6ee7ff }), [0, -0.26, 0], { scale: 0.048 });
+    // Luminous cyan gravimetric ring dish encircling the resonance emitter (Mk.III–IV)
+    const gravRing = new THREE.Group();
+    gravRing.position.set(0, -0.06, 0);
+    addPart(gravRing, GEO.torusThin, holoRingMat(0x52f2ff), [0, 0, 0], { scale: 0.58, rot: [Math.PI / 2, 0, 0] });
+    for (let k = 0; k < 3; k++) {
+      const a = k * (Math.PI * 2 / 3);
+      addPart(gravRing, GEO.sphereLo, new THREE.MeshBasicMaterial({ color: 0x7ef8ff }), [Math.cos(a) * 0.58, 0, Math.sin(a) * 0.58], { scale: 0.036 });
+    }
+    dishGrp.add(gravRing);
+    this._gravRing = gravRing;
     gSci3.add(dishGrp);
     this._sciDish = dishGrp;
 
-    // --- SCIENCE ARRAY Mk.IV: Wingtip interferometer pods + cyan calibration beams ---
+    // --- SCIENCE / SCANNER Mk.IV: Wingtip interferometer pods + amplified gravimetric collector ring ---
     const gSci4 = mkGrp('sci4');
+    addPart(gSci4, GEO.torusThin, holoRingMat(0x7ef8ff), [0, -0.02, 0.12], { scale: 0.78, rot: [Math.PI / 2, 0, 0] });
     const beamM = new THREE.MeshBasicMaterial({
       color: 0x66f4ff, transparent: true, opacity: 0.42,
       blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false
@@ -902,9 +1012,10 @@ class SpaceshipModel {
     this._demoOverrides = overrides || null;
     const g = this.upgradeGroups;
     if (!g) return;
-    const shipT = overrides?.all ?? overrides?.ship ?? getUpgradePillarTier('ship');
-    const sciT = overrides?.all ?? overrides?.science ?? getUpgradePillarTier('science');
-    const droneT = overrides?.all ?? overrides?.drone ?? getUpgradePillarTier('drone');
+    const tiers = getResolvedUpgradeTiers(overrides);
+    const shipT = Math.max(tiers.ship, tiers.thrust, tiers.warp);
+    const sciT = Math.max(tiers.science, tiers.scanner);
+    const droneT = tiers.drone;
     this._activeShipTier = shipT;
     this._activeSciTier = sciT;
     this._activeDroneTier = droneT;
@@ -1162,9 +1273,10 @@ class SpaceshipModel {
       const vaneGoal = effLanded ? 0 : (0.04 + thr * 0.12 + bst * 0.24 + goldDrive * 0.14);
       for (const v of this._vectorVanes) v.rotation.y = lerp(v.rotation.y, vaneGoal, kThr);
 
-      // Mk.IV counter-rotating aft holo-field rings
+      // Mk.III plasma stator rings + Mk.IV counter-rotating aft holo-field rings
       const aftSpin = effLanded ? 0.35 : (0.9 + thr * 1.4 + bst * 2.6 + warp * 4.5);
       for (const hr of this._aftHoloRings) hr.grp.rotation.z += dtClamped * aftSpin * hr.dir;
+      for (const sr of this._statorRings) sr.grp.rotation.z += dtClamped * (0.7 + thr * 1.6 + bst * 2.2) * sr.dir;
 
       // Bow Plasma Shock-Cone (enlarged when Mk.III+ ship propulsion installed)
       if (this.bowShock) {
@@ -1266,6 +1378,9 @@ class SpaceshipModel {
       this._sciDish.rotation.y = Math.sin(t * 0.5) * 0.25;
       this._sciDish.rotation.x = 0.08;
     }
+    if (this._gravRing) {
+      this._gravRing.rotation.y += dtClamped * 1.25;
+    }
     for (const s of this.strobes) {
       const p = (t * 0.72 + s.phase) % 1;
       const flash = p < 0.055 || (p > 0.12 && p < 0.175);
@@ -1274,4 +1389,137 @@ class SpaceshipModel {
       s.bulb.visible = flash || s.wingtip;
     }
   }
+}
+
+// ============================================================================
+// Hover-Rover Mk.II–IV Hardware Attachments & Global applyUpgradeVisuals(mesh, tiers)
+// Zero-leak shared-GEO modular bolt-ons:
+//   - Mk.II+ : Twin side magnetic hover-stabilizer pods
+//   - Mk.III+: Mast-mounted seismic laser turret
+//   - Mk.IV  : Pressurized rear geological cargo core canister
+// ============================================================================
+function attachRoverUpgradeHardware(roverTarget, tiersOverride = null) {
+  if (!roverTarget) return null;
+  const model = roverTarget.model && roverTarget.model.body ? roverTarget.model : roverTarget;
+  const body = model.body || (model.isObject3D ? model : null);
+  if (!body || typeof body.add !== 'function') return null;
+
+  let rig = body.userData._v12RoverUpgrades;
+  if (!rig) {
+    const titaniumM = sciFiMat(0x1b2436, { roughness: 0.34, metalness: 0.84, rimColor: 0x6ea8d8, rimStrength: 0.28, env: 0.5 });
+    const chromeM = sciFiMat(0xbac8dc, { roughness: 0.16, metalness: 0.92, env: 0.82 });
+    const goldM = sciFiMat(0xe6b446, { roughness: 0.18, metalness: 0.92, emissive: 0x4c3208, emissiveIntensity: 0.20, env: 0.86 });
+    const cyanGlow = new THREE.MeshBasicMaterial({ color: 0x5ef2ff });
+    const coreGlow = new THREE.MeshBasicMaterial({ color: 0x5ae6a8 });
+    const laserGlow = new THREE.MeshBasicMaterial({ color: 0xffb84d });
+
+    // Mk.II+: Twin side magnetic hover-stabilizer pods
+    const stab2 = new THREE.Group();
+    stab2.name = 'roverStab2';
+    for (const sx of [-1, 1]) {
+      const px = sx * 1.28, py = 0.56, pz = 0.04;
+      addPart(stab2, GEO.box, chromeM, [sx * 0.98, py + 0.02, pz], { scale: [0.42, 0.075, 0.18], rot: [0, 0, -sx * 0.12] });
+      addPart(stab2, GEO.cyl, titaniumM, [px, py, pz], { scale: [0.16, 0.96, 0.16], rot: [Math.PI / 2, 0, 0] });
+      addPart(stab2, GEO.sphere, goldM, [px, py, pz + 0.48], { scale: [0.15, 0.14, 0.24] });
+      addPart(stab2, GEO.torusThin, holoRingMat(0x5ef2ff), [px, py - 0.16, pz], { scale: 0.24, rot: [Math.PI / 2, 0, 0] });
+      addPart(stab2, GEO.box, cyanGlow, [px + sx * 0.15, py, pz], { scale: [0.024, 0.042, 0.72] });
+    }
+    body.add(stab2);
+
+    // Mk.III+: Mast-mounted seismic laser turret
+    const turret3 = new THREE.Group();
+    turret3.name = 'roverTurret3';
+    addPart(turret3, GEO.cyl, titaniumM, [-0.42, 1.24, -0.74], { scale: [0.055, 0.48, 0.055] });
+    const head = new THREE.Group();
+    head.position.set(-0.42, 1.54, -0.74);
+    addPart(head, GEO.box, titaniumM, [0, 0, 0], { scale: [0.24, 0.16, 0.28] });
+    addPart(head, GEO.cyl, chromeM, [0, 0.01, 0.24], { scale: [0.042, 0.34, 0.042], rot: [Math.PI / 2, 0, 0] });
+    addPart(head, GEO.torusThin, goldM, [0, 0.01, 0.36], { scale: 0.058 });
+    addPart(head, GEO.sphereLo, laserGlow, [0, 0.01, 0.42], { scale: 0.046 });
+    addPart(head, GEO.torusThin, holoRingMat(0x5ef2ff), [0, 0.11, -0.02], { scale: 0.14, rot: [Math.PI / 2, 0, 0] });
+    turret3.add(head);
+    body.add(turret3);
+
+    // Mk.IV: Pressurized rear geological cargo core canister
+    const core4 = new THREE.Group();
+    core4.name = 'roverCore4';
+    const cx = 0, cy = 1.24, cz = -1.16;
+    addPart(core4, GEO.box, titaniumM, [cx, cy - 0.12, cz], { scale: [0.96, 0.08, 0.30] });
+    addPart(core4, GEO.cyl, coreGlow, [cx, cy + 0.02, cz], { scale: [0.12, 0.76, 0.12], rot: [0, 0, Math.PI / 2] });
+    for (const ex of [-0.40, 0.40]) {
+      addPart(core4, GEO.cyl, chromeM, [ex, cy + 0.02, cz], { scale: [0.165, 0.10, 0.165], rot: [0, 0, Math.PI / 2] });
+    }
+    for (const rx of [-0.20, 0, 0.20]) {
+      addPart(core4, GEO.torusThin, goldM, [rx, cy + 0.02, cz], { scale: 0.155, rot: [0, Math.PI / 2, 0] });
+    }
+    body.add(core4);
+
+    rig = { stab2, turret3, core4, turretHead: head };
+    body.userData._v12RoverUpgrades = rig;
+    body.userData.modelKind = 'rover';
+    if (model.root) {
+      model.root.userData.upgradeModel = model;
+      model.root.userData.modelKind = 'rover';
+    }
+    // Keep existing rover.applyUpgrades() automatically synced with our v12 attachments
+    if (typeof model.applyUpgrades === 'function' && !model._v12UpgradesHooked) {
+      model._v12UpgradesHooked = true;
+      const _origApply = model.applyUpgrades.bind(model);
+      model.applyUpgrades = function(overrideTier = null) {
+        const tLvl = _origApply(overrideTier);
+        rig.stab2.visible = tLvl >= 2;
+        rig.turret3.visible = tLvl >= 3;
+        rig.core4.visible = tLvl >= 4;
+        return tLvl;
+      };
+    }
+  }
+
+  const tiers = getResolvedUpgradeTiers(tiersOverride);
+  const rTier = tiers.rover;
+  rig.stab2.visible = rTier >= 2;
+  rig.turret3.visible = rTier >= 3;
+  rig.core4.visible = rTier >= 4;
+  return rig;
+}
+
+// Unified zero-leak upgrade visual refresh helper for Ships, Rovers & Astronauts
+function applyUpgradeVisuals(mesh, tiers = null) {
+  if (!mesh) return false;
+  const resolved = getResolvedUpgradeTiers(tiers);
+  const target = (mesh.userData && mesh.userData.upgradeModel) ? mesh.userData.upgradeModel : mesh;
+
+  // 1. SpaceshipModel or AstronautModel instance
+  if (typeof target.applyUpgradeVisuals === 'function' && target !== window) {
+    target.applyUpgradeVisuals(resolved);
+    return true;
+  }
+  // 2. Hangar Rover preview wrapper ({ model, applyUpgrades }) or buildHoverRover model ({ body, applyUpgrades })
+  if (target.model && target.model.body) {
+    attachRoverUpgradeHardware(target.model, resolved);
+    if (typeof target.applyUpgrades === 'function') target.applyUpgrades(resolved.rover);
+    return true;
+  }
+  if (target.body && (target.mk2Group || target.pods || target.userData?.modelKind === 'rover')) {
+    attachRoverUpgradeHardware(target, resolved);
+    if (typeof target.applyUpgrades === 'function') target.applyUpgrades(resolved.rover);
+    return true;
+  }
+  if (target.userData && (target.userData._v12RoverUpgrades || target.userData.modelKind === 'rover')) {
+    attachRoverUpgradeHardware(target, resolved);
+    return true;
+  }
+  return false;
+}
+
+if (typeof window !== 'undefined') {
+  window.applyUpgradeVisuals = applyUpgradeVisuals;
+  window.attachRoverUpgradeHardware = attachRoverUpgradeHardware;
+  window.getResolvedUpgradeTiers = getResolvedUpgradeTiers;
+  // Safe post-boot sync for Hangar Rover preview without ever referencing G (zero TDZ risk)
+  Promise.resolve().then(() => {
+    try {
+      if (window.__hangarRover) applyUpgradeVisuals(window.__hangarRover);
+    } catch {}
+  });
 }

@@ -75,7 +75,8 @@ class GalaxyExplorer {
     this._exoBodies = [];   // [{ id, p, pm, dist, speed, ang, r, name, fact }]
     this._visitedExo = new Set();
     this._flybyCooldown = new Map();
-    this._flybyCard = null; // { key, title, badge, fact, bodyId, timer }
+    this._flybyCard = null; // { key, title, badge, fact, bodyId, exoId, timer }
+    this._nearLandableExo = null; // { exoId, name, body } when flying close to a landable exoplanet
     this._inlineTrivia = null;
     this._triviaIdx = {};
     this._shipPos = new THREE.Vector3(0, 3.2, 48);
@@ -187,6 +188,32 @@ class GalaxyExplorer {
         background: linear-gradient(135deg, rgba(255,209,102,0.38), rgba(110,231,255,0.32));
         box-shadow: 0 0 24px rgba(255,209,102,0.68), 0 0 10px rgba(110,231,255,0.35);
       }
+      .gx-land-btn {
+        display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+        min-height: 44px; min-width: 44px; padding: 0 18px; border-radius: 999px;
+        font-size: 13px; font-weight: 800; letter-spacing: 0.25px; cursor: pointer;
+        touch-action: manipulation; white-space: nowrap;
+        background: linear-gradient(135deg, rgba(16,185,129,0.92), rgba(14,165,233,0.92));
+        border: 1.5px solid rgba(167,243,208,0.92); color: #ffffff;
+        box-shadow: 0 0 18px rgba(16,185,129,0.48), 0 6px 18px rgba(0,0,0,0.42);
+        transition: transform 0.12s, box-shadow 0.15s, filter 0.15s;
+      }
+      .gx-land-btn:hover {
+        transform: translateY(-1px);
+        filter: brightness(1.08);
+        box-shadow: 0 0 26px rgba(52,211,153,0.72), 0 8px 22px rgba(0,0,0,0.48);
+      }
+      .gx-land-btn:active { transform: scale(0.97); }
+      .gx-land-bar {
+        pointer-events: auto; align-self: center; margin: 6px auto 0;
+        display: flex; align-items: center; gap: 10px; flex-wrap: wrap; justify-content: center;
+        background: rgba(5,14,30,0.90); backdrop-filter: blur(10px);
+        border: 1px solid rgba(74,214,154,0.58); border-radius: 999px;
+        padding: 5px 8px 5px 15px; color: #eefaf6;
+        box-shadow: 0 12px 28px rgba(0,0,0,0.52);
+      }
+      .gx-land-bar-lbl { font-size: 12px; font-weight: 700; color: #bbf7d0; }
+      .gx-inspect-land { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 8px; }
     `;
     document.head.appendChild(st);
   }
@@ -392,6 +419,7 @@ class GalaxyExplorer {
     this._exoStar = null;
     this._exoBodies = [];
     this._flybyCard = null;
+    this._nearLandableExo = null;
     this._inlineTrivia = null;
     this._flybyCooldown.clear();
     this._keys.clear();
@@ -451,6 +479,7 @@ class GalaxyExplorer {
       this._disposeFlyObjects();
       this._autopilot = null;
       this._flybyCard = null;
+      this._nearLandableExo = null;
       this._inlineTrivia = null;
       this._keys.clear();
       this.camTarget.set(0, 0, 0);
@@ -749,6 +778,37 @@ class GalaxyExplorer {
     }
   }
 
+  _getLandableExoId(sysId, bodyName) {
+    if (typeof resolveExoplanetSurfaceId === 'function') {
+      const resolved = resolveExoplanetSurfaceId(bodyName);
+      if (resolved) return resolved;
+    }
+    const s = String(sysId || '').toLowerCase();
+    const n = String(bodyName || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+    if ((s === 'trappist1' && n.includes('trappist1e')) || n === 'trappist1e') return 'exo_trappist1e';
+    if ((s === 'proxima' && n.includes('proximab')) || n === 'proximab') return 'exo_proxima_b';
+    if ((s === 'kepler186' && n.includes('kepler186f')) || n === 'kepler186f') return 'exo_kepler186f';
+    return null;
+  }
+
+  _getSystemLandableExo(sysId) {
+    if (sysId === 'trappist1') return { exoId: 'exo_trappist1e', name: 'TRAPPIST-1e' };
+    if (sysId === 'proxima') return { exoId: 'exo_proxima_b', name: 'Proxima b' };
+    if (sysId === 'kepler186') return { exoId: 'exo_kepler186f', name: 'Kepler-186f' };
+    return null;
+  }
+
+  _landOnExoplanet(exoId) {
+    if (!exoId) return;
+    if (typeof audio !== 'undefined') {
+      audio?.unlock?.();
+      audio?.tone?.(523.25, { type: 'sine', dur: 0.24, vol: 0.1, slide: 783.99, echo: true });
+    }
+    if (typeof window !== 'undefined' && typeof window.__cosmicGame?.landOnExoplanet === 'function') {
+      window.__cosmicGame.landOnExoplanet(exoId);
+    }
+  }
+
   _triggerFlyby(bodyObj, isStar = false) {
     const sys = this._exoSys;
     if (!sys) return;
@@ -781,10 +841,11 @@ class GalaxyExplorer {
       : bodyObj.p?.isYoungGiant ? 'YOUNG SUPER-JUPITER'
       : bodyObj.p?.hot ? 'SCORCHING WORLD'
       : 'EXOPLANET';
+    const landExoId = isStar ? null : this._getLandableExoId(sys.id, bodyObj.name);
     this._flybyCard = {
       key, sysId: sys.id, title: bodyObj.name, badge,
       hot: !!(bodyObj.p?.hot || isStar || bodyObj.p?.isStarCompanion),
-      fact, isFirst, timer: 10.0
+      fact, isFirst, exoId: landExoId, timer: landExoId ? 14.0 : 10.0
     };
     if (typeof window !== 'undefined' && window.CosmicJournal && typeof window.CosmicJournal.record === 'function') {
       window.CosmicJournal.record({
@@ -2954,9 +3015,11 @@ class GalaxyExplorer {
     }
     this._starHeat = clamp(1 - (starDist - minStarD) / (starR * 2.2 + 10), 0, 1);
 
-    // Safe planet collision push-out + automatic close-flyby discovery
+    // Safe planet collision push-out + automatic close-flyby discovery + landable exoplanet proximity
     let nearestBody = this._exoStar;
     let nearestDist = Math.max(0, starDist - starR);
+    let nearLandable = null;
+    let nearLandDist = Infinity;
     for (const b of this._exoBodies) {
       const bp = b.pm.position;
       const dx = this._shipPos.x - bp.x, dy = this._shipPos.y - bp.y, dz = this._shipPos.z - bp.z;
@@ -2968,9 +3031,18 @@ class GalaxyExplorer {
       }
       const surfD = Math.max(0, d - b.r);
       if (surfD < nearestDist) { nearestDist = surfD; nearestBody = b; }
+      const exoId = this._getLandableExoId(this._exoSys?.id, b.name);
+      if (exoId && d <= b.r + 12.5 && d < nearLandDist) {
+        nearLandDist = d;
+        nearLandable = { exoId, name: b.name, body: b };
+      }
       const flybyR = b.r + 4.5;
       if (d <= flybyR) this._triggerFlyby(b, false);
     }
+    const prevLandId = this._nearLandableExo?.exoId || null;
+    const nextLandId = nearLandable?.exoId || null;
+    this._nearLandableExo = nearLandable;
+    if (prevLandId !== nextLandId) this._renderHud();
     // Star flyby (especially exciting for Betelgeuse or skimming Sirius A / Proxima!)
     if (this._exoStar && starDist <= starR + (this._exoBodies.length ? 8.5 : 12.0)) {
       this._triggerFlyby(this._exoStar, true);
@@ -3182,7 +3254,8 @@ class GalaxyExplorer {
               : b.name.replace(s.name + ' ', '').replace(cleanSys + ' ', '').replace('TRAPPIST-', '').replace('Kepler-', '').replace('Proxima ', '').replace(/ \(.*\)/, '');
             const vis = this._visitedExo.has(`${s.id}:${b.name}`);
             const isTgt = this._autopilot?.body === b;
-            return `<button type="button" class="gx-wpill ${b.p?.habitable ? 'hz' : ''} ${vis ? 'vis' : ''} ${isTgt ? 'tgt' : ''}" data-fly-idx="${i}">${vis ? '✓ ' : ''}${esc(shortN)}${b.p?.habitable ? ' ★' : ''}</button>`;
+            const canLand = !!this._getLandableExoId(s.id, b.name);
+            return `<button type="button" class="gx-wpill ${b.p?.habitable ? 'hz' : ''} ${vis ? 'vis' : ''} ${isTgt ? 'tgt' : ''}" data-fly-idx="${i}">${vis ? '✓ ' : ''}${esc(shortN)}${b.p?.habitable ? ' ★' : ''}${canLand ? ' ⬇' : ''}</button>`;
           }).join('');
           if (s.debrisBelt) {
             const midR = ((s.debrisBelt.rIn + s.debrisBelt.rOut) * 0.5).toFixed(1);
@@ -3205,13 +3278,18 @@ class GalaxyExplorer {
           </div>
           <div class="gx-world-pills">${pillsHtml}</div>`;
       } else {
+        const sysLand = this._getSystemLandableExo(s.id);
         infoHtml = `<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
             <b>${esc(s.name)}</b> <span class="gx-dim" style="display:inline">${s.distLy.toLocaleString()} ly · ${s.spectral} · ${s.tempK.toLocaleString()} K</span>
             <button type="button" class="gx-mini" id="gx-speak" style="margin-left:auto" title="Read aloud">🔊</button>
             ${s.isPulsar ? `<button type="button" class="gx-mini" id="gx-pulsar-snd">${this._pulsarAudio ? '🔇 Mute Pulsar' : '🔊 Pulsar Beat'}</button>` : ''}
             ${s.id === 'betelgeuse' ? `<button type="button" class="gx-mini" id="gx-cmp-sun">${this.compareSun ? 'Hide' : 'Show'} Sol Scale</button>` : ''}
           </div>
-          <p class="gx-p">${esc(s.summary)}</p>`;
+          <p class="gx-p">${esc(s.summary)}</p>
+          ${sysLand ? `<div class="gx-inspect-land">
+            <button type="button" class="gx-land-btn" data-land-exo="${sysLand.exoId}">⬇ Land on World</button>
+            <span class="gx-dim" style="display:inline">Playable bespoke surface: <b>${esc(sysLand.name)}</b></span>
+          </div>` : ''}`;
       }
 
       if (this._inlineTrivia) {
@@ -3229,6 +3307,7 @@ class GalaxyExplorer {
         </div>`;
       } else if (this._flybyCard && this.flyMode) {
         const fb = this._flybyCard;
+        const fbExoId = fb.exoId || (this._nearLandableExo?.name === fb.title ? this._nearLandableExo.exoId : null);
         toastHtml = `<div class="gx-flyby-toast">
           <div class="gx-fb-top">
             <b>${esc(fb.title)}</b>
@@ -3238,9 +3317,16 @@ class GalaxyExplorer {
           </div>
           <p class="gx-fb-fact">${esc(fb.fact)}</p>
           <div class="gx-fb-acts">
+            ${fbExoId ? `<button type="button" class="gx-land-btn" data-land-exo="${fbExoId}">⬇ Land on World</button>` : ''}
             <button type="button" class="gx-mini" id="gx-fb-speak">🔊 Speak</button>
             <button type="button" class="gx-triv-btn" id="gx-fb-trivia">❓ Quick Trivia (+15 ◆)</button>
           </div>
+        </div>`;
+      } else if (this._nearLandableExo && this.flyMode) {
+        const nl = this._nearLandableExo;
+        toastHtml = `<div class="gx-land-bar">
+          <span class="gx-land-bar-lbl">🪐 ${esc(nl.name)} in Landing Range</span>
+          <button type="button" class="gx-land-btn" data-land-exo="${nl.exoId}">⬇ Land on World</button>
         </div>`;
       }
     } else {
@@ -3293,6 +3379,7 @@ class GalaxyExplorer {
       const [rStr, lbl] = b.dataset.flyOrb.split(':');
       this._flyToOrbitPoint(parseFloat(rStr), lbl);
     });
+    el.querySelectorAll('[data-land-exo]').forEach(b => b.onclick = () => this._landOnExoplanet(b.dataset.landExo));
     const fbSpk = $('gx-fb-speak');
     if (fbSpk && this._flybyCard) fbSpk.onclick = () => { audio?.unlock?.(); speech?.say?.(this._flybyCard.fact, { pitch: 1.1 }); };
     const fbTriv = $('gx-fb-trivia');

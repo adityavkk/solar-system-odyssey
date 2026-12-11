@@ -136,7 +136,23 @@ Object.assign(PlanetSurfaceWorld.prototype, {
     this._dualDrillFx = null;
     this._veinBurst = null;
     this._droneBeacon = null;
+    this._radarPulse = null;
+    this._relayLaunch = null;
+    this._relaySkyBeacon = null;
+    this._jetGliderActive = false;
+    this._radarCd = 0;
     if (typeof SurfaceOutpost !== 'undefined') SurfaceOutpost.syncForSurface(this);
+    // Sync Phase 2 & 3 progression on surface touchdown (Grand Tours, Orbital Relay boost, Jet-Glider wings)
+    try {
+      const prog = typeof window !== 'undefined' ? (window.Progression || window.RPGProgression) : null;
+      prog?.recordTourVisit?.(this.bodyId);
+      if (prog?.hasRelay?.(this.bodyId)) {
+        const rpg = prog.tuning?.();
+        this.magnetR = Math.max(this.magnetR || 4.2, Math.round((rpg?.surfMagnet || 4.2) * 1.35 * 10) / 10);
+        this._ensureRelaySkyBeacon();
+      }
+      this.astronaut?.applyUpgradeVisuals?.();
+    } catch {}
     this._renderToolBar();
     this._closeLabCard();
   },
@@ -149,6 +165,19 @@ Object.assign(PlanetSurfaceWorld.prototype, {
     this._dualDrillFx = null;
     this._veinBurst = null;
     this._droneBeacon = null;
+    if (this._radarPulse) {
+      try { this.toolFxGroup?.remove(this._radarPulse.grp); disposeTree(this._radarPulse.grp); } catch {}
+      this._radarPulse = null;
+    }
+    if (this._relayLaunch) {
+      try { this.toolFxGroup?.remove(this._relayLaunch.grp); disposeTree(this._relayLaunch.grp); } catch {}
+      this._relayLaunch = null;
+    }
+    if (this._relaySkyBeacon) {
+      try { this.toolFxGroup?.remove(this._relaySkyBeacon.grp); disposeTree(this._relaySkyBeacon.grp); } catch {}
+      this._relaySkyBeacon = null;
+    }
+    this._jetGliderActive = false;
     if (typeof SurfaceOutpost !== 'undefined') SurfaceOutpost.onSurfaceExit(this);
     $('eva-tools')?.classList.add('hidden');
     this._closeLabCard();
@@ -238,6 +267,8 @@ Object.assign(PlanetSurfaceWorld.prototype, {
     if (!this.active || G.phase !== 'surface') { el.classList.add('hidden'); return; }
     const droneLbl = this.bodyId === 'mars' ? 'Ingenuity' : this.bodyId === 'titan' ? 'Dragonfly' : 'Drone';
     const visorOn = !!window.SurfaceExpedition?.visorOpen;
+    const prog = typeof window !== 'undefined' ? (window.Progression || window.RPGProgression) : null;
+    const hasRadar = !!prog?.hasGadget?.('subsurface_radar');
     const items = [
       { id: 2, ic: '⛏', nm: 'Drill' },
       { id: 3, ic: '〰', nm: 'Seismic' },
@@ -247,6 +278,7 @@ Object.assign(PlanetSurfaceWorld.prototype, {
     el.innerHTML = items.map(it =>
       `<button type="button" class="eva-tb ${this.toolMode === it.id ? 'on' : ''}" data-t="${it.id}"><i>${it.id}</i><span>${it.ic} ${it.nm}</span></button>`
     ).join('')
+      + (hasRadar ? `<button type="button" class="eva-tb radar ${this._radarPulse ? 'on' : ''}" id="btn-eva-radar" title="Subsurface Radar Pulse (R) · Pings nearest uncharted signal"><i>R</i><span>📡 Radar</span></button>` : '')
       + `<button type="button" class="eva-tb visor ${visorOn ? 'on' : ''}" id="btn-eva-visor" aria-pressed="${visorOn ? 'true' : 'false'}" title="Field Analysis Visor (F)"><i>F</i><span>◎ Visor</span></button>`
       + `<button type="button" class="eva-tb lab" id="btn-eva-lab" title="Hammer vs Feather & Sound Lab (B)"><span>⚗ Lab</span></button>`
       + `<button type="button" class="eva-tb sky icon-only" id="btn-eva-sky" aria-label="Cycle time of day" title="Cycle time of day · ${this._skyTimeBtnLabel()} (T)"><span aria-hidden="true">${this._skyTimeBtnIcon()}</span></button>`;
@@ -268,8 +300,15 @@ Object.assign(PlanetSurfaceWorld.prototype, {
         this.setEvaTool(1);
       }
     }));
+    const rBtn = $('btn-eva-radar');
+    if (rBtn) rBtn.onclick = e => { e.stopPropagation(); this.triggerSubsurfaceRadar(); };
     const vBtn = $('btn-eva-visor');
-    if (vBtn) vBtn.onclick = e => { e.stopPropagation(); window.SurfaceExpedition?.toggleVisor?.(); };
+    if (vBtn) vBtn.onclick = e => {
+      e.stopPropagation();
+      const wasOpen = !!window.SurfaceExpedition?.visorOpen;
+      window.SurfaceExpedition?.toggleVisor?.();
+      if (!wasOpen && hasRadar) this.triggerSubsurfaceRadar({ fromSynergy: true, quietBanner: true });
+    };
     $('btn-eva-lab').onclick = e => { e.stopPropagation(); this.openPhysicsLab(); };
     $('btn-eva-sky').onclick = e => { e.stopPropagation(); this.cycleSkyTime?.(); };
   },
@@ -326,6 +365,12 @@ Object.assign(PlanetSurfaceWorld.prototype, {
       if (typeof orbitalStation !== 'undefined') orbitalStation?.syncProgress();
       window.RPGProgression?.awardXP?.(first ? (dualBeam ? 35 : 25) : 15, dualBeam ? 'Dual-Beam Core Drill' : 'Core Drill');
     }
+    // Phase 3: Archive physical core specimen in Trophy Museum & track Grand Tour visit
+    try {
+      const prog = typeof window !== 'undefined' ? (window.Progression || window.RPGProgression) : null;
+      prog?.collectSpecimen?.(this.bodyId, 'core', 'core-drill');
+      prog?.recordTourVisit?.(this.bodyId);
+    } catch {}
     const meta = getBodyMeta(this.bodyId);
     const shells = WORLD_INTERIORS[this.bodyId] || DEFAULT_INTERIOR;
     const deepCore = shells[shells.length - 1];
@@ -440,8 +485,279 @@ Object.assign(PlanetSurfaceWorld.prototype, {
       card.classList.remove('hidden');
       $('elc-close').onclick = () => this._closeLabCard();
     }
+    // Phase 2 Synergy: Seismic Thumper triggers Subsurface Radar Pulse when unlocked!
+    try {
+      const prog = typeof window !== 'undefined' ? (window.Progression || window.RPGProgression) : null;
+      prog?.recordTourVisit?.(this.bodyId);
+      if (prog?.hasGadget?.('subsurface_radar')) {
+        this.triggerSubsurfaceRadar({ fromSynergy: true, quietBanner: veinErupted });
+      }
+    } catch {}
     this._renderToolBar();
     return shells;
+  },
+
+  // --- Phase 2 Gadget 1: Subsurface Radar Pulse (0 WebGL leaks, disposed at 2.2s) ---
+  triggerSubsurfaceRadar(opts = {}) {
+    if (!this.active || !this.toolFxGroup) return null;
+    const prog = typeof window !== 'undefined' ? (window.Progression || window.RPGProgression) : null;
+    if (!opts.force && !prog?.hasGadget?.('subsurface_radar')) {
+      if (!opts.quietBanner && typeof showBanner === 'function') {
+        showBanner('📡 <b>Subsurface Radar Pulse</b> unlocks at Explorer Lv.4 or in the Hangar (45 ◆).', 3.0);
+      }
+      return null;
+    }
+
+    // Properly dispose any in-flight radar pulse before creating a fresh one (0 WebGL leaks)
+    if (this._radarPulse) {
+      this.toolFxGroup.remove(this._radarPulse.grp);
+      disposeTree(this._radarPulse.grp);
+      this._radarPulse = null;
+    }
+
+    const relayMul = prog?.relayScanMultiplier?.(this.bodyId) || 1.0;
+    const maxR = 64 * relayMul;
+    const grp = new THREE.Group();
+    const ox = this.pos.x, oy = this.pos.y, oz = this.pos.z;
+
+    // 1. Expanding translucent cyan hemisphere sonar dome
+    const domeGeo = new THREE.SphereGeometry(1.0, 28, 16, 0, Math.PI * 2, 0, Math.PI * 0.52);
+    const domeMat = new THREE.MeshBasicMaterial({
+      color: 0x38f2ff, transparent: true, opacity: 0.24,
+      side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending, fog: false
+    });
+    const dome = new THREE.Mesh(domeGeo, domeMat);
+    dome.position.set(ox, oy + 0.10, oz);
+    grp.add(dome);
+
+    // 2. Ground-penetrating cyan torus ring + inner harmonic sweep ring
+    const torusGeo = new THREE.TorusGeometry(1.0, 0.036, 10, 56);
+    const torusMat = new THREE.MeshBasicMaterial({
+      color: 0x7ef8ff, transparent: true, opacity: 0.92,
+      depthWrite: false, blending: THREE.AdditiveBlending, fog: false
+    });
+    const torus = new THREE.Mesh(torusGeo, torusMat);
+    torus.rotation.x = Math.PI / 2;
+    torus.position.set(ox, oy + 0.24, oz);
+    grp.add(torus);
+
+    const ringGeo = new THREE.RingGeometry(0.84, 1.0, 48);
+    const ringMat = new THREE.MeshBasicMaterial({
+      color: 0x5ae6ff, transparent: true, opacity: 0.56,
+      side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending, fog: false
+    });
+    const ring = new THREE.Mesh(ringGeo, ringMat);
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.set(ox, oy + 0.16, oz);
+    grp.add(ring);
+
+    // 3. Locate nearest uncharted landmark & buried geological samples (respecting DiscoveryFog!)
+    const fog = typeof window !== 'undefined' ? window.DiscoveryFog : null;
+    const revealAll = !!fog?.isEducatorRevealAll?.();
+    let nearUn = null, bestFD = Infinity;
+    const unchartedList = [];
+    if (Array.isArray(this.features)) {
+      for (const f of this.features) {
+        const isDisc = !!f.scanned || !!(fog?.isLandmarkDiscovered?.(this.bodyId, f));
+        if (isDisc) continue;
+        const d = Math.hypot(f.pos.x - ox, f.pos.z - oz);
+        unchartedList.push({ f, d });
+        if (d < bestFD) { bestFD = d; nearUn = f; }
+      }
+    }
+    const nearSamples = [];
+    if (Array.isArray(this.samples)) {
+      for (const s of this.samples) {
+        if (s.taken || !s.mesh) continue;
+        const d = Math.hypot(s.mesh.position.x - ox, s.mesh.position.z - oz);
+        if (d <= maxR * 1.35) nearSamples.push({ s, d });
+      }
+      nearSamples.sort((a, b) => a.d - b.d);
+    }
+
+    // Spawn temporary translucent subsurface highlight pillars (all disposed with grp after 2.2s!)
+    const pingMats = [];
+    const addPing = (px, pz, col, height, radius) => {
+      const py = this.getHeight(px, pz);
+      const pMat = new THREE.MeshBasicMaterial({
+        color: col, transparent: true, opacity: 0.0,
+        side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending, fog: false
+      });
+      const beam = new THREE.Mesh(new THREE.CylinderGeometry(radius * 0.45, radius, height, 12, 1, true), pMat);
+      beam.position.set(px, py + height * 0.5, pz);
+      const halo = new THREE.Mesh(new THREE.RingGeometry(radius * 1.1, radius * 1.65, 24), pMat);
+      halo.rotation.x = -Math.PI / 2;
+      halo.position.set(px, py + 0.25, pz);
+      grp.add(beam, halo);
+      pingMats.push({ mat: pMat, dist: Math.hypot(px - ox, pz - oz), halo });
+    };
+    if (nearUn) addPing(nearUn.pos.x, nearUn.pos.z, 0x38f2ff, 18.0, 1.35);
+    for (let i = 0; i < Math.min(4, nearSamples.length); i++) {
+      const sp = nearSamples[i].s.mesh.position;
+      addPing(sp.x, sp.z, 0x5ae6a8, 7.5, 0.55);
+    }
+
+    this.toolFxGroup.add(grp);
+    this._radarPulse = {
+      grp, dome, domeMat, torus, torusMat, ring, ringMat,
+      pingMats, maxR, t: 0, dur: 2.2
+    };
+    this._radarCd = 1.6;
+
+    // Crisp dual-harmonic subsurface sonar audio ping
+    try {
+      audio?.tone?.(587.33, { type: 'sine', dur: 0.28, vol: 0.11, slide: 880, echo: true });
+      audio?.tone?.(440.0, { type: 'triangle', dur: 0.44, vol: 0.07, at: 0.14, slide: 293.66, echo: true });
+    } catch {}
+
+    // Compute spoiler-free bearing & distance ping respecting DiscoveryFog
+    let summary = '';
+    if (nearUn) {
+      const dx = nearUn.pos.x - ox, dz = nearUn.pos.z - oz;
+      const distM = Math.max(1, Math.round(bestFD));
+      let deg = (Math.atan2(dx, -dz) * 180) / Math.PI;
+      if (deg < 0) deg += 360;
+      const dir8 = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][Math.round(deg / 45) % 8];
+      const sensor = fog?.getSensorClass?.(nearUn.def?.kind) || { icon: '◌', label: 'Geological' };
+      const label = revealAll && nearUn.def?.name
+        ? esc(nearUn.def.name)
+        : `Uncharted ${sensor.label} Signal`;
+      const extra = nearSamples.length ? ` · ${nearSamples.length} buried specimen${nearSamples.length === 1 ? '' : 's'} pinged` : '';
+      summary = `📡 <b>Subsurface Radar:</b> ${sensor.icon} <b>${label}</b> · <b>${distM}m ${dir8}</b>${extra}`;
+    } else if (nearSamples.length) {
+      const ns = nearSamples[0];
+      const dx = ns.s.mesh.position.x - ox, dz = ns.s.mesh.position.z - oz;
+      let deg = (Math.atan2(dx, -dz) * 180) / Math.PI;
+      if (deg < 0) deg += 360;
+      const dir8 = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][Math.round(deg / 45) % 8];
+      summary = `📡 <b>Subsurface Radar:</b> All landmarks charted · Nearest mineral deposit <b>${Math.max(1, Math.round(ns.d))}m ${dir8}</b> (${nearSamples.length} nearby)`;
+    } else {
+      summary = `📡 <b>Subsurface Radar:</b> Sector clear — all local landmarks &amp; mineral seams charted!`;
+    }
+    if (!opts.quietBanner && typeof showBanner === 'function') {
+      showBanner(summary, 3.4);
+    }
+    this._renderToolBar();
+    return { dist: nearUn ? Math.round(bestFD) : null, samplesPinged: nearSamples.length, summary };
+  },
+
+  // --- Phase 2 Gadget 2: Deployable Orbital Relay Probe (1 per world, +35% scan & +25 XP) ---
+  _ensureRelaySkyBeacon() {
+    if (!this.toolFxGroup || this._relaySkyBeacon) return this._relaySkyBeacon;
+    const grp = new THREE.Group();
+    const coreMat = new THREE.MeshBasicMaterial({ color: 0x7ef8ff });
+    const haloMat = new THREE.MeshBasicMaterial({
+      color: 0xffd24a, transparent: true, opacity: 0.65,
+      blending: THREE.AdditiveBlending, depthWrite: false, fog: false
+    });
+    const dot = new THREE.Mesh(new THREE.SphereGeometry(0.45, 10, 8), coreMat);
+    const halo = new THREE.Mesh(new THREE.SphereGeometry(1.15, 10, 8), haloMat);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(1.35, 0.08, 6, 20), haloMat);
+    ring.rotation.x = Math.PI / 2;
+    grp.add(dot, halo, ring);
+    grp.position.set(0, 74, -45);
+    this.toolFxGroup.add(grp);
+    this._relaySkyBeacon = { grp, halo, haloMat, ring };
+    return this._relaySkyBeacon;
+  },
+
+  deployOrbitalRelay() {
+    if (!this.active || !this.toolFxGroup) return false;
+    const prog = typeof window !== 'undefined' ? (window.Progression || window.RPGProgression) : null;
+    if (!prog?.hasGadget?.('orbital_relay')) {
+      if (typeof showBanner === 'function') {
+        showBanner('🛰 <b>Orbital Relay Probe</b> unlocks at Explorer Lv.8 or in the Hangar (85 ◆).', 3.0);
+      }
+      return false;
+    }
+    const meta = getBodyMeta(this.bodyId);
+    if (prog.hasRelay?.(this.bodyId)) {
+      if (typeof showBanner === 'function') {
+        showBanner(`🛰 <b>${esc(meta.name)} Orbital Relay</b> already in low orbit (+35% permanent scan range active).`, 2.8);
+      }
+      return false;
+    }
+
+    // Clean any active launch animation before starting a fresh one
+    if (this._relayLaunch) {
+      this.toolFxGroup.remove(this._relayLaunch.grp);
+      disposeTree(this._relayLaunch.grp);
+      this._relayLaunch = null;
+    }
+
+    // Build miniature glowing 3D micro-satellite probe (all local geometries disposed cleanly after ascent)
+    const grp = new THREE.Group();
+    const goldM = sciFiMat(0xf5c542, { roughness: 0.2, metalness: 0.9, emissive: 0x6b4508, emissiveIntensity: 0.35, env: 0.85 });
+    const panelM = sciFiMat(0x1e56b8, { roughness: 0.16, metalness: 0.84, emissive: 0x164e8c, emissiveIntensity: 0.32 });
+    const chromeM = sciFiMat(0xc8d4e4, { roughness: 0.18, metalness: 0.92 });
+    const cyanM = new THREE.MeshBasicMaterial({ color: 0x6ef6ff });
+    const plumeM = new THREE.MeshBasicMaterial({
+      color: 0x58f2ff, transparent: true, opacity: 0.88,
+      blending: THREE.AdditiveBlending, depthWrite: false, fog: false
+    });
+
+    const bus = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.28, 0.56, 8), goldM);
+    grp.add(bus);
+    const dish = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.06, 0.10, 14), chromeM);
+    dish.position.y = 0.34;
+    grp.add(dish);
+    const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.085, 10, 8), cyanM);
+    beacon.position.y = 0.44;
+    grp.add(beacon);
+    const haloRing = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.025, 8, 28), plumeM);
+    haloRing.rotation.x = Math.PI / 2;
+    grp.add(haloRing);
+
+    // Folding twin solar wing paddles
+    const leftWing = new THREE.Group();
+    leftWing.position.set(-0.26, 0.04, 0);
+    const lwMesh = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.028, 0.28), panelM);
+    lwMesh.position.x = -0.38;
+    leftWing.add(lwMesh);
+    leftWing.rotation.z = Math.PI * 0.46;
+    const rightWing = new THREE.Group();
+    rightWing.position.set(0.26, 0.04, 0);
+    const rwMesh = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.028, 0.28), panelM);
+    rwMesh.position.x = 0.38;
+    rightWing.add(rwMesh);
+    rightWing.rotation.z = -Math.PI * 0.46;
+    grp.add(leftWing, rightWing);
+
+    // Miniature thruster plume cone below the bus
+    const plume = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.015, 1.35, 10), plumeM);
+    plume.position.y = -0.96;
+    grp.add(plume);
+
+    const sx = this.pos.x + Math.sin(this.yaw) * 2.6;
+    const sz = this.pos.z + Math.cos(this.yaw) * 2.6;
+    const sy = this.getHeight(sx, sz) + 0.85;
+    grp.position.set(sx, sy, sz);
+    this.toolFxGroup.add(grp);
+    this._relayLaunch = {
+      grp, leftWing, rightWing, haloRing, plume, plumeM,
+      startPos: new THREE.Vector3(sx, sy, sz),
+      t: 0, dur: 4.4
+    };
+
+    // Launch bursts + ascending harmonic telemetry chord
+    this.fx?.burst?.(new THREE.Vector3(sx, sy, sz), {
+      count: 34, speed: 6.2, size: 0.38, life: 0.85, colors: [0x58f2ff, 0xffd24a, 0xffffff]
+    });
+    try {
+      audio?.tone?.(220, { type: 'sawtooth', dur: 0.65, vol: 0.11, slide: 660, echo: true });
+      audio?.tone?.(587.33, { type: 'sine', dur: 0.42, vol: 0.10, at: 0.16, slide: 1174.66, echo: true });
+    } catch {}
+
+    // Persist SAVE.relays[bodyId], award +25 XP, boost local scan range +35%, record Journal entry
+    prog.deployRelay(this.bodyId);
+    const rpg = prog.tuning?.();
+    this.magnetR = Math.max(this.magnetR || 4.2, Math.round((rpg?.surfMagnet || 4.2) * 1.35 * 10) / 10);
+    if (typeof showBanner === 'function') {
+      showBanner(`🛰 <b>Orbital Relay Launched over ${esc(meta.name)}!</b> · Permanent <b>+35% scan range</b> · <b>+25 XP</b>`, 4.4);
+    }
+    if (!$('eva-lab-card')?.classList.contains('hidden')) this.openPhysicsLab();
+    if (typeof SurfaceOutpost !== 'undefined' && SurfaceOutpost.barOpen) SurfaceOutpost._renderBar?.();
+    return true;
   },
 
   // --- Tool 4: Aerial Scout Drone (Ingenuity / Dragonfly / Hover Drone) ----
@@ -756,6 +1072,12 @@ Object.assign(PlanetSurfaceWorld.prototype, {
     const cfg = WORLD_ATMO_LAB[this.bodyId] || { g: Math.max(0.5, numOf(meta.gravity) * 9.81 || 2.5), drag: 0.02, sound: 'vacuum', freq: 200, vol: 0, note: 'Thin or airless world — gravity accelerates every mass nearly equally!' };
     const card = $('eva-lab-card');
     if (!card) return;
+    const prog = typeof window !== 'undefined' ? (window.Progression || window.RPGProgression) : null;
+    const hasRelayGadget = !!prog?.hasGadget?.('orbital_relay');
+    const relayDeployed = !!prog?.hasRelay?.(this.bodyId);
+    const relayBtnHtml = hasRelayGadget
+      ? `<button type="button" class="ap-btn ${relayDeployed ? '' : 'land'}" id="btn-deploy-relay" ${relayDeployed ? 'disabled' : ''}>${relayDeployed ? '🛰 Orbital Relay Online (+35% Scan)' : '🛰 Launch Orbital Relay (+35% Scan · +25 XP)'}</button>`
+      : '';
     card.innerHTML = `
       <div class="elc-h"><b>⚗ Physics &amp; Sound Lab · ${esc(meta.name)}</b><button type="button" class="elc-x" id="elc-close">✕</button></div>
       <div class="elc-stats"><span>Gravity: <b>${cfg.g < 0.1 ? cfg.g.toFixed(3) : cfg.g.toFixed(2)} m/s²</b></span><span>Air Drag: <b>${cfg.drag === 0 ? 'VACUUM' : cfg.drag.toFixed(2)}</b></span></div>
@@ -763,12 +1085,15 @@ Object.assign(PlanetSurfaceWorld.prototype, {
       <div class="elc-btns">
         <button type="button" class="ap-btn land" id="btn-drop-hf">🔨🪶 Drop Hammer &amp; Feather</button>
         <button type="button" class="ap-btn" id="btn-hear-world">🔊 Hear Sound Here</button>
+        ${relayBtnHtml}
       </div>
       <div class="elc-res" id="elc-drop-res">Ready — drops in 3D right beside your astronaut!</div>`;
     card.classList.remove('hidden');
     $('elc-close').onclick = () => this._closeLabCard();
     $('btn-drop-hf').onclick = () => this.startHammerFeatherDrop(cfg);
     $('btn-hear-world').onclick = () => this.playWorldSoundDemo(cfg);
+    const relBtn = $('btn-deploy-relay');
+    if (relBtn) relBtn.onclick = () => this.deployOrbitalRelay();
   },
 
   _makeDropBadge(emoji, label, borderHex) {
@@ -941,6 +1266,67 @@ Object.assign(PlanetSurfaceWorld.prototype, {
   },
 
   _updateV5Tools(dt, t) {
+    if (this._radarCd > 0) this._radarCd = Math.max(0, this._radarCd - dt);
+    if (this._radarPulse) {
+      const rp = this._radarPulse;
+      rp.t += dt;
+      const u = rp.t / rp.dur;
+      if (u >= 1) {
+        this.toolFxGroup.remove(rp.grp);
+        disposeTree(rp.grp);
+        this._radarPulse = null;
+        $('btn-eva-radar')?.classList.remove('on');
+      } else {
+        const ease = 1 - Math.pow(1 - u, 2.2);
+        const rad = 1.2 + ease * rp.maxR;
+        const fade = Math.pow(1 - u, 1.35);
+        rp.dome.scale.set(rad, Math.min(24, rad * 0.42), rad);
+        rp.domeMat.opacity = 0.24 * fade;
+        rp.torus.scale.setScalar(rad);
+        rp.torusMat.opacity = 0.92 * fade;
+        rp.ring.scale.setScalar(rad * 0.94);
+        rp.ringMat.opacity = 0.52 * fade;
+        for (const pm of rp.pingMats) {
+          const hit = rad >= pm.dist * 0.55 ? clamp((rad - pm.dist * 0.55) / 14, 0, 1) : 0;
+          pm.mat.opacity = hit * fade * 0.85;
+          if (pm.halo) pm.halo.scale.setScalar(1.0 + Math.sin(t * 7.0) * 0.16);
+        }
+      }
+    }
+    if (this._relayLaunch) {
+      const rl = this._relayLaunch;
+      rl.t += dt;
+      const u = rl.t / rl.dur;
+      if (u >= 1) {
+        this.fx?.burst?.(rl.grp.position.clone(), { count: 24, speed: 7.0, size: 0.45, life: 0.85, colors: [0x6ef6ff, 0xffd24a, 0xffffff] });
+        this.toolFxGroup.remove(rl.grp);
+        disposeTree(rl.grp);
+        this._relayLaunch = null;
+        this._ensureRelaySkyBeacon();
+      } else {
+        const rise = u * u * 124 + u * 12;
+        rl.grp.position.set(rl.startPos.x + Math.sin(u * 4.2) * 1.4, rl.startPos.y + rise, rl.startPos.z - u * 14);
+        rl.grp.rotation.y += dt * (2.6 + u * 3.8);
+        rl.haloRing.rotation.z += dt * 5.2;
+        const unfold = clamp((u - 0.16) / 0.36, 0, 1);
+        rl.leftWing.rotation.z = lerp(Math.PI * 0.46, 0.04, unfold);
+        rl.rightWing.rotation.z = lerp(-Math.PI * 0.46, -0.04, unfold);
+        rl.plume.scale.set(1, 0.7 + u * 1.4 + Math.sin(t * 48) * 0.2, 1);
+        rl.plumeM.opacity = clamp(0.9 - u * 0.55, 0.15, 0.92);
+        if (u < 0.72 && Math.random() < 0.72) {
+          this.fx?.spawn?.(rl.grp.position.clone().add(new THREE.Vector3(0, -1.1, 0)), {
+            color: Math.random() < 0.65 ? 0x6ef6ff : 0xffd24a, size: 0.34, life: 0.42
+          });
+        }
+      }
+    }
+    if (this._relaySkyBeacon) {
+      const sb = this._relaySkyBeacon;
+      const ang = t * 0.18;
+      sb.grp.position.set(this.pos.x + Math.cos(ang) * 78, 76 + Math.sin(ang * 2) * 4, this.pos.z + Math.sin(ang) * 78);
+      sb.ring.rotation.z = t * 2.2;
+      sb.haloMat.opacity = 0.48 + 0.38 * Math.sin(t * 4.5);
+    }
     if (this.seismicWave) {
       const sw = this.seismicWave;
       sw.t += dt;
@@ -1040,22 +1426,156 @@ Object.assign(PlanetSurfaceWorld.prototype, {
   }
 });
 
-// Keep Hover-Rover (V) cleanly isolated from active Aerial Scout Drone flight.
+// Keep Hover-Rover (V) cleanly isolated from active Aerial Scout Drone flight,
+// and attach Phase 2–3 Hover-Rover hardware, Orbital Relay +35% scan boost,
+// Low-G Jet-Glider physics, and Outpost Orbital Relay button cleanly.
 (() => {
   const baseToggle = PlanetSurfaceWorld.prototype.toggleRover;
-  if (typeof baseToggle !== 'function') return;
-  PlanetSurfaceWorld.prototype.toggleRover = function() {
-    if (this.drone?.active) {
-      this.recallScoutDrone();
-      this.toolMode = 1;
-      this.astronaut?.setTool?.('scan');
-      this._renderToolBar();
-    }
-    return baseToggle.call(this);
-  };
+  if (typeof baseToggle === 'function') {
+    PlanetSurfaceWorld.prototype.toggleRover = function() {
+      if (this.drone?.active) {
+        this.recallScoutDrone();
+        this.toolMode = 1;
+        this.astronaut?.setTool?.('scan');
+        this._renderToolBar();
+      }
+      return baseToggle.call(this);
+    };
+  }
+
+  // Wrap buildHoverRover synchronously (runs after 06d-rover.js and before 05-game.js!)
+  // so both Hangar Rover Preview and Surface Hover-Rover immediately show Mk.II–IV bolt-ons!
+  if (typeof buildHoverRover === 'function' && !buildHoverRover._v12HardwareWrapped) {
+    const _origBuildRover = buildHoverRover;
+    buildHoverRover = function() {
+      const model = _origBuildRover.apply(this, arguments);
+      try {
+        if (model && typeof window !== 'undefined' && typeof window.attachRoverUpgradeHardware === 'function') {
+          window.attachRoverUpgradeHardware(model, { rover: model.tier });
+        }
+      } catch {}
+      return model;
+    };
+    buildHoverRover._v12HardwareWrapped = true;
+  }
+
+  // Orbital Relay Probe +35% permanent local scan range boost on worlds with SAVE.relays[bodyId]
+  const baseArriveR = PlanetSurfaceWorld.prototype._featureArriveRadius;
+  if (typeof baseArriveR === 'function' && !baseArriveR._v12RelayWrapped) {
+    PlanetSurfaceWorld.prototype._featureArriveRadius = function(f) {
+      const r = baseArriveR.call(this, f);
+      const mul = (typeof window !== 'undefined' && (window.Progression || window.RPGProgression)?.relayScanMultiplier?.(this.bodyId)) || 1.0;
+      return r * mul;
+    };
+    PlanetSurfaceWorld.prototype._featureArriveRadius._v12RelayWrapped = true;
+  }
+
+  // Phase 2 Gadget 3: Low-G Jet-Glider gentle air-glide physics (-55% fall rate + horizontal air-glide)
+  const baseUpdate = PlanetSurfaceWorld.prototype.update;
+  if (typeof baseUpdate === 'function' && !baseUpdate._v12GliderWrapped) {
+    PlanetSurfaceWorld.prototype.update = function(dt, t, input, callbacks) {
+      const prog = typeof window !== 'undefined' ? (window.Progression || window.RPGProgression) : null;
+      const hasGlider = !!prog?.hasGadget?.('jet_glider');
+      const preVelY = this.velY;
+      const res = baseUpdate.call(this, dt, t, input, callbacks);
+      if (!this.active || !this.astronaut) return res;
+
+      const gw = this.astronaut.userData?.gliderWings || this.astronaut.root?.userData?.gliderWings;
+      const onFootAir = !this.grounded && !this.rover?.active && !this.drone?.active;
+      const holdGlideKey = !!(input && (input.jumpHeld || input.jetpack));
+      const isLowG = (this.spec?.gravity ?? 22) <= 14.5;
+      const glidingNow = hasGlider && onFootAir && holdGlideKey && (this.velY < 0.8 || !!input?.jetpack) && (this.airT || 0) > 0.12;
+
+      if (glidingNow) {
+        const dtC = clamp(dt || 0.016, 0.001, 0.05);
+        // Cut fall rate by 55% on low-G moons & Mars (and gentle 35% cushion on heavier worlds)
+        if (this.velY < 0 && !input?.jetpack) {
+          const cutFactor = isLowG ? 0.55 : 0.35;
+          const drop = Math.max(0, preVelY - this.velY);
+          this.velY += drop * cutFactor;
+          const maxSink = isLowG ? -1.85 : -3.2;
+          if (this.velY < maxSink) this.velY = damp(this.velY, maxSink, 9.5, dtC);
+        }
+        // Boost horizontal air-glide cleanly on low-G moons & Mars
+        if (isLowG) {
+          const fwdX = -Math.sin(this.camYaw), fwdZ = -Math.cos(this.camYaw);
+          const rgtX = Math.cos(this.camYaw), rgtZ = -Math.sin(this.camYaw);
+          const inX = (input?.mx || 0), inY = (input?.my || 0);
+          let dirX = fwdX * inY + rgtX * inX;
+          let dirZ = fwdZ * inY + rgtZ * inX;
+          const mag = Math.hypot(dirX, dirZ);
+          if (mag > 0.08) {
+            dirX /= mag; dirZ /= mag;
+          } else {
+            dirX = Math.sin(this.yaw); dirZ = Math.cos(this.yaw);
+          }
+          const glideExtra = 3.6 * dtC;
+          this.pos.x = clamp(this.pos.x + dirX * glideExtra, -118, 118);
+          this.pos.z = clamp(this.pos.z + dirZ * glideExtra, -118, 118);
+          if (this.astronaut.root) {
+            this.astronaut.root.position.x = this.pos.x;
+            this.astronaut.root.position.z = this.pos.z;
+          }
+        }
+        if (gw && gw.userData?.setDeploy) {
+          gw.visible = true;
+          gw.userData.setDeploy(damp(gw.userData.deploy || 0, 1.0, 8.0, dtC));
+        }
+        if (Math.random() < 0.42) {
+          const side = Math.random() < 0.5 ? -1.05 : 1.05;
+          const wx = Math.cos(this.yaw) * side - Math.sin(this.yaw) * 0.24;
+          const wz = -Math.sin(this.yaw) * side - Math.cos(this.yaw) * 0.24;
+          this.fx?.spawn?.(new THREE.Vector3(this.pos.x + wx, this.pos.y + 1.18, this.pos.z + wz), {
+            color: 0x5ae6a8, size: 0.22, life: 0.34, opacity: 0.58
+          });
+        }
+        this._jetGliderActive = true;
+      } else if (this._jetGliderActive || (hasGlider && this.grounded && gw && (gw.userData?.deploy || 0) > 0.01)) {
+        const dtC = clamp(dt || 0.016, 0.001, 0.05);
+        if (gw && gw.userData?.setDeploy) {
+          gw.userData.setDeploy(damp(gw.userData.deploy || 0, 0.0, 9.0, dtC));
+        }
+        if (this.grounded) this._jetGliderActive = false;
+      }
+      return res;
+    };
+    PlanetSurfaceWorld.prototype.update._v12GliderWrapped = true;
+  }
+
+  // Deferred hook onto SurfaceOutpost._renderBar (loaded in 20-v6-surface-outpost.js right after this file)
+  // so Orbital Relay Probe can be launched right from the Outpost bar when unlocked (0 new HUD bars!)
+  Promise.resolve().then(() => {
+    try {
+      if (typeof SurfaceOutpost !== 'undefined' && typeof SurfaceOutpost._renderBar === 'function' && !SurfaceOutpost._v12RelayBarWrapped) {
+        SurfaceOutpost._v12RelayBarWrapped = true;
+        const _origRenderBar = SurfaceOutpost._renderBar.bind(SurfaceOutpost);
+        SurfaceOutpost._renderBar = function() {
+          _origRenderBar();
+          const el = this._barEl;
+          const surf = this._surface;
+          const prog = typeof window !== 'undefined' ? (window.Progression || window.RPGProgression) : null;
+          if (!el || !surf || !this.barOpen || !prog?.hasGadget?.('orbital_relay')) return;
+          const actRow = el.querySelector('.v6ob-act');
+          if (!actRow || actRow.querySelector('#v12-ob-relay')) return;
+          const deployed = !!prog.hasRelay?.(surf.bodyId);
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.id = 'v12-ob-relay';
+          btn.className = 'v6ob-undo';
+          btn.style.borderColor = deployed ? 'rgba(90,230,168,0.55)' : 'rgba(110,231,255,0.65)';
+          btn.style.color = deployed ? '#6ef7ba' : '#8beeff';
+          btn.disabled = deployed;
+          btn.textContent = deployed ? '🛰 Relay Online' : '🛰 Launch Relay';
+          btn.title = deployed ? 'Orbital Relay active on this world (+35% scan range)' : 'Launch miniature Orbital Relay Probe into low orbit (+35% scan range & +25 XP)';
+          btn.onclick = e => { e.stopPropagation(); surf.deployOrbitalRelay?.(); };
+          actRow.appendChild(btn);
+        };
+      }
+    } catch {}
+  });
 })();
 
-// v6.0 Surface hotkeys: 5 (Outpost Builder toggle), Escape (close Outpost bar) — T sky-time cycle is handled in 05c-input-boot.js
+// v6.0 / v12.0 Surface hotkeys: 5 (Outpost Builder toggle), R (Subsurface Radar Pulse when unlocked), Escape
 if (typeof window !== 'undefined' && !window.__v6SurfaceKeysBound) {
   window.__v6SurfaceKeysBound = true;
   window.addEventListener('keydown', e => {
@@ -1064,13 +1584,26 @@ if (typeof window !== 'undefined' && !window.__v6SurfaceKeysBound) {
     if (typeof G === 'undefined' || G.state !== 'run' || G.phase !== 'surface') return;
     if (G.challengeOpen || G.starChartOpen || (typeof LB !== 'undefined' && LB.open)) return;
     const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+    if (k === 'r' && !e.shiftKey) {
+      const prog = window.Progression || window.RPGProgression;
+      if (prog?.hasGadget?.('subsurface_radar') && typeof surface !== 'undefined' && surface?.active) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        surface.triggerSubsurfaceRadar?.();
+        return;
+      }
+    }
     if (k === '5') {
       e.preventDefault();
       if (surface.toolMode === 5 && typeof SurfaceOutpost !== 'undefined' && SurfaceOutpost.barOpen) surface.setEvaTool?.(1);
       else surface.setEvaTool?.(5);
     } else if (k === 'f' && !surface.drone?.active) {
       e.preventDefault();
+      const wasOpen = !!window.SurfaceExpedition?.visorOpen;
       window.SurfaceExpedition?.toggleVisor?.();
+      if (!wasOpen && (window.Progression || window.RPGProgression)?.hasGadget?.('subsurface_radar')) {
+        surface.triggerSubsurfaceRadar?.({ fromSynergy: true, quietBanner: true });
+      }
     } else if (k === 'Escape' && window.SurfaceExpedition?.visorOpen) {
       e.preventDefault();
       window.SurfaceExpedition.toggleVisor(false);

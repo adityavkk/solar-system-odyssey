@@ -13,7 +13,9 @@
 //    over any zoomable 3D canvas/modal (`#v9-scale-canvas`, `#galaxy-hud`,
 //    `#hangar`, main canvas) while preserving native scrolling in text panels.
 //  - Clean double-tap detection (`onDoubleTap` callback + `sso:doubletap`
-//    event, < 340ms and < 28px apart without pinching) for Object Tracking.
+//    event, < 400ms and < 42px apart without pinching) for Object Tracking.
+//  - Lightweight Gamepad / DualSense / Xbox controller polling (`pollGamepad`)
+//    with 0.12 radial deadzone and smooth PointerRouter integration.
 //  - Ergonomic 4-way Arrow D-Pad (#touch-dpad), quick Stick/Arrows pill, and
 //    vertical flight/boost buttons (#space-touch-btns).
 // ============================================================================
@@ -22,9 +24,10 @@ const STICK_DEADZONE = 0.08;
 const STICK_ACTIVATE_SLOP = 10;
 const TAP_MS = 300;
 const TAP_SLOP = 14;
-const DOUBLE_TAP_MS = 340;
+const DOUBLE_TAP_MS = 400;
 const DOUBLE_TAP_PX = 42;
 const PINCH_RELEASE_GUARD_MS = 180;
+const GAMEPAD_DEADZONE = 0.12;
 
 function _ptClamp(v, lo, hi) {
   return v < lo ? lo : v > hi ? hi : v;
@@ -56,6 +59,88 @@ function computePinchStep(prevDist, curDist, prevSmoothLog = 0) {
     smoothLog
   };
 }
+
+function _gpApplyStickDeadzone(ax, ay, dz = GAMEPAD_DEADZONE) {
+  const x = Number.isFinite(ax) ? ax : 0;
+  const y = Number.isFinite(ay) ? ay : 0;
+  const mag = Math.hypot(x, y);
+  if (mag <= dz) return { x: 0, y: 0 };
+  const norm = _ptClamp((mag - dz) / (1 - dz), 0, 1);
+  const scale = norm / mag;
+  return {
+    x: _ptClamp(x * scale, -1, 1),
+    y: _ptClamp(y * scale, -1, 1)
+  };
+}
+
+/**
+ * Lightweight, zero-error DualSense / Xbox / Standard Gamepad poller.
+ * Returns normalized { moveX, moveY, lookX, lookY, boost, ascend, descend, action, zoomDelta }
+ * with a 0.12 radial deadzone on analog sticks.
+ */
+function pollGamepad(dt = 0.016, opts = null) {
+  const out = {
+    connected: false,
+    id: '',
+    moveX: 0,
+    moveY: 0,
+    lookX: 0,
+    lookY: 0,
+    boost: false,
+    ascend: false,
+    descend: false,
+    action: false,
+    zoomDelta: 0
+  };
+  let pad = null;
+  try {
+    if (opts && opts.gamepad) {
+      pad = opts.gamepad.connected !== false ? opts.gamepad : null;
+    } else {
+      const pads = (opts && opts.pads)
+        ? opts.pads
+        : (typeof navigator !== 'undefined' && typeof navigator.getGamepads === 'function'
+            ? navigator.getGamepads()
+            : null);
+      if (pads && pads.length) {
+        for (let i = 0; i < pads.length; i++) {
+          const p = pads[i];
+          if (p && p.connected !== false) { pad = p; break; }
+        }
+      }
+    }
+  } catch {
+    return out;
+  }
+  if (!pad) return out;
+
+  const axes = Array.isArray(pad.axes) ? pad.axes : (pad.axes || []);
+  const btns = Array.isArray(pad.buttons) ? pad.buttons : (pad.buttons || []);
+  const btnPressed = idx => {
+    const b = btns[idx];
+    if (!b) return false;
+    return !!(b.pressed || (typeof b.value === 'number' && b.value > 0.25));
+  };
+
+  const left = _gpApplyStickDeadzone(Number(axes[0]) || 0, -(Number(axes[1]) || 0), GAMEPAD_DEADZONE);
+  const right = _gpApplyStickDeadzone(Number(axes[2]) || 0, Number(axes[3]) || 0, GAMEPAD_DEADZONE);
+  const stepDt = _ptClamp(Number.isFinite(dt) && dt > 0 ? dt : 0.016, 0.001, 0.1);
+  const zoomDir = (btnPressed(13) ? 1 : 0) - (btnPressed(12) ? 1 : 0);
+
+  out.connected = true;
+  out.id = String(pad.id || '');
+  out.moveX = left.x;
+  out.moveY = left.y;
+  out.lookX = right.x;
+  out.lookY = right.y;
+  out.boost = btnPressed(7);
+  out.ascend = btnPressed(5);
+  out.descend = btnPressed(4);
+  out.action = btnPressed(0);
+  out.zoomDelta = zoomDir !== 0 ? zoomDir * 1.4 * stepDt : 0;
+  return out;
+}
+if (typeof window !== 'undefined') window.pollGamepad = pollGamepad;
 
 class PointerRouter {
   constructor({ el, stickEl, knobEl, canUseStick, onTap, onDown = null, onDoubleTap = null }) {
@@ -107,6 +192,10 @@ class PointerRouter {
     this._lastTap = { x: 0, y: 0, t: 0, pick: null };
     this._pendingTapTimer = null;
 
+    // Gamepad state (DualSense / Xbox / Standard controller)
+    this.gamepad = pollGamepad(0);
+    this._gpLastPollMs = 0;
+
     this._moveOut = { x: 0, y: 0, mag: 0 };
 
     this._ensureTouchDOM();
@@ -116,6 +205,7 @@ class PointerRouter {
     this._bindDpad();
     this._bindPadToggle();
     this._bindFlightButtons();
+    this._bindGamepadEvents();
 
     this.setTouchMode(typeof SAVE !== 'undefined' ? (SAVE.touchMode || 'auto') : 'auto', { persist: false });
   }
@@ -249,6 +339,7 @@ class PointerRouter {
     return !!node.closest(
       '.hangar-items, .codex-body, .starchart-body, .sc-list, .ov-list, ' +
       '.v9-modal-body, .v9-scroll, .v9-timeline-scroll, .v7-kl-grid, ' +
+      '.v12-modal-body, #v12-profiles-modal, ' +
       '#codex, #settings-modal, #challenge-modal, textarea, select, input'
     );
   }
@@ -492,6 +583,36 @@ class PointerRouter {
     });
   }
 
+  _bindGamepadEvents() {
+    if (typeof window === 'undefined' || typeof window.addEventListener !== 'function') return;
+    window.addEventListener('gamepadconnected', () => {
+      this.gamepad = pollGamepad(0.016);
+    }, { passive: true });
+    window.addEventListener('gamepaddisconnected', () => {
+      this.gamepad = pollGamepad(0.016);
+    }, { passive: true });
+  }
+
+  pollGamepad(dt = 0.016, opts = null) {
+    const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    this._gpLastPollMs = now;
+    const gp = pollGamepad(dt, opts);
+    this.gamepad = gp;
+    if (gp.connected && (!opts || opts.apply !== false)) {
+      if (Math.abs(gp.zoomDelta) > 1e-5) {
+        this.zoom *= Math.exp(_ptClamp(gp.zoomDelta, -0.22, 0.22));
+      }
+      const v5HandlesLook = typeof V5Flight !== 'undefined' && !!V5Flight?.gp?.connected;
+      if (!v5HandlesLook && (Math.abs(gp.lookX) > 0 || Math.abs(gp.lookY) > 0)) {
+        const stepDt = _ptClamp(Number.isFinite(dt) && dt > 0 ? dt : 0.016, 0.001, 0.1);
+        this.lookDX += gp.lookX * 300 * stepDt;
+        this.lookDY += gp.lookY * 220 * stepDt;
+        this.lastLookAt = now;
+      }
+    }
+    return gp;
+  }
+
   setTouchMode(mode, { persist = true } = {}) {
     // Normalize legacy 'on' -> 'stick'
     const norm = mode === 'on' ? 'stick' : (['auto', 'stick', 'arrows', 'off'].includes(mode) ? mode : 'auto');
@@ -581,6 +702,16 @@ class PointerRouter {
     this._moveOut.x = this.stick.x;
     this._moveOut.y = this.stick.y;
     this._moveOut.mag = this.stick.mag;
+    if (this._moveOut.mag === 0 && this.gamepad?.connected && !(typeof V5Flight !== 'undefined' && V5Flight?.gp?.connected)) {
+      const gx = this.gamepad.moveX || 0;
+      const gy = this.gamepad.moveY || 0;
+      const gm = Math.min(1, Math.hypot(gx, gy));
+      if (gm > 0) {
+        this._moveOut.x = gx;
+        this._moveOut.y = gy;
+        this._moveOut.mag = gm;
+      }
+    }
     return this._moveOut;
   }
 
@@ -595,6 +726,16 @@ class PointerRouter {
     const prevMs = this._pinchConsumeMs || now;
     this._pinchConsumeMs = now;
     const dt = _ptClamp((now - prevMs) * 0.001, 0.004, 0.05);
+
+    // Seamless DualSense / Xbox D-Pad zoom integration (never double-applies look/move)
+    if (now - this._gpLastPollMs >= 8) {
+      const gp = pollGamepad(dt);
+      this.gamepad = gp;
+      this._gpLastPollMs = now;
+      if (gp.connected && Math.abs(gp.zoomDelta) > 1e-5) {
+        this.zoom *= Math.exp(_ptClamp(gp.zoomDelta, -0.22, 0.22));
+      }
+    }
 
     // Subtle Apple Maps-style post-pinch coasting inertia (decays smoothly over ~160ms)
     if (!this._pinchActive && Math.abs(this._pinchVel) > 0.02) {
@@ -848,7 +989,7 @@ class PointerRouter {
   }
 
   _emitCleanTap(x, y, now) {
-    // Check double-tap (< 340ms and < 28px apart without pinching)
+    // Check double-tap (< 400ms and < 42px apart without pinching)
     const isDouble = (now - this._lastTap.t) < DOUBLE_TAP_MS
       && Math.hypot(x - this._lastTap.x, y - this._lastTap.y) < DOUBLE_TAP_PX;
 

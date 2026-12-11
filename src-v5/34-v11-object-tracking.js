@@ -429,7 +429,7 @@ const ObjectTracker = (() => {
         #ot-chip {
           position: fixed;
           left: 50%;
-          top: calc(52px + env(safe-area-inset-top, 0px));
+          top: calc(50px + var(--safe-t, env(safe-area-inset-top, 0px)));
           transform: translateX(-50%);
           z-index: 12;
           display: inline-flex;
@@ -450,6 +450,21 @@ const ObjectTracker = (() => {
           max-width: calc(100vw - 24px);
           pointer-events: auto;
           transition: opacity 0.2s ease, border-color 0.2s ease;
+        }
+        body.touch-ui #ot-chip {
+          top: calc(58px + var(--safe-t, env(safe-area-inset-top, 0px)));
+        }
+        /* Keep transient orbit-lock banners & toasts cleanly separated from #ot-chip (zero overlap on desktop & iPad) */
+        body.ot-chip-visible #banner,
+        body:has(#ot-chip:not(.hidden)) #banner {
+          top: calc(100px + var(--safe-t, env(safe-area-inset-top, 0px))) !important;
+        }
+        body.touch-ui.ot-chip-visible #banner,
+        body.touch-ui:has(#ot-chip:not(.hidden)) #banner {
+          top: calc(122px + var(--safe-t, env(safe-area-inset-top, 0px))) !important;
+        }
+        body.ot-chip-visible #v11-levelup-toast {
+          margin-top: 6px;
         }
         #ot-chip.hidden { display: none !important; }
         #ot-chip.orbiting {
@@ -511,6 +526,13 @@ const ObjectTracker = (() => {
           font-size: 12.5px;
         }
         @media (pointer: coarse) {
+          #ot-chip {
+            top: calc(58px + var(--safe-t, env(safe-area-inset-top, 0px)));
+          }
+          body.ot-chip-visible #banner,
+          body:has(#ot-chip:not(.hidden)) #banner {
+            top: calc(122px + var(--safe-t, env(safe-area-inset-top, 0px))) !important;
+          }
           .ot-chip-btn {
             min-height: 44px;
             min-width: 44px;
@@ -518,8 +540,16 @@ const ObjectTracker = (() => {
             font-size: 12.5px;
           }
         }
+        @media (max-width: 1180px) {
+          body:has(#v10-engine-config:not(.hidden)) #ot-chip {
+            left: calc((100vw - min(352px, 34.4vw) - 8px) / 2) !important;
+            max-width: calc(100vw - min(352px, 34.4vw) - 24px) !important;
+          }
+        }
         body.v6-studio-on #ot-reticle,
         body.v6-studio-on #ot-chip,
+        body.v12-tour-active #ot-reticle,
+        body.v12-tour-active #ot-chip,
         body.hud-hidden #ot-reticle,
         body.hud-hidden #ot-chip {
           display: none !important;
@@ -597,14 +627,22 @@ const ObjectTracker = (() => {
     });
   }
 
+  function _setChipVisible(vis) {
+    const on = !!vis;
+    if (_chipEl) _chipEl.classList.toggle('hidden', !on);
+    if (typeof document !== 'undefined' && document.body) {
+      document.body.classList.toggle('ot-chip-visible', on);
+    }
+    _lastChipVis = on;
+  }
+
   function _hideUI() {
     if (_retEl && _lastRetVis) {
       _retEl.classList.add('hidden');
       _lastRetVis = false;
     }
-    if (_chipEl && _lastChipVis) {
-      _chipEl.classList.add('hidden');
-      _lastChipVis = false;
+    if (_lastChipVis || (_chipEl && !_chipEl.classList.contains('hidden')) || (typeof document !== 'undefined' && document.body?.classList?.contains('ot-chip-visible'))) {
+      _setChipVisible(false);
     }
   }
 
@@ -1024,6 +1062,9 @@ const ObjectTracker = (() => {
       if (wd?.active) wd.cancel?.();
       this.phase = 'approaching';
       this.viaWarp = false;
+      if (typeof document !== 'undefined' && document.body && !document.body.classList.contains('v12-tour-active')) {
+        document.body.classList.add('ot-chip-visible');
+      }
       bannerFn?.(`Tracking <b>${_esc(ent.name)}</b> · Approaching orbital insertion`, 2.4);
       return true;
     },
@@ -1113,6 +1154,9 @@ const ObjectTracker = (() => {
 
       aud?.orbitEngage?.();
       if (ent.kind === 'world' && missionFn) missionFn('orbit', { bodyId: ent.id });
+      if (typeof document !== 'undefined' && document.body && !document.body.classList.contains('v12-tour-active')) {
+        document.body.classList.add('ot-chip-visible');
+      }
       const hint = _isTouchDevice(ctx)
         ? `Steer to tilt/skim · Hold <b>BOOST</b> to slingshot free`
         : `<b>WASD</b> adjust orbit · Hold <b>Shift</b> to slingshot free · <b>Esc</b> unlock`;
@@ -1673,7 +1717,8 @@ const ObjectTracker = (() => {
       const scanning = !!((sc && sc.state !== 'idle') || sigs?.scanState);
 
       // Update compact unobtrusive Action Chip (hidden only while warpDrive owns #autopilot-hud)
-      const showChip = !(this.viaWarp && wd?.active) && !scanning;
+      const tourOn = !!(typeof document !== 'undefined' && document.body?.classList?.contains('v12-tour-active'));
+      const showChip = !(this.viaWarp && wd?.active) && !scanning && !tourOn;
       if (showChip) {
         const phaseTxt = this.phase === 'orbiting' ? 'Orbit' : 'Approaching';
         const txt = `◎ Tracking ${ent.name} · ${phaseTxt}`;
@@ -1684,13 +1729,11 @@ const ObjectTracker = (() => {
         if (_chipLandBtn) {
           _chipLandBtn.classList.toggle('hidden', !_lastLandId);
         }
-        if (!_lastChipVis) {
-          _chipEl.classList.remove('hidden');
-          _lastChipVis = true;
+        if (!_lastChipVis || !document.body.classList.contains('ot-chip-visible')) {
+          _setChipVisible(true);
         }
-      } else if (_lastChipVis) {
-        _chipEl.classList.add('hidden');
-        _lastChipVis = false;
+      } else if (_lastChipVis || document.body.classList.contains('ot-chip-visible')) {
+        _setChipVisible(false);
       }
 
       // Project diegetic corner-bracket reticle over locked entity in 3D screen space

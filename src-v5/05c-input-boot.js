@@ -722,6 +722,12 @@ function computeSunBlockedFactor(camPos) {
 let simTime = 0;
 function tick() {
   requestAnimationFrame(tick);
+  // Pause background 3D Solar System simulation & GPU pass while the opaque
+  // 3D Universe Size Comparison WebGL modal owns the viewport (2x iPad GPU headroom!).
+  if (typeof window !== 'undefined' && window.CosmicHistoryLab?.shouldPauseMainRender) {
+    clock.getDelta();
+    return;
+  }
   quality.frame(performance.now());
   const dt = Math.min(clock.getDelta(), 0.05);
   simTime += dt;
@@ -777,6 +783,7 @@ function tick() {
     composer.updateFlare(camera, FLARE_SUN_POS, false, 0, () => 0, dt);
     composer.render(galaxyExplorer.scene, camera);
   } else if (G.state === 'run' && G.phase === 'surface') {
+    if (typeof CosmicEvents !== 'undefined' && CosmicEvents.getState?.().entryActive) CosmicEvents.clearEntryFX?.();
     composer.warpIntensity = damp(composer.warpIntensity, 0, 6, dt);
     composer.bloomStrength = 0.56;
     composer.updateFlare(camera, surface.sunDir, true, surface.vista?.flare || 0, (p, d, max) => surface.sunVisibility(p, d, max), dt);
@@ -801,6 +808,7 @@ function tick() {
     }
     const sczDeep = typeof SeamlessCosmicZoom !== 'undefined' && SeamlessCosmicZoom.active && SeamlessCosmicZoom.scale >= 0.48;
     const flareStr = sczDeep ? 0.0 : (warpDrive.stage === 'warp' ? 0.08 : lerp(0.10, 0.78, sunFar));
+    if (typeof CosmicEvents !== 'undefined') CosmicEvents.update?.(dt, { world, scene, ship, camera, G, audio, simTime });
     composer.setSunBlocked?.(sczDeep ? 1.0 : computeSunBlockedFactor(camera.position));
     composer.updateFlare(camera, FLARE_SUN_POS, false, flareStr, spaceSunVisibility, dt);
     composer.render(scene, camera);
@@ -816,7 +824,7 @@ show('loading', false);
 
 window.__cosmicGame = {
   G, world, surface, ship, astronaut, scene, camera, renderer, composer, quality, speech, audio, pointer, SAVE,
-  startVoyage, warpToWorld, warpToSignature, flyAutopilotToWorld, enterPlanetSurface, leaveSurfaceToSpace, beginAtmosphericDescent,
+  startVoyage, warpToWorld, warpToSignature, flyAutopilotToWorld, enterPlanetSurface, landOnExoplanet, leaveSurfaceToSpace, beginAtmosphericDescent,
   triggerSurfaceInteract, triggerLandOrWarp, openChallengeModal, closeChallengeModal, answerChallenge, toggleStarChart,
   worldProgress, goHome, openHangar, openCodex, NARRATION_MAP,
   assists, scope, pip, triggerTelescope, triggerSignatureOrScope, onGravityAssist, openLightbox, closeLightbox, WORLD_PHOTOS, photoUrl,
@@ -853,12 +861,16 @@ window.__cosmicGame = {
   ComfortUI: typeof ComfortUI !== 'undefined' ? ComfortUI : null,
   CosmicJournal: typeof CosmicJournal !== 'undefined' ? CosmicJournal : null,
   ScaleUnits: typeof ScaleUnits !== 'undefined' ? ScaleUnits : null,
-  // v10 & v11 systems
+  // v10, v11 & v12 systems
   EngineConfig: typeof EngineConfig !== 'undefined' ? EngineConfig : (typeof window !== 'undefined' && window.EngineConfig ? window.EngineConfig : null),
   RPGProgression: typeof RPGProgression !== 'undefined' ? RPGProgression : (typeof window !== 'undefined' ? window.RPGProgression : null),
+  Progression: typeof window !== 'undefined' && window.Progression ? window.Progression : (typeof RPGProgression !== 'undefined' ? RPGProgression : null),
   DiscoveryFog: typeof DiscoveryFog !== 'undefined' ? DiscoveryFog : (typeof window !== 'undefined' ? window.DiscoveryFog : null),
   SeamlessCosmicZoom: typeof SeamlessCosmicZoom !== 'undefined' ? SeamlessCosmicZoom : (typeof window !== 'undefined' ? window.SeamlessCosmicZoom : null),
   ObjectTracker: typeof ObjectTracker !== 'undefined' ? ObjectTracker : (typeof window !== 'undefined' ? window.ObjectTracker : null),
+  CosmicEvents: typeof CosmicEvents !== 'undefined' ? CosmicEvents : (typeof window !== 'undefined' ? window.CosmicEvents : null),
+  ExplorerProfiles: typeof ExplorerProfiles !== 'undefined' ? ExplorerProfiles : (typeof window !== 'undefined' ? window.ExplorerProfiles : null),
+  PlanetariumTour: typeof PlanetariumTour !== 'undefined' ? PlanetariumTour : (typeof window !== 'undefined' ? window.PlanetariumTour : null),
   hangarRover: typeof hangarRover !== 'undefined' ? hangarRover : null,
   hangar
 };

@@ -206,7 +206,12 @@ const V5Flight = {
 
   // Read standard HTML5 Gamepad API (Xbox / DualSense / 8BitDo)
   pollGamepad(dt) {
-    const pads = navigator.getGamepads ? navigator.getGamepads() : null;
+    let pads = null;
+    try {
+      pads = (typeof navigator !== 'undefined' && typeof navigator.getGamepads === 'function') ? navigator.getGamepads() : null;
+    } catch (_) {
+      pads = null;
+    }
     const g = this.gp;
     g.lx = g.ly = g.rx = g.ry = g.climb = 0;
     g.boost = g.jump = g.interact = false;

@@ -167,8 +167,16 @@ function getBodyMeta(bodyId) {
     const m = (p.moons || []).find(x => x.id === bodyId);
     if (m) return m;
   }
-  if (bodyId === 'comet' && world.cometRec) {
-    return { ...world.cometRec.def, icon: '☄', category: 'comet', landmark: 'Anti-Sunward Ion & Dust Tails' };
+  const exoMap = typeof EXOPLANET_SURFACE_META !== 'undefined' ? EXOPLANET_SURFACE_META : (typeof window !== 'undefined' ? window.EXOPLANET_SURFACE_META : null);
+  const exoId = (typeof resolveExoplanetSurfaceId === 'function' ? resolveExoplanetSurfaceId(bodyId) : bodyId);
+  if (exoMap && exoMap[exoId]) return exoMap[exoId];
+  if (bodyId === 'comet' || bodyId === 'comet_67p') {
+    if (typeof CosmicEvents !== 'undefined' && CosmicEvents.COMET_SURFACE_SPEC && bodyId === 'comet_67p') {
+      return { id: 'comet_67p', name: 'Comet 67P', icon: '☄', color: '#8ef0ff', category: 'comet', landmark: 'Active Outgassing Cryo-Jets' };
+    }
+    if (world.cometRec) {
+      return { ...world.cometRec.def, icon: '☄', category: 'comet', landmark: 'Anti-Sunward Ion & Dust Tails' };
+    }
   }
   return SOLAR_BODIES[3];
 }

@@ -272,6 +272,14 @@ const HUDFocus = (() => {
       v9Host.appendChild(_makeQuickModeBtn('btn-v9-archive', '📷 Real NASA Archive', 'Open Real NASA Media Archive & Theater',
         () => window.NasaMediaArchive?.openTheater?.()));
     }
+    if (v9Host && !_el('btn-v12-eclipse')) {
+      v9Host.appendChild(_makeQuickModeBtn('btn-v12-eclipse', '🌑 Total Solar Eclipse', 'Jump to live Total Solar Eclipse Moon umbra over Earth',
+        () => window.CosmicEvents?.jumpToSolarEclipse?.()));
+    }
+    if (v9Host && !_el('btn-v12-comet')) {
+      v9Host.appendChild(_makeQuickModeBtn('btn-v12-comet', '☄ Comet 67P Rendezvous', 'Fly to bilobed Comet 67P with active outgassing cryo-jets',
+        () => window.CosmicEvents?.flyToComet?.('comet_67p')));
+    }
     if (v9Host && !_el('btn-v9-visor')) {
       const visorBtn = _makeQuickModeBtn('btn-v9-visor', '◎ Field Analysis Visor <kbd>F</kbd>', 'Toggle Surface Field Analysis Visor (F)',
         () => window.SurfaceExpedition?.toggleVisor?.());
