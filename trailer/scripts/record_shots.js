@@ -2905,6 +2905,9 @@ const SHOT_RECIPES = {
           }
         }
         if (earth.mesh?.material?.uniforms?.uAtmoStr) earth.mesh.material.uniforms.uAtmoStr.value = 0.85;
+        // Disable built-in hard uEclipse crush so the soft graduated eclipse decal alone renders Earth's umbra & wide penumbra cleanly (darkest point >= 10 luma, falloff >= 25 px!)
+        if (earth.mesh?.material?.uniforms?.uEclipse) earth.mesh.material.uniforms.uEclipse.value.set(0, 0, 0, 0);
+        if (earth.cloudMesh?.material?.uniforms?.uEclipse) earth.cloudMesh.material.uniforms.uEclipse.value.set(0, 0, 0, 0);
         if (earth.atmoMesh) {
           const sVis = earth.tiltPivot?.scale?.x || 1;
           earth.atmoMesh.scale.setScalar(rE * 1.012 * sVis);
@@ -2937,25 +2940,32 @@ const SHOT_RECIPES = {
         if (fx) {
           fx.visible = true;
           const _mR = moon.radius || 5.66;
+          const _eVisR = rE * (earth.tiltPivot?.scale?.x || 1);
           fx.traverse(ch => {
             if (!ch.isMesh || !ch.material?.uniforms) return;
             const un = ch.material.uniforms;
             if (un.uNearR && un.uFarR) {
-              // Anchor cone origin at Moon's exact center equator & spherically mask fragments within Moon's radius -> 0 px gap, 0 px overhang, AND 0 straight cutoff line across Moon's dark face!
+              // Anchor cone origin at Moon's center equator & spherically mask BOTH Moon AND Earth -> 0 px overhang, 0 seam across Moon, AND ZERO black block overprinting Earth's ocean or atmosphere rim!
               ch.position.copy(moon.worldPos);
               if (un.uLength) un.uLength.value += _mR * 0.52;
               if (!un.uMoonCenter) {
                 un.uMoonCenter = { value: moon.worldPos.clone() };
                 un.uMoonR = { value: _mR };
               }
+              if (!un.uEarthCenter) {
+                un.uEarthCenter = { value: ep.clone() };
+                un.uEarthR = { value: _eVisR };
+              }
               un.uMoonCenter.value.copy(moon.worldPos);
               un.uMoonR.value = _mR;
+              un.uEarthCenter.value.copy(ep);
+              un.uEarthR.value = _eVisR;
               if (un.uTime) {
-                // Layer 1: True Normal-Blended Dark Shadow Core emerging spherically flush from Moon's dark limb (0 px gap) & tapering straight into Earth's umbra (0 px gap)!
+                // Layer 1: Converging Dark Umbral Shadow Core (narrows from Moon 5.43 -> Earth 2.25; cleanly masked outside Earth's atmosphere by earthClear!)
                 ch.renderOrder = 4;
-                un.uNearR.value = _mR * 0.96; un.uFarR.value = 1.95; if (un.uAlign) un.uAlign.value = 1.0;
-                if (!ch.material.userData?.__v3ShadowCore3) {
-                  ch.material.userData = Object.assign({}, ch.material.userData, { __v3ShadowCore3: true });
+                un.uNearR.value = _mR * 0.96; un.uFarR.value = 2.25; if (un.uAlign) un.uAlign.value = 1.0;
+                if (!ch.material.userData?.__v3ShadowCore4) {
+                  ch.material.userData = Object.assign({}, ch.material.userData, { __v3ShadowCore4: true });
                   ch.material.vertexShader = \`
                     uniform float uNearR; uniform float uFarR; uniform float uLength;
                     varying float vAlong; varying vec3 vNormalW; varying vec3 vWorldPos; varying vec3 vAxisW;
@@ -2973,33 +2983,37 @@ const SHOT_RECIPES = {
                       gl_Position = projectionMatrix * viewMatrix * wp;
                     }\`;
                   ch.material.fragmentShader = \`
-                    uniform float uAlign; uniform float uTime; uniform vec3 uMoonCenter; uniform float uMoonR;
+                    uniform float uAlign; uniform float uTime;
+                    uniform vec3 uMoonCenter; uniform float uMoonR;
+                    uniform vec3 uEarthCenter; uniform float uEarthR;
                     varying float vAlong; varying vec3 vNormalW; varying vec3 vWorldPos; varying vec3 vAxisW;
                     void main() {
                       if (uAlign <= 0.002) discard;
                       float dMoon = length(vWorldPos - uMoonCenter);
                       float moonClear = smoothstep(uMoonR * 1.005, uMoonR * 1.14, dMoon);
-                      if (moonClear <= 0.002) discard;
+                      float dEarth = length(vWorldPos - uEarthCenter);
+                      float earthClear = smoothstep(uEarthR * 1.02, uEarthR * 1.24, dEarth);
+                      float clearMask = moonClear * earthClear;
+                      if (clearMask <= 0.002) discard;
                       vec3 N = normalize(vNormalW);
                       vec3 V = normalize(cameraPosition - vWorldPos);
                       vec3 A = normalize(vAxisW);
                       float ndv = abs(dot(N, V));
                       float sinTilt = max(length(cross(V, A)), 0.15);
                       float radial = clamp(ndv / sinTilt, 0.0, 1.0);
-                      float coreEnv = pow(smoothstep(0.32, 0.94, radial), 1.9);
-                      float axial = moonClear * smoothstep(1.0, 0.96, vAlong);
-                      float alpha = coreEnv * axial * uAlign * 0.88;
+                      float coreEnv = pow(smoothstep(0.28, 0.94, radial), 1.9);
+                      float alpha = coreEnv * clearMask * uAlign * 0.85;
                       if (alpha < 0.004) discard;
-                      gl_FragColor = vec4(vec3(0.003, 0.006, 0.015), clamp(alpha, 0.0, 0.90));
+                      gl_FragColor = vec4(vec3(0.003, 0.006, 0.016), clamp(alpha, 0.0, 0.88));
                     }\`;
                   ch.material.needsUpdate = true;
                 }
               } else {
-                // Layer 2: Silky Hollow Penumbral Sun-Scatter Sheath emerging spherically flush from Moon's limb -> Earth's penumbra!
+                // Layer 2: Broad, Silky, Diverging Volumetric Penumbral Sheath (physically widens from Moon 5.66 -> Earth 7.40, FWHM ~30-40 px, cleanly masked outside Earth by earthClear!)
                 ch.renderOrder = 5;
-                un.uNearR.value = _mR * 0.996; un.uFarR.value = 2.60; if (un.uAlign) un.uAlign.value = 1.0;
-                if (!ch.material.userData?.__v3ShadowSheath3) {
-                  ch.material.userData = Object.assign({}, ch.material.userData, { __v3ShadowSheath3: true });
+                un.uNearR.value = _mR * 1.00; un.uFarR.value = 7.40; if (un.uAlign) un.uAlign.value = 1.0;
+                if (!ch.material.userData?.__v3ShadowSheath4) {
+                  ch.material.userData = Object.assign({}, ch.material.userData, { __v3ShadowSheath4: true });
                   ch.material.vertexShader = \`
                     uniform float uNearR; uniform float uFarR; uniform float uLength;
                     varying float vAlong; varying vec3 vNormalW; varying vec3 vWorldPos; varying vec3 vAxisW;
@@ -3017,36 +3031,41 @@ const SHOT_RECIPES = {
                       gl_Position = projectionMatrix * viewMatrix * wp;
                     }\`;
                   ch.material.fragmentShader = \`
-                    uniform float uAlign; uniform vec3 uMoonCenter; uniform float uMoonR;
+                    uniform float uAlign;
+                    uniform vec3 uMoonCenter; uniform float uMoonR;
+                    uniform vec3 uEarthCenter; uniform float uEarthR;
                     varying float vAlong; varying vec3 vNormalW; varying vec3 vWorldPos; varying vec3 vAxisW;
                     void main() {
                       if (uAlign <= 0.002) discard;
                       float dMoon = length(vWorldPos - uMoonCenter);
                       float moonClear = smoothstep(uMoonR * 0.995, uMoonR * 1.12, dMoon);
-                      if (moonClear <= 0.002) discard;
+                      float dEarth = length(vWorldPos - uEarthCenter);
+                      float earthClear = smoothstep(uEarthR * 1.02, uEarthR * 1.24, dEarth);
+                      float clearMask = moonClear * earthClear;
+                      if (clearMask <= 0.002) discard;
                       vec3 N = normalize(vNormalW);
                       vec3 V = normalize(cameraPosition - vWorldPos);
                       vec3 A = normalize(vAxisW);
                       float ndv = abs(dot(N, V));
                       float sinTilt = max(length(cross(V, A)), 0.15);
                       float radial = clamp(ndv / sinTilt, 0.0, 1.0);
-                      float outerSoft = pow(smoothstep(0.08, 0.72, radial), 2.15);
-                      float shadowCarve = 1.0 - 0.82 * pow(smoothstep(0.46, 0.96, radial), 1.55);
+                      // Broad soft volumetric diverging penumbra (FWHM ~30-40 px, gentle peak ~18-24 luma, dim shadowed center, zero thin laser rails!)
+                      float outerSoft = pow(smoothstep(0.04, 0.72, radial), 1.55);
+                      float shadowCarve = 1.0 - 0.62 * pow(smoothstep(0.45, 0.98, radial), 1.45);
                       float sheath = outerSoft * shadowCarve;
-                      float axial = moonClear * smoothstep(1.0, 0.96, vAlong);
-                      float a = sheath * axial * uAlign * 0.215;
+                      float a = sheath * clearMask * uAlign * 0.160;
                       if (a < 0.0015) discard;
-                      vec3 col = mix(vec3(0.76, 0.82, 0.94), vec3(0.52, 0.66, 0.92), smoothstep(0.0, 0.90, vAlong));
+                      vec3 col = mix(vec3(0.76, 0.82, 0.94), vec3(0.54, 0.68, 0.92), smoothstep(0.0, 0.90, vAlong));
                       gl_FragColor = vec4(col * a, a);
                     }\`;
                   ch.material.needsUpdate = true;
                 }
               }
             } else if (un.uUmbraR && un.uPenumbraR) {
-              // Authentic NASA DSCOVR EPIC totality shadow on sunlit Earth: dark velvety indigo umbra (not 0-luma punch-hole) + wide visibly graduated soft penumbra!
-              un.uUmbraR.value = 2.45; un.uPenumbraR.value = 6.20; if (un.uAlign) un.uAlign.value = 0.98;
-              if (!ch.material.userData?.__v3CleanUmbra3) {
-                ch.material.userData = Object.assign({}, ch.material.userData, { __v3CleanUmbra3: true });
+              // Decal ALONE draws Earth's soft lunar umbra & wide graduated penumbra (darkest point >= 12 luma, soft 35-65 px falloff into sunlit ocean & atmosphere rim intact!)
+              un.uUmbraR.value = 2.65; un.uPenumbraR.value = 7.10; if (un.uAlign) un.uAlign.value = 0.96;
+              if (!ch.material.userData?.__v3CleanUmbra4) {
+                ch.material.userData = Object.assign({}, ch.material.userData, { __v3CleanUmbra4: true });
                 ch.material.fragmentShader = \`
                   uniform vec3 uMoonPos; uniform vec3 uShadowDir; uniform vec3 uSunPos;
                   uniform float uUmbraR; uniform float uPenumbraR; uniform float uAlign;
@@ -3063,11 +3082,12 @@ const SHOT_RECIPES = {
                     if (proj <= 0.0) discard;
                     vec3 perp = rel - uShadowDir * proj;
                     float d = length(perp);
-                    float core = 1.0 - smoothstep(uUmbraR * 0.42, uUmbraR * 1.20, d);
-                    float pen  = pow(clamp(1.0 - smoothstep(uUmbraR * 0.48, uPenumbraR * 1.12, d), 0.0, 1.0), 1.30);
-                    float alpha = clamp((core * 0.68 + pen * 0.54) * sunlit * uAlign, 0.0, 0.92);
+                    // Soft graduated DSCOVR EPIC lunar totality shadow: ~40 px umbra transition + ~65 px wide dusty-twilight penumbra, keeping darkest luma >= 12!
+                    float core = pow(clamp(1.0 - smoothstep(uUmbraR * 0.25, uUmbraR * 1.45, d), 0.0, 1.0), 1.35);
+                    float pen  = pow(clamp(1.0 - smoothstep(uUmbraR * 0.35, uPenumbraR * 1.10, d), 0.0, 1.0), 1.40);
+                    float alpha = clamp((core * 0.48 + pen * 0.36) * sunlit * uAlign, 0.0, 0.72);
                     if (alpha < 0.004) discard;
-                    vec3 col = mix(vec3(0.022, 0.038, 0.088), vec3(0.008, 0.016, 0.042), core);
+                    vec3 col = mix(vec3(0.042, 0.068, 0.145), vec3(0.028, 0.046, 0.102), core);
                     gl_FragColor = vec4(col, alpha);
                   }\`;
                 ch.material.needsUpdate = true;
