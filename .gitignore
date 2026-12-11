@@ -18,3 +18,14 @@ node_modules/
 
 # Full-size photo downloads (8.8 MB; re-download from real-images/CREDITS.md links)
 real-images/originals/
+
+# Trailer intermediate capture clips, stills, titles & audio stems (reproducible via trailer/scripts/)
+trailer/clips/
+trailer/stills/
+trailer/titles/
+trailer/.tmp/
+trailer/audio/*.wav
+trailer/audio/*.m4a
+trailer/audio/vo/
+__pycache__/
+*.pyc
