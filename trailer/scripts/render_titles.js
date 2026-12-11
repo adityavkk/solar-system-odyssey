@@ -1,17 +1,18 @@
 #!/usr/bin/env node
 /**
- * Prestige Aerospace Motion Graphics & Title Overlay Renderer
- * for Solar System Odyssey (v12.2) Official Cinema Teaser Trailer (1920x1080, 60 FPS).
+ * Editorial Brand Motion Graphics & Title Overlay Renderer
+ * for Odyssey (v13.1) - Official Cinema Trailer (V3) (1920x1080, 60 FPS).
  *
- * Reads trailer/docs/storyboard.json and renders razor-sharp, anti-aliased
- * 1920x1080 transparent RGBA PNG overlays via headless Chromium CDP:
- *   - trailer/titles/T01.png .. T06.png       (Kinetic aerospace super-titles + subtitles)
- *   - trailer/titles/T09_vignette.png         (Feathered atmospheric cosmic scrim)
- *   - trailer/titles/T09_headline.png         (Monumental title lockup + orbital halo)
- *   - trailer/titles/T09_subtitle.png         (Tracked feature subtitle + gold hairlines)
- *   - trailer/titles/T09_cta.png              (Glassmorphic aerospace CTA pill)
+ * Reads trailer/docs/storyboard.json and renders anti-aliased 1920x1080
+ * transparent RGBA PNG overlays via headless Chromium CDP:
+ *   - trailer/titles/T01.png .. T05.png       (Editorial chapter super-titles)
+ *   - trailer/titles/T09_vignette.png         (Feathered obsidian atmospheric scrim)
+ *   - trailer/titles/T09_headline.png         (ODYSSEY wordmark + 1px cyan hairline rule)
+ *   - trailer/titles/T09_subtitle.png         (Tracked tagline + subtle cyan hairlines)
+ *   - trailer/titles/T09_cta.png              (Obsidian-glass luminous cyan CTA pill)
  *   - trailer/titles/T09_url.png              (Clean monospace live URL)
- *   - trailer/titles/titles_preview_sheet.png (3x3 visual proof contact sheet)
+ *   - trailer/titles/T09_composite.png        (Combined transparent RGBA End Slate proof)
+ *   - trailer/titles/titles_preview_sheet.png (3x3 visual verification contact sheet)
  */
 'use strict';
 
@@ -29,6 +30,15 @@ const { CHROME } = require('./env_bins');
 const WIDTH = 1920;
 const HEIGHT = 1080;
 
+const BRAND = {
+  spaceBg: '#02040a',
+  headline: '#f0f8ff',
+  cyan: '#6ee7ff',
+  cyanRgb: '110, 231, 255',
+  subInk: 'rgba(224, 240, 255, 0.92)',
+  urlInk: '#a8e6ff'
+};
+
 function sleep(ms) {
   return new Promise(resolve => setTimeout(resolve, ms));
 }
@@ -42,7 +52,7 @@ function escapeHtml(str) {
 }
 
 function hexToRgb(hex) {
-  const clean = String(hex || '#38BDF8').replace('#', '');
+  const clean = String(hex || BRAND.cyan).replace('#', '');
   const n = parseInt(clean, 16);
   return { r: (n >> 16) & 255, g: (n >> 8) & 255, b: n & 255 };
 }
@@ -50,14 +60,6 @@ function hexToRgb(hex) {
 function rgba(hex, a) {
   const { r, g, b } = hexToRgb(hex);
   return `rgba(${r}, ${g}, ${b}, ${a})`;
-}
-
-function blendWithWhite(hex, ratio, alpha = 0.92) {
-  const { r, g, b } = hexToRgb(hex);
-  const mr = Math.round(r + (255 - r) * ratio);
-  const mg = Math.round(g + (255 - g) * ratio);
-  const mb = Math.round(b + (255 - b) * ratio);
-  return `rgba(${mr}, ${mg}, ${mb}, ${alpha})`;
 }
 
 function renderSegmentedText(rawText, dotClass) {
@@ -74,7 +76,7 @@ function renderSegmentedText(rawText, dotClass) {
 }
 
 async function launchCdpSession() {
-  const userDir = fs.mkdtempSync(path.join(os.tmpdir(), 'sso-titles-'));
+  const userDir = fs.mkdtempSync(path.join(os.tmpdir(), 'odyssey-titles-'));
   const port = 9400 + Math.floor(Math.random() * 500);
 
   const proc = spawn(CHROME, [
@@ -150,7 +152,7 @@ async function launchCdpSession() {
   async function renderHtmlToPng(html, outPath, { transparent = true, measureSelector = null } = {}) {
     await send('Emulation.setDefaultBackgroundColorOverride', transparent
       ? { color: { r: 0, g: 0, b: 0, a: 0 } }
-      : { color: { r: 3, g: 6, b: 14, a: 1 } }
+      : { color: { r: 2, g: 4, b: 10, a: 1 } }
     );
     await send('Page.setDocumentContent', { frameId, html });
     await send('Runtime.evaluate', {
@@ -229,23 +231,23 @@ function baseDoc(styles, bodyHtml) {
 }
 
 /**
- * Super-Title HTML generator (T01 - T06)
- * Prestige aerospace telemetry aesthetic driven directly by storyboard.json:
- * - Wide ultra-soft feathered elliptical radial contrast scrim (never a hard box)
- * - Micro eyebrow telemetry index (eyebrowNum // eyebrowLabel) with glowing diamond pip
- * - Crisp luminous cool-white geometric uppercase display headline (+0.16em tracking)
- * - Sleek 2px glowing accent gradient hairline rule + optical anchor pip
- * - Clean tracked subtitle line (titleObj.sub) beneath the accent rule
+ * Super-Title HTML generator (T01..T05)
+ * Matches Odyssey v13.1 editorial brand identity:
+ * - Feathered obsidian radial + top-left directional scrim (legible over bright clouds and deep space)
+ * - Uppercase eyebrow with 2.8px tracking in shot accentHex (#6ee7ff default)
+ * - Crisp #f0f8ff editorial headline (0.20em tracking on ODYSSEY, 0.12em on chapter cards)
+ *   with subtle luminous cyan halo (0 0 28px rgba(110, 231, 255, 0.28))
+ * - Signature 1px centered gradient cyan hairline rule with soft cyan glow
+ * - Clean tracked uppercase subtitle with accent-tinted middots
  */
 function buildSuperTitleHtml(titleObj) {
-  const accent = titleObj.accentHex || titleObj.accentColor || '#38BDF8';
-  const eyebrowTint = blendWithWhite(accent, 0.70, 0.92);
-  const subTint = blendWithWhite(accent, 0.84, 0.92);
-  const eyebrowNum = String(titleObj.eyebrowNum || titleObj.id.replace(/\D+/g, '') || '00');
-  const eyebrowLabel = String(titleObj.eyebrowLabel || 'TELEMETRY');
+  const accent = titleObj.accentHex || titleObj.accentColor || BRAND.cyan;
+  const eyebrowNum = String(titleObj.eyebrowNum || titleObj.id.replace(/\D+/g, '') || '01');
+  const eyebrowLabel = String(titleObj.eyebrowLabel || 'CHAPTER');
+  const headlineText = String(titleObj.text || '').trim();
   const subText = String(titleObj.sub || '').trim();
+  const isWordmark = headlineText.toUpperCase() === 'ODYSSEY';
 
-  // Compute safe-margin anchor coordinates based on position or explicit safeCoordsPct
   const pos = titleObj.position || 'top_left';
   let defaultX = 11.5;
   let defaultY = 19.0;
@@ -258,31 +260,49 @@ function buildSuperTitleHtml(titleObj) {
   const anchorX = Math.round((xPct / 100) * WIDTH);
   const anchorY = Math.round((yPct / 100) * HEIGHT);
 
-  // Estimate visual width from both headline and subtitle so scrim & rule fit cleanly
-  const estHeadWidth = Math.max(460, Math.round(String(titleObj.text || '').length * 44));
-  const estSubWidth = Math.round(subText.length * 16.5);
+  const headSize = isWordmark ? 68 : 54;
+  const headTracking = isWordmark ? '0.20em' : '0.12em';
+
+  // Estimate visual lockup width so the feathered radial contrast scrim wraps smoothly
+  const charStep = isWordmark ? 58 : 42;
+  const estHeadWidth = Math.max(420, Math.round(headlineText.length * charStep));
+  const estSubWidth = Math.round(subText.length * 14.5);
   const estLockupWidth = Math.max(estHeadWidth, estSubWidth);
 
-  const scrimCx = Math.round(anchorX + estLockupWidth * 0.45);
-  const scrimCy = anchorY + 8;
-  const scrimRx = Math.round(Math.max(660, estLockupWidth * 0.56 + 400));
-  const scrimRy = 395;
+  const scrimCx = Math.round(anchorX + estLockupWidth * 0.44);
+  const scrimCy = anchorY + 4;
+  const scrimRx = Math.round(Math.max(620, estLockupWidth * 0.56 + 340));
+  const scrimRy = 325;
 
-  const ruleWidth = Math.min(820, Math.max(390, Math.round(estLockupWidth * 0.80)));
+  const washDir = pos === 'bottom_left' ? '34deg' : '146deg';
 
   const styles = `
-    .scrim {
+    .scrim-wash {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      background: linear-gradient(
+        ${washDir},
+        rgba(2, 4, 10, 0.68) 0%,
+        rgba(2, 4, 10, 0.42) 14%,
+        rgba(2, 4, 10, 0.14) 28%,
+        rgba(2, 4, 10, 0.02) 38%,
+        rgba(2, 4, 10, 0.0) 46%
+      );
+    }
+
+    .scrim-pillow {
       position: fixed;
       inset: 0;
       pointer-events: none;
       background: radial-gradient(
         ellipse ${scrimRx}px ${scrimRy}px at ${scrimCx}px ${scrimCy}px,
-        rgba(2, 5, 14, 0.80) 0%,
-        rgba(2, 5, 14, 0.66) 24%,
-        rgba(2, 5, 14, 0.40) 48%,
-        rgba(2, 5, 14, 0.16) 72%,
-        rgba(2, 5, 14, 0.04) 88%,
-        rgba(2, 5, 14, 0.0) 100%
+        rgba(2, 4, 10, 0.80) 0%,
+        rgba(2, 4, 10, 0.66) 28%,
+        rgba(2, 4, 10, 0.38) 52%,
+        rgba(2, 4, 10, 0.14) 76%,
+        rgba(2, 4, 10, 0.03) 90%,
+        rgba(2, 4, 10, 0.0) 100%
       );
     }
 
@@ -299,175 +319,144 @@ function buildSuperTitleHtml(titleObj) {
     .eyebrow {
       display: inline-flex;
       align-items: center;
-      gap: 11px;
-      margin-bottom: 10px;
-      padding-left: 2px;
-      font-family: 'SF Mono', 'Avenir Next', Menlo, ui-monospace, monospace;
-      font-size: 14px;
-      font-weight: 600;
-      letter-spacing: 0.28em;
+      gap: 10px;
+      margin-bottom: 11px;
+      font-family: 'Avenir Next', -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Helvetica Neue', sans-serif;
+      font-size: 13.5px;
+      font-weight: 700;
+      letter-spacing: 2.8px;
       line-height: 1;
       text-transform: uppercase;
+      color: ${accent};
       text-shadow:
-        0 1px 4px rgba(2, 5, 14, 0.92),
-        0 2px 14px rgba(2, 5, 14, 0.68);
+        0 1px 5px rgba(2, 4, 10, 0.96),
+        0 2px 14px rgba(2, 4, 10, 0.80),
+        0 0 14px ${rgba(accent, 0.28)};
     }
 
     .eyebrow-pip {
-      width: 7px;
-      height: 7px;
+      width: 6px;
+      height: 6px;
       flex: 0 0 auto;
       transform: rotate(45deg);
       background: ${accent};
       box-shadow:
-        0 0 8px ${rgba(accent, 0.95)},
-        0 0 18px ${rgba(accent, 0.55)};
-      margin-right: 2px;
+        0 0 8px ${rgba(accent, 0.90)},
+        0 0 18px ${rgba(accent, 0.45)};
     }
 
     .eyebrow-num {
+      font-variant-numeric: tabular-nums;
       color: ${accent};
     }
 
-    .eyebrow-sep {
-      color: ${rgba(accent, 0.65)};
-      font-weight: 500;
-      margin: 0 -2px;
+    .eyebrow-dot {
+      color: ${rgba(accent, 0.72)};
+      letter-spacing: 0;
+      margin-left: -2.8px;
     }
 
     .eyebrow-label {
-      color: ${eyebrowTint};
+      color: ${accent};
     }
 
     .headline {
       display: inline-flex;
       align-items: center;
-      gap: 18px;
-      font-family: 'Avenir Next', 'Inter', 'Helvetica Neue', sans-serif;
-      font-size: 56px;
-      font-weight: 700;
-      line-height: 1.08;
-      letter-spacing: 0.16em;
-      color: #F8FAFC;
+      gap: 16px;
+      font-family: 'Avenir Next', -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Helvetica Neue', sans-serif;
+      font-size: ${headSize}px;
+      font-weight: 600;
+      line-height: 1.06;
+      letter-spacing: ${headTracking};
+      color: ${BRAND.headline};
       white-space: nowrap;
       text-transform: uppercase;
       text-shadow:
-        0 2px 6px rgba(2, 5, 14, 0.96),
-        0 6px 26px rgba(2, 5, 14, 0.84),
-        0 0 18px rgba(2, 5, 14, 0.74),
-        0 0 28px ${rgba(accent, 0.22)};
+        0 2px 8px rgba(2, 4, 10, 0.96),
+        0 6px 26px rgba(2, 4, 10, 0.82),
+        0 0 28px rgba(${BRAND.cyanRgb}, 0.28);
     }
 
     .headline-dot {
       color: ${accent};
-      font-size: 54px;
+      font-size: ${headSize}px;
       line-height: 1;
       letter-spacing: 0;
-      margin-left: -0.16em;
+      margin-left: -${headTracking};
       text-shadow:
-        0 0 12px ${rgba(accent, 0.85)},
-        0 2px 8px rgba(2, 5, 14, 0.85);
+        0 0 12px ${rgba(accent, 0.82)},
+        0 2px 8px rgba(2, 4, 10, 0.88);
     }
 
-    .rule-row {
-      margin-top: 11px;
-      display: flex;
-      align-items: center;
-      position: relative;
-      height: 14px;
+    .odyssey-rule-wrap {
+      width: 100%;
+      min-width: 360px;
+      margin: 15px 0 14px;
+      filter: drop-shadow(0 1px 4px rgba(2, 4, 10, 0.80));
     }
 
-    .rule-pip {
-      width: 7px;
-      height: 7px;
-      transform: rotate(45deg);
-      background: #FFFFFF;
-      border: 1.5px solid ${accent};
+    .odyssey-rule {
+      width: 100%;
+      height: 1px;
+      background: linear-gradient(
+        90deg,
+        rgba(${BRAND.cyanRgb}, 0) 0%,
+        rgba(${BRAND.cyanRgb}, 0.78) 50%,
+        rgba(${BRAND.cyanRgb}, 0) 100%
+      );
       box-shadow:
-        0 0 8px ${rgba(accent, 0.95)},
-        0 0 20px ${rgba(accent, 0.62)};
-      flex: 0 0 auto;
-      z-index: 2;
-    }
-
-    .rule-svg {
-      margin-left: 6px;
-      height: 22px;
-      width: ${Math.round(ruleWidth * 1.15)}px;
-      overflow: visible;
-      display: block;
+        0 0 12px rgba(${BRAND.cyanRgb}, 0.56),
+        0 0 26px rgba(${BRAND.cyanRgb}, 0.28);
     }
 
     .subline {
-      margin-top: 10px;
-      padding-left: 2px;
       display: inline-flex;
       align-items: center;
-      gap: 12px;
-      font-family: 'Avenir Next', 'Inter', 'Helvetica Neue', sans-serif;
-      font-size: 18px;
+      gap: 11px;
+      font-family: 'Avenir Next', -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Helvetica Neue', sans-serif;
+      font-size: 16.5px;
       font-weight: 600;
-      line-height: 1.15;
-      letter-spacing: 0.22em;
-      color: ${subTint};
+      line-height: 1.18;
+      letter-spacing: 0.18em;
+      color: ${BRAND.subInk};
       white-space: nowrap;
       text-transform: uppercase;
       text-shadow:
-        0 1px 5px rgba(2, 5, 14, 0.94),
-        0 3px 16px rgba(2, 5, 14, 0.72),
-        0 0 16px ${rgba(accent, 0.22)};
+        0 1px 5px rgba(2, 4, 10, 0.96),
+        0 3px 16px rgba(2, 4, 10, 0.78),
+        0 0 16px rgba(${BRAND.cyanRgb}, 0.16);
     }
 
     .sub-dot {
       color: ${accent};
-      font-size: 22px;
+      font-size: 20px;
       line-height: 1;
       letter-spacing: 0;
-      margin-left: -0.16em;
-      text-shadow: 0 0 10px ${rgba(accent, 0.85)};
+      margin-left: -0.18em;
+      text-shadow:
+        0 0 10px ${rgba(accent, 0.80)},
+        0 1px 4px rgba(2, 4, 10, 0.85);
     }
   `;
 
-  const headlineHtml = renderSegmentedText(titleObj.text, 'headline-dot');
+  const headlineHtml = renderSegmentedText(headlineText, 'headline-dot');
   const subHtml = subText
     ? `<div class="subline">${renderSegmentedText(subText, 'sub-dot')}</div>`
     : '';
 
   const body = `
-    <div class="scrim"></div>
+    <div class="scrim-wash"></div>
+    <div class="scrim-pillow"></div>
     <div class="lockup" id="measure-target">
       <div class="eyebrow">
         <span class="eyebrow-pip"></span>
         <span class="eyebrow-num">${escapeHtml(eyebrowNum)}</span>
-        <span class="eyebrow-sep">//</span>
+        <span class="eyebrow-dot">&middot;</span>
         <span class="eyebrow-label">${escapeHtml(eyebrowLabel)}</span>
       </div>
       <div class="headline">${headlineHtml}</div>
-      <div class="rule-row">
-        <span class="rule-pip"></span>
-        <svg class="rule-svg" viewBox="0 0 ${Math.round(ruleWidth * 1.15)} 22" xmlns="http://www.w3.org/2000/svg">
-          <defs>
-            <linearGradient id="ruleGrad" x1="0%" y1="0%" x2="100%" y2="0%">
-              <stop offset="0%" stop-color="#FFFFFF" stop-opacity="1" />
-              <stop offset="10%" stop-color="${accent}" stop-opacity="1" />
-              <stop offset="48%" stop-color="${accent}" stop-opacity="0.82" />
-              <stop offset="78%" stop-color="${accent}" stop-opacity="0.22" />
-              <stop offset="100%" stop-color="${accent}" stop-opacity="0" />
-            </linearGradient>
-            <linearGradient id="traceGrad" x1="0%" y1="0%" x2="100%" y2="0%">
-              <stop offset="0%" stop-color="#F8FAFC" stop-opacity="0.24" />
-              <stop offset="68%" stop-color="#F8FAFC" stop-opacity="0.09" />
-              <stop offset="100%" stop-color="#F8FAFC" stop-opacity="0" />
-            </linearGradient>
-            <filter id="ruleGlow" x="-4%" y="-250%" width="110%" height="600%">
-              <feGaussianBlur stdDeviation="4.5" />
-            </filter>
-          </defs>
-          <rect x="0" y="10.5" width="${Math.round(ruleWidth * 1.15)}" height="1" fill="url(#traceGrad)" />
-          <rect x="0" y="9.5" width="${ruleWidth}" height="3" rx="1.5" fill="url(#ruleGrad)" filter="url(#ruleGlow)" opacity="0.72" />
-          <rect x="0" y="10" width="${ruleWidth}" height="2" rx="1" fill="url(#ruleGrad)" />
-        </svg>
-      </div>
+      <div class="odyssey-rule-wrap"><div class="odyssey-rule"></div></div>
       ${subHtml}
     </div>
   `;
@@ -476,8 +465,9 @@ function buildSuperTitleHtml(titleObj) {
 }
 
 /**
- * T09 Layer 1: Feathered atmospheric dark cosmic gradient scrim
- * Preserves live shimmering Earth/Eclipse horizon in the lower third.
+ * T09 Layer 1: Feathered obsidian atmospheric cosmic scrim
+ * Keeps ODYSSEY, tagline, CTA pill, and URL crisp over bright clouds or aurora
+ * while preserving Earth's luminous emerald aurora horizon in the lower third.
  */
 function buildT09VignetteHtml() {
   const styles = `
@@ -486,47 +476,47 @@ function buildT09VignetteHtml() {
       inset: 0;
       background: linear-gradient(
         180deg,
-        rgba(3, 6, 14, 0.76) 0%,
-        rgba(3, 6, 14, 0.72) 24%,
-        rgba(3, 6, 14, 0.68) 46%,
-        rgba(3, 6, 14, 0.50) 64%,
-        rgba(3, 6, 14, 0.28) 80%,
-        rgba(3, 6, 14, 0.18) 100%
+        rgba(2, 4, 10, 0.80) 0%,
+        rgba(2, 4, 10, 0.76) 24%,
+        rgba(2, 4, 10, 0.72) 48%,
+        rgba(2, 4, 10, 0.56) 66%,
+        rgba(2, 4, 10, 0.28) 82%,
+        rgba(2, 4, 10, 0.14) 100%
       );
     }
-    .vignette-center-lift {
+    .vignette-center-pillow {
       position: fixed;
       inset: 0;
       background: radial-gradient(
-        ellipse 66% 42% at 50% 44%,
-        rgba(2, 5, 13, 0.26) 0%,
-        rgba(2, 5, 13, 0.12) 52%,
-        rgba(2, 5, 13, 0.0) 100%
+        ellipse 64% 44% at 50% 48%,
+        rgba(2, 4, 10, 0.44) 0%,
+        rgba(2, 4, 10, 0.24) 48%,
+        rgba(2, 4, 10, 0.0) 100%
       );
     }
     .vignette-edges {
       position: fixed;
       inset: 0;
       background: radial-gradient(
-        ellipse 82% 88% at 50% 62%,
-        rgba(3, 6, 14, 0.0) 58%,
-        rgba(2, 4, 11, 0.34) 100%
+        ellipse 84% 88% at 50% 60%,
+        rgba(2, 4, 10, 0.0) 56%,
+        rgba(2, 4, 10, 0.38) 100%
       );
     }
   `;
   return baseDoc(styles, `
     <div class="vignette-base"></div>
-    <div class="vignette-center-lift"></div>
+    <div class="vignette-center-pillow"></div>
     <div class="vignette-edges"></div>
   `);
 }
 
 /**
- * T09 Layer 2: Monumental End Slate Headline + Celestial Orbital Halo Ring SVG
- * Centered upper-middle (y = 33% -> 356px)
+ * T09 Layer 2: Monumental ODYSSEY wordmark + Signature 1px Centered Gradient Cyan Hairline Rule
+ * Centered upper-middle (y = 33.5% -> 362px)
  */
 function buildT09HeadlineHtml(headlineText) {
-  const cy = Math.round(HEIGHT * 0.33);
+  const cy = Math.round(HEIGHT * 0.335);
   const styles = `
     .halo-svg {
       position: fixed;
@@ -537,130 +527,88 @@ function buildT09HeadlineHtml(headlineText) {
       pointer-events: none;
     }
 
-    .headline-wrap {
+    .headline-block {
       position: fixed;
       left: 50%;
       top: ${cy}px;
       transform: translate(-50%, -50%);
-      display: inline-grid;
-      place-items: center;
+      display: inline-flex;
+      flex-direction: column;
+      align-items: center;
     }
 
-    .headline-shadow,
-    .headline-fill {
-      grid-area: 1 / 1;
-      font-family: 'Avenir Next', 'Inter', 'Helvetica Neue', sans-serif;
-      font-size: 86px;
-      font-weight: 700;
-      line-height: 1.05;
-      letter-spacing: 0.16em;
-      padding-left: 0.16em;
+    .headline-wordmark {
+      font-family: 'Avenir Next', -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Helvetica Neue', sans-serif;
+      font-size: 98px;
+      font-weight: 600;
+      line-height: 1.04;
+      letter-spacing: 0.20em;
+      padding-left: 0.20em;
+      color: ${BRAND.headline};
       white-space: nowrap;
       text-transform: uppercase;
-    }
-
-    .headline-shadow {
-      color: transparent;
       text-shadow:
-        0 4px 12px rgba(2, 5, 14, 0.92),
-        0 12px 42px rgba(2, 5, 14, 0.72),
-        0 0 38px rgba(251, 191, 36, 0.24),
-        0 0 72px rgba(56, 189, 248, 0.14);
+        0 3px 10px rgba(2, 4, 10, 0.96),
+        0 10px 38px rgba(2, 4, 10, 0.80),
+        0 0 28px rgba(${BRAND.cyanRgb}, 0.28),
+        0 0 64px rgba(${BRAND.cyanRgb}, 0.14);
     }
 
-    .headline-fill {
+    .headline-rule {
+      width: 440px;
+      height: 1px;
+      margin-top: 22px;
       background: linear-gradient(
-        180deg,
-        #FFFFFF 0%,
-        #F8FAFC 34%,
-        #FEF3C7 68%,
-        #F5C85B 100%
+        90deg,
+        rgba(${BRAND.cyanRgb}, 0) 0%,
+        rgba(${BRAND.cyanRgb}, 0.78) 50%,
+        rgba(${BRAND.cyanRgb}, 0) 100%
       );
-      -webkit-background-clip: text;
-      background-clip: text;
-      -webkit-text-fill-color: transparent;
-      filter: drop-shadow(0 1px 0 rgba(255, 255, 255, 0.12));
+      box-shadow:
+        0 0 12px rgba(${BRAND.cyanRgb}, 0.56),
+        0 0 28px rgba(${BRAND.cyanRgb}, 0.28);
     }
   `;
 
-  const svgFlourish = `
+  const svgHalo = `
     <svg class="halo-svg" viewBox="0 0 ${WIDTH} ${HEIGHT}" xmlns="http://www.w3.org/2000/svg">
       <defs>
-        <radialGradient id="coreGlow" cx="50%" cy="50%" r="50%">
-          <stop offset="0%" stop-color="#FDE68A" stop-opacity="0.16" />
-          <stop offset="42%" stop-color="#38BDF8" stop-opacity="0.06" />
-          <stop offset="100%" stop-color="#03060E" stop-opacity="0" />
+        <radialGradient id="odysseyCoreGlow" cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stop-color="#6EE7FF" stop-opacity="0.14" />
+          <stop offset="48%" stop-color="#6EE7FF" stop-opacity="0.04" />
+          <stop offset="100%" stop-color="#02040A" stop-opacity="0" />
         </radialGradient>
 
-        <linearGradient id="eclipseRingGrad" x1="18%" y1="8%" x2="82%" y2="92%">
-          <stop offset="0%" stop-color="#7DD3FC" stop-opacity="0.14" />
-          <stop offset="32%" stop-color="#F8FAFC" stop-opacity="0.28" />
-          <stop offset="56%" stop-color="#FDE68A" stop-opacity="0.52" />
-          <stop offset="78%" stop-color="#FBBF24" stop-opacity="0.22" />
-          <stop offset="100%" stop-color="#38BDF8" stop-opacity="0.06" />
+        <linearGradient id="orbitalTrace" x1="0%" y1="50%" x2="100%" y2="50%">
+          <stop offset="0%" stop-color="#6EE7FF" stop-opacity="0" />
+          <stop offset="22%" stop-color="#6EE7FF" stop-opacity="0.26" />
+          <stop offset="50%" stop-color="#F0F8FF" stop-opacity="0.18" />
+          <stop offset="78%" stop-color="#6EE7FF" stop-opacity="0.26" />
+          <stop offset="100%" stop-color="#6EE7FF" stop-opacity="0" />
         </linearGradient>
 
-        <linearGradient id="orbitEllipseGrad" x1="0%" y1="50%" x2="100%" y2="50%">
-          <stop offset="0%" stop-color="#38BDF8" stop-opacity="0.0" />
-          <stop offset="16%" stop-color="#7DD3FC" stop-opacity="0.42" />
-          <stop offset="50%" stop-color="#FDE68A" stop-opacity="0.18" />
-          <stop offset="84%" stop-color="#FBBF24" stop-opacity="0.48" />
-          <stop offset="100%" stop-color="#FBBF24" stop-opacity="0.0" />
-        </linearGradient>
-
-        <radialGradient id="flareGlow" cx="50%" cy="50%" r="50%">
-          <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.98" />
-          <stop offset="28%" stop-color="#FDE68A" stop-opacity="0.72" />
-          <stop offset="62%" stop-color="#FBBF24" stop-opacity="0.18" />
-          <stop offset="100%" stop-color="#FBBF24" stop-opacity="0" />
-        </radialGradient>
-
-        <radialGradient id="cyanPipGlow" cx="50%" cy="50%" r="50%">
-          <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.95" />
-          <stop offset="38%" stop-color="#38BDF8" stop-opacity="0.65" />
-          <stop offset="100%" stop-color="#38BDF8" stop-opacity="0" />
-        </radialGradient>
-
-        <mask id="ringCutoutMask">
+        <mask id="wordmarkClearMask">
           <rect width="${WIDTH}" height="${HEIGHT}" fill="white" />
-          <rect x="240" y="${cy - 54}" width="1440" height="108" rx="44" fill="#3a3a3a" />
+          <rect x="610" y="${cy - 68}" width="700" height="106" rx="44" fill="#282828" />
+          <rect x="680" y="${cy + 34}" width="560" height="60" fill="black" />
         </mask>
       </defs>
 
-      <ellipse cx="960" cy="${cy}" rx="560" ry="120" fill="url(#coreGlow)" />
+      <ellipse cx="960" cy="${cy - 8}" rx="490" ry="105" fill="url(#odysseyCoreGlow)" />
 
-      <g mask="url(#ringCutoutMask)">
-        <circle cx="960" cy="${cy - 4}" r="96" fill="none" stroke="url(#eclipseRingGrad)" stroke-width="1.35" />
-        <circle cx="960" cy="${cy - 4}" r="112" fill="none" stroke="rgba(186, 230, 253, 0.16)" stroke-width="0.9" stroke-dasharray="4 9" />
-
-        <g transform="rotate(-3.6 960 ${cy})">
-          <ellipse cx="960" cy="${cy}" rx="545" ry="68" fill="none" stroke="url(#orbitEllipseGrad)" stroke-width="1.35" />
-          <ellipse cx="960" cy="${cy}" rx="600" ry="78" fill="none" stroke="rgba(125, 211, 252, 0.10)" stroke-width="0.85" />
+      <g mask="url(#wordmarkClearMask)">
+        <g transform="rotate(-1.8 960 ${cy - 10})">
+          <ellipse cx="960" cy="${cy - 10}" rx="480" ry="42" fill="none" stroke="url(#orbitalTrace)" stroke-width="1" />
         </g>
-      </g>
-
-      <line x1="960" y1="${cy - 134}" x2="960" y2="${cy - 114}" stroke="rgba(253, 230, 138, 0.58)" stroke-width="1.2" />
-      <polygon points="960,${cy - 104} 964,${cy - 100} 960,${cy - 96} 956,${cy - 100}" fill="#FDE68A" opacity="0.90" />
-
-      <g transform="translate(${960 + 70}, ${cy - 70})">
-        <circle cx="0" cy="0" r="24" fill="url(#flareGlow)" />
-        <line x1="-22" y1="0" x2="22" y2="0" stroke="#FFFBEB" stroke-width="1.15" opacity="0.78" />
-        <line x1="0" y1="-16" x2="0" y2="16" stroke="#FFFBEB" stroke-width="1.05" opacity="0.68" />
-        <circle cx="0" cy="0" r="2.8" fill="#FFFFFF" />
-      </g>
-
-      <g transform="translate(${960 - 442}, ${cy + 65})">
-        <circle cx="0" cy="0" r="13" fill="url(#cyanPipGlow)" />
-        <circle cx="0" cy="0" r="2.5" fill="#FFFFFF" />
       </g>
     </svg>
   `;
 
   const body = `
-    ${svgFlourish}
-    <div class="headline-wrap" id="measure-target">
-      <div class="headline-shadow" aria-hidden="true">${escapeHtml(headlineText)}</div>
-      <div class="headline-fill">${escapeHtml(headlineText)}</div>
+    ${svgHalo}
+    <div class="headline-block" id="measure-target">
+      <div class="headline-wordmark">${escapeHtml(headlineText)}</div>
+      <div class="headline-rule"></div>
     </div>
   `;
 
@@ -668,12 +616,12 @@ function buildT09HeadlineHtml(headlineText) {
 }
 
 /**
- * T09 Layer 3: Crisp tracked subtitle with subtle gold hairline dividers
- * Reads endSlate.subtitle (EXPLORE · LEARN · DISCOVER), centered at y = 44% (475px)
+ * T09 Layer 3: Crisp tracked tagline (SOL · MILKY WAY · DEEP COSMOS)
+ * Centered at y = 45.5% (491px) with whisper-thin Odyssey cyan hairlines.
  */
 function buildT09SubtitleHtml(subtitleText) {
-  const cy = Math.round(HEIGHT * 0.44);
-  const segments = String(subtitleText || 'EXPLORE \u00B7 LEARN \u00B7 DISCOVER')
+  const cy = Math.round(HEIGHT * 0.455);
+  const segments = String(subtitleText || 'SOL \u00B7 MILKY WAY \u00B7 DEEP COSMOS')
     .split(/\s*\u00B7\s*/)
     .map(s => s.trim())
     .filter(Boolean);
@@ -691,48 +639,51 @@ function buildT09SubtitleHtml(subtitleText) {
     }
 
     .hairline {
-      width: 120px;
-      height: 1.5px;
-      border-radius: 2px;
-    }
-    .hairline-left {
-      background: linear-gradient(90deg, rgba(251, 191, 36, 0) 0%, rgba(251, 191, 36, 0.72) 85%, #FDE68A 100%);
-    }
-    .hairline-right {
-      background: linear-gradient(90deg, #FDE68A 0%, rgba(251, 191, 36, 0.72) 15%, rgba(251, 191, 36, 0) 100%);
+      width: 96px;
+      height: 1px;
     }
 
-    .wing-pip {
-      width: 5px;
-      height: 5px;
-      transform: rotate(45deg);
-      background: #FBBF24;
-      box-shadow: 0 0 8px rgba(251, 191, 36, 0.85);
-      margin: 0 -10px;
+    .hairline-left {
+      background: linear-gradient(
+        90deg,
+        rgba(${BRAND.cyanRgb}, 0) 0%,
+        rgba(${BRAND.cyanRgb}, 0.68) 100%
+      );
+      box-shadow: 0 0 10px rgba(${BRAND.cyanRgb}, 0.30);
+    }
+
+    .hairline-right {
+      background: linear-gradient(
+        90deg,
+        rgba(${BRAND.cyanRgb}, 0.68) 0%,
+        rgba(${BRAND.cyanRgb}, 0) 100%
+      );
+      box-shadow: 0 0 10px rgba(${BRAND.cyanRgb}, 0.30);
     }
 
     .subtitle-text {
       display: inline-flex;
       align-items: center;
-      gap: 24px;
-      font-family: 'Avenir Next', 'Inter', 'Helvetica Neue', sans-serif;
-      font-size: 25px;
+      gap: 22px;
+      font-family: 'Avenir Next', -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Helvetica Neue', sans-serif;
+      font-size: 21px;
       font-weight: 600;
-      letter-spacing: 0.26em;
-      padding-left: 0.26em;
-      color: #CFE8FF;
+      letter-spacing: 0.24em;
+      padding-left: 0.24em;
+      color: #dbeeff;
+      text-transform: uppercase;
       text-shadow:
-        0 2px 8px rgba(2, 5, 14, 0.90),
-        0 0 18px rgba(56, 189, 248, 0.24);
+        0 2px 8px rgba(2, 4, 10, 0.96),
+        0 0 20px rgba(${BRAND.cyanRgb}, 0.24);
     }
 
     .dot {
-      color: #FBBF24;
-      font-size: 28px;
+      color: ${BRAND.cyan};
+      font-size: 24px;
       line-height: 1;
       letter-spacing: 0;
-      margin-left: -0.26em;
-      text-shadow: 0 0 12px rgba(251, 191, 36, 0.85);
+      margin-left: -0.24em;
+      text-shadow: 0 0 12px rgba(${BRAND.cyanRgb}, 0.82);
       transform: translateY(-1px);
     }
   `;
@@ -744,9 +695,7 @@ function buildT09SubtitleHtml(subtitleText) {
   const body = `
     <div class="subtitle-row" id="measure-target">
       <span class="hairline hairline-left"></span>
-      <span class="wing-pip"></span>
       <div class="subtitle-text">${innerHtml}</div>
-      <span class="wing-pip"></span>
       <span class="hairline hairline-right"></span>
     </div>
   `;
@@ -754,12 +703,12 @@ function buildT09SubtitleHtml(subtitleText) {
 }
 
 /**
- * T09 Layer 4: Irresistible glowing glassmorphic aerospace CTA pill
- * Reads endSlate.ctaPill dynamically (preserving exact 'iPAD' casing!).
- * Centered at y = 56% (605px).
+ * T09 Layer 4: Odyssey Obsidian-Glass Luminous Cyan CTA Pill
+ * Reads endSlate.ctaPill dynamically while preserving exact 'iPAD' casing.
+ * Centered at y = 57.5% (621px).
  */
 function buildT09CtaHtml(ctaText) {
-  const cy = Math.round(HEIGHT * 0.56);
+  const cy = Math.round(HEIGHT * 0.575);
   const raw = String(ctaText || 'PLAY FREE NOW  |  BROWSER & iPAD');
   const pipeParts = raw.split(/\s*\|\s*/).map(s => s.trim()).filter(Boolean);
 
@@ -769,20 +718,18 @@ function buildT09CtaHtml(ctaText) {
       left: 50%;
       top: ${cy}px;
       transform: translate(-50%, -50%);
-      padding: 2px;
+      padding: 1.5px;
       border-radius: 999px;
       background: linear-gradient(
-        102deg,
-        #38BDF8 0%,
-        #BAE6FD 24%,
-        #F8FAFC 48%,
-        #FDE68A 72%,
-        #FBBF24 100%
+        104deg,
+        rgba(${BRAND.cyanRgb}, 0.85) 0%,
+        rgba(240, 248, 255, 0.92) 48%,
+        rgba(${BRAND.cyanRgb}, 0.72) 100%
       );
       box-shadow:
-        0 14px 44px rgba(2, 5, 14, 0.78),
-        0 0 28px rgba(56, 189, 248, 0.28),
-        0 0 42px rgba(251, 191, 36, 0.20);
+        0 14px 44px rgba(2, 4, 10, 0.86),
+        0 0 28px rgba(${BRAND.cyanRgb}, 0.28),
+        0 0 56px rgba(${BRAND.cyanRgb}, 0.12);
     }
 
     .cta-inner {
@@ -790,18 +737,18 @@ function buildT09CtaHtml(ctaText) {
       display: inline-flex;
       align-items: center;
       gap: 20px;
-      height: 68px;
-      padding: 0 40px 0 22px;
+      height: 66px;
+      padding: 0 40px 0 20px;
       border-radius: 999px;
       background: linear-gradient(
         180deg,
-        rgba(15, 31, 62, 0.88) 0%,
-        rgba(8, 17, 38, 0.88) 54%,
-        rgba(11, 24, 48, 0.90) 100%
+        rgba(9, 19, 38, 0.92) 0%,
+        rgba(4, 10, 22, 0.94) 55%,
+        rgba(7, 15, 31, 0.94) 100%
       );
       box-shadow:
-        inset 0 1px 0 rgba(255, 255, 255, 0.30),
-        inset 0 -1px 0 rgba(56, 189, 248, 0.16);
+        inset 0 1px 0 rgba(240, 248, 255, 0.26),
+        inset 0 -1px 0 rgba(${BRAND.cyanRgb}, 0.18);
       overflow: hidden;
       white-space: nowrap;
     }
@@ -813,9 +760,9 @@ function buildT09CtaHtml(ctaText) {
       border-radius: 999px;
       background: linear-gradient(
         180deg,
-        rgba(255, 255, 255, 0.14) 0%,
-        rgba(255, 255, 255, 0.04) 42%,
-        rgba(255, 255, 255, 0.0) 50%
+        rgba(240, 248, 255, 0.11) 0%,
+        rgba(240, 248, 255, 0.03) 42%,
+        rgba(240, 248, 255, 0.0) 50%
       );
       pointer-events: none;
     }
@@ -827,18 +774,18 @@ function buildT09CtaHtml(ctaText) {
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      background: linear-gradient(135deg, #38BDF8 0%, #FBBF24 100%);
+      background: linear-gradient(135deg, #6EE7FF 0%, #CFF6FF 100%);
       box-shadow:
-        0 0 16px rgba(251, 191, 36, 0.45),
-        inset 0 1px 1px rgba(255, 255, 255, 0.55);
+        0 0 18px rgba(${BRAND.cyanRgb}, 0.56),
+        inset 0 1px 1px rgba(255, 255, 255, 0.72);
       flex: 0 0 auto;
       position: relative;
       z-index: 2;
     }
 
     .play-tri {
-      width: 15px;
-      height: 15px;
+      width: 14px;
+      height: 14px;
       margin-left: 3px;
       display: block;
     }
@@ -849,28 +796,33 @@ function buildT09CtaHtml(ctaText) {
       display: inline-flex;
       align-items: center;
       gap: 20px;
-      font-family: 'Avenir Next', 'Inter', 'Helvetica Neue', sans-serif;
-      font-size: 22px;
+      font-family: 'Avenir Next', -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Helvetica Neue', sans-serif;
+      font-size: 21px;
       font-weight: 700;
-      letter-spacing: 0.14em;
-      color: #F8FAFC;
-      text-shadow: 0 1px 6px rgba(2, 5, 14, 0.85);
+      letter-spacing: 0.13em;
+      color: ${BRAND.headline};
+      text-shadow: 0 1px 6px rgba(2, 4, 10, 0.90);
     }
 
     .cta-primary {
-      color: #FFFFFF;
+      color: ${BRAND.headline};
     }
 
     .cta-secondary {
-      color: #E2E8F0;
+      color: #c9e4fb;
       font-weight: 600;
     }
 
     .cta-sep {
-      width: 1.5px;
+      width: 1px;
       height: 22px;
-      background: linear-gradient(180deg, rgba(251, 191, 36, 0.2), #FBBF24 50%, rgba(251, 191, 36, 0.2));
-      box-shadow: 0 0 10px rgba(251, 191, 36, 0.65);
+      background: linear-gradient(
+        180deg,
+        rgba(${BRAND.cyanRgb}, 0) 0%,
+        rgba(${BRAND.cyanRgb}, 0.85) 50%,
+        rgba(${BRAND.cyanRgb}, 0) 100%
+      );
+      box-shadow: 0 0 10px rgba(${BRAND.cyanRgb}, 0.55);
       flex: 0 0 auto;
     }
   `;
@@ -884,7 +836,7 @@ function buildT09CtaHtml(ctaText) {
       <div class="cta-inner">
         <span class="play-badge">
           <svg class="play-tri" viewBox="0 0 16 16" xmlns="http://www.w3.org/2000/svg">
-            <path d="M3.2 1.8 L14.0 8.0 L3.2 14.2 Z" fill="#040A18" />
+            <path d="M3.2 1.8 L14.0 8.0 L3.2 14.2 Z" fill="#02040A" />
           </svg>
         </span>
         <div class="cta-copy">${copyInner}</div>
@@ -895,11 +847,11 @@ function buildT09CtaHtml(ctaText) {
 }
 
 /**
- * T09 Layer 5: Clean aerospace monospace URL
- * Centered at y = 66% (713px)
+ * T09 Layer 5: Clean aerospace monospace live URL
+ * Centered at y = 67.5% (729px)
  */
 function buildT09UrlHtml(urlText) {
-  const cy = Math.round(HEIGHT * 0.66);
+  const cy = Math.round(HEIGHT * 0.675);
   const styles = `
     .url-row {
       position: fixed;
@@ -908,17 +860,16 @@ function buildT09UrlHtml(urlText) {
       transform: translate(-50%, -50%);
       display: inline-flex;
       align-items: center;
-      gap: 12px;
       font-family: 'SF Mono', Menlo, Monaco, ui-monospace, monospace;
-      font-size: 28px;
-      font-weight: 600;
+      font-size: 25px;
+      font-weight: 500;
       letter-spacing: 0.08em;
       padding-left: 0.08em;
-      color: #BAE6FD;
+      color: ${BRAND.urlInk};
       white-space: nowrap;
       text-shadow:
-        0 2px 10px rgba(2, 6, 16, 0.94),
-        0 0 22px rgba(56, 189, 248, 0.34);
+        0 2px 10px rgba(2, 4, 10, 0.96),
+        0 0 22px rgba(${BRAND.cyanRgb}, 0.30);
     }
   `;
   return baseDoc(styles, `
@@ -927,14 +878,34 @@ function buildT09UrlHtml(urlText) {
 }
 
 /**
+ * T09 Composite Proof: Transparent RGBA composite stacking all 5 T09 layers
+ */
+function buildT09CompositeHtml(layerDataUris) {
+  const styles = `
+    .layer {
+      position: fixed;
+      inset: 0;
+      width: ${WIDTH}px;
+      height: ${HEIGHT}px;
+      object-fit: contain;
+    }
+  `;
+  const imgs = layerDataUris
+    .map(src => `<img class="layer" src="${src}" alt="T09 layer" />`)
+    .join('\n');
+  return baseDoc(styles, imgs);
+}
+
+/**
  * 3x3 Visual Proof Contact Sheet (1920x1080)
- * Shows T01..T06 Super-Titles, T09 Combined End Slate over Earth horizon,
- * T09 Typography-Only proof on pure dark void, and V2 Spec Summary card.
+ * Verifies T01..T05 across dark space + bright sunlit cloud stress backdrops,
+ * T09 Combined End Slate over Earth emerald aurora horizon,
+ * T09 Typography Isolation proof, and V3 Odyssey Spec Summary card.
  */
 function buildPreviewSheetHtml(tiles, summarySpec) {
   const styles = `
     body {
-      background: #03060E !important;
+      background: ${BRAND.spaceBg} !important;
       display: grid;
       grid-template-columns: repeat(3, 640px);
       grid-template-rows: repeat(3, 360px);
@@ -947,7 +918,7 @@ function buildPreviewSheetHtml(tiles, summarySpec) {
       width: 640px;
       height: 360px;
       overflow: hidden;
-      border: 1px solid rgba(125, 211, 252, 0.18);
+      border: 1px solid rgba(${BRAND.cyanRgb}, 0.16);
     }
 
     .bg-space {
@@ -968,7 +939,7 @@ function buildPreviewSheetHtml(tiles, summarySpec) {
         radial-gradient(1.4px 1.4px at 66% 58%, rgba(255,255,255,0.65), transparent),
         radial-gradient(1px 1px at 42% 84%, rgba(254,240,199,0.55), transparent),
         radial-gradient(1px 1px at 91% 78%, rgba(255,255,255,0.58), transparent);
-      opacity: 0.78;
+      opacity: 0.75;
     }
 
     .safe-guide {
@@ -977,7 +948,7 @@ function buildPreviewSheetHtml(tiles, summarySpec) {
       top: 10%;
       width: 80%;
       height: 80%;
-      border: 1px dashed rgba(56, 189, 248, 0.24);
+      border: 1px dashed rgba(${BRAND.cyanRgb}, 0.24);
       pointer-events: none;
       z-index: 4;
     }
@@ -1010,33 +981,33 @@ function buildPreviewSheetHtml(tiles, summarySpec) {
       top: 8px;
       z-index: 10;
       font-family: 'SF Mono', Menlo, monospace;
-      font-size: 11px;
+      font-size: 10.5px;
       font-weight: 600;
-      letter-spacing: 0.10em;
-      color: rgba(226, 232, 240, 0.88);
-      background: rgba(3, 6, 14, 0.76);
-      border: 1px solid rgba(148, 163, 184, 0.28);
+      letter-spacing: 0.09em;
+      color: rgba(240, 248, 255, 0.90);
+      background: rgba(2, 4, 10, 0.80);
+      border: 1px solid rgba(${BRAND.cyanRgb}, 0.26);
       border-radius: 4px;
       padding: 2px 7px;
     }
 
-    .eclipse-horizon {
+    .aurora-horizon {
       position: absolute;
       left: -18%;
       right: -18%;
-      bottom: -245px;
+      bottom: -242px;
       height: 335px;
       border-radius: 50%;
       background: radial-gradient(
-        ellipse 60% 44% at 50% 6%,
-        rgba(253, 224, 71, 0.80) 0%,
-        rgba(56, 189, 248, 0.72) 22%,
-        rgba(14, 74, 148, 0.65) 45%,
-        rgba(4, 12, 32, 0.96) 78%
+        ellipse 62% 44% at 50% 6%,
+        rgba(76, 227, 160, 0.78) 0%,
+        rgba(110, 231, 255, 0.68) 24%,
+        rgba(14, 74, 148, 0.62) 48%,
+        rgba(3, 10, 26, 0.96) 78%
       );
       box-shadow:
-        0 -8px 28px rgba(56, 189, 248, 0.55),
-        0 -2px 14px rgba(251, 191, 36, 0.65);
+        0 -8px 30px rgba(76, 227, 160, 0.45),
+        0 -2px 16px rgba(110, 231, 255, 0.52);
       z-index: 2;
     }
 
@@ -1048,54 +1019,57 @@ function buildPreviewSheetHtml(tiles, summarySpec) {
       display: flex;
       flex-direction: column;
       justify-content: center;
-      gap: 10px;
+      gap: 9px;
       font-family: 'SF Mono', Menlo, monospace;
-      color: #CBD5E1;
+      color: #cbd5e1;
     }
 
     .spec-title {
-      font-family: 'Avenir Next', 'Inter', sans-serif;
-      font-size: 19px;
-      font-weight: 700;
-      letter-spacing: 0.16em;
-      color: #F8FAFC;
+      font-family: 'Avenir Next', -apple-system, sans-serif;
+      font-size: 22px;
+      font-weight: 600;
+      letter-spacing: 0.20em;
+      color: ${BRAND.headline};
       text-transform: uppercase;
-      margin-bottom: 4px;
+      text-shadow: 0 0 20px rgba(${BRAND.cyanRgb}, 0.28);
+      margin-bottom: 2px;
+    }
+
+    .spec-rule {
+      width: 180px;
+      height: 1px;
+      margin-bottom: 6px;
+      background: linear-gradient(
+        90deg,
+        rgba(${BRAND.cyanRgb}, 0) 0%,
+        rgba(${BRAND.cyanRgb}, 0.78) 50%,
+        rgba(${BRAND.cyanRgb}, 0) 100%
+      );
+      box-shadow: 0 0 10px rgba(${BRAND.cyanRgb}, 0.40);
     }
 
     .spec-line {
-      font-size: 12px;
+      font-size: 11.5px;
       line-height: 1.5;
-      color: #94A3B8;
+      color: #94a3b8;
     }
 
     .spec-line strong {
-      color: #38BDF8;
+      color: ${BRAND.cyan};
       font-weight: 600;
     }
   `;
 
-  const sceneBackdrops = [
-    'radial-gradient(ellipse 90% 80% at 68% 74%, #0f446b 0%, #0a1b36 46%, #030712 100%)', // T01 Bridge over Earth
-    'radial-gradient(ellipse 85% 75% at 72% 76%, #7d5324 0%, #2a1a0d 44%, #040712 100%)', // T02 Jupiter / Saturn voyage
-    'radial-gradient(ellipse 80% 70% at 62% 55%, #0c3b5e 0%, #091326 52%, #03060e 100%)', // T03 J2000 Real Astronomy
-    'radial-gradient(ellipse 75% 70% at 56% 42%, #312357 0%, #0d1326 54%, #03060e 100%)', // T04 3D Scale Lab
-    'linear-gradient(168deg, #4f281d 0%, #9a4a2a 44%, #a85631 74%, #3c1c16 100%)',       // T05 Mars Rover/Glider
-    'radial-gradient(ellipse 82% 72% at 62% 58%, #163d66 0%, #0a1630 52%, #03050d 100%)', // T06 Beyond Oort Cloud
-    'radial-gradient(ellipse 90% 70% at 50% 88%, #122c54 0%, #071226 48%, #02050d 100%)', // T09 Combined End Slate
-    'radial-gradient(ellipse 85% 75% at 50% 50%, #081226 0%, #03060e 70%, #010308 100%)'  // T09 Typography Isolation
-  ];
-
-  const cellsHtml = tiles.map((tile, idx) => {
+  const cellsHtml = tiles.map(tile => {
     const imgs = tile.layers
       .map(src => `<img class="overlay-img" src="${src}" alt="${escapeHtml(tile.tag)}" />`)
       .join('\n');
-    const horizon = tile.showHorizon ? '<div class="eclipse-horizon"></div>' : '';
-    const bg = sceneBackdrops[idx] || sceneBackdrops[0];
+    const horizon = tile.showHorizon ? '<div class="aurora-horizon"></div>' : '';
+    const stars = tile.hideStars ? '' : '<div class="stars"></div>';
     return `
       <div class="cell">
-        <div class="bg-space" style="background: ${bg};"></div>
-        <div class="stars"></div>
+        <div class="bg-space" style="background: ${tile.bg};"></div>
+        ${stars}
         ${horizon}
         <div class="safe-guide"></div>
         ${tile.isEndSlate ? '' : '<div class="yt-avoid"></div>'}
@@ -1105,19 +1079,20 @@ function buildPreviewSheetHtml(tiles, summarySpec) {
     `;
   });
 
-  // 9th cell: Clean V2 typography & margin verification spec card
   cellsHtml.push(`
     <div class="cell">
-      <div class="bg-space" style="background: radial-gradient(ellipse 90% 80% at 25% 25%, #0b1c36 0%, #03060e 75%);"></div>
+      <div class="bg-space" style="background: radial-gradient(ellipse 90% 80% at 25% 25%, #08172e 0%, #02040a 75%);"></div>
       <div class="spec-card">
-        <div class="spec-title">Solar System Odyssey v${escapeHtml(summarySpec.version)}</div>
+        <div class="spec-title">ODYSSEY v${escapeHtml(summarySpec.version)}</div>
+        <div class="spec-rule"></div>
         <div class="spec-line"><strong>EDITION:</strong> ${escapeHtml(summarySpec.durationSec)}s | ${escapeHtml(summarySpec.bars)} Bars @ ${escapeHtml(summarySpec.bpm)} BPM</div>
-        <div class="spec-line"><strong>SUPER-TITLES:</strong> ${escapeHtml(summarySpec.superCount)} RGBA PNGs (T01..T06)</div>
-        <div class="spec-line"><strong>END SLATE:</strong> 5 Staged Layers (T09 Vignette/Headline/Sub/CTA/URL)</div>
+        <div class="spec-line"><strong>SUPER-TITLES:</strong> ${escapeHtml(summarySpec.superCount)} RGBA PNGs (T01..T0${escapeHtml(summarySpec.superCount)})</div>
+        <div class="spec-line"><strong>END SLATE:</strong> 5 Staged Layers + Composite (T09)</div>
         <div class="spec-line"><strong>MARGINS:</strong> Strict 10% Broadcast Safe (192..1728 x 108..972)</div>
+        <div class="spec-line"><strong>BRAND:</strong> #F0F8FF + #6EE7FF 1px Hairline Rule</div>
         <div class="spec-line"><strong>STATUS:</strong> ALL ${escapeHtml(summarySpec.totalAssets)} OVERLAYS VERIFIED PASS</div>
       </div>
-      <div class="cell-tag">SPEC · V2 CINEMA</div>
+      <div class="cell-tag">SPEC · V3 ODYSSEY</div>
     </div>
   `);
 
@@ -1139,7 +1114,7 @@ async function main() {
 
   fs.mkdirSync(OUT_DIR, { recursive: true });
 
-  // Clean up any stale super-title PNGs no longer present in storyboard.json (e.g. old T07.png, T08.png)
+  // Clean up any stale super-title PNGs no longer present in storyboard.json (e.g. old T06.png)
   const activeSuperIds = new Set(superTitles.map(t => t.id));
   for (const name of fs.readdirSync(OUT_DIR)) {
     const m = /^T(\d{2})\.png$/.exec(name);
@@ -1149,11 +1124,11 @@ async function main() {
     }
   }
 
-  console.log(`Launching headless Chromium CDP for 1920x1080 transparent RGBA title rendering (${superTitles.length} super-titles + 5-layer End Slate)...`);
+  console.log(`Launching headless Chromium CDP for 1920x1080 transparent RGBA title rendering (${superTitles.length} super-titles + 5-layer End Slate + composite)...`);
   const session = await launchCdpSession();
 
   try {
-    // 1. Render Super-Titles (T01..T06)
+    // 1. Render Super-Titles (T01..T05)
     for (const t of superTitles) {
       const outPath = path.join(OUT_DIR, `${t.id}.png`);
       const html = buildSuperTitleHtml(t);
@@ -1177,7 +1152,7 @@ async function main() {
       }
     }
 
-    // 2. Render T09 Staged Prestige End Slate (5 Separate Layers)
+    // 2. Render T09 Staged Editorial End Slate (5 Separate Layers)
     const t09Layers = [
       {
         id: 'T09_vignette',
@@ -1188,13 +1163,13 @@ async function main() {
       {
         id: 'T09_headline',
         file: path.join(OUT_DIR, 'T09_headline.png'),
-        html: buildT09HeadlineHtml(endSlate.headline || 'SOLAR SYSTEM ODYSSEY'),
+        html: buildT09HeadlineHtml(endSlate.headline || 'ODYSSEY'),
         measure: '#measure-target'
       },
       {
         id: 'T09_subtitle',
         file: path.join(OUT_DIR, 'T09_subtitle.png'),
-        html: buildT09SubtitleHtml(endSlate.subtitle || 'EXPLORE \u00B7 LEARN \u00B7 DISCOVER'),
+        html: buildT09SubtitleHtml(endSlate.subtitle || 'SOL \u00B7 MILKY WAY \u00B7 DEEP COSMOS'),
         measure: '#measure-target'
       },
       {
@@ -1232,7 +1207,7 @@ async function main() {
       }
     }
 
-    // Verify zero vertical overlap between stacked T09 text/CTA layers
+    // Verify clean vertical rhythm and zero overlap between stacked T09 layers
     const verticalOrder = ['T09_headline', 'T09_subtitle', 'T09_cta', 'T09_url'];
     for (let i = 0; i < verticalOrder.length - 1; i++) {
       const a = t09Bounds[verticalOrder[i]];
@@ -1244,46 +1219,82 @@ async function main() {
       }
     }
 
-    // 3. Render 3x3 Visual Proof Contact Sheet from the actual saved PNGs
+    // 3. Render T09_composite.png (transparent RGBA composite of all 5 End Slate layers)
     const toDataUri = filePath => `data:image/png;base64,${fs.readFileSync(filePath).toString('base64')}`;
-    const tiles = superTitles.map(t => ({
-      tag: `${t.id} · ${t.shotId} · ${t.accentHex || t.accentColor || '#38BDF8'}`,
+    const t09Uris = t09Layers.map(l => toDataUri(l.file));
+    const t09CompositePath = path.join(OUT_DIR, 'T09_composite.png');
+    await session.renderHtmlToPng(buildT09CompositeHtml(t09Uris), t09CompositePath, {
+      transparent: true
+    });
+    console.log('  [OK] T09_composite.png (1920x1080 transparent 5-layer End Slate composite)');
+
+    // 4. Render 3x3 Visual Proof Contact Sheet from the actual saved PNGs
+    const sceneBackdrops = [
+      'radial-gradient(ellipse 90% 80% at 68% 74%, #0f446b 0%, #091a34 46%, #02040a 100%)',          // T01 Spectral Starfield & Constellations
+      'linear-gradient(155deg, #efe4cc 0%, #d9be8d 28%, #9e7642 62%, #241910 100%)',                 // T02 Bright Clouds / Saturn-Jupiter Stress Test
+      'radial-gradient(ellipse 80% 70% at 62% 55%, #0c3b5e 0%, #081224 52%, #02040a 100%)',          // T03 J2000 Real Astronomy
+      'radial-gradient(ellipse 75% 70% at 56% 42%, #312357 0%, #0c1224 54%, #02040a 100%)',          // T04 3D Universe Scale Lab
+      'radial-gradient(ellipse 82% 72% at 62% 58%, #153c63 0%, #09152d 52%, #02040a 100%)'           // T05 Oort Cloud & Milky Way
+    ];
+
+    const tiles = superTitles.map((t, idx) => ({
+      tag: `${t.id} · ${t.shotId} · ${t.accentHex || BRAND.cyan}`,
+      bg: sceneBackdrops[idx] || sceneBackdrops[0],
       isEndSlate: false,
       showHorizon: false,
+      hideStars: idx === 1,
       layers: [toDataUri(path.join(OUT_DIR, `${t.id}.png`))]
     }));
+
+    // 6th cell: Bright cloud / Saturn-ring legibility proof for T01 ODYSSEY wordmark
     tiles.push({
-      tag: `T09 · ${endSlate.shotId || 'S27'} · COMBINED END SLATE`,
+      tag: 'T01 · BRIGHT CLOUD CONTRAST PROOF',
+      bg: 'linear-gradient(160deg, #f4efe4 0%, #e4d8c0 34%, #b9a480 68%, #4b3d2c 100%)',
+      isEndSlate: false,
+      showHorizon: false,
+      hideStars: true,
+      layers: [toDataUri(path.join(OUT_DIR, `${superTitles[0].id}.png`))]
+    });
+
+    // 7th cell: T09 Combined End Slate over serene Earth emerald-cyan aurora horizon
+    tiles.push({
+      tag: `T09 · ${endSlate.shotId || 'S25'} · COMBINED END SLATE`,
+      bg: 'radial-gradient(ellipse 90% 70% at 50% 88%, #0e2e4f 0%, #061124 48%, #02040a 100%)',
       isEndSlate: true,
       showHorizon: true,
-      layers: t09Layers.map(l => toDataUri(l.file))
+      hideStars: false,
+      layers: t09Uris
     });
+
+    // 8th cell: T09 Typography Isolation Proof over pure dark cosmos
     tiles.push({
       tag: 'T09 · TYPOGRAPHY LAYERS PROOF',
+      bg: 'radial-gradient(ellipse 85% 75% at 50% 50%, #071124 0%, #02040a 70%, #010206 100%)',
       isEndSlate: true,
       showHorizon: false,
-      layers: t09Layers.slice(1).map(l => toDataUri(l.file))
+      hideStars: false,
+      layers: t09Uris.slice(1)
     });
 
     const previewPath = path.join(OUT_DIR, 'titles_preview_sheet.png');
     await session.renderHtmlToPng(
       buildPreviewSheetHtml(tiles, {
-        version: storyboard.version || '12.2',
-        durationSec: storyboard.totalDurationSec || 165,
-        bars: storyboard.totalBars || 77,
+        version: storyboard.version || '13.1',
+        durationSec: storyboard.totalDurationSec || 150,
+        bars: storyboard.totalBars || 70,
         bpm: storyboard.bpm || 112,
         superCount: superTitles.length,
-        totalAssets: superTitles.length + t09Layers.length
+        totalAssets: superTitles.length + t09Layers.length + 1
       }),
       previewPath,
       { transparent: false }
     );
-    console.log(`  [OK] titles_preview_sheet.png (1920x1080 3x3 visual proof)`);
+    console.log('  [OK] titles_preview_sheet.png (1920x1080 3x3 visual proof)');
   } finally {
     await session.close();
   }
 
-  console.log(`\nAll ${superTitles.length + 6} motion-graphics PNG assets rendered successfully to trailer/titles/.`);
+  console.log(`\nAll ${superTitles.length + 7} motion-graphics PNG assets rendered successfully to trailer/titles/.`);
 }
 
 main().catch(err => {

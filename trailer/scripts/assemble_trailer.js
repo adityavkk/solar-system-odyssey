@@ -1,18 +1,18 @@
 #!/usr/bin/env node
 /**
  * Master Video Editor, Continuous Xfade Compositor & Preview Generator
- * for Solar System Odyssey Official Cinema Teaser Trailer (v2, 165.000 s, 1080p60).
+ * for Odyssey (v13.1) Official Cinema Trailer (V3, 150.000 s, 1080p60).
  *
- * 1. Chains all 27 locked-60fps takes (S01..S27) through silky FFmpeg xfade transitions
- *    (dissolve, fadeblack, fadewhite) with exact overlapping handles and an exact hard
- *    beat cut at the 151.071 s Silence Drop -> Total Solar Eclipse climax bloom.
- * 2. Applies a cohesive filmic color grade, subtle cinema vignette, one-sided post-cut
- *    golden eclipse bloom, 6 prestige chapter super-titles (T01..T06), and the 5-layer
+ * 1. Chains all 25 locked-60fps takes (S01..S25) through silky FFmpeg xfade transitions
+ *    (optical fade, fadeblack, symmetric warp bell) with exact overlapping handles and an
+ *    exact frame-locked hard beat cut at the 136.067 s Silence Drop -> Eclipse climax bloom.
+ * 2. Applies a cohesive filmic color grade, subtle cinema vignette, frame-exact post-cut
+ *    golden eclipse bloom, 5 Odyssey chapter super-titles (T01..T05), and the 5-layer
  *    staged End Slate (T09).
  * 3. Encodes the mastered -14 LUFS broadcast audio track via 2-pass VBR H.264 High L4.2
  *    BT.709 TV-range (+faststart) with exact transition-aligned IDR keyframes.
  * 4. Builds crisp 13-second highlight previews (trailer-preview.webp & .gif) showcasing
- *    all 4 acts including Solo Voyage, Real Science Labs, Oort/Andromeda Zoom & Eclipse.
+ *    all 4 acts including volumetric auroras, Saturn V, Ceres, Triton, 3D Science & Eclipse.
  */
 'use strict';
 
@@ -59,10 +59,10 @@ function main() {
     inputs.push('-i', p);
   }
 
-  const totalDur = Number(STORYBOARD.totalDurationSec || 165.0);
+  const totalDur = Number(STORYBOARD.totalDurationSec || 150.0);
   const totalFrames = Number(STORYBOARD.totalFrames || Math.round(totalDur * 60));
 
-  // 2. Build continuous xfade transition filter graph across all 27 clips
+  // 2. Build continuous xfade transition filter graph across all storyboard clips
   const filterParts = [];
   for (let i = 0; i < shots.length; i++) {
     filterParts.push(
@@ -105,11 +105,9 @@ function main() {
     accNetFrames += shots[i].netFrames60fps;
   }
 
-  // Exact frame-locked Silence Drop -> Hero Eclipse Climax beat timestamp (9064 / 60 = 151.0667 s)
-  // Using cutFrame / 60 - 0.002 guarantees frame 9064 (first frame of S26) lands DEAD ON the bloom peak
-  // while frame 9063 (151.050 s, last frame of S25 totality) remains 100% ungraded pitch black!
-  const silenceWin = STORYBOARD.audioMaster?.silenceDropWindowSec || [150.0, 151.071];
-  const climaxBeat = climaxCutFrame !== null ? (climaxCutFrame / 60) : Number(silenceWin[1] || 151.0667);
+  // Exact frame-locked Silence Drop -> Hero Eclipse Climax beat timestamp (frame 8164 -> 136.0667 s)
+  const silenceWin = STORYBOARD.audioMaster?.silenceDropWindowSec || [135.0, 136.0667];
+  const climaxBeat = climaxCutFrame !== null ? (climaxCutFrame / 60) : Number(silenceWin[1] || 136.0667);
   const climaxGate = climaxBeat - 0.002;
 
   // Cohesive filmic grade + subtle theatrical vignette + frame-exact post-cut golden eclipse bloom
@@ -169,11 +167,11 @@ function main() {
     const endFadeOut = stg.fadeTailStart || (totalDur - 1.0);
     const endFadeDur = Math.max(0.65, totalDur - endFadeOut);
     const layers = [
-      { file: 'T09_vignette.png', start: (stg.headlineIn || 158.571) - 0.40, fadeIn: 0.70, slidePx: 0 },
-      { file: 'T09_headline.png', start: stg.headlineIn || 158.571, fadeIn: 0.48, slidePx: 18 },
-      { file: 'T09_subtitle.png', start: stg.subtitleIn || 159.286, fadeIn: 0.40, slidePx: 12 },
-      { file: 'T09_cta.png',      start: stg.ctaPillIn || 160.000,  fadeIn: 0.40, slidePx: 12 },
-      { file: 'T09_url.png',      start: stg.urlIn || 160.357,      fadeIn: 0.36, slidePx: 8 }
+      { file: 'T09_vignette.png', start: (stg.headlineIn || 143.6) - 0.40, fadeIn: 0.70, slidePx: 0 },
+      { file: 'T09_headline.png', start: stg.headlineIn || 143.6, fadeIn: 0.48, slidePx: 18 },
+      { file: 'T09_subtitle.png', start: stg.subtitleIn || 144.3, fadeIn: 0.40, slidePx: 12 },
+      { file: 'T09_cta.png',      start: stg.ctaPillIn || 145.0,  fadeIn: 0.40, slidePx: 12 },
+      { file: 'T09_url.png',      start: stg.urlIn || 145.35,     fadeIn: 0.36, slidePx: 8 }
     ];
     for (let li = 0; li < layers.length; li++) {
       const L = layers[li];
@@ -213,7 +211,7 @@ function main() {
   const filterScriptPath = path.join(TMP_DIR, 'master_filter_v2.txt');
   fs.writeFileSync(filterScriptPath, filterGraph + '\n');
 
-  // Step 1: Render the full 27-clip xfade + grade + titles composite ONCE into a visually lossless mezzanine
+  // Step 1: Render the full continuous xfade + grade + titles composite ONCE into a visually lossless mezzanine
   const compMp4 = path.join(TMP_DIR, 'master_composited.mp4');
   runFF([
     '-y', '-loglevel', 'warning', '-stats',
@@ -229,7 +227,7 @@ function main() {
     '-color_trc', 'bt709',
     '-color_range', 'tv',
     compMp4
-  ], 'Step 1: Compositing 27-clip continuous xfade cinema mezzanine');
+  ], `Step 1: Compositing ${shots.length}-clip continuous xfade cinema mezzanine`);
 
   const compDur = parseFloat(
     execFileSync(FFPROBE, [
@@ -294,19 +292,19 @@ function main() {
   console.log(`[MASTER OK] ${OUT_MP4} -> ${sizeBytes.toLocaleString()} B (${(sizeBytes / (1024 * 1024)).toFixed(2)} MiB)`);
 
   // Step 3: Smooth cross-dissolved 13-second highlight loop for GitHub README (WebP + GIF fallback)
-  // Showcases all 4 pillars: Earth & Solo Voyage (S02, S04, S05, S09), Real Science (S12, S13),
-  // Oort/Andromeda Zoom (S19, S20), Alien Skies (S22), and Total Solar Eclipse (S25, S26)
+  // Showcases Odyssey v13.1 pillars: Earth Aurora (S01), Saturn V (S02), Jupiter Aurora (S05), Saturn Rings (S06),
+  // Bespoke Ceres (S08), Bespoke Triton & Neptune (S10), Gravity Drop (S13), 93 Gly Universe (S14), Andromeda (S19), Eclipse (S24)
   const previewShots = [
-    { id: 'S02', ss: 1.5, dur: 1.45 },
-    { id: 'S04', ss: 2.5, dur: 1.45 },
-    { id: 'S05', ss: 3.0, dur: 1.45 },
-    { id: 'S09', ss: 2.0, dur: 1.45 },
-    { id: 'S12', ss: 1.0, dur: 1.50 },
-    { id: 'S13', ss: 3.4, dur: 1.50 },
-    { id: 'S19', ss: 2.5, dur: 1.45 },
-    { id: 'S20', ss: 3.6, dur: 1.45 },
-    { id: 'S22', ss: 1.0, dur: 1.40 },
-    { id: 'S26', ss: 2.8, dur: 1.65 }
+    { id: 'S01', ss: 2.2, dur: 1.45 },
+    { id: 'S02', ss: 2.8, dur: 1.40 },
+    { id: 'S05', ss: 2.6, dur: 1.45 },
+    { id: 'S06', ss: 3.0, dur: 1.45 },
+    { id: 'S08', ss: 2.2, dur: 1.45 },
+    { id: 'S10', ss: 2.8, dur: 1.50 },
+    { id: 'S13', ss: 3.8, dur: 1.50 },
+    { id: 'S14', ss: 7.4, dur: 1.45 },
+    { id: 'S19', ss: 3.2, dur: 1.45 },
+    { id: 'S24', ss: 2.8, dur: 1.65 }
   ];
   const prevInputs = [];
   const prevFilter = [];

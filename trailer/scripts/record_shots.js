@@ -1,17 +1,16 @@
 #!/usr/bin/env node
 /**
- * 27-Shot 1080p 60 FPS Cinema Choreography & Recording Runner (V2 Cinema Edition)
- * for Solar System Odyssey (v12.2).
+ * 25-Shot 1080p 60 FPS Cinema Choreography & Recording Runner (V3 Cinema Edition)
+ * for Odyssey (v13.1).
  *
- * 4-Act Prestige Structure (165.000 s | 77 Bars @ 112 BPM | 9,900 net frames):
- *   Act 1 (S01-S03): Quiet Wonder & Invitation (Observatory -> Blue Marble -> 3D Bridge)
- *   Act 2 (S04-S09): Solo Voyage - Just You & the Solar System (42.86 s ship-only exploration)
- *   Act 3 (S10-S15): Real Science & Cosmic Wonder (J2000 Orbits, NASA Sky Photos, 3D Scale Lab,
- *                    Live 3D Gravity Drop, Titan Dragonfly & Enceladus Cryovolcanism)
- *   Act 4 (S16-S27): Full Odyssey Breadth, Unbroken Oort->Andromeda Zoom & Eclipse Climax
- *
- * Every shot uses continuous cruising momentum so overlapping xfade handles
- * glide effortlessly with zero velocity stalls or jump-cut choppiness.
+ * 4-Act Poetic Structure (150.000 s | 70 Bars @ 112 BPM | 9,000 net frames):
+ *   Act 1 (S01-S04): The Quiet Blue Horizon (Volumetric Aurora -> Saturn V -> Keplerian Arc -> Constellations)
+ *   Act 2 (S05-S10): Drifting Through the Giants (Jupiter UV-Cyan Aurora, Wordless Saturn Rings, Comet 67P,
+ *                    Bespoke Ceres & Dawn Orbiter, Atmospheric Re-Entry Bow-Shock, Bespoke Triton & Neptune)
+ *   Act 3 (S11-S15): Real Science & The Scale of Everything (J2000 Orbits, Bold NASA/JWST Observatory,
+ *                    Live 3D 100m Gravity Drop, 4-Stage 3D Scale Lab DNA->93 Gly, 2.39:1 Cinema Photo Studio)
+ *   Act 4 (S16-S25): Beyond the Sun & Totality Climax (Enceladus, Mars Glider, Oort Cloud, Milky Way->M31,
+ *                    Starbow, TRAPPIST-1e, Sagittarius A*, Eclipse Silence Drop, Umbral Cone Bloom & Odyssey End Slate)
  */
 'use strict';
 
@@ -48,9 +47,37 @@ const HIDE_FAR_BEACONS_JS = `
   });
 `;
 
+const SCALE_MODAL_SETUP_JS = `
+  window.CosmicHistoryLab.openCompare('earth', 'scale');
+  const modal = document.getElementById('v9-compare-modal');
+  if (modal) {
+    modal.style.padding = '0';
+    modal.style.background = '#03060e';
+    const card = modal.querySelector('.v9-modal-card, .v9-card, .v9-lab-shell') || modal.firstElementChild;
+    if (card) {
+      card.style.maxWidth = '100vw'; card.style.width = '100vw'; card.style.height = '100vh'; card.style.maxHeight = '100vh';
+      card.style.border = 'none'; card.style.borderRadius = '0'; card.style.overflow = 'hidden'; card.style.padding = '0';
+    }
+    const hideSel = '.v9-modal-hdr,.v9-lab-hdr,.v9-hdr,.v9-lab-tabs,#v9-lab-worlds,.s3d-top-bar,.s3d-presets,.s3d-modes,.s3d-mode-btn,.s3d-toolbar,.s3d-hud-tl,.s3d-hud-tr,.s3d-hint-pill,.s3d-hud-br,.s3d-tray-wrap,.s3d-catalog-wrap,.s3d-grav-details,[role="tablist"]';
+    modal.querySelectorAll(hideSel).forEach(el => { el.style.display = 'none'; });
+    const body = modal.querySelector('#v9-lab-body');
+    if (body) {
+      body.style.padding = '0'; body.style.height = '100vh'; body.style.overflow = 'hidden';
+      Array.from(card.children).forEach(ch => { if (ch !== body && !ch.contains(body)) ch.style.display = 'none'; });
+    }
+    const stg = modal.querySelector('.s3d-stage, #s3d-stage');
+    if (stg) { stg.style.height = '100vh'; stg.style.maxHeight = '100vh'; stg.style.borderRadius = '0'; stg.style.border = 'none'; stg.style.opacity = '1'; }
+    const bl = modal.querySelector('.s3d-hud-bl');
+    if (bl) { bl.style.transform = 'scale(1.50)'; bl.style.transformOrigin = 'bottom left'; bl.style.left = '44px'; bl.style.bottom = '36px'; }
+  }
+`;
+
 const CLEAN_RESET_JS = `
   const g = window.__cosmicGame;
   window.__trailerPreRender = null;
+  try { window.PhotoStudio?.close?.(); } catch {}
+  try { g.constellationSky?.setVisible?.(false); } catch {}
+  try { g.constellationSky?.highlight?.(null); } catch {}
   try { g.StargazeMode?.exit?.(); } catch {}
   try { if (g.launchSim?.active) g.launchSim.exit(true); } catch {}
   try { if (g.galaxyExplorer?.active) g.galaxyExplorer.exit(true); } catch {}
@@ -64,6 +91,9 @@ const CLEAN_RESET_JS = `
   try { document.getElementById('station-modal')?.classList?.add('hidden'); } catch {}
   try { document.getElementById('hangar')?.classList?.add('hidden'); } catch {}
   try { g.orbitalStation?.exitFlyby?.(true); } catch {}
+  try { window.EngineConfig?.set?.('starBrightness', 1.24); } catch {}
+  try { window.EngineConfig?.set?.('nebulaRichness', 1.15); } catch {}
+  if (g.world?.stars?.material?.uniforms?.uDpr) g.world.stars.material.uniforms.uDpr.value = 1.22;
   if (g.G.state !== 'run') g.startVoyage('medium');
   if (g.G.phase === 'surface') g.leaveSurfaceToSpace(true);
   g.G.phase = 'roam';
@@ -72,7 +102,7 @@ const CLEAN_RESET_JS = `
   g.G._freeOverdriveT = 0;
   g.composer.warpIntensity = 0;
   g.composer.flash = 0;
-  g.composer.bloomStrength = 0.65;
+  g.composer.bloomStrength = 0.62;
   g.V5Flight?.setCamMode?.('chase', false);
   if (g.ship?.root) g.ship.root.visible = true;
   if (g.orbitalStation?.root) g.orbitalStation.root.visible = true;
@@ -99,11 +129,19 @@ const CLEAN_RESET_JS = `
     for (const o of window.__s29HiddenFar) { if (o) o.visible = true; }
     window.__s29HiddenFar = [];
   }
-  for (const pid of ['earth', 'jupiter', 'saturn']) {
+  // Keep legacy LivingCosmos auroras hidden so v13.1 native volumetric g.world.auroras NEVER double-stack!
+  for (const pid of ['earth', 'jupiter', 'saturn', 'uranus', 'neptune']) {
     const au = g.LivingCosmos?.auroras?.get?.(pid);
-    if (au?.north) au.north.visible = true;
-    if (au?.south) au.south.visible = true;
-    if (au) au.boost = 1.0;
+    if (au?.north) au.north.visible = false;
+    if (au?.south) au.south.visible = false;
+    if (au) au.boost = 0.0;
+  }
+  if (Array.isArray(g.world?.auroras)) {
+    for (const a of g.world.auroras) {
+      if (a?.group) a.group.visible = true;
+      if (a?.mat?.uniforms?.uOpacity) a.mat.uniforms.uOpacity.value = a.baseOpacity;
+      if (a?.mat?.uniforms?.uBoost) a.mat.uniforms.uBoost.value = 0.0;
+    }
   }
   if (window.__s04FlareSp) window.__s04FlareSp.visible = false;
   if (window.__diamondRingSp) window.__diamondRingSp.visible = false;
@@ -126,79 +164,21 @@ const CLEAN_RESET_JS = `
 
 const SHOT_RECIPES = {
   // =========================================================================
-  // ACT 1 - QUIET WONDER & THE INVITATION (S01-S03)
+  // ACT 1 - THE QUIET BLUE HORIZON (S01-S04)
   // =========================================================================
   S01: {
-    stillAt: 0.52,
+    stillAt: 0.50,
     warmupFrames: 18,
     setupJs: `
       ${CLEAN_RESET_JS}
-      g.openStargaze('free');
-      g.StargazeMode.setBortle(1);
-      g.StargazeMode.skyPhotosOn = false;
-      g.StargazeMode.constLinesOn = true;
-      g.StargazeMode.az = -24;
-      g.StargazeMode.el = 15;
-      for (const n of g.StargazeMode._targetNodes || []) {
-        if (n.group) n.group.visible = false;
-      }
-      for (const am of g.StargazeMode._auroraMats || []) {
-        if (am.uniforms?.uAlpha) am.uniforms.uAlpha.value = 1.75;
-        if (am.uniforms?.uBortle) am.uniforms.uBortle.value = 1.0;
-      }
-    `,
-    onFrameJs: `(f, t, total, dt) => {
-      ${HERMITE_JS}
-      const g = window.__cosmicGame;
-      const sg = g.StargazeMode;
-      if (!sg) return;
-      const u = _cruise(f / Math.max(1, total - 1));
-      sg.skyPhotosOn = false;
-      sg.constLinesOn = true;
-      for (const n of sg._targetNodes || []) {
-        if (n.group) n.group.visible = false;
-        if (n.cardMesh) n.cardMesh.visible = false;
-      }
-      for (const am of sg._auroraMats || []) {
-        if (am.uniforms?.uAlpha) am.uniforms.uAlpha.value = 1.78;
-        if (am.uniforms?.uBortle) am.uniforms.uBortle.value = 1.0;
-      }
-      if (g.composer) g.composer.bloomStrength = 1.12;
-      sg.az = _lerp(-24, 24, u);
-      sg.el = _lerp(15, 31, u);
-      window.__trailerPreRender = () => {
-        for (const n of sg._targetNodes || []) {
-          if (n.group) n.group.visible = false;
-          if (n.cardMesh) n.cardMesh.visible = false;
-          if (n.haloMesh) n.haloMesh.visible = false;
-          if (n.haloMat?.uniforms?.uAlpha) n.haloMat.uniforms.uAlpha.value = 0;
-        }
-        // Keep subtle emerald/cyan constellation hairlines gently twinkling above the observatory!
-        for (const cn of sg._constNodes || []) {
-          if (!cn.aboveHorizon) continue;
-          for (const em of cn.edgeMeshes || []) {
-            if (em.aboveHorizon && em.mat?.uniforms?.uOpacity) {
-              em.mat.uniforms.uOpacity.value = 0.28;
-              em.mesh.visible = true;
-            }
-          }
-        }
-      };
-    }`
-  },
-
-  S02: {
-    stillAt: 0.50,
-    warmupFrames: 16,
-    setupJs: `
-      ${CLEAN_RESET_JS}
       g.warpToWorld('earth', false);
-      if (g.LivingCosmos) {
-        g.LivingCosmos.cmeActive = false;
-        g.LivingCosmos._earthCmeActive = false;
-        if (g.LivingCosmos.cmeShell) g.LivingCosmos.cmeShell.visible = false;
-        if (g.LivingCosmos.cmeArcGroup) g.LivingCosmos.cmeArcGroup.visible = false;
-        if (g.LivingCosmos.earthCmeGroup) g.LivingCosmos.earthCmeGroup.visible = false;
+      if (g.ship?.root) g.ship.root.visible = false;
+      if (g.constellationSky) {
+        g.constellationSky.setVisible(true);
+        for (const e of g.constellationSky.entries.values()) {
+          if (e.rMat?.uniforms?.uOpacity) e.rMat.uniforms.uOpacity.value = 0.42;
+          if (e.lMat) e.lMat.opacity = 0;
+        }
       }
       window.CameraDirector?.release?.({ reason: 'replaced', silent: true });
     `,
@@ -209,90 +189,224 @@ const SHOT_RECIPES = {
       if (!earth) return;
       const u = _cruise(f / Math.max(1, total - 1));
       const ep = earth.worldPos;
+      const rE = earth.radius || 12.07;
       const sunAng = Math.atan2(-ep.z, -ep.x);
-      const az = sunAng + _lerp(-0.84, -0.20, u);
-      const el = _lerp(0.14, 0.24, u);
-      const dist = earth.radius * _lerp(3.40, 3.04, u);
+      // Sweeping orbital glide across Earth's northern polar terminator:
+      // frames glowing v13.1 emerald-violet volumetric polar aurora + golden Black Marble night cities + amber-rose twilight limb + silver-cyan constellations!
+      const az = sunAng + _lerp(2.08, 1.48, u);
+      const el = _lerp(0.56, 0.72, u);
+      const dist = rE * _lerp(3.18, 2.74, u);
       const cx = ep.x + Math.cos(az) * Math.cos(el) * dist;
       const cy = ep.y + Math.sin(el) * dist;
       const cz = ep.z + Math.sin(az) * Math.cos(el) * dist;
-      const sAng = sunAng + _lerp(-0.56, -0.18, u);
-      const sDist = earth.radius * 1.48;
-      g.G.pos.set(ep.x + Math.cos(sAng) * sDist, ep.y + earth.radius * _lerp(-0.08, 0.14, u), ep.z + Math.sin(sAng) * sDist);
-      g.ship.root.position.copy(g.G.pos);
-      g.ship.root.rotation.set(-0.06, Math.atan2(-Math.sin(sAng), Math.cos(sAng)) + Math.PI * 0.5, -0.18);
-      g.ship.root.visible = true;
+      g.composer.bloomStrength = 0.64;
       window.__trailerPreRender = (sc, cam) => {
-        if (g.LivingCosmos?.cmeShell) g.LivingCosmos.cmeShell.visible = false;
-        if (g.LivingCosmos?.earthCmeGroup) g.LivingCosmos.earthCmeGroup.visible = false;
-        if (g.orbitalStation?.root) g.orbitalStation.root.visible = false;
-        for (const s of g.signatures?.items || []) { if (s?.group) s.group.visible = false; }
-        for (const b of g.G.bases || []) { if (b.root) b.root.visible = false; }
         if (window.ENGINE_CONFIG) window.ENGINE_CONFIG.speedStreaks = 0;
+        if (g.ship?.root) g.ship.root.visible = false;
+        if (g.orbitalStation?.root) g.orbitalStation.root.visible = false;
         if (typeof g.world?.setOrbitsEnabled === 'function') g.world.setOrbitsEnabled(false);
+        for (const [id, b] of g.world.bodies) { if (b?.group) b.group.visible = (id === 'earth' || id === 'sun'); }
         for (const m of g.world._beltInsts || []) { if (m) m.visible = false; }
         for (const b of g.world._beltBands || []) { if (b) b.visible = false; }
+        for (const s of g.signatures?.items || []) { if (s?.group) s.group.visible = false; }
+        for (const b of g.G.bases || []) { if (b.root) b.root.visible = false; }
         if (g.world.comet?.group) g.world.comet.group.visible = false;
-        for (const [id, b] of g.world.bodies) { if (id !== 'earth' && id !== 'moon' && id !== 'sun' && b?.group) b.group.visible = false; }
         ${HIDE_FAR_BEACONS_JS}
-        sc.traverse(o => {
-          if (o.isInstancedMesh && o.count >= 200 && o.count <= 320) o.visible = false;
-        });
-        const eAur = g.LivingCosmos?.auroras?.get?.('earth');
-        if (eAur?.north) eAur.north.visible = false;
-        if (eAur?.south) eAur.south.visible = false;
-        if (eAur?.mat?.uniforms?.uIntensity) eAur.mat.uniforms.uIntensity.value = 0;
+        sc.traverse(o => { if (o.isInstancedMesh && o.count >= 200 && o.count <= 320) o.visible = false; });
+        const lc = g.LivingCosmos?.auroras?.get?.('earth');
+        if (lc) { lc.boost = 0.85; if (lc.north) lc.north.visible = false; if (lc.south) lc.south.visible = false; }
+        if (earth.aurora) {
+          earth.aurora.group.visible = true;
+          earth.aurora.mat.uniforms.uOpacity.value = earth.aurora.baseOpacity * 1.22;
+          earth.aurora.mat.uniforms.uBoost.value = 0.88;
+        }
+        if (earth.mesh) earth.mesh.rotation.y = 2.22 + u * 0.22;
+        if (earth.atmoMesh?.material?.uniforms?.uStrength) earth.atmoMesh.material.uniforms.uStrength.value = 0.74;
+        if (g.constellationSky) {
+          g.constellationSky.setVisible(true);
+          for (const e of g.constellationSky.entries.values()) {
+            if (e.rMat?.uniforms?.uOpacity) e.rMat.uniforms.uOpacity.value = 0.42;
+            if (e.lMat) e.lMat.opacity = 0;
+          }
+        }
         cam.fov = 44;
         cam.updateProjectionMatrix();
         cam.position.set(cx, cy, cz);
-        cam.lookAt(ep.x, ep.y, ep.z);
+        cam.lookAt(ep.x, ep.y + rE * 0.24, ep.z);
         g.world.followSky(cam.position);
       };
     }`
   },
 
+  S02: {
+    stillAt: 0.56,
+    warmupFrames: 20,
+    setupJs: `
+      ${CLEAN_RESET_JS}
+      g.launchSim.startMission('apollo11', 'ksc');
+      g.launchSim.ignite();
+      g.launchSim.tCount = 0.15;
+      g.launchSim.camAz = -0.54;
+      g.launchSim.camEl = 0.01;
+      g.launchSim.camDist = 31;
+    `,
+    onFrameJs: `(f, t, total, dt) => {
+      ${HERMITE_JS}
+      const g = window.__cosmicGame;
+      const ls = g.launchSim;
+      if (!ls?.active) return;
+      const u = _cruise(f / Math.max(1, total - 1));
+      // Heroic low-angle pad-level upward tilt tracking Saturn V climbing through roaring F-1 fire & steam!
+      ls.camAz = _lerp(-0.54, 0.28, u);
+      ls.camEl = _lerp(0.01, 0.12, u);
+      ls.camDist = _lerp(30, 44, u);
+      if (g.composer) g.composer.bloomStrength = _lerp(0.76, 0.94, u);
+    }`
+  },
+
   S03: {
-    stillAt: 0.50,
+    stillAt: 0.58,
     warmupFrames: 18,
     setupJs: `
       ${CLEAN_RESET_JS}
-      g.warpToWorld('earth', false);
-      const earth = g.world.bodies.get('earth');
-      const moon = g.world.bodies.get('moon');
-      if (earth) {
-        const ep = earth.worldPos;
-        const toSun = ep.clone().negate().normalize();
-        const side = new THREE.Vector3(-toSun.z, 0, toSun.x);
-        g.G.pos.copy(ep).addScaledVector(toSun, earth.radius * 2.15).addScaledVector(side, earth.radius * 1.65);
-        g.G.pos.y = ep.y + earth.radius * 0.42;
-        g.G.heading = Math.atan2(ep.x - g.G.pos.x, ep.z - g.G.pos.z) - 0.08;
-        g.G.speed = 16;
+      g.launchSim.startMission('apollo11', 'ksc');
+      g.launchSim.ignite();
+      g.launchSim.tCount = -0.1;
+      g.launchSim.setAscentState(112, 6.0, 76, 2);
+      try { g.launchSim.jettisonFairing(true); } catch {}
+      g.launchSim.camAz = 0.42;
+      g.launchSim.camEl = 0.24;
+      g.launchSim.camDist = 36;
+      const mainHud = document.getElementById('hud');
+      if (mainHud) mainHud.style.setProperty('display', 'none', 'important');
+      const hud = document.getElementById('launch-hud');
+      if (hud) {
+        hud.style.display = 'block';
+        hud.classList.remove('hidden');
+        hud.querySelectorAll('.lh-top,.lh-bot,.lh-acts,.lh-ctrl,.lh-center,#lh-maxq,#lh-hint').forEach(el => { el.style.display = 'none'; });
       }
-      if (moon) { try { g.selectTarget?.('world', 'moon', true); } catch {} }
-      g.V5Flight.setCamMode('cockpit', false);
-      if (g.CockpitRide?.rig) {
-        g.CockpitRide.rig.headYaw = -0.22;
-        g.CockpitRide.rig.headPitch = -0.02;
+      const orb = document.getElementById('lh-orb-box');
+      if (orb) {
+        orb.classList.remove('collapsed');
+        orb.style.display = 'block';
+        orb.style.top = '42px';
+        orb.style.right = '44px';
+        orb.style.transform = 'scale(1.42)';
+        orb.style.transformOrigin = 'top right';
       }
     `,
     onFrameJs: `(f, t, total, dt) => {
       ${HERMITE_JS}
       const g = window.__cosmicGame;
+      const ls = g.launchSim;
+      if (!ls?.active) return;
       const u = _cruise(f / Math.max(1, total - 1));
-      if (g.CockpitRide?.rig) {
-        g.CockpitRide.rig.headYaw = _lerp(-0.22, 0.18, u);
-        g.CockpitRide.rig.headPitch = _lerp(-0.02, 0.06, u);
-        g.CockpitRide.rig.lookIdle = 0;
+      ls.camAz = _lerp(0.42, 1.08, u);
+      ls.camEl = _lerp(0.24, 0.14, u);
+      ls.camDist = _lerp(36, 29, u);
+      const mainHud = document.getElementById('hud');
+      if (mainHud) mainHud.style.setProperty('display', 'none', 'important');
+      const hud = document.getElementById('launch-hud');
+      if (hud) {
+        hud.querySelectorAll('.lh-top,.lh-bot,.lh-acts,.lh-ctrl,.lh-center,#lh-maxq,#lh-hint').forEach(el => { el.style.display = 'none'; });
       }
-      g.G.speed = _lerp(14, 34, u);
+      const orb = document.getElementById('lh-orb-box');
+      if (orb) {
+        orb.classList.remove('collapsed');
+        orb.style.display = 'block';
+        orb.style.top = '42px';
+        orb.style.right = '44px';
+        orb.style.transform = 'scale(1.42)';
+        orb.style.transformOrigin = 'top right';
+      }
+    }`
+  },
+
+  S04: {
+    stillAt: 0.55,
+    warmupFrames: 16,
+    setupJs: `
+      ${CLEAN_RESET_JS}
+      g.warpToWorld('earth', false);
+      if (g.constellationSky) {
+        g.constellationSky.setVisible(true);
+        g.constellationSky.highlight('orion');
+      }
+      window.CameraDirector?.release?.({ reason: 'replaced', silent: true });
+    `,
+    onFrameJs: `(f, t, total, dt) => {
+      ${HERMITE_JS}
+      const g = window.__cosmicGame;
+      const earth = g.world.bodies.get('earth');
+      if (!earth) return;
+      const u = _cruise(f / Math.max(1, total - 1));
+      const ep = earth.worldPos;
+      const rE = earth.radius || 12.07;
+      // Aim directly toward Orion + Taurus + Canis Major all-sky silver-cyan constellations while Earth's glowing twilight crescent frames the left edge!
+      const orionDir = g.constellationSky?.entries?.get?.('orion')?.centerDir?.clone?.().normalize() || new THREE.Vector3(0.18, 0.14, -0.97).normalize();
+      const sideDir = new THREE.Vector3().crossVectors(orionDir, new THREE.Vector3(0, 1, 0)).normalize();
+      const camP = ep.clone()
+        .addScaledVector(orionDir, -rE * _lerp(2.75, 2.50, u))
+        .addScaledVector(sideDir, rE * _lerp(1.42, 1.62, u))
+        .add(new THREE.Vector3(0, rE * _lerp(0.28, 0.42, u), 0));
+      const lookP = camP.clone()
+        .addScaledVector(orionDir, 120)
+        .addScaledVector(sideDir, _lerp(-8, 16, u))
+        .add(new THREE.Vector3(0, _lerp(-4, 12, u), 0));
+      g.G.speed = 0;
+      g.G.boostT = 0;
+      window.__trailerPreRender = (sc, cam) => {
+        if (window.ENGINE_CONFIG) window.ENGINE_CONFIG.speedStreaks = 0;
+        if (g.orbitalStation?.root) g.orbitalStation.root.visible = false;
+        if (typeof g.world?.setOrbitsEnabled === 'function') g.world.setOrbitsEnabled(false);
+        for (const [id, b] of g.world.bodies) { if (b?.group) b.group.visible = (id === 'earth' || id === 'sun'); }
+        for (const m of g.world._beltInsts || []) { if (m) m.visible = false; }
+        for (const b of g.world._beltBands || []) { if (b) b.visible = false; }
+        for (const s of g.signatures?.items || []) { if (s?.group) s.group.visible = false; }
+        for (const b of g.G.bases || []) { if (b.root) b.root.visible = false; }
+        if (g.world.comet?.group) g.world.comet.group.visible = false;
+        ${HIDE_FAR_BEACONS_JS}
+        sc.traverse(o => { if (o.isInstancedMesh && o.count >= 200 && o.count <= 320) o.visible = false; });
+        const lc = g.LivingCosmos?.auroras?.get?.('earth');
+        if (lc) { lc.boost = 0.45; if (lc.north) lc.north.visible = false; if (lc.south) lc.south.visible = false; }
+        if (earth.aurora) {
+          earth.aurora.group.visible = true;
+          earth.aurora.mat.uniforms.uOpacity.value = earth.aurora.baseOpacity * 0.95;
+          earth.aurora.mat.uniforms.uBoost.value = 0.45;
+        }
+        if (g.constellationSky) {
+          g.constellationSky.setVisible(true);
+          for (const e of g.constellationSky.entries.values()) {
+            if (e.rMat?.uniforms?.uOpacity) e.rMat.uniforms.uOpacity.value = 0.82;
+            if (e.lMat) e.lMat.opacity = 0;
+          }
+        }
+        cam.fov = 56;
+        cam.updateProjectionMatrix();
+        cam.position.copy(camP);
+        cam.lookAt(lookP);
+        const viewF = lookP.clone().sub(camP).normalize();
+        const viewR = new THREE.Vector3().crossVectors(viewF, new THREE.Vector3(0, 1, 0)).normalize();
+        const viewU = new THREE.Vector3().crossVectors(viewR, viewF).normalize();
+        const shipP = camP.clone()
+          .addScaledVector(viewF, _lerp(10.8, 9.0, u))
+          .addScaledVector(viewR, _lerp(-1.4, 0.2, u))
+          .addScaledVector(viewU, _lerp(-1.35, -0.95, u));
+        g.G.pos.copy(shipP);
+        g.ship.root.position.copy(shipP);
+        g.ship.root.lookAt(shipP.clone().addScaledVector(viewF, 18).addScaledVector(viewR, 3.0).addScaledVector(viewU, 1.5));
+        g.ship.root.rotateZ(-0.20);
+        g.ship.root.visible = true;
+        g.world.followSky(cam.position);
+      };
     }`
   },
 
   // =========================================================================
-  // ACT 2 - SOLO VOYAGE: JUST YOU & THE SOLAR SYSTEM (S04-S09)
+  // ACT 2 - DRIFTING THROUGH THE GIANTS (S05-S10)
   // =========================================================================
-  S04: {
-    stillAt: 0.50,
+  S05: {
+    stillAt: 0.52,
     warmupFrames: 16,
     setupJs: `
       ${CLEAN_RESET_JS}
@@ -301,14 +415,11 @@ const SHOT_RECIPES = {
       if (jup) {
         const jp = jup.worldPos;
         const sunAng = Math.atan2(-jp.z, -jp.x);
-        const offsets = { io: -0.34, europa: 0.24, ganymede: 0.54, callisto: 0.86 };
-        for (const [mid, off] of Object.entries(offsets)) {
-          const m = g.world.bodies.get(mid);
-          if (m) {
-            m.angle = sunAng + off;
-            m.group.position.set(Math.cos(m.angle) * m.dist, 0, Math.sin(m.angle) * m.dist);
-            m.worldPos.set(jp.x + m.group.position.x, jp.y, jp.z + m.group.position.z);
-          }
+        const io = g.world.bodies.get('io');
+        if (io) {
+          io.angle = sunAng - 0.34;
+          io.group.position.set(Math.cos(io.angle) * io.dist, 0, Math.sin(io.angle) * io.dist);
+          io.worldPos.set(jp.x + io.group.position.x, jp.y, jp.z + io.group.position.z);
         }
       }
       window.CameraDirector?.release?.({ reason: 'replaced', silent: true });
@@ -321,14 +432,14 @@ const SHOT_RECIPES = {
       const u = _cruise(f / Math.max(1, total - 1));
       const jp = jup.worldPos;
       const sunAng = Math.atan2(-jp.z, -jp.x);
-      const az = sunAng + _lerp(-0.92, -0.24, u);
-      const el = _lerp(0.13, 0.24, u);
-      const dist = jup.radius * _lerp(3.68, 3.22, u);
+      const az = sunAng + _lerp(-1.12, -0.46, u);
+      const el = _lerp(0.44, 0.58, u);
+      const dist = jup.radius * _lerp(3.48, 3.04, u);
       const cx = jp.x + Math.cos(az) * Math.cos(el) * dist;
       const cy = jp.y + Math.sin(el) * dist;
       const cz = jp.z + Math.sin(az) * Math.cos(el) * dist;
       g.G.boostT = 0;
-      g.G.speed = 46;
+      g.G.speed = 0;
       window.__trailerPreRender = (sc, cam) => {
         if (window.ENGINE_CONFIG) window.ENGINE_CONFIG.speedStreaks = 0;
         if (typeof g.world?.setOrbitsEnabled === 'function') g.world.setOrbitsEnabled(false);
@@ -337,18 +448,21 @@ const SHOT_RECIPES = {
         for (const b of g.world._beltBands || []) { if (b) b.visible = false; }
         for (const mid of ['europa', 'ganymede', 'callisto']) { const mb = g.world.bodies.get(mid); if (mb?.group) mb.group.visible = false; }
         for (const s of g.signatures?.items || []) { if (s?.group) s.group.visible = false; }
-        const jAur = g.LivingCosmos?.auroras?.get?.('jupiter');
-        if (jAur?.north) jAur.north.visible = false;
-        if (jAur?.south) jAur.south.visible = false;
-        if (jAur?.mat?.uniforms?.uIntensity) jAur.mat.uniforms.uIntensity.value = 0;
+        const jLc = g.LivingCosmos?.auroras?.get?.('jupiter');
+        if (jLc) { jLc.boost = 0.72; if (jLc.north) jLc.north.visible = false; if (jLc.south) jLc.south.visible = false; }
+        if (jup.aurora) {
+          jup.aurora.group.visible = true;
+          jup.aurora.mat.uniforms.uOpacity.value = jup.aurora.baseOpacity * 1.12;
+          jup.aurora.mat.uniforms.uBoost.value = 0.72;
+        }
         ${HIDE_FAR_BEACONS_JS}
+        sc.traverse(o => { if (o.isInstancedMesh && o.count >= 200 && o.count <= 320) o.visible = false; });
         cam.fov = 44;
         cam.updateProjectionMatrix();
         const camP = new THREE.Vector3(cx, cy, cz);
-        const lookP = new THREE.Vector3(jp.x + Math.cos(sunAng + 0.12) * jup.radius * 0.22, jp.y - jup.radius * 0.04, jp.z + Math.sin(sunAng + 0.12) * jup.radius * 0.22);
+        const lookP = new THREE.Vector3(jp.x + Math.cos(sunAng + 0.10) * jup.radius * 0.16, jp.y + jup.radius * 0.18, jp.z + Math.sin(sunAng + 0.10) * jup.radius * 0.16);
         cam.position.copy(camP);
         cam.lookAt(lookP);
-        // Hero foreground Mk.IV starship (~9% frame width) banking smoothly in the lower-left third past Jupiter & volcanic Io!
         const viewF = lookP.clone().sub(camP).normalize();
         const viewR = new THREE.Vector3().crossVectors(viewF, new THREE.Vector3(0, 1, 0)).normalize();
         const viewU = new THREE.Vector3().crossVectors(viewR, viewF).normalize();
@@ -358,16 +472,16 @@ const SHOT_RECIPES = {
           .addScaledVector(viewU, _lerp(-1.45, -1.10, u));
         g.G.pos.copy(shipP);
         g.ship.root.position.copy(shipP);
-        g.ship.root.lookAt(jp.x + Math.cos(az + 0.65) * dist * 0.65, jp.y + jup.radius * 0.12, jp.z + Math.sin(az + 0.65) * dist * 0.65);
+        g.ship.root.lookAt(jp.x + Math.cos(az + 0.65) * dist * 0.65, jp.y + jup.radius * 0.25, jp.z + Math.sin(az + 0.65) * dist * 0.65);
         g.ship.root.rotateZ(-0.26);
         g.ship.root.visible = true;
-        cam.rotateZ(-0.040);
+        cam.rotateZ(-0.036);
         g.world.followSky(cam.position);
       };
     }`
   },
 
-  S05: {
+  S06: {
     stillAt: 0.50,
     warmupFrames: 16,
     setupJs: `
@@ -377,14 +491,14 @@ const SHOT_RECIPES = {
       if (sat) {
         const sp = sat.worldPos;
         const sunAng = Math.atan2(-sp.z, -sp.x);
-        const startAng = sunAng - 1.18;
-        const r = sat.radius * 2.75;
-        g.G.pos.set(sp.x + Math.cos(startAng) * r, sp.y + sat.radius * 0.28, sp.z + Math.sin(startAng) * r);
+        const startAng = sunAng - 1.24;
+        const r = sat.radius * 2.85;
+        g.G.pos.set(sp.x + Math.cos(startAng) * r, sp.y + sat.radius * 0.45, sp.z + Math.sin(startAng) * r);
         g.G.heading = Math.atan2(-Math.sin(startAng), Math.cos(startAng));
       }
       g.G.boostT = 0;
       g.G._freeOverdriveT = 0;
-      g.G.speed = 42;
+      g.G.speed = 44;
     `,
     onFrameJs: `(f, t, total, dt) => {
       ${HERMITE_JS}
@@ -395,10 +509,10 @@ const SHOT_RECIPES = {
       const u = _cruise(rawU);
       const sp = sat.worldPos;
       const sunAng = Math.atan2(-sp.z, -sp.x);
-      // Uninterrupted 11.6s starship solo glide with rich orbital sweep & parallax drift over Saturn's golden A/B rings & 3D ice boulders!
-      const ang = sunAng + _lerp(-1.46, -0.06, u);
-      const r = sat.radius * _lerp(3.08, 1.94, u);
-      const py = sp.y + sat.radius * _lerp(0.42, 0.15, u) + Math.sin(rawU * Math.PI * 1.15) * 1.8;
+      // 7.7s wordless awe glide over Saturn's golden A/B rings, 3D ice boulders & v13.1 ice-turquoise polar aurora!
+      const ang = sunAng + _lerp(-1.44, -0.10, u);
+      const r = sat.radius * _lerp(3.04, 1.98, u);
+      const py = sp.y + sat.radius * _lerp(0.62, 0.28, u) + Math.sin(rawU * Math.PI * 1.1) * 1.6;
       const sx = sp.x + Math.cos(ang) * r;
       const sz = sp.z + Math.sin(ang) * r;
       const nextAng = ang + 0.04;
@@ -408,8 +522,6 @@ const SHOT_RECIPES = {
       const outward = new THREE.Vector3(Math.cos(ang), 0, Math.sin(ang)).normalize();
       g.G.pos.set(sx, py, sz);
       g.G.heading = Math.atan2(fwd.x, fwd.z);
-      g.G.boostT = 0;
-      g.G._freeOverdriveT = 0;
       g.G.speed = 46;
       window.__trailerPreRender = (sc, cam) => {
         if (window.ENGINE_CONFIG) window.ENGINE_CONFIG.speedStreaks = 0;
@@ -418,22 +530,22 @@ const SHOT_RECIPES = {
         for (const m of g.world._beltInsts || []) { if (m) m.visible = false; }
         for (const b of g.world._beltBands || []) { if (b) b.visible = false; }
         for (const s of g.signatures?.items || []) { if (s?.group) s.group.visible = false; }
-        const sAur = g.LivingCosmos?.auroras?.get?.('saturn');
-        if (sAur?.north) sAur.north.visible = false;
-        if (sAur?.south) sAur.south.visible = false;
+        const sLc = g.LivingCosmos?.auroras?.get?.('saturn');
+        if (sLc) { sLc.boost = 0.85; if (sLc.north) sLc.north.visible = false; if (sLc.south) sLc.south.visible = false; }
+        if (sat.aurora) {
+          sat.aurora.group.visible = true;
+          sat.aurora.mat.uniforms.uOpacity.value = sat.aurora.baseOpacity * 1.22;
+          sat.aurora.mat.uniforms.uBoost.value = 0.85;
+        }
         ${HIDE_FAR_BEACONS_JS}
         sc.traverse(o => { if (o.isInstancedMesh && o.count >= 200 && o.count <= 320) o.visible = false; });
         cam.fov = _lerp(50, 45, u);
         cam.updateProjectionMatrix();
-        const camP = new THREE.Vector3(
-          sx - fwd.x * 11.5 + outward.x * 5.6,
-          py + 2.8,
-          sz - fwd.z * 11.5 + outward.z * 5.6
-        );
+        const camP = new THREE.Vector3(sx - fwd.x * 11.5 + outward.x * 5.6, py + 2.8, sz - fwd.z * 11.5 + outward.z * 5.6);
         const lookP = new THREE.Vector3(
-          _lerp(sx + fwd.x * 18, sp.x, _lerp(0.24, 0.34, u)),
-          _lerp(py - 0.6, sp.y + 1.0, 0.28),
-          _lerp(sz + fwd.z * 18, sp.z, _lerp(0.24, 0.34, u))
+          _lerp(sx + fwd.x * 18, sp.x, _lerp(0.26, 0.36, u)),
+          _lerp(py - 0.5, sp.y + 1.4, 0.32),
+          _lerp(sz + fwd.z * 18, sp.z, _lerp(0.26, 0.36, u))
         );
         cam.position.copy(camP);
         cam.lookAt(lookP);
@@ -449,77 +561,7 @@ const SHOT_RECIPES = {
         g.ship.root.lookAt(shipP.clone().addScaledVector(fwd, 12).addScaledVector(outward, -2.8));
         g.ship.root.rotateZ(_lerp(-0.34, -0.18, u));
         g.ship.root.visible = true;
-        cam.rotateZ(_lerp(-0.065, -0.025, u));
-        g.world.followSky(cam.position);
-      };
-    }`
-  },
-
-  S06: {
-    stillAt: 0.50,
-    warmupFrames: 16,
-    setupJs: `
-      ${CLEAN_RESET_JS}
-      g.warpToWorld('uranus', false);
-      const ura = g.world.bodies.get('uranus');
-      if (ura) {
-        const up = ura.worldPos;
-        const sunAng = Math.atan2(-up.z, -up.x);
-        const offsets = { miranda: -0.38, ariel: 0.16, oberon: 0.55 };
-        for (const [mid, off] of Object.entries(offsets)) {
-          const m = g.world.bodies.get(mid);
-          if (m) {
-            m.angle = sunAng + off;
-            m.group.position.set(Math.cos(m.angle) * m.dist, 0, Math.sin(m.angle) * m.dist);
-            m.worldPos.set(up.x + m.group.position.x, up.y, up.z + m.group.position.z);
-          }
-        }
-      }
-    `,
-    onFrameJs: `(f, t, total, dt) => {
-      ${HERMITE_JS}
-      const g = window.__cosmicGame;
-      const ura = g.world.bodies.get('uranus');
-      if (!ura) return;
-      const u = _cruise(f / Math.max(1, total - 1));
-      const up = ura.worldPos;
-      const sunAng = Math.atan2(-up.z, -up.x);
-      const az = sunAng + _lerp(-0.80, 0.18, u);
-      const el = _lerp(0.12, 0.21, u);
-      const dist = ura.radius * _lerp(5.58, 5.24, u);
-      const cx = up.x + Math.cos(az) * Math.cos(el) * dist;
-      const cy = up.y + Math.sin(el) * dist;
-      const cz = up.z + Math.sin(az) * Math.cos(el) * dist;
-      window.__trailerPreRender = (sc, cam) => {
-        if (window.ENGINE_CONFIG) window.ENGINE_CONFIG.speedStreaks = 0;
-        if (typeof g.world?.setOrbitsEnabled === 'function') g.world.setOrbitsEnabled(false);
-        for (const b of g.G.bases || []) { if (b.root) b.root.visible = false; }
-        for (const m of g.world._beltInsts || []) { if (m) m.visible = false; }
-        for (const b of g.world._beltBands || []) { if (b) b.visible = false; }
-        for (const s of g.signatures?.items || []) { if (s?.group) s.group.visible = false; }
-        ${HIDE_FAR_BEACONS_JS}
-        sc.traverse(o => {
-          if (o.isInstancedMesh && o.count >= 200 && o.count <= 320) o.visible = false;
-        });
-        cam.fov = 48;
-        cam.updateProjectionMatrix();
-        const camP = new THREE.Vector3(cx, cy, cz);
-        const lookP = new THREE.Vector3(up.x, up.y + ura.radius * 0.14, up.z);
-        cam.position.copy(camP);
-        cam.lookAt(lookP);
-        // Hero foreground Mk.IV starship (~8.5% frame width) banking smoothly in the lower-right foreground around uncropped Uranus!
-        const viewF = lookP.clone().sub(camP).normalize();
-        const viewR = new THREE.Vector3().crossVectors(viewF, new THREE.Vector3(0, 1, 0)).normalize();
-        const viewU = new THREE.Vector3().crossVectors(viewR, viewF).normalize();
-        const shipP = camP.clone()
-          .addScaledVector(viewF, _lerp(10.2, 8.8, u))
-          .addScaledVector(viewR, _lerp(2.7, 1.8, u))
-          .addScaledVector(viewU, _lerp(-1.45, -1.10, u));
-        g.G.pos.copy(shipP);
-        g.ship.root.position.copy(shipP);
-        g.ship.root.lookAt(up.x + Math.cos(az - 0.7) * dist * 0.55, up.y + ura.radius * 0.35, up.z + Math.sin(az - 0.7) * dist * 0.55);
-        g.ship.root.rotateZ(0.26);
-        g.ship.root.visible = true;
+        cam.rotateZ(_lerp(-0.06, -0.02, u));
         g.world.followSky(cam.position);
       };
     }`
@@ -543,20 +585,12 @@ const SHOT_RECIPES = {
       const cp = tgt.worldPos;
       const toSun = cp.clone().negate().normalize();
       const side = new THREE.Vector3(-toSun.z, 0, toSun.x);
-      const ang = _lerp(-0.62, 0.78, u);
-      const stand = _lerp(13.8, 8.8, u);
+      // Smooth proximity glide right beside Comet 67P's bilobed nucleus & glowing twin tails!
+      const ang = _lerp(-0.58, 0.72, u);
+      const stand = _lerp(13.2, 8.6, u);
       const cx = cp.x + (toSun.x * Math.cos(ang) + side.x * Math.sin(ang)) * stand;
-      const cy = cp.y + _lerp(2.2, 3.8, u);
+      const cy = cp.y + _lerp(2.1, 3.6, u);
       const cz = cp.z + (toSun.z * Math.cos(ang) + side.z * Math.sin(ang)) * stand;
-      const shipOff = new THREE.Vector3(
-        (toSun.x * Math.cos(ang - 0.22) + side.x * Math.sin(ang - 0.22)) * (stand * 0.62),
-        -1.0,
-        (toSun.z * Math.cos(ang - 0.22) + side.z * Math.sin(ang - 0.22)) * (stand * 0.62)
-      );
-      g.G.pos.copy(cp).add(shipOff);
-      g.ship.root.position.copy(g.G.pos);
-      g.ship.root.lookAt(cp.x - toSun.x * 12, cp.y, cp.z - toSun.z * 12);
-      g.ship.root.visible = true;
       window.__trailerPreRender = (sc, cam) => {
         if (window.ENGINE_CONFIG) window.ENGINE_CONFIG.speedStreaks = 0;
         if (typeof g.world?.setOrbitsEnabled === 'function') g.world.setOrbitsEnabled(false);
@@ -583,320 +617,245 @@ const SHOT_RECIPES = {
         g.ship.root.lookAt(cp.x - toSun.x * 10, cp.y + 0.6, cp.z - toSun.z * 10);
         g.ship.root.rotateZ(-0.22);
         g.ship.root.visible = true;
-        cam.rotateZ(0.055);
+        cam.rotateZ(0.05);
         g.world.followSky(cam.position);
       };
     }`
   },
 
   S08: {
-    stillAt: 0.55,
-    warmupFrames: 12,
+    stillAt: 0.54,
+    warmupFrames: 24,
     setupJs: `
       ${CLEAN_RESET_JS}
-      g.warpToWorld('earth', false);
-      if (g.ship?.root) g.ship.root.visible = false;
-      try { g.LivingCosmos?.triggerSolarFlare?.({ noCamera: true }); } catch {}
-      window.CameraDirector?.release?.({ reason: 'replaced', silent: true });
+      const ceresBase = { bodyId: 'ceres', mission: { bodyId: 'ceres', name: 'Ceres', word: 'CERES', landmark: 'Occator Crater White Salt Spots' } };
+      g.enterPlanetSurface(ceresBase);
+      if (g.surface?.astronaut?.root) g.surface.astronaut.root.visible = false;
+      if (g.surface?.companion) g.surface.companion.visible = false;
     `,
     onFrameJs: `(f, t, total, dt) => {
       ${HERMITE_JS}
       const g = window.__cosmicGame;
-      const sun = g.world.bodies.get('sun');
-      const lc = g.LivingCosmos;
-      if (!sun) return;
+      const surf = g.surface;
+      if (!surf) return;
       const u = _cruise(f / Math.max(1, total - 1));
-      const az = _lerp(-0.46, 0.24, u);
-      const dist = sun.radius * _lerp(3.22, 2.96, u);
-      g.composer.bloomStrength = 0.80;
+      const st = surf._planetModState;
+      if (st) {
+        st.dawnPassT = 1.0;
+        st.dawnAng = _lerp(-2.22, -0.78, u);
+        st.cerealiaPulseT = 1.0;
+        st.ahunaPulseT = 0.85;
+      }
+      // Graceful dolly overlooking Occator Crater & gleaming white Cerealia Facula (0, -36),
+      // Ahuna Mons cryovolcano (34, -14), tumbling Asteroid Belt sky boulders & NASA Dawn xenon-ion orbiter overhead!
+      const cx = _lerp(-6.5, 9.5, u);
+      const cz = _lerp(-7.5, -15.5, u);
+      const cy = Math.max(surf.getHeight(cx, cz) + 6.4, _lerp(9.0, 12.2, u));
       window.__trailerPreRender = (sc, cam) => {
-        if (g.ship?.root) g.ship.root.visible = false;
-        for (const b of g.G.bases || []) { if (b.root) b.root.visible = false; }
-        if (typeof g.world?.setOrbitsEnabled === 'function') g.world.setOrbitsEnabled(false);
-        for (const [id, b] of g.world.bodies) { if (id !== 'sun' && b?.group) b.group.visible = false; }
-        for (const m of g.world._beltInsts || []) { if (m) m.visible = false; }
-        for (const b of g.world._beltBands || []) { if (b) b.visible = false; }
-        if (g.world.comet?.group) g.world.comet.group.visible = false;
-        if (g.world.oortGlints) g.world.oortGlints.visible = false;
-        if (g.world.oortShell) g.world.oortShell.visible = false;
-        if (g.world.cometDust) g.world.cometDust.visible = false;
-        if (g.world.cometDustVeil) g.world.cometDustVeil.visible = false;
-        for (const s of g.signatures?.items || []) { if (s?.group) s.group.visible = false; }
-        if (g.world.sunCorona) {
-          g.world.sunCorona.scale.set(sun.radius * _lerp(2.26, 2.40, u), sun.radius * _lerp(2.26, 2.40, u), 1);
-          if (g.world.sunCorona.material?.uniforms?.uStrength) g.world.sunCorona.material.uniforms.uStrength.value = _lerp(0.86, 0.96, u);
+        if (surf.walkBeacon?.g) surf.walkBeacon.g.visible = false;
+        if (surf.companion) surf.companion.visible = false;
+        if (surf.astronaut?.root) surf.astronaut.root.visible = false;
+        if (surf.landedShip) surf.landedShip.visible = false;
+        if (surf.baseGroup) surf.baseGroup.visible = false;
+        for (const orb of surf.triviaOrbs || []) { if (orb.group) orb.group.visible = false; }
+        for (const ft of surf.features || []) { if (ft.group) ft.group.visible = false; if (ft.ring) ft.ring.visible = false; if (ft.tag) ft.tag.visible = false; }
+        for (const ss of surf._sampleSites || []) { if (ss.ring) ss.ring.visible = false; if (ss.plume) ss.plume.visible = false; }
+        for (const it of surf._planetModInteractables || []) { if (it.root) it.root.visible = false; if (it.halo?.group) it.halo.group.visible = false; if (it.badge) it.badge.visible = false; }
+        surf.scene.traverse(obj => {
+          if (obj.isSprite && obj.material?.map?.image?.tagName === 'CANVAS') obj.visible = false;
+          if (obj.isMesh && (obj.geometry?.type === 'TorusGeometry' || obj.geometry?.type === 'RingGeometry')) {
+            let inDawn = false, p = obj;
+            while (p) { if (p === st?.dawnCraft?.root) { inDawn = true; break; } p = p.parent; }
+            if (!inDawn) obj.visible = false;
+          }
+        });
+        if (st?.dawnCraft?.root) {
+          st.dawnCraft.root.visible = true;
+          st.dawnCraft.root.scale.setScalar(1.65);
+          st.dawnCraft.root.position.set(_lerp(-14, 19, u), _lerp(18.0, 15.2, u), _lerp(-38, -30, u));
+          st.dawnCraft.root.rotation.set(0.06, Math.atan2(33, 8), -0.14);
         }
-        if (g.world.sunHalo) {
-          g.world.sunHalo.scale.set(sun.radius * _lerp(3.2, 3.6, u), sun.radius * _lerp(3.2, 3.6, u), 1);
-          if (g.world.sunHalo.material?.uniforms?.uStrength) g.world.sunHalo.material.uniforms.uStrength.value = _lerp(0.10, 0.14, u);
-        }
-        ${HIDE_FAR_BEACONS_JS}
-        if (lc) {
-          if (lc.cmeShell) lc.cmeShell.visible = false;
-          if (lc.flareFlash) lc.flareFlash.visible = false;
-          if (lc.cmeArcGroup) lc.cmeArcGroup.visible = false;
-          if (lc.earthCmeGroup) lc.earthCmeGroup.visible = false;
-        }
-        if (!window.__s04FlareSp && g.world.sunCorona) {
-          const mat = g.world.sunCorona.material.clone();
-          mat.uniforms = { uTime: { value: 0 }, uAmp: { value: 1.0 } };
-          mat.depthTest = true;
-          mat.fragmentShader = \`
-            uniform float uTime; uniform float uAmp;
-            varying vec2 vUv;
-            float h2(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-            float n2(vec2 p){
-              vec2 i = floor(p), f = fract(p);
-              f = f * f * (3.0 - 2.0 * f);
-              return mix(mix(h2(i), h2(i + vec2(1.0, 0.0)), f.x),
-                         mix(h2(i + vec2(0.0, 1.0)), h2(i + vec2(1.0, 1.0)), f.x), f.y);
-            }
-            float fbm(vec2 p){
-              float v = 0.0, a = 0.5;
-              for (int i = 0; i < 4; i++) { v += a * n2(p); p = p * 2.07 + vec2(1.7, -1.3); a *= 0.5; }
-              return v;
-            }
-            void main() {
-              vec2 p = vUv * 2.0;
-              float r = length(p);
-              vec2 q = p + (vec2(fbm(p * 4.2 - vec2(uTime * 0.9, 0.0)), fbm(p * 4.2 + vec2(3.1, -uTime * 0.7))) - 0.5) * 0.34;
-              vec2 c1 = vec2((q.x + 0.38) * 0.88, (q.y - 0.08) * 1.15);
-              float d1 = abs(length(c1) - 0.54 + (fbm(q * 7.5 - uTime * 1.4) - 0.5) * 0.16);
-              float braid1 = exp(-d1 * d1 * 120.0) * (0.45 + 0.95 * fbm(q * 11.0 - vec2(uTime * 2.1, 0.0)));
-              float jetAng = atan(q.y - 0.16, q.x + 0.42);
-              float jetR = length(q - vec2(-0.42, 0.16));
-              float streamer = exp(-abs(jetAng - 0.32 - 0.18 * sin(jetR * 5.0 - uTime * 2.2)) * 5.2)
-                             * smoothstep(0.12, 0.38, jetR) * exp(-jetR * 1.65)
-                             * (0.40 + 1.15 * fbm(vec2(jetR * 9.0 - uTime * 2.6, jetAng * 7.0)));
-              float wisps = exp(-abs(length(vec2((q.x + 0.34) * 0.78, (q.y + 0.04) * 1.05)) - 0.68) * 9.5)
-                          * pow(fbm(q * 13.0 + vec2(-uTime * 1.8, uTime * 0.9)), 1.6) * 0.95;
-              float limbMask = smoothstep(-0.44, -0.12, p.x);
-              float flare = exp(-dot(p - vec2(-0.34, 0.10), p - vec2(-0.34, 0.10)) * 18.0) * 1.35
-                          + exp(-dot(p - vec2(-0.36, -0.22), p - vec2(-0.36, -0.22)) * 24.0) * 0.75;
-              float plasma = (braid1 * 1.15 + streamer * 1.35 + wisps) * limbMask;
-              vec3 col = vec3(1.0, 0.97, 0.84) * flare
-                       + mix(vec3(0.95, 0.22, 0.03), vec3(1.0, 0.78, 0.26), clamp(plasma * 0.85, 0.0, 1.0)) * plasma * 1.25;
-              float a = clamp((flare * 0.85 + plasma) * uAmp, 0.0, 1.0) * smoothstep(1.0, 0.68, r);
-              gl_FragColor = vec4(col * a, a);
-            }\`;
-          mat.needsUpdate = true;
-          const sp = new g.world.sunCorona.constructor(g.world.sunCorona.geometry, mat);
-          sp.renderOrder = 18;
-          sc.add(sp);
-          window.__s04FlareSp = sp;
-        }
-        if (window.__s04FlareSp) {
-          const camDir = new THREE.Vector3(Math.cos(az), 0, Math.sin(az)).normalize();
-          const screenRight = new THREE.Vector3(camDir.z, 0, -camDir.x).normalize();
-          window.__s04FlareSp.visible = true;
-          window.__s04FlareSp.position.copy(screenRight).multiplyScalar(sun.radius * _lerp(1.00, 1.18, u)).add(new THREE.Vector3(0, sun.radius * 0.18, 0));
-          const scf = sun.radius * _lerp(1.62, 2.38, u);
-          window.__s04FlareSp.scale.set(scf, scf, 1);
-          window.__s04FlareSp.material.uniforms.uTime.value = t * 1.25;
-          window.__s04FlareSp.material.uniforms.uAmp.value = _lerp(0.95, 1.35, Math.sin(u * Math.PI * 0.82));
-        }
-        cam.fov = 44;
+        cam.fov = 54;
         cam.updateProjectionMatrix();
-        const camP = new THREE.Vector3(Math.cos(az) * dist, sun.radius * _lerp(0.14, 0.30, u), Math.sin(az) * dist);
-        const lookP = new THREE.Vector3(0, 0, 0);
-        cam.position.copy(camP);
-        cam.lookAt(lookP);
-        // Heroic Solo Voyage starship banking across lower-left deep space watching the boiling solar prominence erupt!
-        const viewF = lookP.clone().sub(camP).normalize();
-        const viewR = new THREE.Vector3().crossVectors(viewF, new THREE.Vector3(0, 1, 0)).normalize();
-        const viewU = new THREE.Vector3().crossVectors(viewR, viewF).normalize();
-        const shipP = camP.clone()
-          .addScaledVector(viewF, _lerp(11.4, 9.8, u))
-          .addScaledVector(viewR, _lerp(-3.1, -2.2, u))
-          .addScaledVector(viewU, _lerp(-1.55, -1.25, u));
-        g.G.pos.copy(shipP);
-        g.ship.root.position.copy(shipP);
-        g.ship.root.lookAt(shipP.clone().addScaledVector(viewF, 8).addScaledVector(viewR, 5.5).addScaledVector(viewU, 1.2));
-        g.ship.root.rotateZ(-0.26);
-        g.ship.root.visible = true;
-        g.world.followSky(cam.position);
+        cam.position.set(cx, cy, cz);
+        cam.lookAt(_lerp(4.0, 11.5, u), _lerp(6.8, 10.2, u), _lerp(-35.0, -30.0, u));
       };
     }`
   },
 
   S09: {
-    stillAt: 0.55,
-    warmupFrames: 12,
+    stillAt: 0.52,
+    warmupFrames: 16,
     setupJs: `
       ${CLEAN_RESET_JS}
       g.warpToWorld('earth', false);
-      if (g.ship?.root) g.ship.root.visible = false;
       window.CameraDirector?.release?.({ reason: 'replaced', silent: true });
     `,
     onFrameJs: `(f, t, total, dt) => {
       ${HERMITE_JS}
       const g = window.__cosmicGame;
       const earth = g.world.bodies.get('earth');
-      const lc = g.LivingCosmos;
       if (!earth) return;
       const u = _cruise(f / Math.max(1, total - 1));
       const ep = earth.worldPos;
       const rE = earth.radius || 12.07;
-      const ts = ep.clone().negate().normalize();
-      const sd = new THREE.Vector3(-ts.z, 0, ts.x);
-      g.composer.bloomStrength = 0.62;
-      const baseAz = Math.atan2(ts.z * 0.14 + sd.z * 0.99, ts.x * 0.14 + sd.x * 0.99) + _lerp(-0.26, 0.24, u);
-      const elRad = _lerp(0.60, 0.70, u);
-      const limbDist = rE * _lerp(2.14, 1.92, u);
-      const cx = ep.x + Math.cos(baseAz) * Math.cos(elRad) * limbDist;
-      const cy = ep.y + Math.sin(elRad) * limbDist;
-      const cz = ep.z + Math.sin(baseAz) * Math.cos(elRad) * limbDist;
+      const sunAng = Math.atan2(-ep.z, -ep.x);
+      // Tangential dive skimming NASA 2K Earth's amber-rose Rayleigh twilight limb wrapped in v13.1 incandescent Mach plasma bow-shock!
+      const az = sunAng + _lerp(1.05, 1.56, u);
+      const el = _lerp(0.32, 0.22, u);
+      const shipAlt = rE * _lerp(1.44, 1.24, u);
+      const shipP = new THREE.Vector3(
+        ep.x + Math.cos(az) * Math.cos(el) * shipAlt,
+        ep.y + Math.sin(el) * shipAlt,
+        ep.z + Math.sin(az) * Math.cos(el) * shipAlt
+      );
+      const nextAz = az + 0.08;
+      const diveTgt = new THREE.Vector3(
+        ep.x + Math.cos(nextAz) * Math.cos(el - 0.04) * (shipAlt * 0.96),
+        ep.y + Math.sin(el - 0.04) * (shipAlt * 0.96),
+        ep.z + Math.sin(nextAz) * Math.cos(el - 0.04) * (shipAlt * 0.96)
+      );
+      const fwd = diveTgt.clone().sub(shipP).normalize();
+      const up = shipP.clone().sub(ep).normalize();
+      const right = new THREE.Vector3().crossVectors(fwd, up).normalize();
+      g.G.pos.copy(shipP);
+      g.G.speed = 64;
+      g.composer.bloomStrength = _lerp(0.76, 1.05, Math.sin(u * Math.PI));
       window.__trailerPreRender = (sc, cam) => {
         if (window.ENGINE_CONFIG) window.ENGINE_CONFIG.speedStreaks = 0;
-        g.G.speed = 0;
-        g.G.boostT = 0;
-        if (window.__s04FlareSp) window.__s04FlareSp.visible = false;
-        if (g.ship?.root) g.ship.root.visible = false;
-        // Hide detached speed-streak instanced meshes & stale thruster trail sprites so deep space around the aurora starship is spotless!
-        sc.traverse(o => {
-          if (o.isInstancedMesh && o.count >= 200 && o.count <= 320) o.visible = false;
-          if (o.isSprite && o !== g.world.sunCorona && o !== g.world.sunHalo && o.parent === sc) o.visible = false;
-        });
         if (typeof g.world?.setOrbitsEnabled === 'function') g.world.setOrbitsEnabled(false);
-        if (g.world.bodies) {
-          for (const [id, b] of g.world.bodies) { if (b?.group) b.group.visible = (id === 'earth' || id === 'sun'); }
-        }
+        if (g.orbitalStation?.root) g.orbitalStation.root.visible = false;
+        for (const [id, b] of g.world.bodies) { if (b?.group) b.group.visible = (id === 'earth' || id === 'sun'); }
         for (const m of g.world._beltInsts || []) { if (m) m.visible = false; }
         for (const b of g.world._beltBands || []) { if (b) b.visible = false; }
-        if (g.world.comet?.group) g.world.comet.group.visible = false;
-        if (g.orbitalStation?.root) g.orbitalStation.root.visible = false;
         for (const s of g.signatures?.items || []) { if (s?.group) s.group.visible = false; }
         for (const b of g.G.bases || []) { if (b.root) b.root.visible = false; }
+        if (g.world.comet?.group) g.world.comet.group.visible = false;
         ${HIDE_FAR_BEACONS_JS}
-        const sVis = earth.tiltPivot?.scale?.x || 1.0;
-        if (earth.cloudMesh) {
-          earth.cloudMesh.visible = true;
-          earth.cloudMesh.scale.setScalar(rE * 1.004);
-        }
-        if (earth.atmoMesh) {
-          earth.atmoMesh.visible = true;
-          earth.atmoMesh.scale.setScalar(rE * 1.016 * sVis);
-          // Vibrant azure sunlit Rayleigh horizon (0.58) with clean single concentric limb!
-          if (earth.atmoMesh.material?.uniforms?.uStrength) earth.atmoMesh.material.uniforms.uStrength.value = 0.58;
-        }
-        if (lc) {
-          if (lc.cmeShell) lc.cmeShell.visible = false;
-          if (lc.cmeArcGroup) lc.cmeArcGroup.visible = false;
-          if (lc.flareFlash) lc.flareFlash.visible = false;
-          if (lc.earthCmeShell) lc.earthCmeShell.visible = false;
-          if (lc.earthCmeGroup) lc.earthCmeGroup.visible = false;
-          const aur = lc.auroras?.get?.('earth');
-          if (aur) {
-            if (aur.north) {
-              aur.north.visible = true;
-              aur.north.position.y = rE * 0.88;
-              aur.north.scale.set(rE * 0.65, rE * 1.55, rE * 0.65);
-              if (!aur.north.userData.__issLimbMatV4 && aur.mat) {
-                const rm = aur.mat.clone();
-                rm.blending = 2;
-                rm.transparent = true;
-                rm.depthWrite = false;
-                rm.depthTest = true;
-                rm.side = 2;
-                rm.uniforms = {
-                  uTime: { value: 0 },
-                  uIntensity: { value: 2.15 },
-                  uEarthPos: { value: ep.clone() },
-                  uEarthR: { value: rE * sVis }
-                };
-                rm.fragmentShader = \`
-                  uniform float uTime; uniform float uIntensity; uniform vec3 uEarthPos; uniform float uEarthR;
-                  varying vec2 vUv; varying vec3 vWorldPos; varying vec3 vWorldN;
-                  float h2(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-                  float n2(vec2 p){
-                    vec2 i = floor(p), f = fract(p);
-                    f = f * f * (3.0 - 2.0 * f);
-                    return mix(mix(h2(i), h2(i + vec2(1.0, 0.0)), f.x),
-                               mix(h2(i + vec2(0.0, 1.0)), h2(i + vec2(1.0, 1.0)), f.x), f.y);
-                  }
-                  void main() {
-                    float alt = length(vWorldPos - uEarthPos) - uEarthR;
-                    float surfSoft = smoothstep(0.06, 0.80, alt);
-                    if (surfSoft < 0.002) discard;
-                    float ang = vUv.x * 6.2831853;
-                    float meander = sin(ang * 2.0 + uTime * 0.38) * 0.48 + cos(ang * 5.0 - uTime * 0.32) * 0.28;
-                    float ribbonA = smoothstep(0.08, 0.56, 0.5 + 0.5 * sin(ang + 1.35 + meander * 0.42));
-                    float ribbonB = smoothstep(0.24, 0.72, 0.5 + 0.5 * cos(ang * 2.0 - 0.70 - meander * 0.46));
-                    float ribbonMask = clamp(0.20 + ribbonA * 0.80 + ribbonB * 0.50, 0.0, 1.0);
-                    float topH = 0.54 + 0.44 * pow(0.5 + 0.5 * sin(ang * 3.0 + 1.1 + meander * 1.1 + uTime * 0.34), 1.2)
-                               * (0.76 + 0.24 * cos(ang * 7.0 - uTime * 0.42));
-                    float baseW = 0.05 * sin(ang * 3.0 + uTime * 0.50) + 0.025 * cos(ang * 8.0 - uTime * 0.70);
-                    float yRaw = clamp(vUv.y - baseW, 0.0, 1.0);
-                    float yn = yRaw / max(topH, 0.28);
-                    if (yn > 1.0) discard;
-                    // Crisp multi-frequency geomagnetic vertical ray striations!
-                    float ray1 = pow(n2(vec2(ang * 32.0 - uTime * 0.75 + meander * 2.2, yn * 0.55)), 1.7);
-                    float ray2 = pow(n2(vec2(ang * 64.0 + uTime * 0.52 + meander * 3.0, yn * 0.35)), 2.2);
-                    float shimmer = n2(vec2(ang * 12.0 + uTime * 0.48, yn * 1.1 - uTime * 0.20));
-                    float curtains = (0.24 + 0.44 * shimmer + 0.68 * ray1 + 0.52 * ray2) * ribbonMask;
-                    float bot = smoothstep(0.0, 0.20, yn) * surfSoft;
-                    float top = pow(smoothstep(1.0, 0.16, yn), 1.35);
-                    vec3 N = normalize(vWorldN);
-                    vec3 V = normalize(cameraPosition - vWorldPos);
-                    float edgeSoft = pow(smoothstep(0.24, 0.76, abs(dot(N, V))), 1.35);
-                    float altNorm = clamp(alt / 3.0, 0.0, 1.0);
-                    vec3 col = mix(vec3(0.08, 0.99, 0.50), vec3(0.16, 0.88, 0.98), smoothstep(0.10, 0.42, altNorm));
-                    col = mix(col, vec3(0.76, 0.22, 1.0), smoothstep(0.36, 0.82, altNorm));
-                    float a = clamp(curtains * bot * top * edgeSoft * uIntensity * 0.64, 0.0, 0.76);
-                    if (a < 0.004) discard;
-                    gl_FragColor = vec4(col * a * 1.62, a);
-                  }\`;
-                rm.needsUpdate = true;
-                aur.north.material = rm;
-                aur.north.userData.__issLimbMatV4 = rm;
-              }
-              if (aur.north.userData.__issLimbMatV4) {
-                aur.north.userData.__issLimbMatV4.uniforms.uTime.value = t * 1.25;
-                aur.north.userData.__issLimbMatV4.uniforms.uIntensity.value = _lerp(2.05, 2.50, u);
-                aur.north.userData.__issLimbMatV4.uniforms.uEarthPos.value.copy(ep);
-                aur.north.userData.__issLimbMatV4.uniforms.uEarthR.value = rE * sVis;
-              }
-            }
-            if (aur.south) aur.south.visible = false;
-          }
-        }
-        cam.fov = 45;
-        cam.updateProjectionMatrix();
-        const camP = new THREE.Vector3(cx, cy, cz);
-        const lookP = new THREE.Vector3(ep.x, ep.y + rE * _lerp(0.64, 0.72, u), ep.z);
-        cam.position.copy(camP);
-        cam.lookAt(lookP);
-        // Solo Voyage starship cruising peacefully along Earth's twilight horizon beneath the shimmering emerald-violet polar auroras!
-        const viewF = lookP.clone().sub(camP).normalize();
-        const viewR = new THREE.Vector3().crossVectors(viewF, new THREE.Vector3(0, 1, 0)).normalize();
-        const viewU = new THREE.Vector3().crossVectors(viewR, viewF).normalize();
-        const shipP = camP.clone()
-          .addScaledVector(viewF, _lerp(11.2, 9.6, u))
-          .addScaledVector(viewR, _lerp(-3.0, -1.8, u))
-          .addScaledVector(viewU, _lerp(-1.45, -1.05, u));
-        g.G.pos.copy(shipP);
+        sc.traverse(o => { if (o.isInstancedMesh && o.count >= 200 && o.count <= 320) o.visible = false; });
         g.ship.root.position.copy(shipP);
-        g.ship.root.lookAt(shipP.clone().addScaledVector(viewF, 7.5).addScaledVector(viewR, 6.2).addScaledVector(viewU, 1.4));
-        g.ship.root.rotateZ(-0.24);
+        g.ship.root.lookAt(diveTgt);
+        g.ship.root.rotateZ(-0.22);
         g.ship.root.visible = true;
+        // Peak Mach plasma dome + glowing detached shockwave + 140 ionization sparks!
+        window.CosmicEvents.triggerEntryFX('earth', _lerp(0.18, 0.50, u));
+        cam.fov = _lerp(48, 54, u);
+        cam.updateProjectionMatrix();
+        const camP = shipP.clone()
+          .addScaledVector(fwd, _lerp(4.6, 5.4, u))
+          .addScaledVector(right, _lerp(5.2, 4.0, u))
+          .addScaledVector(up, _lerp(2.2, 1.6, u));
+        cam.position.copy(camP);
+        cam.lookAt(shipP.clone().addScaledVector(fwd, 0.8).addScaledVector(up, -0.4));
+        cam.rotateZ(0.06);
         g.world.followSky(cam.position);
       };
     }`
   },
 
-  // =========================================================================
-  // ACT 3 - REAL SCIENCE & COSMIC WONDER [EDUCATIONAL HEART] (S10-S15)
-  // =========================================================================
   S10: {
+    stillAt: 0.55,
+    warmupFrames: 24,
+    setupJs: `
+      ${CLEAN_RESET_JS}
+      const tritonBase = { bodyId: 'triton', mission: { bodyId: 'triton', name: 'Triton', word: 'TRITON', landmark: 'Mahilani Nitrogen Geyser' } };
+      g.enterPlanetSurface(tritonBase);
+      if (g.surface?.astronaut?.root) g.surface.astronaut.root.visible = false;
+      if (g.surface?.companion) g.surface.companion.visible = false;
+      if (g.surface && !g.surface.rover?.active) g.triggerRover();
+      // Stamp crisp astronaut bootprints along pink-cream nitrogen-ice cantaloupe foreground!
+      const fp = g.surface?.footprints;
+      if (fp) {
+        if (fp._shader?.uniforms?.uOpacity) fp._shader.uniforms.uOpacity.value = 0.62;
+        for (let i = 0; i < 12; i++) {
+          fp.stamp(8.6 - i * 0.42, -11.5 - i * 1.05, Math.PI, g.surface, 1.0 + i * 0.15, i % 2 ? 1 : -1);
+        }
+      }
+      if (g.surface?._planetModState) {
+        g.surface._planetModState.geyserSurgeT = 14.0;
+        g.surface._planetModState.cantaloupePulseT = 1.0;
+      }
+    `,
+    onFrameJs: `(f, t, total, dt) => {
+      ${HERMITE_JS}
+      const g = window.__cosmicGame;
+      const surf = g.surface;
+      if (!surf) return;
+      const u = _cruise(f / Math.max(1, total - 1));
+      const st = surf._planetModState;
+      if (st) st.geyserSurgeT = 14.0;
+      // Hover-Rover cruising left-to-right across cantaloupe frost, spraying shimmering crystalline ice wake!
+      const rx = _lerp(-14.0, 2.5, u);
+      const rz = _lerp(-19.5, -26.5, u);
+      const ry = surf.getHeight(rx, rz);
+      const hdg = Math.atan2(16.5, -7.0);
+      surf.pos.set(rx, ry, rz);
+      if (surf.rover) {
+        surf.rover.active = true;
+        surf.rover.heading = hdg;
+        if (surf.rover.model?.root) {
+          surf.rover.model.root.position.set(rx, ry + 0.42, rz);
+          surf.rover.model.root.rotation.set(0, hdg, -0.06);
+          surf.rover.model.root.visible = true;
+        }
+      }
+      const wk = surf._ensureRoverWake?.();
+      if (wk) {
+        for (let k = 0; k < 2; k++) {
+          wk.emit(rx - Math.sin(hdg) * 1.4, ry + 0.36, rz - Math.cos(hdg) * 1.4, -Math.sin(hdg) * 3.5, 1.4, -Math.cos(hdg) * 3.5, 0.95, 1.15, 0.88, 0.94, 0.99);
+        }
+      }
+      const cx = _lerp(13.5, 7.2, u);
+      const cz = _lerp(-6.5, -14.8, u);
+      const cy = Math.max(surf.getHeight(cx, cz) + 4.4, _lerp(5.4, 7.0, u));
+      window.__trailerPreRender = (sc, cam) => {
+        if (surf.walkBeacon?.g) surf.walkBeacon.g.visible = false;
+        if (surf.companion) surf.companion.visible = false;
+        if (surf.astronaut?.root) surf.astronaut.root.visible = false;
+        if (surf.landedShip) surf.landedShip.visible = false;
+        if (surf.baseGroup) surf.baseGroup.visible = false;
+        for (const orb of surf.triviaOrbs || []) { if (orb.group) orb.group.visible = false; }
+        for (const ft of surf.features || []) { if (ft.group) ft.group.visible = false; if (ft.ring) ft.ring.visible = false; if (ft.tag) ft.tag.visible = false; }
+        for (const ss of surf._sampleSites || []) { if (ss.ring) ss.ring.visible = false; if (ss.plume) ss.plume.visible = false; }
+        for (const it of surf._planetModInteractables || []) { if (it.root) it.root.visible = false; if (it.halo?.group) it.halo.group.visible = false; if (it.badge) it.badge.visible = false; }
+        surf.scene.traverse(obj => {
+          if (obj.isSprite && obj.material?.map?.image?.tagName === 'CANVAS') obj.visible = false;
+          if (obj.isMesh && obj.geometry?.type === 'TorusGeometry') {
+            let inRover = false, p = obj;
+            while (p) { if (p === surf.rover?.model?.root) { inRover = true; break; } p = p.parent; }
+            if (!inRover) obj.visible = false;
+          }
+          if (obj.isMesh && obj.geometry?.type === 'RingGeometry') {
+            obj.geometry.computeBoundingSphere?.();
+            if ((obj.geometry.boundingSphere?.radius || 0) < 35) obj.visible = false;
+          }
+        });
+        cam.fov = 54;
+        cam.updateProjectionMatrix();
+        cam.position.set(cx, cy, cz);
+        cam.lookAt(_lerp(-6.5, -10.5, u), _lerp(8.5, 13.0, u), _lerp(-44.0, -50.0, u));
+      };
+    }`
+  },
+
+  // =========================================================================
+  // ACT 3 - REAL SCIENCE & THE SCALE OF EVERYTHING (S11-S15)
+  // =========================================================================
+  S11: {
     stillAt: 0.50,
     warmupFrames: 16,
     setupJs: `
       ${CLEAN_RESET_JS}
       g.warpToWorld('earth', false);
       if (g.ship?.root) g.ship.root.visible = false;
-      g.world.setOrbitsEnabled(true);
-      g.world.setOrbitVisibility(true);
-      window.__s10BaseMs = Date.now();
+      window.__s11BaseMs = Date.now();
+      if (g.constellationSky) {
+        g.constellationSky.setVisible(true);
+        for (const e of g.constellationSky.entries.values()) {
+          if (e.rMat?.uniforms?.uOpacity) e.rMat.uniforms.uOpacity.value = 0.44;
+          if (e.lMat) e.lMat.opacity = 0;
+        }
+      }
       window.CameraDirector?.release?.({ reason: 'replaced', silent: true });
     `,
     onFrameJs: `(f, t, total, dt) => {
@@ -906,8 +865,7 @@ const SHOT_RECIPES = {
       const sat = g.world.bodies.get('saturn');
       if (!sun) return;
       const u = _cruise(f / Math.max(1, total - 1));
-      // Advance real NASA JPL J2000 ephemeris smoothly across 220 simulated days so planets visibly cruise along their elliptical orbits!
-      const baseMs = window.__s10BaseMs || Date.now();
+      const baseMs = window.__s11BaseMs || Date.now();
       g.world.setEpochDate(new Date(baseMs + u * 220 * 86400000));
       const rSpan = sat ? Math.max(240, sat.worldPos.length()) : 260;
       const az = _lerp(0.35, 1.18, u);
@@ -926,15 +884,19 @@ const SHOT_RECIPES = {
         for (const b of g.world._beltBands || []) { if (b) b.visible = false; }
         for (const s of g.signatures?.items || []) { if (s?.group) s.group.visible = false; }
         ${HIDE_FAR_BEACONS_JS}
-        // Illuminate ALL J2000 elliptical planetary orbit tracks cleanly!
         g.world.setOrbitsEnabled(true);
         g.world.setOrbitVisibility(true);
         for (const tr of g.world.orbitRings || []) {
           if (tr) {
             tr.visible = true;
-            if (tr.material?.uniforms?.uOpacity) {
-              tr.material.uniforms.uOpacity.value = 0.88 * (tr.userData.opMul || 1.0);
-            }
+            if (tr.material?.uniforms?.uOpacity) tr.material.uniforms.uOpacity.value = 0.88 * (tr.userData.opMul || 1.0);
+          }
+        }
+        if (g.constellationSky) {
+          g.constellationSky.setVisible(true);
+          for (const e of g.constellationSky.entries.values()) {
+            if (e.rMat?.uniforms?.uOpacity) e.rMat.uniforms.uOpacity.value = 0.42;
+            if (e.lMat) e.lMat.opacity = 0;
           }
         }
         cam.fov = 46;
@@ -946,7 +908,7 @@ const SHOT_RECIPES = {
     }`
   },
 
-  S11: {
+  S12: {
     stillAt: 0.50,
     warmupFrames: 24,
     setupJs: `
@@ -955,14 +917,14 @@ const SHOT_RECIPES = {
       g.StargazeMode.setBortle(1);
       g.StargazeMode.skyPhotosOn = true;
       g.StargazeMode.constLinesOn = true;
-      // Wide observatory sky FOV (zoomIdx=0) frames 4-6 vivid NASA/JWST deep-sky photos + glowing constellations + observatory dome!
-      g.StargazeMode.zoomIdx = 0;
+      // Binoculars zoom (zoomIdx=1) + bold 2.95x NASA/JWST photo cards so every Hubble & Webb photograph is large (~220-260px), razor-crisp & unmistakable!
+      g.StargazeMode.setZoom(1);
       for (const n of g.StargazeMode._targetNodes || []) {
         if (n.group) n.group.visible = n.aboveHorizon;
         if (n.cardMesh) n.cardMesh.visible = n.aboveHorizon;
         if (n.haloMesh) n.haloMesh.visible = n.aboveHorizon;
       }
-      const vis = (g.StargazeMode._targetNodes || []).filter(n => n.aboveHorizon && n.liveEl >= 14 && n.liveEl <= 58);
+      const vis = (g.StargazeMode._targetNodes || []).filter(n => n.aboveHorizon && n.liveEl >= 15 && n.liveEl <= 56);
       let bestAz = 165, bestEl = 28;
       if (vis.length) {
         let bestScore = -1;
@@ -972,17 +934,17 @@ const SHOT_RECIPES = {
             let da = Math.abs(a.liveAz - b.liveAz);
             if (da > 180) da = 360 - da;
             const de = Math.abs(a.liveEl - b.liveEl);
-            if (Math.hypot(da, de) < 48) sc0++;
+            if (Math.hypot(da, de) < 34) sc0++;
           }
           if (sc0 > bestScore) { bestScore = sc0; bestAz = a.liveAz; bestEl = a.liveEl; }
         }
       }
-      window.__s11AzStart = bestAz - 24;
-      window.__s11AzEnd = bestAz + 24;
-      window.__s11ElStart = Math.max(15, bestEl - 8);
-      window.__s11ElEnd = Math.min(48, bestEl + 10);
-      g.StargazeMode.az = window.__s11AzStart;
-      g.StargazeMode.el = window.__s11ElStart;
+      window.__s12AzStart = bestAz - 12;
+      window.__s12AzEnd = bestAz + 14;
+      window.__s12ElStart = Math.max(18, bestEl - 2);
+      window.__s12ElEnd = Math.min(48, bestEl + 6);
+      g.StargazeMode.az = window.__s12AzStart;
+      g.StargazeMode.el = window.__s12ElStart;
     `,
     onFrameJs: `(f, t, total, dt) => {
       ${HERMITE_JS}
@@ -992,21 +954,21 @@ const SHOT_RECIPES = {
       const u = _cruise(f / Math.max(1, total - 1));
       sg.skyPhotosOn = true;
       sg.constLinesOn = true;
-      sg.zoomIdx = 0;
-      sg.az = _lerp(window.__s11AzStart ?? 141, window.__s11AzEnd ?? 189, u);
-      sg.el = _lerp(window.__s11ElStart ?? 20, window.__s11ElEnd ?? 38, u);
-      if (g.composer) g.composer.bloomStrength = 0.88;
+      sg.zoomIdx = 1;
+      sg.az = _lerp(window.__s12AzStart ?? 153, window.__s12AzEnd ?? 179, u);
+      sg.el = _lerp(window.__s12ElStart ?? 24, window.__s12ElEnd ?? 34, u);
+      if (g.composer) g.composer.bloomStrength = 0.86;
       window.__trailerPreRender = () => {
         for (const n of sg._targetNodes || []) {
           if (!n.aboveHorizon) continue;
           if (n.group) n.group.visible = true;
           if (n.cardMesh) {
             n.cardMesh.visible = true;
-            n.cardMesh.scale.setScalar(Math.max(n.curScale || 1.0, 1.85));
+            n.cardMesh.scale.setScalar(Math.max(n.curScale || 1.0, 2.42));
           }
-          if (n.cardMat?.uniforms?.uOpacity) n.cardMat.uniforms.uOpacity.value = Math.max(n.cardMat.uniforms.uOpacity.value, 0.96);
+          if (n.cardMat?.uniforms?.uOpacity) n.cardMat.uniforms.uOpacity.value = 0.98;
           if (n.haloMesh) n.haloMesh.visible = true;
-          if (n.haloMat?.uniforms?.uAlpha) n.haloMat.uniforms.uAlpha.value = Math.min(n.haloMat.uniforms.uAlpha.value, 0.48);
+          if (n.haloMat?.uniforms?.uAlpha) n.haloMat.uniforms.uAlpha.value = Math.min(n.haloMat.uniforms.uAlpha.value, 0.42);
         }
         for (const cn of sg._constNodes || []) {
           if (!cn.aboveHorizon) continue;
@@ -1019,250 +981,26 @@ const SHOT_RECIPES = {
             }
           }
           for (const sm of cn.starMeshes || []) {
-            if (sm.aboveHorizon && sm.mat?.uniforms?.uBoost) {
-              sm.mat.uniforms.uBoost.value = 1.65;
-            }
+            if (sm.aboveHorizon && sm.mat?.uniforms?.uBoost) sm.mat.uniforms.uBoost.value = 1.65;
           }
         }
       };
     }`
   },
 
-  // S12 is recorded as 3 clean, zero-gap sub-takes (S12a DNA, S12b Sunlit Earth/Saturn/Jupiter, S12c 93 Gly Universe)
-  // joined via 2 silky 0.55s optical xfade=fade dissolves into trailer/clips/S12.mp4 (exact 627 frames / 10.450 s)!
-  S12a: {
-    stillAt: 0.50,
-    warmupFrames: 20,
-    framesOverride: 213,
-    setupJs: `
-      ${CLEAN_RESET_JS}
-      window.CosmicHistoryLab.openCompare('earth', 'scale');
-      const modal = document.getElementById('v9-compare-modal');
-      if (modal) {
-        modal.style.padding = '0';
-        modal.style.background = '#03060e';
-        const card = modal.querySelector('.v9-modal-card, .v9-card, .v9-lab-shell') || modal.firstElementChild;
-        if (card) {
-          card.style.maxWidth = '100vw'; card.style.width = '100vw'; card.style.height = '100vh'; card.style.maxHeight = '100vh';
-          card.style.border = 'none'; card.style.borderRadius = '0'; card.style.overflow = 'hidden'; card.style.padding = '0';
-        }
-        const hideSel = '.v9-modal-hdr,.v9-lab-hdr,.v9-hdr,.v9-lab-tabs,#v9-lab-worlds,.s3d-top-bar,.s3d-presets,.s3d-modes,.s3d-mode-btn,.s3d-toolbar,.s3d-hud-tl,.s3d-hud-tr,.s3d-hint-pill,.s3d-hud-br,.s3d-tray-wrap,.s3d-catalog-wrap,.s3d-grav-details,[role="tablist"]';
-        modal.querySelectorAll(hideSel).forEach(el => { el.style.display = 'none'; });
-        const body = modal.querySelector('#v9-lab-body');
-        if (body) {
-          body.style.padding = '0'; body.style.height = '100vh'; body.style.overflow = 'hidden';
-          Array.from(card.children).forEach(ch => { if (ch !== body && !ch.contains(body)) ch.style.display = 'none'; });
-        }
-        const stg = modal.querySelector('.s3d-stage, #s3d-stage');
-        if (stg) { stg.style.height = '100vh'; stg.style.maxHeight = '100vh'; stg.style.borderRadius = '0'; stg.style.border = 'none'; stg.style.opacity = '1'; }
-        const btnMicro = modal.querySelector('.s3d-preset-btn[data-s3d-preset="micro"]');
-        if (btnMicro) btnMicro.click();
-        for (const rem of ['hydrogen_atom', 'red_blood_cell', 'human', 'blue_whale', 'mount_everest']) {
-          const xbtn = modal.querySelector(\`.s3d-active-chip[data-s3d-focus="\${rem}"] .s3d-x, [data-s3d-remove="\${rem}"]\`);
-          if (xbtn) xbtn.click();
-        }
-        const bl = modal.querySelector('.s3d-hud-bl');
-        if (bl) { bl.style.transform = 'scale(1.52)'; bl.style.transformOrigin = 'bottom left'; bl.style.left = '44px'; bl.style.bottom = '36px'; }
-      }
-      window.dispatchEvent(new Event('resize'));
-    `,
-    onFrameJs: `(f, t, total, dt) => {
-      ${HERMITE_JS}
-      const s = window.CosmicHistoryLab?.scaleSandbox?.activeInstance;
-      const modal = document.getElementById('v9-compare-modal');
-      if (!s || !modal) return;
-      const u = _cruise(f / Math.max(1, total - 1));
-      const dnaIt = (s.layout?.items || []).find(it => it.obj.id === 'dna_helix');
-      if (dnaIt) {
-        s.flight = null;
-        s.curTargetKm.x = s.destTargetKm.x = dnaIt.xKm;
-        s.curTargetKm.y = s.destTargetKm.y = dnaIt.yKm;
-        s.curTargetKm.z = s.destTargetKm.z = dnaIt.zKm;
-        const dnaLog = Math.log10(Math.max(1e-20, dnaIt.obj.diameterKm * 0.44));
-        s.curLogScale = s.targetLogScale = dnaLog + _lerp(-0.10, 0.14, u);
-      }
-      if (f <= 2) { s.yaw = -0.26; s.pitch = 0.18; }
-      s.targetYaw = _lerp(-0.26, 0.44, u);
-      s.targetPitch = _lerp(0.18, 0.30, u);
-      modal.querySelectorAll('.s3d-top-bar,.s3d-tray-wrap,.s3d-catalog-wrap,.s3d-grav-details,.s3d-hud-tl,.s3d-hud-tr,.s3d-hud-br').forEach(el => { el.style.display = 'none'; });
-    }`
-  },
-
-  S12b: {
-    stillAt: 0.50,
-    warmupFrames: 20,
-    framesOverride: 231,
-    setupJs: `
-      ${CLEAN_RESET_JS}
-      window.CosmicHistoryLab.openCompare('earth', 'scale');
-      const modal = document.getElementById('v9-compare-modal');
-      if (modal) {
-        modal.style.padding = '0';
-        modal.style.background = '#03060e';
-        const card = modal.querySelector('.v9-modal-card, .v9-card, .v9-lab-shell') || modal.firstElementChild;
-        if (card) {
-          card.style.maxWidth = '100vw'; card.style.width = '100vw'; card.style.height = '100vh'; card.style.maxHeight = '100vh';
-          card.style.border = 'none'; card.style.borderRadius = '0'; card.style.overflow = 'hidden'; card.style.padding = '0';
-        }
-        const hideSel = '.v9-modal-hdr,.v9-lab-hdr,.v9-hdr,.v9-lab-tabs,#v9-lab-worlds,.s3d-top-bar,.s3d-presets,.s3d-modes,.s3d-mode-btn,.s3d-toolbar,.s3d-hud-tl,.s3d-hud-tr,.s3d-hint-pill,.s3d-hud-br,.s3d-tray-wrap,.s3d-catalog-wrap,.s3d-grav-details,[role="tablist"]';
-        modal.querySelectorAll(hideSel).forEach(el => { el.style.display = 'none'; });
-        const body = modal.querySelector('#v9-lab-body');
-        if (body) {
-          body.style.padding = '0'; body.style.height = '100vh'; body.style.overflow = 'hidden';
-          Array.from(card.children).forEach(ch => { if (ch !== body && !ch.contains(body)) ch.style.display = 'none'; });
-        }
-        const stg = modal.querySelector('.s3d-stage, #s3d-stage');
-        if (stg) { stg.style.height = '100vh'; stg.style.maxHeight = '100vh'; stg.style.borderRadius = '0'; stg.style.border = 'none'; stg.style.opacity = '1'; }
-        // Clean 3-world iconic scale comparison: Bright sunlit Earth vs Ringed Saturn vs Colossal Jupiter (Uranus removed so Earth shines 100% clear & unobstructed!)
-        const btnPlanets = modal.querySelector('.s3d-preset-btn[data-s3d-preset="planets"]');
-        if (btnPlanets) btnPlanets.click();
-        for (const rem of ['mercury', 'mars', 'venus', 'uranus', 'neptune']) {
-          const xbtn = modal.querySelector(\`.s3d-active-chip[data-s3d-focus="\${rem}"] .s3d-x, [data-s3d-remove="\${rem}"]\`);
-          if (xbtn) xbtn.click();
-        }
-        const bl = modal.querySelector('.s3d-hud-bl');
-        if (bl) { bl.style.transform = 'scale(1.52)'; bl.style.transformOrigin = 'bottom left'; bl.style.left = '44px'; bl.style.bottom = '36px'; }
-      }
-      window.dispatchEvent(new Event('resize'));
-    `,
-    onFrameJs: `(f, t, total, dt) => {
-      ${HERMITE_JS}
-      const s = window.CosmicHistoryLab?.scaleSandbox?.activeInstance;
-      const modal = document.getElementById('v9-compare-modal');
-      if (!s || !modal) return;
-      const u = _cruise(f / Math.max(1, total - 1));
-      const items = s.layout?.items || [];
-      if (items.length === 3 && !s.layout.__v2EarthSpace) {
-        s.layout.__v2EarthSpace = true;
-        // Separate sunlit Earth generously left of Saturn's rings so Earth + label stand crystal clear!
-        items[0].xKm -= 32000;
-        items[1].xKm += 12000;
-        items[2].xKm += 28000;
-        s.flight = null;
-        s.curTargetKm.x = s.destTargetKm.x = (items[0].xKm + items[2].xKm) * 0.5 + 8000;
-        s.curTargetKm.y = s.destTargetKm.y = items[1].yKm * 0.72;
-        s.curTargetKm.z = s.destTargetKm.z = 0;
-        s.curLogScale = s.targetLogScale = 4.92;
-        s.yaw = -0.14; s.pitch = 0.20;
-      }
-      // Studio frontal sun lighting + radiant Blue Marble luminance lift so Earth gleams brightly beside ringed Saturn & Jupiter!
-      for (const [id, ent] of s.entries || []) {
-        if (ent?.mainMat?.uniforms?.uSunDir) ent.mainMat.uniforms.uSunDir.value.set(0.08, 0.28, 0.96).normalize();
-        if (id === 'earth' && ent?.mainMat && !ent.mainMat.userData?.__v2BrightEarthS12) {
-          ent.mainMat.userData = Object.assign({}, ent.mainMat.userData, { __v2BrightEarthS12: true });
-          ent.mainMat.fragmentShader = ent.mainMat.fragmentShader
-            .replace('vec3 texCol = texture2D(uMap, vUv).rgb;', 'vec3 texCol = pow(max(texture2D(uMap, vUv).rgb, vec3(0.002)), vec3(0.56)) * 1.68 + vec3(0.04, 0.11, 0.22);')
-            .replace('float wrap = 0.24 + 0.86 * pow(ndl, 0.85);', 'float wrap = 0.52 + 0.76 * pow(ndl, 0.65);');
-          ent.mainMat.needsUpdate = true;
-        }
-        if (id === 'earth' && f <= 2 && ent?.bodyHolder) ent.bodyHolder.rotation.y = 2.65;
-      }
-      s.flight = null;
-      s.curLogScale = s.targetLogScale = _lerp(4.92, 4.78, u);
-      s.targetYaw = _lerp(-0.14, 0.24, u);
-      s.targetPitch = _lerp(0.20, 0.28, u);
-      modal.querySelectorAll('.s3d-top-bar,.s3d-tray-wrap,.s3d-catalog-wrap,.s3d-grav-details,.s3d-hud-tl,.s3d-hud-tr,.s3d-hud-br').forEach(el => { el.style.display = 'none'; });
-    }`
-  },
-
-  S12c: {
-    stillAt: 0.55,
-    warmupFrames: 20,
-    framesOverride: 249,
-    setupJs: `
-      ${CLEAN_RESET_JS}
-      window.CosmicHistoryLab.openCompare('earth', 'scale');
-      const modal = document.getElementById('v9-compare-modal');
-      if (modal) {
-        modal.style.padding = '0';
-        modal.style.background = '#03060e';
-        const card = modal.querySelector('.v9-modal-card, .v9-card, .v9-lab-shell') || modal.firstElementChild;
-        if (card) {
-          card.style.maxWidth = '100vw'; card.style.width = '100vw'; card.style.height = '100vh'; card.style.maxHeight = '100vh';
-          card.style.border = 'none'; card.style.borderRadius = '0'; card.style.overflow = 'hidden'; card.style.padding = '0';
-        }
-        const hideSel = '.v9-modal-hdr,.v9-lab-hdr,.v9-hdr,.v9-lab-tabs,#v9-lab-worlds,.s3d-top-bar,.s3d-presets,.s3d-modes,.s3d-mode-btn,.s3d-toolbar,.s3d-hud-tl,.s3d-hud-tr,.s3d-hint-pill,.s3d-hud-br,.s3d-tray-wrap,.s3d-catalog-wrap,.s3d-grav-details,[role="tablist"]';
-        modal.querySelectorAll(hideSel).forEach(el => { el.style.display = 'none'; });
-        const body = modal.querySelector('#v9-lab-body');
-        if (body) {
-          body.style.padding = '0'; body.style.height = '100vh'; body.style.overflow = 'hidden';
-          Array.from(card.children).forEach(ch => { if (ch !== body && !ch.contains(body)) ch.style.display = 'none'; });
-        }
-        const stg = modal.querySelector('.s3d-stage, #s3d-stage');
-        if (stg) { stg.style.height = '100vh'; stg.style.maxHeight = '100vh'; stg.style.borderRadius = '0'; stg.style.border = 'none'; stg.style.opacity = '1'; }
-        const btnUniv = modal.querySelector('.s3d-preset-btn[data-s3d-preset="universe"]');
-        if (btnUniv) btnUniv.click();
-        for (const rem of ['earth', 'pillars_creation', 'omega_centauri']) {
-          const xbtn = modal.querySelector(\`.s3d-active-chip[data-s3d-focus="\${rem}"] .s3d-x, [data-s3d-remove="\${rem}"]\`);
-          if (xbtn) xbtn.click();
-        }
-        const bl = modal.querySelector('.s3d-hud-bl');
-        if (bl) { bl.style.transform = 'scale(1.52)'; bl.style.transformOrigin = 'bottom left'; bl.style.left = '44px'; bl.style.bottom = '36px'; }
-      }
-      window.dispatchEvent(new Event('resize'));
-    `,
-    onFrameJs: `(f, t, total, dt) => {
-      ${HERMITE_JS}
-      const s = window.CosmicHistoryLab?.scaleSandbox?.activeInstance;
-      const modal = document.getElementById('v9-compare-modal');
-      if (!s || !modal) return;
-      const u = _cruise(f / Math.max(1, total - 1));
-      const univIt = (s.layout?.items || []).find(it => it.obj.id === 'observable_universe');
-      if (univIt) {
-        s.flight = null;
-        s.curTargetKm.x = s.destTargetKm.x = univIt.xKm * 0.85;
-        s.curTargetKm.y = s.destTargetKm.y = univIt.yKm;
-        s.curTargetKm.z = s.destTargetKm.z = univIt.zKm;
-        s.curLogScale = s.targetLogScale = _lerp(23.62, 23.44, u);
-      }
-      if (f <= 2) { s.yaw = -0.22; s.pitch = 0.18; }
-      s.targetYaw = _lerp(-0.22, 0.36, u);
-      s.targetPitch = _lerp(0.18, 0.28, u);
-      modal.querySelectorAll('.s3d-top-bar,.s3d-tray-wrap,.s3d-catalog-wrap,.s3d-grav-details,.s3d-hud-tl,.s3d-hud-tr,.s3d-hud-br').forEach(el => { el.style.display = 'none'; });
-    }`
-  },
-
   S13: {
-    stillAt: 0.50,
+    stillAt: 0.56,
     warmupFrames: 20,
     setupJs: `
       ${CLEAN_RESET_JS}
-      window.CosmicHistoryLab.openCompare('earth', 'scale');
-      const modal = document.getElementById('v9-compare-modal');
+      ${SCALE_MODAL_SETUP_JS}
       if (modal) {
-        modal.style.padding = '0';
-        modal.style.background = '#03060e';
-        const card = modal.querySelector('.v9-modal-card, .v9-card, .v9-lab-shell') || modal.firstElementChild;
-        if (card) {
-          card.style.maxWidth = '100vw';
-          card.style.width = '100vw';
-          card.style.height = '100vh';
-          card.style.maxHeight = '100vh';
-          card.style.border = 'none';
-          card.style.borderRadius = '0';
-          card.style.overflow = 'hidden';
-          card.style.padding = '0';
-        }
-        const hideSel = '.v9-modal-hdr,.v9-lab-hdr,.v9-hdr,.v9-lab-tabs,#v9-lab-worlds,.s3d-top-bar,.s3d-presets,.s3d-modes,.s3d-mode-btn,.s3d-toolbar,.s3d-hud-tl,.s3d-hud-tr,.s3d-hint-pill,.s3d-hud-br,.s3d-tray-wrap,.s3d-catalog-wrap,.s3d-grav-details,[role="tablist"]';
-        modal.querySelectorAll(hideSel).forEach(el => { el.style.display = 'none'; });
-        const body = modal.querySelector('#v9-lab-body');
-        if (body) {
-          body.style.padding = '0';
-          body.style.height = '100vh';
-          body.style.overflow = 'hidden';
-          Array.from(card.children).forEach(ch => { if (ch !== body && !ch.contains(body)) ch.style.display = 'none'; });
-        }
-        const stg = modal.querySelector('.s3d-stage, #s3d-stage');
-        if (stg) { stg.style.height = '100vh'; stg.style.maxHeight = '100vh'; stg.style.borderRadius = '0'; stg.style.border = 'none'; stg.style.opacity = '1'; }
-        // Select Rocky Worlds preset and trim to ONLY Mars (3.72 m/s^2, 7.33s) vs Sunlit Blue Marble Earth (9.81 m/s^2, 4.52s)!
         const btnRocky = modal.querySelector('.s3d-preset-btn[data-s3d-preset="rocky"]');
         if (btnRocky) btnRocky.click();
         for (const rem of ['mercury', 'venus', 'moon']) {
           const xbtn = modal.querySelector(\`.s3d-active-chip[data-s3d-focus="\${rem}"] .s3d-x, [data-s3d-remove="\${rem}"]\`);
           if (xbtn) xbtn.click();
         }
-        const bl = modal.querySelector('.s3d-hud-bl');
-        if (bl) { bl.style.transform = 'scale(1.42)'; bl.style.transformOrigin = 'bottom left'; bl.style.left = '44px'; bl.style.bottom = '36px'; }
       }
       window.CosmicHistoryLab.scaleSandbox.toggleGravityDrop(true);
       window.dispatchEvent(new Event('resize'));
@@ -1272,22 +1010,19 @@ const SHOT_RECIPES = {
       const s = window.CosmicHistoryLab?.scaleSandbox?.activeInstance;
       if (!s) return;
       const u = _cruise(f / Math.max(1, total - 1));
-      // Start drop at tSim=0.72s on frame 0 (balls at 97% height) so Earth lands at 3.80s AND Mars lands at 6.61s (0.89s cleanly BEFORE the S13->S14 dissolve)!
-      if (s.dropState && f <= 2) s.dropState.tSim = 0.72;
-      // Consistent frontal studio lighting on BOTH Earth and Mars:
-      // - Radiant Blue Marble Earth (Africa, Arabia, India, Asia, Australia, luminous oceans)
-      // - High-detail procedural NASA-grade Mars (rust plateaus, basalt basins, Valles Marineris canyon, impact craters & crisp white polar ice caps!)
+      // Exact 100% physically accurate free-fall from tSim=0.05s: Earth hits at 4.47s (4.52s HUD) & Mars hits at 7.28s (7.33s HUD, 0.62s BEFORE S13->S14 dissolve)!
+      if (s.dropState && f <= 2) s.dropState.tSim = 0.05;
       for (const [id, ent] of s.entries || []) {
         if (ent?.mainMat?.uniforms?.uSunDir) ent.mainMat.uniforms.uSunDir.value.set(0.08, 0.28, 0.96).normalize();
-        if (id === 'earth' && ent?.mainMat && !ent.mainMat.userData?.__v2BrightEarth) {
-          ent.mainMat.userData = Object.assign({}, ent.mainMat.userData, { __v2BrightEarth: true });
+        if (id === 'earth' && ent?.mainMat && !ent.mainMat.userData?.__v3BrightEarth) {
+          ent.mainMat.userData = Object.assign({}, ent.mainMat.userData, { __v3BrightEarth: true });
           ent.mainMat.fragmentShader = ent.mainMat.fragmentShader
             .replace('vec3 texCol = texture2D(uMap, vUv).rgb;', 'vec3 texCol = pow(max(texture2D(uMap, vUv).rgb, vec3(0.002)), vec3(0.60)) * 1.55 + vec3(0.02, 0.06, 0.13);')
             .replace('float wrap = 0.24 + 0.86 * pow(ndl, 0.85);', 'float wrap = 0.44 + 0.78 * pow(ndl, 0.68);');
           ent.mainMat.needsUpdate = true;
         }
-        if (id === 'mars' && ent?.mainMat && !ent.mainMat.userData?.__v2TexturedMars) {
-          ent.mainMat.userData = Object.assign({}, ent.mainMat.userData, { __v2TexturedMars: true });
+        if (id === 'mars' && ent?.mainMat && !ent.mainMat.userData?.__v3TexturedMars) {
+          ent.mainMat.userData = Object.assign({}, ent.mainMat.userData, { __v3TexturedMars: true });
           ent.mainMat.fragmentShader = \`
             uniform vec3 uSunDir; uniform vec3 uRimColor; uniform float uOpacity; uniform float uHolo; uniform float uSelected;
             varying vec2 vUv; varying vec3 vNormal; varying vec3 vWorldPos;
@@ -1308,27 +1043,22 @@ const SHOT_RECIPES = {
             void main() {
               vec3 N = normalize(vNormal);
               vec3 V = normalize(cameraPosition - vWorldPos);
-              // True isotropic 3D unit-sphere coordinates (zero seam, zero pole pinch, zero shear!)
               float lon = vUv.x * 6.2831853;
               float lat = (vUv.y - 0.5) * 3.14159265;
               vec3 sp = vec3(cos(lat) * cos(lon), sin(lat), cos(lat) * sin(lon));
               float nBig = mfbm3(sp * 2.4 + vec3(0.4, 0.2, 0.9));
               float nMid = mfbm3(sp * 6.2 + vec3(-1.4, 2.1, 0.7));
               float nFine = mfbm3(sp * 17.0 + vec3(3.1, -1.8, 2.4));
-              // Dark basaltic maria (Syrtis Major / Acidalia), rust-ochre plains, dusty highlands
               vec3 darkBasalt = vec3(0.38, 0.16, 0.09);
               vec3 rustMid = vec3(0.76, 0.34, 0.16);
               vec3 ochreHigh = vec3(0.93, 0.56, 0.31);
               vec3 albedo = mix(darkBasalt, rustMid, smoothstep(0.34, 0.60, nBig));
               albedo = mix(albedo, ochreHigh, smoothstep(0.46, 0.76, nMid * 0.62 + nBig * 0.38));
-              // Valles Marineris equatorial rift canyon scar + volcanic caldera relief
               float rift = exp(-pow((lat + 0.12 - 0.05 * sin(lon * 3.0)) * 16.0, 2.0)) * smoothstep(0.15, 0.72, cos(lon - 1.15));
               albedo = mix(albedo, vec3(0.24, 0.09, 0.05), rift * 0.64);
               albedo *= (0.84 + 0.32 * nFine);
-              // Crisp white north & south CO2 polar ice caps with ragged organic edge
               float polar = smoothstep(0.84, 0.93, abs(sp.y) + (nMid - 0.5) * 0.11);
               albedo = mix(albedo, vec3(0.95, 0.93, 0.90), polar * 0.90);
-              // Exact same frontal lighting model as Earth so both worlds share 100% consistent illumination!
               float ndl = max(dot(N, uSunDir), 0.0);
               float wrap = 0.44 + 0.78 * pow(ndl, 0.68);
               float fres = pow(1.0 - max(dot(N, V), 0.0), 2.8);
@@ -1340,8 +1070,8 @@ const SHOT_RECIPES = {
         if (id === 'earth' && f <= 2 && ent?.bodyHolder) ent.bodyHolder.rotation.y = 2.65;
       }
       const items = s.layout?.items || [];
-      if (items.length === 2 && !s.layout.__v2Spaced) {
-        s.layout.__v2Spaced = true;
+      if (items.length === 2 && !s.layout.__v3Spaced) {
+        s.layout.__v3Spaced = true;
         items[0].xKm -= 6400;
         items[1].xKm += 1800;
         s.flight = null;
@@ -1356,76 +1086,340 @@ const SHOT_RECIPES = {
       s.targetPitch = _lerp(0.16, 0.27, u);
       const modal = document.getElementById('v9-compare-modal');
       if (modal) {
-        modal.querySelectorAll('.s3d-top-bar,.s3d-tray-wrap,.s3d-catalog-wrap,.s3d-grav-details,.s3d-hud-tl,.s3d-hud-tr,.s3d-hud-br').forEach(el => {
-          el.style.display = 'none';
-        });
+        modal.querySelectorAll('.s3d-top-bar,.s3d-tray-wrap,.s3d-catalog-wrap,.s3d-grav-details,.s3d-hud-tl,.s3d-hud-tr,.s3d-hud-br').forEach(el => { el.style.display = 'none'; });
       }
       const dp = document.getElementById('s3d-drop-pill');
       if (dp) { dp.style.transform = 'scale(1.75)'; dp.style.transformOrigin = 'top right'; dp.style.top = '32px'; dp.style.right = '42px'; }
     }`
   },
 
-  S14: {
-    stillAt: 0.55,
-    warmupFrames: 24,
+  // S14: 4-Stage 3D Universe Scale (S14a DNA -> S14b Earth/Saturn/Realistic Jupiter -> S14c Milky Way -> S14d 93 Gly Universe)
+  // Stitched via 3 x 0.50s (30f) optical xfade=fade dissolves -> EXACT 614 frames (10.233 s)!
+  S14a: {
+    stillAt: 0.50,
+    warmupFrames: 20,
+    framesOverride: 160,
     setupJs: `
       ${CLEAN_RESET_JS}
-      const titanBase = { bodyId: 'titan', mission: { bodyId: 'titan', name: 'Titan', word: 'TITAN', landmark: 'Kraken Mare' } };
-      g.enterPlanetSurface(titanBase);
-      g.surface?.setSkyTime?.('day', { instant: true });
-      if (g.surface?.astronaut?.root) g.surface.astronaut.root.visible = false;
+      ${SCALE_MODAL_SETUP_JS}
+      if (modal) {
+        const btnMicro = modal.querySelector('.s3d-preset-btn[data-s3d-preset="micro"]');
+        if (btnMicro) btnMicro.click();
+        for (const rem of ['hydrogen_atom', 'red_blood_cell', 'human', 'blue_whale', 'mount_everest']) {
+          const xbtn = modal.querySelector(\`.s3d-active-chip[data-s3d-focus="\${rem}"] .s3d-x, [data-s3d-remove="\${rem}"]\`);
+          if (xbtn) xbtn.click();
+        }
+      }
+      window.dispatchEvent(new Event('resize'));
     `,
     onFrameJs: `(f, t, total, dt) => {
       ${HERMITE_JS}
-      const g = window.__cosmicGame;
-      const surf = g.surface;
-      if (!surf) return;
+      const s = window.CosmicHistoryLab?.scaleSandbox?.activeInstance;
+      const modal = document.getElementById('v9-compare-modal');
+      if (!s || !modal) return;
       const u = _cruise(f / Math.max(1, total - 1));
-      const st = surf._planetModState;
-      const cx = _lerp(-12.0, -4.6, u);
-      const cz = _lerp(-7.8, -11.8, u);
-      const cy = Math.max(surf.getHeight(cx, cz) + 3.8, _lerp(6.4, 7.5, u));
-      const dx = _lerp(4.2, -3.8, u);
-      const dz = _lerp(-22.0, -24.8, u);
-      const dy = 6.9 + Math.sin(u * Math.PI) * 0.9;
-      const lx = _lerp(1.4, -2.0, u);
-      const ly = _lerp(4.4, 5.0, u);
-      const lz = -24.0;
-      window.__trailerPreRender = (sc, cam) => {
-        if (surf.walkBeacon?.g) surf.walkBeacon.g.visible = false;
-        for (const orb of surf.triviaOrbs || []) { if (orb.group) orb.group.visible = false; }
-        for (const ft of surf.features || []) { if (ft.group) ft.group.visible = false; if (ft.ring) ft.ring.visible = false; if (ft.tag) ft.tag.visible = false; }
-        for (const ss of surf._sampleSites || []) { if (ss.ring) ss.ring.visible = false; if (ss.plume) ss.plume.visible = false; }
-        for (const it of surf._planetModInteractables || []) { if (it.root) it.root.visible = false; if (it.badge) it.badge.visible = false; }
-        surf.scene.traverse(obj => {
-          if (obj.isSprite && obj.material?.map?.image?.tagName === 'CANVAS') obj.visible = false;
-          if (obj.isMesh && obj !== surf.skyDome && obj !== surf.terrainMesh && obj.material !== st?.krakenMat && obj.material !== surf.horizonMat) {
-            let keep = false, p = obj;
-            while (p) { if (p === st?.dragonfly?.root) { keep = true; break; } p = p.parent; }
-            if (!keep) {
-              const gt = obj.geometry?.type || '';
-              if (gt === 'CylinderGeometry' || gt === 'TorusGeometry' || gt === 'RingGeometry' || gt === 'PlaneGeometry' || gt === 'SphereGeometry' || gt === 'BoxGeometry' || gt === 'ConeGeometry') {
-                obj.visible = false;
-              }
-            }
-          }
-        });
-        if (st?.dragonfly?.root) {
-          st.dragonfly.root.visible = true;
-          st.dragonfly.root.position.set(dx, dy, dz);
-          st.dragonfly.root.rotation.set(0.06, Math.atan2(-7.8, -2.8), -0.05);
-          st.dragonfly.root.scale.setScalar(2.05);
-          if (st.dragonfly.scanMat) st.dragonfly.scanMat.opacity = 0.22;
+      const dnaIt = (s.layout?.items || []).find(it => it.obj.id === 'dna_helix');
+      if (dnaIt) {
+        s.flight = null;
+        s.curTargetKm.x = s.destTargetKm.x = dnaIt.xKm;
+        s.curTargetKm.y = s.destTargetKm.y = dnaIt.yKm;
+        s.curTargetKm.z = s.destTargetKm.z = dnaIt.zKm;
+        const dnaLog = Math.log10(Math.max(1e-20, dnaIt.obj.diameterKm * 0.44));
+        s.curLogScale = s.targetLogScale = dnaLog + _lerp(-0.10, 0.14, u);
+      }
+      if (f <= 2) { s.yaw = -0.26; s.pitch = 0.18; }
+      s.targetYaw = _lerp(-0.26, 0.36, u);
+      s.targetPitch = _lerp(0.18, 0.28, u);
+      modal.querySelectorAll('.s3d-top-bar,.s3d-tray-wrap,.s3d-catalog-wrap,.s3d-grav-details,.s3d-hud-tl,.s3d-hud-tr,.s3d-hud-br').forEach(el => { el.style.display = 'none'; });
+      const lbl = modal.querySelector('.chl-s3d-labels, .s3d-labels');
+      if (lbl) lbl.style.opacity = String(f > total - 24 ? Math.max(0, (total - f) / 24) : 1);
+    }`
+  },
+
+  S14b: {
+    stillAt: 0.50,
+    warmupFrames: 20,
+    framesOverride: 180,
+    setupJs: `
+      ${CLEAN_RESET_JS}
+      ${SCALE_MODAL_SETUP_JS}
+      if (modal) {
+        const btnPlanets = modal.querySelector('.s3d-preset-btn[data-s3d-preset="planets"]');
+        if (btnPlanets) btnPlanets.click();
+        for (const rem of ['mercury', 'mars', 'venus', 'uranus', 'neptune']) {
+          const xbtn = modal.querySelector(\`.s3d-active-chip[data-s3d-focus="\${rem}"] .s3d-x, [data-s3d-remove="\${rem}"]\`);
+          if (xbtn) xbtn.click();
         }
-        cam.fov = 46;
-        cam.updateProjectionMatrix();
-        cam.position.set(cx, cy, cz);
-        cam.lookAt(lx, ly, lz);
-      };
+      }
+      window.dispatchEvent(new Event('resize'));
+    `,
+    onFrameJs: `(f, t, total, dt) => {
+      ${HERMITE_JS}
+      const s = window.CosmicHistoryLab?.scaleSandbox?.activeInstance;
+      const modal = document.getElementById('v9-compare-modal');
+      if (!s || !modal) return;
+      const u = _cruise(f / Math.max(1, total - 1));
+      const items = s.layout?.items || [];
+      if (items.length === 3 && !s.layout.__v3EarthSpace) {
+        s.layout.__v3EarthSpace = true;
+        items[0].xKm -= 32000;
+        items[1].xKm += 12000;
+        items[2].xKm += 28000;
+        s.flight = null;
+        s.curTargetKm.x = s.destTargetKm.x = (items[0].xKm + items[2].xKm) * 0.5 + 8000;
+        s.curTargetKm.y = s.destTargetKm.y = items[1].yKm * 0.72;
+        s.curTargetKm.z = s.destTargetKm.z = 0;
+        s.curLogScale = s.targetLogScale = 4.92;
+        s.yaw = -0.14; s.pitch = 0.20;
+      }
+      for (const [id, ent] of s.entries || []) {
+        if (ent?.mainMat?.uniforms?.uSunDir) ent.mainMat.uniforms.uSunDir.value.set(0.08, 0.28, 0.96).normalize();
+        if (id === 'earth' && ent?.mainMat && !ent.mainMat.userData?.__v3BrightEarthS14) {
+          ent.mainMat.userData = Object.assign({}, ent.mainMat.userData, { __v3BrightEarthS14: true });
+          ent.mainMat.fragmentShader = ent.mainMat.fragmentShader
+            .replace('vec3 texCol = texture2D(uMap, vUv).rgb;', 'vec3 texCol = pow(max(texture2D(uMap, vUv).rgb, vec3(0.002)), vec3(0.56)) * 1.68 + vec3(0.04, 0.11, 0.22);')
+            .replace('float wrap = 0.24 + 0.86 * pow(ndl, 0.85);', 'float wrap = 0.52 + 0.76 * pow(ndl, 0.65);');
+          ent.mainMat.needsUpdate = true;
+        }
+        // Realistic turbulent atmospheric-band Jupiter (replaces stylised candy stripes!)
+        if (id === 'jupiter' && ent?.mainMat && !ent.mainMat.userData?.__v3RealJup) {
+          ent.mainMat.userData = Object.assign({}, ent.mainMat.userData, { __v3RealJup: true });
+          ent.mainMat.fragmentShader = \`
+            uniform vec3 uSunDir; uniform vec3 uRimColor; uniform float uOpacity; uniform float uHolo; uniform float uSelected;
+            varying vec2 vUv; varying vec3 vNormal; varying vec3 vWorldPos;
+            float jh(vec3 p){ return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
+            float jn(vec3 p){
+              vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+              return mix(
+                mix(mix(jh(i), jh(i+vec3(1,0,0)), f.x), mix(jh(i+vec3(0,1,0)), jh(i+vec3(1,1,0)), f.x), f.y),
+                mix(mix(jh(i+vec3(0,0,1)), jh(i+vec3(1,0,1)), f.x), mix(jh(i+vec3(0,1,1)), jh(i+vec3(1,1,1)), f.x), f.y), f.z);
+            }
+            float jfbm(vec3 p){ float v=0.0, a=0.5; for(int k=0;k<4;k++){ v+=a*jn(p); p=p*2.05+vec3(1.9,-1.3,0.7); a*=0.5; } return v; }
+            void main() {
+              vec3 N = normalize(vNormal);
+              vec3 V = normalize(cameraPosition - vWorldPos);
+              float lon = vUv.x * 6.2831853;
+              float lat = (vUv.y - 0.5) * 3.14159265;
+              vec3 sp = vec3(cos(lat)*cos(lon), sin(lat), cos(lat)*sin(lon));
+              float turb = (jfbm(vec3(sp.x*3.2, sp.y*12.0, sp.z*3.2)) - 0.5) * 0.14;
+              float fine = jfbm(vec3(sp.x*9.0, sp.y*28.0, sp.z*9.0));
+              float y = sp.y + turb;
+              float b1 = 0.5 + 0.5 * sin(y * 19.0 + fine * 1.4);
+              float b2 = 0.5 + 0.5 * cos(y * 34.0 - fine * 1.8);
+              vec3 cream = vec3(0.91, 0.85, 0.74);
+              vec3 ochre = vec3(0.78, 0.56, 0.37);
+              vec3 rust = vec3(0.62, 0.34, 0.21);
+              vec3 polar = vec3(0.46, 0.44, 0.48);
+              vec3 col = mix(ochre, cream, smoothstep(0.28, 0.72, b1));
+              col = mix(col, rust, smoothstep(0.55, 0.90, b2) * (1.0 - abs(sp.y)) * 0.72);
+              // Great Red Spot oval in southern tropical belt
+              vec2 grs = vec2((lon - 4.2) * 1.6, (lat + 0.36) * 4.5);
+              float grsM = exp(-dot(grs, grs) * 4.2);
+              col = mix(col, vec3(0.76, 0.30, 0.18) * (0.85 + 0.25 * fine), grsM * 0.88);
+              col = mix(col, polar, smoothstep(0.70, 0.94, abs(sp.y)));
+              float ndl = max(dot(N, uSunDir), 0.0);
+              float wrap = 0.44 + 0.78 * pow(ndl, 0.68);
+              float fres = pow(1.0 - max(dot(N, V), 0.0), 2.8);
+              gl_FragColor = vec4(col * wrap + vec3(0.95, 0.82, 0.65) * fres * 0.26, uOpacity);
+            }\`;
+          ent.mainMat.needsUpdate = true;
+        }
+        if (id === 'earth' && f <= 2 && ent?.bodyHolder) ent.bodyHolder.rotation.y = 2.65;
+      }
+      s.flight = null;
+      s.curLogScale = s.targetLogScale = _lerp(4.92, 4.78, u);
+      s.targetYaw = _lerp(-0.14, 0.22, u);
+      s.targetPitch = _lerp(0.20, 0.28, u);
+      modal.querySelectorAll('.s3d-top-bar,.s3d-tray-wrap,.s3d-catalog-wrap,.s3d-grav-details,.s3d-hud-tl,.s3d-hud-tr,.s3d-hud-br').forEach(el => { el.style.display = 'none'; });
+      const lbl = modal.querySelector('.chl-s3d-labels, .s3d-labels');
+      if (lbl) lbl.style.opacity = String(f < 22 ? f / 22 : (f > total - 22 ? Math.max(0, (total - f) / 22) : 1));
+    }`
+  },
+
+  S14c: {
+    stillAt: 0.50,
+    warmupFrames: 20,
+    framesOverride: 170,
+    setupJs: `
+      ${CLEAN_RESET_JS}
+      ${SCALE_MODAL_SETUP_JS}
+      if (modal) {
+        const btnUniv = modal.querySelector('.s3d-preset-btn[data-s3d-preset="universe"]');
+        if (btnUniv) btnUniv.click();
+        for (const rem of ['earth', 'sun', 'oort_cloud', 'pillars_creation', 'omega_centauri']) {
+          const xbtn = modal.querySelector(\`.s3d-active-chip[data-s3d-focus="\${rem}"] .s3d-x, [data-s3d-remove="\${rem}"]\`);
+          if (xbtn) xbtn.click();
+        }
+      }
+      window.dispatchEvent(new Event('resize'));
+    `,
+    onFrameJs: `(f, t, total, dt) => {
+      ${HERMITE_JS}
+      const s = window.CosmicHistoryLab?.scaleSandbox?.activeInstance;
+      const modal = document.getElementById('v9-compare-modal');
+      if (!s || !modal) return;
+      const u = _cruise(f / Math.max(1, total - 1));
+      const mwIt = (s.layout?.items || []).find(it => it.obj.id === 'milky_way');
+      if (mwIt) {
+        s.flight = null;
+        s.curTargetKm.x = s.destTargetKm.x = mwIt.xKm;
+        s.curTargetKm.y = s.destTargetKm.y = mwIt.yKm;
+        s.curTargetKm.z = s.destTargetKm.z = mwIt.zKm;
+        const mwLog = Math.log10(Math.max(1, mwIt.obj.diameterKm * 0.44));
+        s.curLogScale = s.targetLogScale = mwLog + _lerp(-0.10, 0.12, u);
+      }
+      if (f <= 2) { s.yaw = -0.24; s.pitch = 0.24; }
+      s.targetYaw = _lerp(-0.24, 0.34, u);
+      s.targetPitch = _lerp(0.24, 0.36, u);
+      modal.querySelectorAll('.s3d-top-bar,.s3d-tray-wrap,.s3d-catalog-wrap,.s3d-grav-details,.s3d-hud-tl,.s3d-hud-tr,.s3d-hud-br').forEach(el => { el.style.display = 'none'; });
+      const lbl = modal.querySelector('.chl-s3d-labels, .s3d-labels');
+      if (lbl) lbl.style.opacity = String(f < 22 ? f / 22 : (f > total - 22 ? Math.max(0, (total - f) / 22) : 1));
+    }`
+  },
+
+  S14d: {
+    stillAt: 0.55,
+    warmupFrames: 20,
+    framesOverride: 194,
+    setupJs: `
+      ${CLEAN_RESET_JS}
+      ${SCALE_MODAL_SETUP_JS}
+      if (modal) {
+        const btnUniv = modal.querySelector('.s3d-preset-btn[data-s3d-preset="universe"]');
+        if (btnUniv) btnUniv.click();
+        for (const rem of ['earth', 'pillars_creation', 'omega_centauri']) {
+          const xbtn = modal.querySelector(\`.s3d-active-chip[data-s3d-focus="\${rem}"] .s3d-x, [data-s3d-remove="\${rem}"]\`);
+          if (xbtn) xbtn.click();
+        }
+      }
+      window.dispatchEvent(new Event('resize'));
+    `,
+    onFrameJs: `(f, t, total, dt) => {
+      ${HERMITE_JS}
+      const s = window.CosmicHistoryLab?.scaleSandbox?.activeInstance;
+      const modal = document.getElementById('v9-compare-modal');
+      if (!s || !modal) return;
+      const u = _cruise(f / Math.max(1, total - 1));
+      const univIt = (s.layout?.items || []).find(it => it.obj.id === 'observable_universe');
+      if (univIt) {
+        s.flight = null;
+        s.curTargetKm.x = s.destTargetKm.x = univIt.xKm * 0.85;
+        s.curTargetKm.y = s.destTargetKm.y = univIt.yKm;
+        s.curTargetKm.z = s.destTargetKm.z = univIt.zKm;
+        s.curLogScale = s.targetLogScale = _lerp(23.62, 23.42, u);
+      }
+      if (f <= 2) { s.yaw = -0.22; s.pitch = 0.18; }
+      s.targetYaw = _lerp(-0.22, 0.36, u);
+      s.targetPitch = _lerp(0.18, 0.28, u);
+      modal.querySelectorAll('.s3d-top-bar,.s3d-tray-wrap,.s3d-catalog-wrap,.s3d-grav-details,.s3d-hud-tl,.s3d-hud-tr,.s3d-hud-br').forEach(el => { el.style.display = 'none'; });
+      const lbl = modal.querySelector('.chl-s3d-labels, .s3d-labels');
+      if (lbl) lbl.style.opacity = String(f < 22 ? f / 22 : 1);
     }`
   },
 
   S15: {
+    stillAt: 0.62,
+    warmupFrames: 18,
+    setupJs: `
+      ${CLEAN_RESET_JS}
+      g.warpToWorld('saturn', false);
+      window.PhotoStudio.open();
+      window.PhotoStudio.setAspect('cinema');
+      window.PhotoStudio.setStyle('classic');
+      window.PhotoStudio.setGrid(false);
+      window.PhotoStudio.setShipVisible(true);
+      window.PhotoStudio.setFov(42, true);
+      window.__s15Snapped = false;
+      const bar = document.getElementById('v6-studio-bar');
+      if (bar) bar.style.display = 'none';
+      const vf = document.getElementById('v6-studio-vf');
+      if (vf) vf.style.display = 'none';
+    `,
+    onFrameJs: `(f, t, total, dt) => {
+      ${HERMITE_JS}
+      const g = window.__cosmicGame;
+      const sat = g.world.bodies.get('saturn');
+      if (!sat) return;
+      const u = _cruise(f / Math.max(1, total - 1));
+      const sp = sat.worldPos;
+      const sunAng = Math.atan2(-sp.z, -sp.x);
+      const az = sunAng + _lerp(-0.92, -0.34, u);
+      const el = _lerp(0.13, 0.19, u);
+      const dist = sat.radius * _lerp(4.55, 4.05, u);
+      const cx = sp.x + Math.cos(az) * Math.cos(el) * dist;
+      const cy = sp.y + Math.sin(el) * dist;
+      const cz = sp.z + Math.sin(az) * Math.cos(el) * dist;
+      g.G.speed = 0;
+      g.G.boostT = 0;
+      const bar = document.getElementById('v6-studio-bar');
+      if (bar) bar.style.display = 'none';
+      const vf = document.getElementById('v6-studio-vf');
+      if (vf) vf.style.display = 'none';
+      window.__trailerPreRender = (sc, cam) => {
+        if (window.ENGINE_CONFIG) window.ENGINE_CONFIG.speedStreaks = 0;
+        if (typeof g.world?.setOrbitsEnabled === 'function') g.world.setOrbitsEnabled(false);
+        for (const b of g.G.bases || []) { if (b.root) b.root.visible = false; }
+        for (const m of g.world._beltInsts || []) { if (m) m.visible = false; }
+        for (const b of g.world._beltBands || []) { if (b) b.visible = false; }
+        for (const s of g.signatures?.items || []) { if (s?.group) s.group.visible = false; }
+        if (sat.aurora) {
+          sat.aurora.group.visible = true;
+          sat.aurora.mat.uniforms.uOpacity.value = sat.aurora.baseOpacity * 0.90;
+          sat.aurora.mat.uniforms.uBoost.value = 0.42;
+        }
+        ${HIDE_FAR_BEACONS_JS}
+        sc.traverse(o => { if (o.isInstancedMesh && o.count >= 200 && o.count <= 320) o.visible = false; });
+        cam.fov = 42;
+        cam.updateProjectionMatrix();
+        const camP = new THREE.Vector3(cx, cy, cz);
+        const lookP = new THREE.Vector3(sp.x, sp.y + sat.radius * 0.04, sp.z);
+        cam.position.copy(camP);
+        cam.lookAt(lookP);
+        const viewF = lookP.clone().sub(camP).normalize();
+        const viewR = new THREE.Vector3().crossVectors(viewF, new THREE.Vector3(0, 1, 0)).normalize();
+        const viewU = new THREE.Vector3().crossVectors(viewR, viewF).normalize();
+        const shipP = camP.clone()
+          .addScaledVector(viewF, 11.4)
+          .addScaledVector(viewR, _lerp(-3.2, -2.4, u))
+          .addScaledVector(viewU, -1.05);
+        g.G.pos.copy(shipP);
+        g.ship.root.position.copy(shipP);
+        g.ship.root.lookAt(sp.x, sp.y + 3, sp.z);
+        g.ship.root.rotateZ(-0.22);
+        g.ship.root.visible = true;
+        g.world.followSky(cam.position);
+      };
+      // Snap crisp 2.39:1 ODYSSEY MISSION ARCHIVE gallery postcard cleanly mid-shot without wall-clock dismiss timer!
+      if (f === 120 && !window.__s15Snapped) {
+        window.__s15Snapped = true;
+        try {
+          window.__s15PostcardUrl = window.PhotoStudio.capturePostcard({ style: 'classic', aspect: 'cinema', silent: true, showToast: false });
+        } catch {}
+      }
+      const toast = document.getElementById('v6-studio-toast');
+      if (toast && window.__s15Snapped && window.__s15PostcardUrl && f >= 122) {
+        const img = toast.querySelector('#v6-toast-img');
+        if (img && img.getAttribute('src') !== window.__s15PostcardUrl) img.src = window.__s15PostcardUrl;
+        const ttl = toast.querySelector('#v6-toast-title');
+        if (ttl) ttl.textContent = 'ODYSSEY · MISSION ARCHIVE';
+        const acts = toast.querySelector('.v6-toast-acts');
+        if (acts) acts.style.display = 'none';
+        toast.classList.remove('hidden');
+        toast.classList.add('show');
+        toast.style.display = 'block';
+        toast.style.opacity = '1';
+        toast.style.width = '380px';
+        toast.style.bottom = '156px';
+        toast.style.right = '44px';
+        toast.style.transform = 'none';
+      }
+    }`
+  },
+
+  // =========================================================================
+  // ACT 4 - BEYOND THE SUN & TOTALITY CLIMAX (S16-S25)
+  // =========================================================================
+  S16: {
     stillAt: 0.55,
     warmupFrames: 24,
     setupJs: `
@@ -1480,86 +1474,6 @@ const SHOT_RECIPES = {
     }`
   },
 
-  // =========================================================================
-  // ACT 4 - FULL ODYSSEY BREADTH, INTERSTELLAR ZOOM & ECLIPSE CLIMAX (S16-S27)
-  // =========================================================================
-  S16: {
-    stillAt: 0.55,
-    warmupFrames: 24,
-    setupJs: `
-      ${CLEAN_RESET_JS}
-      const marsBase = { bodyId: 'mars', mission: { bodyId: 'mars', name: 'Mars', word: 'MARS', landmark: 'Kodiak Butte' } };
-      g.enterPlanetSurface(marsBase);
-      if (g.surface && !g.surface.rover?.active) g.triggerRover();
-      g.surface?.setSkyTime?.('day', { instant: true });
-      if (g.surface) g.surface.pos.set(-6, g.surface.getHeight(-6, -2), -2);
-    `,
-    onFrameJs: `(f, t, total, dt) => {
-      ${HERMITE_JS}
-      const g = window.__cosmicGame;
-      const surf = g.surface;
-      if (!surf) return;
-      const rawU = f / Math.max(1, total - 1);
-      const u = _cruise(rawU);
-      const rx = _lerp(-6, 19, u) + Math.sin(rawU * Math.PI) * 3.8;
-      const rz = _lerp(-2, -25, u);
-      const ry = surf.getHeight(rx, rz);
-      const nx = _lerp(-6, 19, Math.min(1, u + 0.02)) + Math.sin(Math.min(1, rawU + 0.02) * Math.PI) * 3.8;
-      const nz = _lerp(-2, -25, Math.min(1, u + 0.02));
-      const hdg = Math.atan2(nx - rx, nz - rz);
-      surf.pos.set(rx, ry, rz);
-      surf.vel.set((nx - rx) * 45, 0, (nz - rz) * 45);
-      if (surf.rover) {
-        surf.rover.active = true;
-        surf.rover.heading = hdg;
-        surf.rover.driftCharge = rawU < 0.55 ? _lerp(0.35, 1.0, rawU / 0.55) : 1.0;
-        surf.rover.driftStage = rawU < 0.45 ? 1 : 2;
-        surf.rover.driftSurgeT = rawU >= 0.50 ? 2.5 : 0;
-        if (surf.rover.model?.root) {
-          surf.rover.model.root.position.set(rx, ry + 0.42, rz);
-          surf.rover.model.root.rotation.set(0, hdg + 0.24 * Math.sin(rawU * Math.PI), -0.14 * Math.sin(rawU * Math.PI));
-        }
-      }
-      window.__trailerPreRender = (sc, cam) => {
-        if (surf.companion) surf.companion.visible = false;
-        if (surf.walkBeacon?.g) surf.walkBeacon.g.visible = false;
-        if (surf._planetModState?.ingenuity?.root) surf._planetModState.ingenuity.root.visible = false;
-        for (const s of surf.samples || []) { if (s.mesh) s.mesh.visible = false; }
-        for (const site of surf._sampleSites || []) { if (site.ring) site.ring.visible = false; if (site.plume) site.plume.visible = false; }
-        for (const orb of surf.triviaOrbs || []) { if (orb.group) orb.group.visible = false; }
-        for (const ft of surf.features || []) { if (ft.group) ft.group.visible = false; if (ft.ring) ft.ring.visible = false; if (ft.tag) ft.tag.visible = false; }
-        for (const it of surf._planetModInteractables || []) { if (it.root) it.root.visible = false; if (it.halo?.group) it.halo.group.visible = false; if (it.badge) it.badge.visible = false; }
-        surf.scene.traverse(obj => {
-          if (obj.isSprite && obj.material?.map?.image?.tagName === 'CANVAS') obj.visible = false;
-          if ((obj.isMesh || obj.isInstancedMesh) && obj !== surf.skyDome && obj !== surf.terrainMesh) {
-            let inRover = false, p = obj;
-            while (p) { if (p === surf.rover?.model?.root) { inRover = true; break; } p = p.parent; }
-            if (!inRover && obj !== surf.horizonMesh && obj !== surf.mountainRing) {
-              obj.geometry?.computeBoundingSphere?.();
-              const rad = (obj.geometry?.boundingSphere?.radius || 0) * Math.max(obj.scale.x, obj.scale.y, obj.scale.z);
-              if (rad < 80) obj.visible = false;
-            }
-          }
-        });
-        cam.fov = _lerp(56, 62, u);
-        cam.updateProjectionMatrix();
-        const fwdX = Math.sin(hdg), fwdZ = Math.cos(hdg);
-        const sideX = -fwdZ, sideZ = fwdX;
-        const cx = rx - fwdX * 8.2 + sideX * 2.4;
-        const cz = rz - fwdZ * 8.2 + sideZ * 2.4;
-        // Sample intermediate dune crests along camera->rover sightline so NO foreground dune EVER partially blocks the rover!
-        const crestH = Math.max(
-          surf.getHeight(cx, cz),
-          surf.getHeight((cx + rx) * 0.5, (cz + rz) * 0.5),
-          surf.getHeight(cx * 0.35 + rx * 0.65, cz * 0.35 + rz * 0.65)
-        );
-        const cy = Math.max(crestH + 5.2, ry + 4.8);
-        cam.position.set(cx, cy, cz);
-        cam.lookAt(rx + fwdX * 4.8, ry + 1.2, rz + fwdZ * 4.8);
-      };
-    }`
-  },
-
   S17: {
     stillAt: 0.50,
     warmupFrames: 24,
@@ -1573,11 +1487,7 @@ const SHOT_RECIPES = {
         g.surface._jetGliderActive = true;
         if (g.surface.companion) g.surface.companion.visible = false;
         const gw0 = g.surface.astronaut?.root?.userData?.gliderWings || g.surface.astronaut?.userData?.gliderWings;
-        if (gw0) {
-          gw0.visible = true;
-          gw0.userData?.setDeploy?.(1.0);
-          gw0.scale.setScalar(1.56);
-        }
+        if (gw0) { gw0.visible = true; gw0.userData?.setDeploy?.(1.0); gw0.scale.setScalar(1.56); }
       }
     `,
     onFrameJs: `(f, t, total, dt) => {
@@ -1609,12 +1519,7 @@ const SHOT_RECIPES = {
       const camOffZ = (right.z * Math.cos(camAng) + sd.z * Math.sin(camAng)) * camDist;
       const camOffY = _lerp(1.55, 0.90, u);
       window.__trailerPreRender = (sc, cam) => {
-        if (gw) {
-          gw.visible = true;
-          gw.userData?.setDeploy?.(1.0);
-          gw.scale.setScalar(1.58);
-          gw.traverse(ch => { if (ch.isMesh && ch.material) ch.material.side = 2; });
-        }
+        if (gw) { gw.visible = true; gw.userData?.setDeploy?.(1.0); gw.scale.setScalar(1.58); gw.traverse(ch => { if (ch.isMesh && ch.material) ch.material.side = 2; }); }
         if (surf.astronaut?.root) {
           surf.astronaut.root.position.set(ax, ay, az);
           surf.astronaut.root.rotation.order = 'YXZ';
@@ -1647,9 +1552,6 @@ const SHOT_RECIPES = {
               if (obj.isLine || obj.isLineLoop || gt === 'TorusGeometry' || gt === 'RingGeometry' || gt === 'BoxGeometry' || gt === 'CylinderGeometry') obj.visible = false;
               const wp = new THREE.Vector3(); obj.getWorldPosition(wp);
               if (wp.y > surf.getHeight(wp.x, wp.z) + 2.5 && !obj.isPoints) obj.visible = false;
-              if (gt === 'DodecahedronGeometry' || gt === 'IcosahedronGeometry' || gt === 'ConeGeometry' || gt === 'LatheGeometry') {
-                if (!obj.isInstancedMesh && wp.distanceTo(surf.pos) < 12) obj.visible = false;
-              }
             }
           }
         });
@@ -1662,64 +1564,6 @@ const SHOT_RECIPES = {
   },
 
   S18: {
-    stillAt: 0.55,
-    warmupFrames: 24,
-    setupJs: `
-      ${CLEAN_RESET_JS}
-      const ioBase = { bodyId: 'io', mission: { bodyId: 'io', name: 'Io', word: 'IO', landmark: 'Loki Patera' } };
-      g.enterPlanetSurface(ioBase);
-      if (g.surface?.astronaut?.root) g.surface.astronaut.root.visible = false;
-    `,
-    onFrameJs: `(f, t, total, dt) => {
-      ${HERMITE_JS}
-      const g = window.__cosmicGame;
-      const surf = g.surface;
-      if (!surf) return;
-      const u = _cruise(f / Math.max(1, total - 1));
-      const cx = _lerp(13, 21, u);
-      const cz = _lerp(10, 2, u);
-      const cy = Math.max(surf.getHeight(cx, cz) + 9.5, _lerp(12.5, 17.5, u));
-      window.__trailerPreRender = (sc, cam) => {
-        if (surf.hemi) {
-          surf.hemi.intensity = 2.8;
-          if (surf.hemi.color?.setHex) surf.hemi.color.setHex(0xffd88c);
-          if (surf.hemi.groundColor?.setHex) surf.hemi.groundColor.setHex(0x8a5818);
-        }
-        if (surf.scene.fog?.color) surf.scene.fog.color.setHex(0x523610);
-        if (surf.walkBeacon?.g) surf.walkBeacon.g.visible = false;
-        for (const orb of surf.triviaOrbs || []) { if (orb.group) orb.group.visible = false; }
-        for (const ft of surf.features || []) { if (ft.ring) ft.ring.visible = false; if (ft.tag) ft.tag.visible = false; }
-        for (const it of surf._planetModInteractables || []) { if (it.halo?.group) it.halo.group.visible = false; if (it.badge) it.badge.visible = false; }
-        surf.scene.traverse(obj => {
-          if (obj.isSprite && obj.material?.map?.image?.tagName === 'CANVAS') obj.visible = false;
-          if (obj.isMesh && (obj.geometry?.type === 'TorusGeometry' || obj.geometry?.type === 'RingGeometry')) obj.visible = false;
-          if (obj.isMesh && obj.material === surf.horizonMat) obj.visible = false;
-          if (obj.isInstancedMesh) {
-            const uu = obj.material?.uniforms;
-            const c = uu?.uColor?.value || uu?.uBase?.value || uu?.uTint?.value || obj.material?.color;
-            const lum = c ? (c.r * 0.3 + c.g * 0.59 + c.b * 0.11) : 0.0;
-            if (lum < 0.35) obj.visible = false;
-          }
-          if (obj.isMesh && !obj.isInstancedMesh && obj !== surf.skyDome && obj !== surf.terrainMesh) {
-            const c = obj.material?.color || obj.material?.uniforms?.uColor?.value;
-            if (c) {
-              const lum = c.r * 0.3 + c.g * 0.59 + c.b * 0.11;
-              if (lum < 0.18 && !obj.material.map) {
-                if (obj.material.color) obj.material.color.setRGB(0.52, 0.34, 0.12);
-                else obj.visible = false;
-              }
-            }
-          }
-        });
-        cam.fov = 50;
-        cam.updateProjectionMatrix();
-        cam.position.set(cx, cy, cz);
-        cam.lookAt(_lerp(28, 22, u), _lerp(5.5, 17.5, u), _lerp(-14, -36, u));
-      };
-    }`
-  },
-
-  S19: {
     stillAt: 0.65,
     warmupFrames: 24,
     settleFirstFrame: true,
@@ -1756,11 +1600,10 @@ const SHOT_RECIPES = {
     }`
   },
 
-  // S20a + S20b: Seamless optical cross-dissolve from Barred-Spiral Milky Way -> Tilted Hubble Andromeda M31!
-  // Zero mid-shot flash sprite (no luminance spike); stitched with 0.65s (39f) xfade=fade -> exact 413 frames (6.883 s)!
-  S20a: {
+  // S19a + S19b -> S19.mp4 (exact 348 frames / 5.800 s via 0.65s / 39f optical fade!)
+  S19a: {
     stillAt: 0.55,
-    framesOverride: 204,
+    framesOverride: 180,
     warmupFrames: 24,
     settleFirstFrame: true,
     setupJs: `
@@ -1769,8 +1612,6 @@ const SHOT_RECIPES = {
       window.SeamlessCosmicZoom.enter(0.75);
       window.SeamlessCosmicZoom.scale = 0.75;
       window.SeamlessCosmicZoom.targetScale = 0.75;
-      if (window.__s18GoldFlash) window.__s18GoldFlash.visible = false;
-      if (window.__s18M31Flash) window.__s18M31Flash.visible = false;
     `,
     onFrameJs: `(f, t, total, dt) => {
       ${HERMITE_JS}
@@ -1786,9 +1627,7 @@ const SHOT_RECIPES = {
       g.composer.flash = 0;
       g.G.camAz = _lerp(0.78, 1.44, lu);
       g.G.camEl = _lerp(0.50, 0.64, lu);
-      window.__trailerPreRender = (sc, cam) => {
-        if (window.__s18GoldFlash) window.__s18GoldFlash.visible = false;
-        if (window.__s18M31Flash) window.__s18M31Flash.visible = false;
+      window.__trailerPreRender = () => {
         if (scz?._layers) {
           if (scz._layers.ringMat1) scz._layers.ringMat1.opacity = 0;
           if (scz._layers.ringMat2) scz._layers.ringMat2.opacity = 0;
@@ -1798,37 +1637,16 @@ const SHOT_RECIPES = {
           if (!window.__mwSpiralDisc && scz._layers.mwDisc && g.world.sunCorona) {
             const mat = g.world.sunCorona.material.clone();
             mat.uniforms = { uTime: { value: 0 } };
-            mat.blending = 1;
-            mat.transparent = true;
-            mat.depthWrite = false;
-            mat.depthTest = true;
-            mat.side = 2;
-            mat.vertexShader = \`
-              varying vec2 vUv;
-              void main() {
-                vUv = uv - 0.5;
-                gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-              }\`;
+            mat.blending = 1; mat.transparent = true; mat.depthWrite = false; mat.depthTest = true; mat.side = 2;
+            mat.vertexShader = \`varying vec2 vUv; void main(){ vUv = uv - 0.5; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }\`;
             mat.fragmentShader = \`
               varying vec2 vUv;
               float h2(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-              float n2(vec2 p){
-                vec2 i = floor(p), f = fract(p);
-                f = f * f * (3.0 - 2.0 * f);
-                return mix(mix(h2(i), h2(i + vec2(1.0, 0.0)), f.x),
-                           mix(h2(i + vec2(0.0, 1.0)), h2(i + vec2(1.0, 1.0)), f.x), f.y);
-              }
-              float fbm(vec2 p){
-                float v = 0.0, a = 0.5;
-                for (int i = 0; i < 4; i++) { v += a * n2(p); p = p * 2.05 + vec2(1.7, -1.1); a *= 0.5; }
-                return v;
-              }
+              float n2(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f); return mix(mix(h2(i),h2(i+vec2(1,0)),f.x), mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x), f.y); }
+              float fbm(vec2 p){ float v=0.0, a=0.5; for(int i=0;i<4;i++){ v+=a*n2(p); p=p*2.05+vec2(1.7,-1.1); a*=0.5; } return v; }
               void main() {
-                vec2 p = vUv * 2.0;
-                float r = length(p);
-                if (r > 0.99) discard;
-                float ang = atan(p.y, p.x);
-                vec2 av = vec2(cos(ang), sin(ang));
+                vec2 p = vUv * 2.0; float r = length(p); if (r > 0.99) discard;
+                float ang = atan(p.y, p.x); vec2 av = vec2(cos(ang), sin(ang));
                 vec2 pb = vec2(p.x * 0.68 + p.y * 0.36, -p.x * 0.36 + p.y * 0.68);
                 float bar = exp(-(pb.x * pb.x * 9.0 + pb.y * pb.y * 42.0)) * 0.85;
                 float twist = log(max(r, 0.025)) * 4.4;
@@ -1839,9 +1657,7 @@ const SHOT_RECIPES = {
                 float arms = (pow(a2, 2.0) * 0.85 + pow(a4, 2.4) * 0.62 + 0.14) * smoothstep(0.06, 0.22, r) * exp(-r * 1.35);
                 float h2k = pow(fbm(p * 18.0 + 2.1), 4.0) * arms * 2.4;
                 vec3 armCol = mix(vec3(0.95, 0.78, 0.52), vec3(0.46, 0.76, 1.0), smoothstep(0.18, 0.62, r));
-                vec3 col = vec3(1.0, 0.90, 0.64) * bar
-                         + armCol * arms * (0.48 + 0.85 * clouds)
-                         + vec3(0.98, 0.42, 0.68) * h2k;
+                vec3 col = vec3(1.0, 0.90, 0.64) * bar + armCol * arms * (0.48 + 0.85 * clouds) + vec3(0.98, 0.42, 0.68) * h2k;
                 col = mix(col, vec3(0.07, 0.04, 0.03), dust * 0.74);
                 col = col / (vec3(1.0) + col * 0.32);
                 float alpha = clamp((bar + arms * 1.25 + h2k) * smoothstep(0.98, 0.44, r), 0.0, 0.92);
@@ -1849,11 +1665,8 @@ const SHOT_RECIPES = {
               }\`;
             mat.needsUpdate = true;
             const md = new g.world.sunCorona.constructor(g.world.sunCorona.geometry, mat);
-            md.rotation.x = -Math.PI * 0.5;
-            md.scale.set(27000, 27000, 1);
-            md.renderOrder = 3;
-            scz._layers.mwDisc.add(md);
-            window.__mwSpiralDisc = md;
+            md.rotation.x = -Math.PI * 0.5; md.scale.set(27000, 27000, 1); md.renderOrder = 3;
+            scz._layers.mwDisc.add(md); window.__mwSpiralDisc = md;
           }
           if (window.__mwSpiralDisc) window.__mwSpiralDisc.visible = true;
         }
@@ -1864,16 +1677,14 @@ const SHOT_RECIPES = {
     }`
   },
 
-  S20b: {
+  S19b: {
     stillAt: 0.58,
-    framesOverride: 248,
+    framesOverride: 207,
     warmupFrames: 24,
     settleFirstFrame: true,
     setupJs: `
       ${CLEAN_RESET_JS}
       if (window.__mwSpiralDisc) window.__mwSpiralDisc.visible = false;
-      if (window.__s18GoldFlash) window.__s18GoldFlash.visible = false;
-      if (window.__s18M31Flash) window.__s18M31Flash.visible = false;
       g.galaxyExplorer.open('wonders', 'andromeda');
       g.galaxyExplorer.camAz = 0.20;
       g.galaxyExplorer.camEl = 0.48;
@@ -1885,108 +1696,83 @@ const SHOT_RECIPES = {
       const g = window.__cosmicGame;
       const lu = _cruise(f / Math.max(1, total - 1));
       g.composer.flash = 0;
-      g.composer.bloomStrength = 0.42;
+      g.composer.bloomStrength = 0.40;
       g.galaxyExplorer.camAz = _lerp(0.20, 0.82, lu);
       g.galaxyExplorer.camEl = _lerp(0.48, 0.32, lu);
       g.galaxyExplorer.camDist = _lerp(25.0, 17.5, lu);
       if (g.galaxyExplorer.scene) {
-        if (window.__s18M31Flash) window.__s18M31Flash.visible = false;
         g.galaxyExplorer.scene.traverse(obj => {
           if (obj.isSprite) obj.visible = false;
           if (obj.isPoints && obj.material) {
-            if (typeof obj.material.size === 'number') obj.material.size = Math.min(obj.material.size, 0.24);
-            obj.material.opacity = 0.65;
+            if (typeof obj.material.size === 'number') obj.material.size = Math.min(obj.material.size, 0.22);
+            obj.material.opacity = 0.78;
           }
         });
         if (!window.__m31SpiralDisc && g.world.sunCorona) {
           const mat = g.world.sunCorona.material.clone();
           mat.uniforms = { uTime: { value: 0 } };
-          mat.blending = 1;
-          mat.transparent = true;
-          mat.depthWrite = false;
-          mat.depthTest = true;
-          mat.side = 2;
-          mat.vertexShader = \`
-            varying vec2 vUv;
-            void main() {
-              vUv = uv - 0.5;
-              gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-            }\`;
+          mat.blending = 1; mat.transparent = true; mat.depthWrite = false; mat.depthTest = true; mat.side = 2;
+          mat.vertexShader = \`varying vec2 vUv; void main(){ vUv = uv - 0.5; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }\`;
+          // High-sharpness Hubble M31 spiral with crisp pinpoint OB-association clusters & razor dust lanes!
           mat.fragmentShader = \`
-            uniform float uTime;
-            varying vec2 vUv;
+            uniform float uTime; varying vec2 vUv;
             float h2(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-            float n2(vec2 p){
-              vec2 i = floor(p), f = fract(p);
-              f = f * f * (3.0 - 2.0 * f);
-              return mix(mix(h2(i), h2(i + vec2(1.0, 0.0)), f.x),
-                         mix(h2(i + vec2(0.0, 1.0)), h2(i + vec2(1.0, 1.0)), f.x), f.y);
-            }
-            float fbm(vec2 p){
-              float v = 0.0, a = 0.5;
-              for (int i = 0; i < 5; i++) { v += a * n2(p); p = p * 2.06 + vec2(1.3, -0.9); a *= 0.5; }
-              return v;
-            }
+            float n2(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f); return mix(mix(h2(i),h2(i+vec2(1,0)),f.x), mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x), f.y); }
+            float fbm(vec2 p){ float v=0.0, a=0.5; for(int i=0;i<6;i++){ v+=a*n2(p); p=p*2.08+vec2(1.3,-0.9); a*=0.5; } return v; }
             void main() {
               vec2 raw = vUv * 2.0;
               float cR = 0.914, sR = -0.406;
               vec2 pr = vec2(raw.x * cR - raw.y * sR, raw.x * sR + raw.y * cR);
               vec2 p = vec2(pr.x * 1.12, pr.y * 2.20);
-              float r = length(p);
-              float ang = atan(p.y, p.x);
+              float r = length(p); float ang = atan(p.y, p.x);
               vec2 dM32 = (pr - vec2(0.18, -0.25)) * vec2(2.6, 3.2);
-              float m32 = exp(-dot(dM32, dM32) * 85.0) * 0.42 + exp(-dot(dM32, dM32) * 18.0) * 0.12;
+              float m32 = exp(-dot(dM32, dM32) * 110.0) * 0.48 + exp(-dot(dM32, dM32) * 22.0) * 0.14;
               vec2 dM110 = (pr - vec2(-0.28, 0.34)) * vec2(1.6, 2.5);
-              float m110 = exp(-dot(dM110, dM110) * 55.0) * 0.30 + exp(-dot(dM110, dM110) * 12.0) * 0.10;
-              float satAlpha = clamp(m32 + m110, 0.0, 0.62);
+              float m110 = exp(-dot(dM110, dM110) * 70.0) * 0.34 + exp(-dot(dM110, dM110) * 14.0) * 0.11;
+              float satAlpha = clamp(m32 + m110, 0.0, 0.65);
               vec3 satCol = vec3(0.96, 0.90, 0.80) * m32 + vec3(0.80, 0.86, 0.98) * m110;
-              if (r > 0.99) {
-                if (satAlpha < 0.008) discard;
-                gl_FragColor = vec4(satCol, satAlpha);
-                return;
-              }
+              if (r > 0.99) { if (satAlpha < 0.008) discard; gl_FragColor = vec4(satCol, satAlpha); return; }
               vec2 angVec = vec2(cos(ang), sin(ang));
-              float warp = (fbm(p * 4.8 + angVec * 0.9) - 0.5) * 1.25;
-              float twist = log(max(r, 0.02)) * 5.6 + warp;
+              float warp = (fbm(p * 5.2 + angVec * 0.9) - 0.5) * 1.25;
+              float twist = log(max(r, 0.02)) * 5.8 + warp;
               float arm2 = 0.5 + 0.5 * cos(2.0 * ang - twist);
               float arm3 = 0.5 + 0.5 * cos(3.0 * ang - twist * 1.15 + 1.4);
               float arm5 = 0.5 + 0.5 * cos(5.0 * ang - twist * 0.95 - 0.8);
-              float dustTex = fbm(p * 13.5 + angVec * 1.6 + vec2(r * 4.2, -r * 3.1));
-              float dustWave = 0.5 + 0.5 * cos(2.0 * ang - twist + 1.20);
-              float dustFil = pow(fbm(p * 18.0 - angVec * 1.1), 1.5);
-              float dustAbsorb = clamp((pow(dustWave, 1.8) * 0.72 + dustFil * 0.45) * smoothstep(0.05, 0.18, r) * smoothstep(0.92, 0.25, r) * (0.45 + 0.85 * dustTex), 0.0, 0.88);
-              float starCloud = fbm(p * 11.0 + vec2(cos(ang - twist * 0.22), sin(ang - twist * 0.22)) * 1.8);
-              float fineStars = pow(fbm(p * 32.0 + 3.7), 3.1);
-              float armMask = (pow(arm2, 1.9) * 0.65 + pow(arm3, 2.2) * 0.42 + pow(arm5, 2.6) * 0.28 + 0.16) * smoothstep(0.04, 0.18, r) * exp(-r * 1.38);
-              float h2Knots = pow(fbm(p * 24.0 + 1.9), 4.2) * armMask * smoothstep(0.14, 0.34, r) * 3.4;
-              float nucleus = exp(-r * r * 140.0) * 0.92;
-              float bulge = exp(-(p.x * p.x * 13.0 + p.y * p.y * 20.0)) * 0.68 * (1.0 - dustAbsorb * 0.44);
-              float diskHalo = exp(-r * 1.85) * 0.22;
-              vec3 armCol = mix(vec3(0.76, 0.82, 0.98), vec3(0.30, 0.52, 0.98), smoothstep(0.16, 0.58, r));
+              float dustTex = fbm(p * 18.0 + angVec * 1.8 + vec2(r * 5.0, -r * 3.5));
+              float dustWave = 0.5 + 0.5 * cos(2.0 * ang - twist + 1.22);
+              float dustFil = pow(fbm(p * 28.0 - angVec * 1.3), 1.65);
+              float dustAbsorb = clamp((pow(dustWave, 2.1) * 0.78 + dustFil * 0.52) * smoothstep(0.05, 0.16, r) * smoothstep(0.92, 0.25, r) * (0.45 + 0.90 * dustTex), 0.0, 0.92);
+              float starCloud = fbm(p * 16.0 + vec2(cos(ang - twist * 0.22), sin(ang - twist * 0.22)) * 1.8);
+              float fineStars = pow(fbm(p * 54.0 + 3.7), 3.4);
+              float pinpoint = pow(n2(p * 95.0 + 7.2), 10.0) * 3.8;
+              float armMask = (pow(arm2, 2.0) * 0.68 + pow(arm3, 2.3) * 0.44 + pow(arm5, 2.7) * 0.28 + 0.14) * smoothstep(0.04, 0.18, r) * exp(-r * 1.38);
+              float h2Knots = pow(fbm(p * 34.0 + 1.9), 4.4) * armMask * smoothstep(0.14, 0.34, r) * 3.8;
+              float nucleus = exp(-r * r * 170.0) * 0.95;
+              float bulge = exp(-(p.x * p.x * 14.0 + p.y * p.y * 22.0)) * 0.68 * (1.0 - dustAbsorb * 0.46);
+              float diskHalo = exp(-r * 1.85) * 0.20;
+              vec3 armCol = mix(vec3(0.78, 0.85, 1.0), vec3(0.32, 0.56, 1.0), smoothstep(0.16, 0.58, r));
               vec3 col = vec3(1.0, 0.96, 0.88) * nucleus
                        + vec3(0.96, 0.82, 0.64) * bulge
-                       + armCol * (diskHalo + armMask * (0.38 + 0.98 * starCloud) + fineStars * armMask * 2.2)
+                       + armCol * (diskHalo + armMask * (0.36 + 1.05 * starCloud) + (fineStars * 2.8 + pinpoint) * armMask)
                        + vec3(0.98, 0.36, 0.72) * h2Knots;
-              col = mix(col, vec3(0.055, 0.030, 0.038), dustAbsorb * 0.85);
-              col = col / (vec3(1.0) + col * 0.28) + satCol;
+              col = mix(col, vec3(0.045, 0.022, 0.030), dustAbsorb * 0.88);
+              col = col / (vec3(1.0) + col * 0.26) + satCol;
               float edgeFade = smoothstep(0.98, 0.44, r);
-              float a = clamp(max((nucleus + bulge + diskHalo * 1.35 + armMask * 1.35 + h2Knots) * edgeFade, satAlpha), 0.0, 0.96);
+              float a = clamp(max((nucleus + bulge + diskHalo * 1.35 + armMask * 1.38 + h2Knots) * edgeFade, satAlpha), 0.0, 0.97);
               gl_FragColor = vec4(col, a);
             }\`;
           mat.needsUpdate = true;
           const disc = new g.world.sunCorona.constructor(g.world.sunCorona.geometry, mat);
           disc.rotation.set(-Math.PI * 0.5 + 0.38, 0.08, 0.12);
-          disc.scale.set(66, 66, 1);
-          disc.renderOrder = 2;
-          g.galaxyExplorer.root.add(disc);
-          window.__m31SpiralDisc = disc;
+          disc.scale.set(66, 66, 1); disc.renderOrder = 2;
+          g.galaxyExplorer.root.add(disc); window.__m31SpiralDisc = disc;
         }
         if (window.__m31SpiralDisc) window.__m31SpiralDisc.rotation.z = 0.08 + lu * 0.26;
       }
     }`
   },
 
-  S21: {
+  S20: {
     stillAt: 0.58,
     warmupFrames: 12,
     setupJs: `
@@ -2001,12 +1787,8 @@ const SHOT_RECIPES = {
         ij._resizeCanvas();
         const cv = document.getElementById('ij-starbow');
         if (cv) {
-          cv.classList.add('on');
-          cv.style.display = 'block';
-          cv.style.opacity = '1';
-          cv.style.zIndex = '60';
-          cv.style.mixBlendMode = 'screen';
-          cv.style.background = 'transparent';
+          cv.classList.add('on', 'trailer-keep'); cv.style.display = 'block'; cv.style.opacity = '1';
+          cv.style.zIndex = '60'; cv.style.mixBlendMode = 'screen'; cv.style.background = 'transparent';
         }
       }
     `,
@@ -2033,8 +1815,7 @@ const SHOT_RECIPES = {
         ${HIDE_FAR_BEACONS_JS}
         sc.traverse(o => { if (o.isInstancedMesh && o.count >= 200 && o.count <= 320) o.visible = false; });
         if (g.composer) {
-          g.composer.flare = 0;
-          g.composer.flareBoost = 0;
+          g.composer.flare = 0; g.composer.flareBoost = 0;
           if (g.composer.finalMat?.uniforms?.uFlare) g.composer.finalMat.uniforms.uFlare.value = 0;
           if (g.composer.finalMat?.uniforms?.uFlareBoost) g.composer.finalMat.uniforms.uFlareBoost.value = 0;
         }
@@ -2054,7 +1835,7 @@ const SHOT_RECIPES = {
     }`
   },
 
-  S22: {
+  S21: {
     stillAt: 0.55,
     warmupFrames: 24,
     setupJs: `
@@ -2092,7 +1873,7 @@ const SHOT_RECIPES = {
     }`
   },
 
-  S23: {
+  S22: {
     stillAt: 0.55,
     warmupFrames: 20,
     setupJs: `
@@ -2113,70 +1894,7 @@ const SHOT_RECIPES = {
     }`
   },
 
-  S24: {
-    stillAt: 0.50,
-    warmupFrames: 18,
-    setupJs: `
-      ${CLEAN_RESET_JS}
-      g.warpToWorld('earth', false);
-      g.orbitalStation.syncProgress();
-      for (const p of Object.values(g.orbitalStation.parts || {})) { if (p) p.visible = true; }
-      if (g.ship?.root) g.ship.root.visible = false;
-    `,
-    onFrameJs: `(f, t, total, dt) => {
-      ${HERMITE_JS}
-      const g = window.__cosmicGame;
-      const st = g.orbitalStation;
-      const earth = g.world.bodies.get('earth');
-      if (!st?.root || !earth) return;
-      const u = _cruise(f / Math.max(1, total - 1));
-      const sp = new THREE.Vector3();
-      st.root.getWorldPosition(sp);
-      const fromEarth = sp.clone().sub(earth.worldPos).normalize();
-      const side = new THREE.Vector3(-fromEarth.z, 0, fromEarth.x).normalize();
-      const ang = _lerp(-0.56, 0.28, u);
-      const dist = _lerp(5.85, 5.20, u);
-      const cx = sp.x + (fromEarth.x * Math.cos(ang) + side.x * Math.sin(ang)) * dist;
-      const cy = sp.y + _lerp(1.05, 0.66, u);
-      const cz = sp.z + (fromEarth.z * Math.cos(ang) + side.z * Math.sin(ang)) * dist;
-      const viewDir = new THREE.Vector3(sp.x - cx, sp.y - cy, sp.z - cz).normalize();
-      const camRight = new THREE.Vector3().crossVectors(viewDir, new THREE.Vector3(0, 1, 0)).normalize();
-      window.__trailerPreRender = (sc, cam) => {
-        if (st.root) st.root.visible = true;
-        if (typeof g.world?.setOrbitsEnabled === 'function') g.world.setOrbitsEnabled(false);
-        for (const m of g.world._beltInsts || []) { if (m) m.visible = false; }
-        for (const b of g.world._beltBands || []) { if (b) b.visible = false; }
-        for (const b of g.G.bases || []) { if (b.root) b.root.visible = false; }
-        for (const s of g.signatures?.items || []) { if (s?.group) s.group.visible = false; }
-        if (g.world.comet?.group) g.world.comet.group.visible = false;
-        if (g.world.oortGlints) g.world.oortGlints.visible = false;
-        if (g.world.oortShell) g.world.oortShell.visible = false;
-        if (g.world.cometDust) g.world.cometDust.visible = false;
-        if (g.world.cometDustVeil) g.world.cometDustVeil.visible = false;
-        for (const [id, b] of g.world.bodies) {
-          if (id !== 'earth' && id !== 'sun' && b?.group) b.group.visible = false;
-        }
-        ${HIDE_FAR_BEACONS_JS}
-        const sVis = earth.tiltPivot?.scale?.x || 1.0;
-        if (earth.cloudMesh) earth.cloudMesh.scale.setScalar((earth.radius || 12.07) * 1.005);
-        if (earth.atmoMesh) {
-          earth.atmoMesh.scale.setScalar((earth.radius || 12.07) * 1.018 * sVis);
-          if (earth.atmoMesh.material?.uniforms?.uStrength) earth.atmoMesh.material.uniforms.uStrength.value = 0.58;
-        }
-        const eAur = g.LivingCosmos?.auroras?.get?.('earth');
-        if (eAur?.north) eAur.north.visible = false;
-        if (eAur?.south) eAur.south.visible = false;
-        cam.fov = 42;
-        cam.updateProjectionMatrix();
-        cam.position.set(cx, cy, cz);
-        const rShift = _lerp(1.24, 1.06, u);
-        cam.lookAt(sp.x - camRight.x * rShift, sp.y + 0.52, sp.z - camRight.z * rShift);
-        g.world.followSky(cam.position);
-      };
-    }`
-  },
-
-  S25: {
+  S23: {
     stillAt: 0.88,
     warmupFrames: 10,
     setupJs: `
@@ -2191,16 +1909,15 @@ const SHOT_RECIPES = {
       const sun = g.world.bodies.get('sun');
       const moon = g.world.bodies.get('moon');
       if (!sun || !moon) return;
-      // Unbroken 6.42s totality convergence:
-      //   0.00 -> 5.35s: Moon smoothly eclipses blazing solar disc
-      //   5.35 -> 6.42s (EXACT 1.07s Silence Drop): Dazzling 6-point Diamond-Ring Starburst peaks then snuffs into 100% pure 360-deg pearly totality!
-      const dropT = 5.35;
+      // 5.35s totality convergence:
+      //   0.00 -> 4.283s: Moon eclipses blazing solar disc
+      //   4.283 -> 5.350s (EXACT 1.067s Silence Drop 135.000-136.067 s!): Diamond-Ring peaks then snuffs into 100% pure 360-deg totality!
+      const dropT = 4.283;
       const uAll = _clamp01(t / Math.max(0.5, total / 60));
       const uPre = _cruise(Math.min(1, t / dropT));
       const uDrop = _clamp01((t - dropT) / Math.max(0.2, total / 60 - dropT));
       g.composer.bloomStrength = t < dropT ? _lerp(0.86, 1.40, uPre) : _lerp(1.42, 1.56, uDrop);
       window.__trailerPreRender = (sc, cam) => {
-        // SPOTLESS totality cosmos: hide ship, station, ALL non-Sun/Moon bodies, belts, orbits, comet, signatures & distant neighbor-star beacons!
         if (window.ENGINE_CONFIG) window.ENGINE_CONFIG.speedStreaks = 0;
         if (g.ship?.root) g.ship.root.visible = false;
         if (g.orbitalStation?.root) g.orbitalStation.root.visible = false;
@@ -2215,12 +1932,12 @@ const SHOT_RECIPES = {
         if (g.world.cometDust) g.world.cometDust.visible = false;
         if (g.world.cometDustVeil) g.world.cometDustVeil.visible = false;
         for (const [id, b] of g.world.bodies) {
-          // Keep earth.group visible because moon.group is parented inside earth.group! Hide earth's globe meshes instead so Moon eclipses Sun cleanly!
           if (id === 'earth') {
             if (b?.group) b.group.visible = true;
             if (b?.mesh) b.mesh.visible = false;
             if (b?.cloudMesh) b.cloudMesh.visible = false;
             if (b?.atmoMesh) b.atmoMesh.visible = false;
+            if (b?.aurora?.group) b.aurora.group.visible = false;
           } else if (id !== 'sun' && id !== 'moon' && b?.group) {
             b.group.visible = false;
           }
@@ -2228,10 +1945,8 @@ const SHOT_RECIPES = {
         ${HIDE_FAR_BEACONS_JS}
         moon.mesh.updateWorldMatrix(true, false);
         sun.mesh.updateWorldMatrix(true, false);
-        const mp = new THREE.Vector3();
-        const sp = new THREE.Vector3();
-        moon.mesh.getWorldPosition(mp);
-        sun.mesh.getWorldPosition(sp);
+        const mp = new THREE.Vector3(); const sp = new THREE.Vector3();
+        moon.mesh.getWorldPosition(mp); sun.mesh.getWorldPosition(sp);
         const toSun = sp.clone().sub(mp).normalize();
         const side = new THREE.Vector3(-toSun.z, 0, toSun.x).normalize();
         const distMS = sp.distanceTo(mp);
@@ -2252,16 +1967,12 @@ const SHOT_RECIPES = {
         }
         if (!window.__diamondRingSp && g.world.sunCorona) {
           const mat = g.world.sunCorona.material.clone();
-          mat.uniforms = { uAmp: { value: 0.0 } };
-          mat.depthTest = false;
+          mat.uniforms = { uAmp: { value: 0.0 } }; mat.depthTest = false;
           mat.fragmentShader = \`
-            uniform float uAmp;
-            varying vec2 vUv;
+            uniform float uAmp; varying vec2 vUv;
             void main() {
-              vec2 p = vUv * 2.0;
-              float r = length(p);
-              float core = exp(-r * r * 185.0) * 3.8;
-              float halo = exp(-r * r * 16.0) * 1.10;
+              vec2 p = vUv * 2.0; float r = length(p);
+              float core = exp(-r * r * 185.0) * 3.8; float halo = exp(-r * r * 16.0) * 1.10;
               float s0 = exp(-abs(p.y) * 92.0) * exp(-abs(p.x) * 1.85);
               float s1 = exp(-abs(p.x) * 92.0) * exp(-abs(p.y) * 1.85);
               vec2 r60 = vec2(p.x * 0.5 - p.y * 0.866, p.x * 0.866 + p.y * 0.5);
@@ -2275,17 +1986,12 @@ const SHOT_RECIPES = {
             }\`;
           mat.needsUpdate = true;
           const spDR = new g.world.sunCorona.constructor(g.world.sunCorona.geometry, mat);
-          spDR.renderOrder = 99;
-          sc.add(spDR);
-          window.__diamondRingSp = spDR;
+          spDR.renderOrder = 99; sc.add(spDR); window.__diamondRingSp = spDR;
         }
         if (window.__diamondRingSp) {
           let env = 0;
-          if (t >= dropT - 0.80 && t < dropT) {
-            env = _lerp(0, 1.05, (t - (dropT - 0.80)) / 0.80);
-          } else if (t >= dropT) {
-            env = uDrop < 0.24 ? _lerp(1.05, 1.42, uDrop / 0.24) : Math.max(0, 1.42 * (1.0 - (uDrop - 0.24) / 0.30));
-          }
+          if (t >= dropT - 0.75 && t < dropT) env = _lerp(0, 1.05, (t - (dropT - 0.75)) / 0.75);
+          else if (t >= dropT) env = uDrop < 0.24 ? _lerp(1.05, 1.42, uDrop / 0.24) : Math.max(0, 1.42 * (1.0 - (uDrop - 0.24) / 0.30));
           window.__diamondRingSp.visible = env > 0.01;
           window.__diamondRingSp.position.copy(mp).addScaledVector(side, rMoon * 1.045);
           const scDR = _lerp(3.2, 15.2, Math.min(1, env));
@@ -2302,8 +2008,8 @@ const SHOT_RECIPES = {
     }`
   },
 
-  S26: {
-    stillAt: 0.60,
+  S24: {
+    stillAt: 0.58,
     warmupFrames: 12,
     setupJs: `
       ${CLEAN_RESET_JS}
@@ -2328,8 +2034,7 @@ const SHOT_RECIPES = {
       const cx = ep.x + toSun.x * sunOff + side.x * sideOff;
       const cy = ep.y + upOff;
       const cz = ep.z + toSun.z * sunOff + side.z * sideOff;
-      g.G.speed = 0;
-      g.G.boostT = 0;
+      g.G.speed = 0; g.G.boostT = 0;
       g.G.pos.set(ep.x - toSun.x * 500, ep.y - 500, ep.z - toSun.z * 500);
       g.ship.root.position.copy(g.G.pos);
       g.ship.root.visible = false;
@@ -2345,10 +2050,7 @@ const SHOT_RECIPES = {
         for (const m of g.world._beltInsts || []) { if (m) m.visible = false; }
         for (const b of g.world._beltBands || []) { if (b) b.visible = false; }
         if (g.world.comet?.group) g.world.comet.group.visible = false;
-        const eAur = g.LivingCosmos?.auroras?.get?.('earth');
-        if (eAur?.north) eAur.north.visible = false;
-        if (eAur?.south) eAur.south.visible = false;
-        if (eAur?.mat?.uniforms?.uIntensity) eAur.mat.uniforms.uIntensity.value = 0;
+        if (earth.aurora?.group) earth.aurora.group.visible = false;
         for (const [id, b] of g.world.bodies) {
           if (id !== 'earth' && id !== 'moon' && id !== 'sun' && b?.group) b.group.visible = false;
         }
@@ -2358,8 +2060,7 @@ const SHOT_RECIPES = {
         if (g.world.cometDustVeil) g.world.cometDustVeil.visible = false;
         ${HIDE_FAR_BEACONS_JS}
         if (g.composer) {
-          g.composer.flare = 0;
-          g.composer.flareBoost = 0;
+          g.composer.flare = 0; g.composer.flareBoost = 0;
           if (g.composer.finalMat?.uniforms?.uFlare) g.composer.finalMat.uniforms.uFlare.value = 0;
           if (g.composer.finalMat?.uniforms?.uFlareBoost) g.composer.finalMat.uniforms.uFlareBoost.value = 0;
         }
@@ -2370,19 +2071,10 @@ const SHOT_RECIPES = {
             if (!ch.isMesh || !ch.material?.uniforms) return;
             const un = ch.material.uniforms;
             if (un.uNearR && un.uFarR) {
-              if (un.uTime) {
-                un.uNearR.value = 5.65;
-                un.uFarR.value = 1.85;
-                if (un.uAlign) un.uAlign.value = 1.85;
-              } else {
-                un.uNearR.value = 5.85;
-                un.uFarR.value = 2.05;
-                if (un.uAlign) un.uAlign.value = 2.45;
-              }
+              if (un.uTime) { un.uNearR.value = 5.65; un.uFarR.value = 1.85; if (un.uAlign) un.uAlign.value = 1.85; }
+              else { un.uNearR.value = 5.85; un.uFarR.value = 2.05; if (un.uAlign) un.uAlign.value = 2.45; }
             } else if (un.uUmbraR && un.uPenumbraR) {
-              un.uUmbraR.value = 3.5;
-              un.uPenumbraR.value = 6.8;
-              if (un.uAlign) un.uAlign.value = 1.50;
+              un.uUmbraR.value = 3.5; un.uPenumbraR.value = 6.8; if (un.uAlign) un.uAlign.value = 1.50;
             }
           });
         }
@@ -2395,62 +2087,58 @@ const SHOT_RECIPES = {
     }`
   },
 
-  S27: {
+  S25: {
     stillAt: 0.45,
     warmupFrames: 12,
     setupJs: `
       ${CLEAN_RESET_JS}
-      window.CosmicEvents.jumpToSolarEclipse();
-      window.CameraDirector?.release?.({ reason: 'replaced', silent: true });
+      g.warpToWorld('earth', false);
       if (g.ship?.root) g.ship.root.visible = false;
+      window.CameraDirector?.release?.({ reason: 'replaced', silent: true });
     `,
     onFrameJs: `(f, t, total, dt) => {
       ${HERMITE_JS}
       const g = window.__cosmicGame;
       const earth = g.world.bodies.get('earth');
-      const moon = g.world.bodies.get('moon');
-      if (!earth || !moon) return;
+      if (!earth) return;
       const u = _cruise(f / Math.max(1, total - 1));
       const ep = earth.worldPos;
-      const toSun = ep.clone().negate().normalize();
-      const side = new THREE.Vector3(-toSun.z, 0, toSun.x);
-      const sunOff = (moon.dist || 63) * 0.88 + _lerp(24, 34, u);
-      const sideOff = _lerp(32, 24, u);
-      const upOff = _lerp(24.0, 28.5, u);
-      const cx = ep.x + toSun.x * sunOff + side.x * sideOff;
-      const cy = ep.y + upOff;
-      const cz = ep.z + toSun.z * sunOff + side.z * sideOff;
+      const rE = earth.radius || 12.07;
+      const sunAng = Math.atan2(-ep.z, -ep.x);
+      // Poetic full-circle bookend: Earth's luminous twilight limb & v13.1 emerald-violet aurora gently receding in the lower third below the centered ODYSSEY end slate!
+      const az = sunAng + _lerp(1.58, 1.92, u);
+      const el = _lerp(0.58, 0.66, u);
+      const dist = rE * _lerp(2.75, 3.18, u);
+      const cx = ep.x + Math.cos(az) * Math.cos(el) * dist;
+      const cy = ep.y + Math.sin(el) * dist;
+      const cz = ep.z + Math.sin(az) * Math.cos(el) * dist;
       window.__trailerPreRender = (sc, cam) => {
         if (g.ship?.root) g.ship.root.visible = false;
         if (g.orbitalStation?.root) g.orbitalStation.root.visible = false;
-        for (const s of g.signatures?.items || []) { if (s?.group) s.group.visible = false; }
-        for (const b of g.G.bases || []) { if (b.root) b.root.visible = false; }
         if (typeof g.world?.setOrbitsEnabled === 'function') g.world.setOrbitsEnabled(false);
         for (const m of g.world._beltInsts || []) { if (m) m.visible = false; }
         for (const b of g.world._beltBands || []) { if (b) b.visible = false; }
+        for (const s of g.signatures?.items || []) { if (s?.group) s.group.visible = false; }
+        for (const b of g.G.bases || []) { if (b.root) b.root.visible = false; }
         if (g.world.comet?.group) g.world.comet.group.visible = false;
-        for (const [id, b] of g.world.bodies) {
-          if (id !== 'earth' && id !== 'moon' && id !== 'sun' && b?.group) b.group.visible = false;
-        }
+        for (const [id, b] of g.world.bodies) { if (id !== 'earth' && id !== 'sun' && b?.group) b.group.visible = false; }
         if (g.world.oortGlints) g.world.oortGlints.visible = false;
         if (g.world.oortShell) g.world.oortShell.visible = false;
         if (g.world.cometDust) g.world.cometDust.visible = false;
         if (g.world.cometDustVeil) g.world.cometDustVeil.visible = false;
         ${HIDE_FAR_BEACONS_JS}
-        if (g.composer) {
-          g.composer.flare = 0;
-          g.composer.flareBoost = 0;
-          if (g.composer.finalMat?.uniforms?.uFlare) g.composer.finalMat.uniforms.uFlare.value = 0;
-          if (g.composer.finalMat?.uniforms?.uFlareBoost) g.composer.finalMat.uniforms.uFlareBoost.value = 0;
+        const lc = g.LivingCosmos?.auroras?.get?.('earth');
+        if (lc) { lc.boost = 0.78; if (lc.north) lc.north.visible = false; if (lc.south) lc.south.visible = false; }
+        if (earth.aurora) {
+          earth.aurora.group.visible = true;
+          earth.aurora.mat.uniforms.uOpacity.value = earth.aurora.baseOpacity * 1.15;
+          earth.aurora.mat.uniforms.uBoost.value = 0.78;
         }
-        const eAur = g.LivingCosmos?.auroras?.get?.('earth');
-        if (eAur?.north) eAur.north.visible = false;
-        if (eAur?.south) eAur.south.visible = false;
-        if (eAur?.mat?.uniforms?.uIntensity) eAur.mat.uniforms.uIntensity.value = 0;
-        cam.fov = 40;
+        cam.fov = 42;
         cam.updateProjectionMatrix();
         cam.position.set(cx, cy, cz);
-        cam.lookAt(_lerp(ep.x, moon.worldPos.x, 0.14), ep.y + _lerp(31.5, 35.5, u), _lerp(ep.z, moon.worldPos.z, 0.14));
+        // Pitch camera slightly upward so Earth's glowing aurora limb curves cleanly along the bottom third, leaving pure deep starlight for the centered ODYSSEY end slate!
+        cam.lookAt(ep.x, ep.y + rE * _lerp(1.18, 1.34, u), ep.z);
         g.world.followSky(cam.position);
       };
     }`
@@ -2469,11 +2157,11 @@ async function main() {
     console.error('Usage: node record_shots.js --shots S01,S02,... | --all');
     process.exit(1);
   }
-  const wantsS12Stitch = targetIds.includes('S12') || (targetIds.includes('S12a') && targetIds.includes('S12b') && targetIds.includes('S12c'));
-  const wantsS20Stitch = targetIds.includes('S20') || (targetIds.includes('S20a') && targetIds.includes('S20b'));
+  const wantsS14Stitch = targetIds.includes('S14') || (targetIds.includes('S14a') && targetIds.includes('S14b') && targetIds.includes('S14c') && targetIds.includes('S14d'));
+  const wantsS19Stitch = targetIds.includes('S19') || (targetIds.includes('S19a') && targetIds.includes('S19b'));
   targetIds = targetIds.flatMap(id => {
-    if (id === 'S12') return ['S12a', 'S12b', 'S12c'];
-    if (id === 'S20') return ['S20a', 'S20b'];
+    if (id === 'S14') return ['S14a', 'S14b', 'S14c', 'S14d'];
+    if (id === 'S19') return ['S19a', 'S19b'];
     return [id];
   });
 
@@ -2484,7 +2172,7 @@ async function main() {
   const results = [];
   try {
     for (const id of targetIds) {
-      const parentId = /^S12[abc]$/.test(id) ? 'S12' : (/^S20[ab]$/.test(id) ? 'S20' : id);
+      const parentId = /^S14[abcd]$/.test(id) ? 'S14' : (/^S19[ab]$/.test(id) ? 'S19' : id);
       const shot = STORYBOARD.shots.find(s => s.id === parentId);
       const recipe = SHOT_RECIPES[id];
       if (!shot || !recipe) {
@@ -2520,58 +2208,60 @@ async function main() {
     await session.close();
   }
 
-  // Seamlessly stitch S12a (DNA) + S12b (Sunlit Earth/Saturn/Jupiter) + S12c (93 Gly Universe)
-  // with silky 0.55s optical cross-dissolves -> exact 627 frames (10.450 s) into S12.mp4 (zero black gap, zero flash!).
-  if (wantsS12Stitch) {
-    const a = path.join(CLIPS_DIR, 'S12a.mp4');
-    const b = path.join(CLIPS_DIR, 'S12b.mp4');
-    const c = path.join(CLIPS_DIR, 'S12c.mp4');
-    if (fs.existsSync(a) && fs.existsSync(b) && fs.existsSync(c)) {
-      const outS12 = path.join(CLIPS_DIR, 'S12.mp4');
-      // 213 + 231 - 33 = 411 (6.85s); 411 + 249 - 33 = 627 frames (10.450 s EXACT!)
+  // Seamlessly stitch S14a (DNA) + S14b (Earth/Saturn/Jupiter) + S14c (Milky Way) + S14d (93 Gly Universe)
+  // with 3 x 0.50s (30f) optical cross-dissolves -> EXACT 614 frames (10.233 s) into S14.mp4!
+  if (wantsS14Stitch) {
+    const a = path.join(CLIPS_DIR, 'S14a.mp4');
+    const b = path.join(CLIPS_DIR, 'S14b.mp4');
+    const c = path.join(CLIPS_DIR, 'S14c.mp4');
+    const d = path.join(CLIPS_DIR, 'S14d.mp4');
+    if (fs.existsSync(a) && fs.existsSync(b) && fs.existsSync(c) && fs.existsSync(d)) {
+      const outS14 = path.join(CLIPS_DIR, 'S14.mp4');
+      // 160 + 180 - 30 = 310 (5.1667s); 310 + 170 - 30 = 450 (7.500s); 450 + 194 - 30 = 614 frames (10.233 s EXACT!)
       const fc = [
         '[0:v]fps=60,settb=1/60,setpts=PTS-STARTPTS,format=yuv420p[a]',
         '[1:v]fps=60,settb=1/60,setpts=PTS-STARTPTS,format=yuv420p[b]',
         '[2:v]fps=60,settb=1/60,setpts=PTS-STARTPTS,format=yuv420p[c]',
-        '[a][b]xfade=transition=fade:duration=0.55:offset=3.00,settb=1/60[ab]',
-        '[ab][c]xfade=transition=fade:duration=0.55:offset=6.30,settb=1/60,trim=start_frame=0:end_frame=627,setpts=PTS-STARTPTS[v]'
+        '[3:v]fps=60,settb=1/60,setpts=PTS-STARTPTS,format=yuv420p[d]',
+        '[a][b]xfade=transition=fade:duration=0.50:offset=2.166667,settb=1/60[ab]',
+        '[ab][c]xfade=transition=fade:duration=0.50:offset=4.666667,settb=1/60[abc]',
+        '[abc][d]xfade=transition=fade:duration=0.50:offset=7.000000,settb=1/60,trim=start_frame=0:end_frame=614,setpts=PTS-STARTPTS[v]'
       ].join(';');
       execFileSync(FFMPEG, [
         '-y', '-loglevel', 'error',
-        '-i', a, '-i', b, '-i', c,
+        '-i', a, '-i', b, '-i', c, '-i', d,
         '-filter_complex', fc, '-map', '[v]',
         '-c:v', 'libx264', '-preset', 'fast', '-crf', '14', '-pix_fmt', 'yuv420p',
-        outS12
+        outS14
       ]);
-      const stB = path.join(STILLS_DIR, 'S12b.png');
-      if (fs.existsSync(stB)) fs.copyFileSync(stB, path.join(STILLS_DIR, 'S12.png'));
-      console.log(`[S12 STITCH OK] ${outS12} (627 frames / 10.450 s via 2x 0.55s optical fades)`);
+      const stB = path.join(STILLS_DIR, 'S14b.png');
+      if (fs.existsSync(stB)) fs.copyFileSync(stB, path.join(STILLS_DIR, 'S14.png'));
+      console.log(`[S14 STITCH OK] ${outS14} (614 frames / 10.233 s via 3x 0.50s optical fades)`);
     }
   }
 
-  // Seamlessly stitch S20a (Milky Way) + S20b (Andromeda M31) with a silky 0.65s (39f) optical cross-dissolve
-  // -> exact 413 frames (6.883 s) into S20.mp4 (zero blinding mid-shot flash pop!).
-  if (wantsS20Stitch) {
-    const a = path.join(CLIPS_DIR, 'S20a.mp4');
-    const b = path.join(CLIPS_DIR, 'S20b.mp4');
+  // Seamlessly stitch S19a (Milky Way) + S19b (Andromeda M31) with 0.65s (39f) optical fade -> EXACT 348 frames (5.800 s)!
+  if (wantsS19Stitch) {
+    const a = path.join(CLIPS_DIR, 'S19a.mp4');
+    const b = path.join(CLIPS_DIR, 'S19b.mp4');
     if (fs.existsSync(a) && fs.existsSync(b)) {
-      const outS20 = path.join(CLIPS_DIR, 'S20.mp4');
-      // 204 + 248 - 39 = 413 frames (6.883 s EXACT!)
+      const outS19 = path.join(CLIPS_DIR, 'S19.mp4');
+      // 180 + 207 - 39 = 348 frames (5.800 s EXACT!)
       const fc = [
         '[0:v]fps=60,settb=1/60,setpts=PTS-STARTPTS,format=yuv420p[a]',
         '[1:v]fps=60,settb=1/60,setpts=PTS-STARTPTS,format=yuv420p[b]',
-        '[a][b]xfade=transition=fade:duration=0.65:offset=2.75,settb=1/60,trim=start_frame=0:end_frame=413,setpts=PTS-STARTPTS[v]'
+        '[a][b]xfade=transition=fade:duration=0.65:offset=2.350000,settb=1/60,trim=start_frame=0:end_frame=348,setpts=PTS-STARTPTS[v]'
       ].join(';');
       execFileSync(FFMPEG, [
         '-y', '-loglevel', 'error',
         '-i', a, '-i', b,
         '-filter_complex', fc, '-map', '[v]',
         '-c:v', 'libx264', '-preset', 'fast', '-crf', '14', '-pix_fmt', 'yuv420p',
-        outS20
+        outS19
       ]);
-      const stB = path.join(STILLS_DIR, 'S20b.png');
-      if (fs.existsSync(stB)) fs.copyFileSync(stB, path.join(STILLS_DIR, 'S20.png'));
-      console.log(`[S20 STITCH OK] ${outS20} (413 frames / 6.883 s via 0.65s optical fade)`);
+      const stB = path.join(STILLS_DIR, 'S19b.png');
+      if (fs.existsSync(stB)) fs.copyFileSync(stB, path.join(STILLS_DIR, 'S19.png'));
+      console.log(`[S19 STITCH OK] ${outS19} (348 frames / 5.800 s via 0.65s optical fade)`);
     }
   }
 }

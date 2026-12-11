@@ -1,12 +1,12 @@
 #!/usr/bin/env node
 /**
  * YouTube / GitHub 1920x1080 Trailer Poster Thumbnail Generator
- * for Solar System Odyssey (v12.2) Official Teaser Trailer.
+ * for Odyssey (v13.1) Official Cinema Trailer (V3).
  *
  * Usage:
  *   node trailer/scripts/render_poster.js <bgImagePath> <outJpgPath>
  *
- * Composites high-contrast prestige aerospace poster typography and a glowing
+ * Composites high-contrast Odyssey editorial poster typography and a glowing
  * circular play button over a captured 1920x1080 Hero Eclipse still.
  */
 'use strict';
@@ -160,11 +160,11 @@ function buildPosterHtml(bgDataUri) {
   .title-fill {
     grid-area: 1 / 1;
     font-family: 'Avenir Next', 'Inter', 'Helvetica Neue', sans-serif;
-    font-size: 94px;
-    font-weight: 700;
+    font-size: 116px;
+    font-weight: 600;
     line-height: 1.02;
-    letter-spacing: 0.14em;
-    padding-left: 0.14em;
+    letter-spacing: 0.24em;
+    padding-left: 0.24em;
     white-space: nowrap;
     text-transform: uppercase;
   }
@@ -374,20 +374,20 @@ function buildPosterHtml(bgDataUri) {
 </style>
 </head>
 <body>
-  <img class="bg-image" src="${bgDataUri}" alt="Solar System Odyssey Hero Eclipse" />
+  <img class="bg-image" src="${bgDataUri}" alt="Odyssey Hero Eclipse" />
   <div class="scrim-bands"></div>
   <div class="scrim-vignette"></div>
 
   <div class="badge-shell">
     <div class="badge-inner">
       <span class="badge-dot"></span>
-      <span class="badge-text">OFFICIAL GAMEPLAY TRAILER</span>
+      <span class="badge-text">OFFICIAL CINEMA TRAILER · 2:30</span>
     </div>
   </div>
 
   <div class="title-wrap">
-    <div class="title-shadow" aria-hidden="true">SOLAR SYSTEM ODYSSEY</div>
-    <div class="title-fill">SOLAR SYSTEM ODYSSEY</div>
+    <div class="title-shadow" aria-hidden="true">ODYSSEY</div>
+    <div class="title-fill">ODYSSEY</div>
   </div>
 
   <div class="title-rule">
