@@ -17,7 +17,7 @@
 
 <br />
 
-*Take the helm and wander a living 3D cosmos. Glide beneath Earth's volumetric emerald-violet polar auroras, launch a Saturn V into a live Keplerian orbit, drift past Jupiter's swirling storms and volcanic Io, Saturn's golden ice rings, active Comet 67P, bespoke Ceres, Neptune's cobalt polar aurora, Triton's pink nitrogen frost, and Titan's golden methane sea, explore real J2000 astronomy, genuine NASA/JWST night-sky photography, and an interactive 3D Universe Scale Lab (from DNA to 93 billion light-years), then leave the Sun behind for Andromeda and TRAPPIST-1e. Instant play, zero install, works offline.*
+*Take the helm and wander a living 3D cosmos. Glide beneath Earth's volumetric emerald-violet polar auroras, witness blazing solar flares and crimson Mars with Phobos, drift past Jupiter's swirling storms and volcanic Io, Saturn's golden ice rings, active Comet 67P, bespoke Ceres, Neptune's silky cobalt bands, Triton's pink nitrogen frost, and Titan's golden methane sea, explore real J2000 astronomy, genuine NASA night-sky observatory photography, and an interactive 3D Universe Scale Lab (from DNA to 93 billion light-years), then leave the Sun behind for Andromeda and TRAPPIST-1e. Instant play, zero install, works offline.*
 
 </div>
 

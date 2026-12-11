@@ -86,6 +86,8 @@ const CLEAN_RESET_JS = `
   const g = window.__cosmicGame;
   window.__trailerPreRender = null;
   window.__s12HookActive = false;
+  if (window.__v3SunCorona) window.__v3SunCorona.visible = false;
+  if (window.__v3FlareLoops) window.__v3FlareLoops.visible = false;
   if (window.__v3TitanHaze) window.__v3TitanHaze.visible = false;
   if (window.__v3TitanLimb) window.__v3TitanLimb.visible = false;
   if (window.__v3EntryStreaks) window.__v3EntryStreaks.visible = false;
@@ -294,15 +296,15 @@ const SHOT_RECIPES = {
       if (!sun) return;
       const u = _cruise(f / Math.max(1, total - 1));
       const rSun = Math.max(58, (sun.mesh?.scale?.x || sun.radius || 64));
-      // Sweeping live spaceflight flyby past the churning Sun as blazing Solar Flare prominence arcs & a glowing golden CME coronal wave erupt into deep space!
-      const az = _lerp(-0.44, 0.30, u);
-      const el = _lerp(0.16, 0.08, u);
-      const dist = rSun * _lerp(3.68, 3.22, u);
+      // Sweeping orbital flyby past a blazing incandescent Sun with radiant coronal streamers & erupting magnetic solar flare prominence loops!
+      const az = _lerp(-0.48, 0.36, u);
+      const el = _lerp(0.18, 0.06, u);
+      const dist = rSun * _lerp(3.55, 2.92, u);
       const cx = Math.cos(az) * Math.cos(el) * dist;
       const cy = Math.sin(el) * dist;
       const cz = Math.sin(az) * Math.cos(el) * dist;
-      g.composer.bloomStrength = _lerp(0.84, 1.04, Math.sin(u * Math.PI));
-      g.G.speed = 64;
+      g.composer.bloomStrength = _lerp(0.95, 1.18, Math.sin(u * Math.PI));
+      g.G.speed = 76;
       g.G.boostT = 0;
       window.__trailerPreRender = (sc, cam) => {
         if (window.ENGINE_CONFIG) window.ENGINE_CONFIG.speedStreaks = 0;
@@ -317,50 +319,205 @@ const SHOT_RECIPES = {
         ${HIDE_FAR_BEACONS_JS}
         sc.traverse(o => { if (o.isInstancedMesh && ((o.count >= 200 && o.count <= 320) || o.count === 560)) o.visible = false; });
         g.G.trailT = 999;
-        // Choreograph LivingCosmos real Solar Flare magnetic prominence arcs & luminous coronal wave cleanly off the Sun's limb!
+
+        // 1. Upgrade Sun photosphere to blazing incandescent white-gold core + fiery molten orange-crimson limb (never cold pale beige!)
+        if (sun.mesh?.material?.fragmentShader && !sun.mesh.material.userData?.__v3FierySun) {
+          sun.mesh.material.userData = Object.assign({}, sun.mesh.material.userData, { __v3FierySun: true });
+          const uT = sun.mesh.material.uniforms?.uTime || { value: 0 };
+          sun.mesh.material.uniforms = { uTime: uT };
+          sun.mesh.material.vertexShader = \`
+            varying vec3 vObj; varying vec3 vNormalW; varying vec3 vWorldPos;
+            void main() {
+              vObj = normalize(position);
+              vec4 wp = modelMatrix * vec4(position, 1.0);
+              vWorldPos = wp.xyz;
+              vNormalW = normalize(mat3(modelMatrix) * normal);
+              gl_Position = projectionMatrix * viewMatrix * wp;
+            }\`;
+          sun.mesh.material.fragmentShader = \`
+            uniform float uTime;
+            varying vec3 vObj; varying vec3 vNormalW; varying vec3 vWorldPos;
+            float sh(vec3 p){ return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
+            float sn(vec3 p){
+              vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+              return mix(
+                mix(mix(sh(i), sh(i+vec3(1,0,0)), f.x), mix(sh(i+vec3(0,1,0)), sh(i+vec3(1,1,0)), f.x), f.y),
+                mix(mix(sh(i+vec3(0,0,1)), sh(i+vec3(1,0,1)), f.x), mix(sh(i+vec3(0,1,1)), sh(i+vec3(1,1,1)), f.x), f.y), f.z);
+            }
+            float sfbm(vec3 p){ float v=0.0, a=0.5; for(int k=0;k<5;k++){ v+=a*sn(p); p=p*2.08+vec3(1.3,-1.7,0.9); a*=0.5; } return v; }
+            void main() {
+              vec3 N = normalize(vNormalW);
+              vec3 V = normalize(cameraPosition - vWorldPos);
+              float ndv = clamp(dot(N, V), 0.0, 1.0);
+              vec3 p = vObj * 6.5;
+              float g1 = sfbm(p + vec3(uTime * 0.14, -uTime * 0.09, uTime * 0.11));
+              float g2 = sfbm(p * 2.4 - vec3(uTime * 0.22, uTime * 0.16, 0.0));
+              float plasma = clamp(g1 * 0.62 + g2 * 0.38, 0.0, 1.0);
+              // Active bright solar flare plage regions
+              float activeReg = smoothstep(0.66, 0.86, sfbm(vObj * 3.2 + vec3(0.4, 0.0, uTime * 0.05)));
+              // Authentic NASA SDO fiery palette: blinding white-gold center -> rich molten solar orange -> glowing crimson-amber limb
+              vec3 deepOrange = vec3(0.95, 0.28, 0.03);
+              vec3 moltenGold = vec3(1.00, 0.62, 0.12);
+              vec3 whiteHot   = vec3(1.00, 0.96, 0.78);
+              vec3 col = mix(deepOrange, moltenGold, smoothstep(0.20, 0.68, plasma));
+              col = mix(col, whiteHot, smoothstep(0.54, 0.90, plasma * 0.65 + ndv * 0.45 + activeReg * 0.45));
+              // Chromospheric limb glow (fiery luminous edge, never dark dead border)
+              float limb = pow(1.0 - ndv, 2.2);
+              col = mix(col, vec3(1.0, 0.48, 0.08) * 1.25, limb * 0.55);
+              gl_FragColor = vec4(col * 1.18, 1.0);
+            }\`;
+          sun.mesh.material.needsUpdate = true;
+        }
+        if (sun.mesh?.material?.uniforms?.uTime) sun.mesh.material.uniforms.uTime.value = t;
+
+        // 2. Crisp fiery additive 3D Solar Corona + Animated Coronal Flare Prominence Jets (view-aligned polar angle -> ZERO pole pinch, deep black space preserved!)
+        const earthRef = g.world.bodies.get('earth');
+        if (!window.__v3SunCorona && earthRef?.atmoMesh?.material) {
+          const corMat = earthRef.atmoMesh.material.clone();
+          corMat.transparent = true; corMat.depthWrite = false; corMat.side = 1; corMat.blending = 2; corMat.fog = false;
+          corMat.uniforms = { uTime: { value: 0 }, uFlare: { value: 0.5 } };
+          corMat.vertexShader = \`
+            varying vec3 vObj; varying vec3 vNormalW; varying vec3 vWorldPos;
+            void main() {
+              vObj = normalize(position);
+              vec4 wp = modelMatrix * vec4(position, 1.0);
+              vWorldPos = wp.xyz;
+              vNormalW = normalize(mat3(modelMatrix) * normal);
+              gl_Position = projectionMatrix * viewMatrix * wp;
+            }\`;
+          corMat.fragmentShader = \`
+            uniform float uTime; uniform float uFlare;
+            varying vec3 vObj; varying vec3 vNormalW; varying vec3 vWorldPos;
+            float ch(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+            float cn(vec2 p){
+              vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+              return mix(mix(ch(i), ch(i+vec2(1,0)), f.x), mix(ch(i+vec2(0,1)), ch(i+vec2(1,1)), f.x), f.y);
+            }
+            float cfbm(vec2 p){ float v=0.0, a=0.5; for(int k=0;k<4;k++){ v+=a*cn(p); p*=2.05; a*=0.5; } return v; }
+            void main() {
+              vec3 N = normalize(vNormalW);
+              vec3 V = normalize(cameraPosition - vWorldPos);
+              // BackSide smooth radial corona peaking tightly at the Sun's chromosphere (high ndv) and fading to ZERO in dark space (ndv -> 0)!
+              float ndv = clamp(dot(-N, V), 0.0, 1.0);
+              // View-plane polar angle strictly around the Sun's screen-space limb (ZERO pole pinch anywhere!)
+              vec3 toCam = normalize(cameraPosition);
+              vec3 upV = normalize(vec3(0.0, 1.0, 0.0) - toCam * toCam.y);
+              vec3 rightV = normalize(cross(toCam, upV));
+              float ang = atan(dot(vObj, upV), dot(vObj, rightV));
+              float turb = cfbm(vec2(ang * 4.5, ndv * 5.0 - uTime * 1.4));
+              // Tight warm solar corona hugging the Sun cleanly while keeping outer space deep velvety black!
+              float innerCorona = pow(ndv, 5.2) * 1.45;
+              float streamers = pow(ndv, 3.4) * (0.28 + 0.34 * turb) * (0.72 + 0.28 * sin(ang * 7.0 + uTime * 0.4));
+              // Two dramatic erupting solar flare prominence plumes blasting off the upper-left & upper-right limbs into black space!
+              float dAng1 = abs(atan(sin(ang - 2.52), cos(ang - 2.52)));
+              float dAng2 = abs(atan(sin(ang - 0.58), cos(ang - 0.58)));
+              float arch1 = exp(-pow(dAng1 * 3.8, 2.0)) * smoothstep(0.06, 0.42, ndv) * (0.55 + 0.95 * cfbm(vec2(ang * 11.0, ndv * 9.0 - uTime * 3.2)));
+              float arch2 = exp(-pow(dAng2 * 4.6, 2.0)) * smoothstep(0.10, 0.48, ndv) * (0.50 + 0.85 * cfbm(vec2(ang * 13.0 + 3.1, ndv * 10.0 - uTime * 2.8)));
+              float flareJet = (arch1 * 1.15 + arch2 * 0.82) * pow(ndv, 1.35) * (0.55 + 0.85 * uFlare);
+              float a = innerCorona + streamers + flareJet;
+              if (a < 0.005) discard;
+              vec3 deepFlame = vec3(1.00, 0.28, 0.03);
+              vec3 solarGold = vec3(1.00, 0.66, 0.14);
+              vec3 hotCore   = vec3(1.00, 0.94, 0.68);
+              vec3 col = mix(deepFlame, solarGold, smoothstep(0.12, 0.68, ndv + flareJet * 0.35));
+              col = mix(col, hotCore, smoothstep(0.62, 1.15, innerCorona + flareJet * 0.55));
+              gl_FragColor = vec4(col * a * 0.92, clamp(a * 0.85, 0.0, 0.94));
+            }\`;
+          corMat.needsUpdate = true;
+          const corMesh = earthRef.mesh.clone();
+          corMesh.material = corMat;
+          corMesh.frustumCulled = false; corMesh.renderOrder = 3;
+          sc.add(corMesh);
+          window.__v3SunCorona = corMesh;
+        }
+        if (window.__v3SunCorona) {
+          window.__v3SunCorona.visible = true;
+          window.__v3SunCorona.position.set(0, 0, 0);
+          window.__v3SunCorona.scale.setScalar(rSun * _lerp(1.68, 1.88, Math.sin(u * Math.PI)));
+          window.__v3SunCorona.material.uniforms.uTime.value = t;
+          window.__v3SunCorona.material.uniforms.uFlare.value = _lerp(0.35, 1.0, Math.sin(Math.min(1, u * 1.12) * Math.PI));
+        }
+        if (g.world.sunCorona) {
+          g.world.sunCorona.visible = false;
+        }
+
+        // 3. Hide murky brown polygon cmeShell completely! Drive braided 3D magnetic prominence arch loops arching cleanly out of the Sun's chromosphere into dark space!
         const lc = g.LivingCosmos;
         if (lc) {
-          const flareU = Math.pow(u, 0.88);
-          const waveR = rSun * _lerp(1.06, 2.22, flareU);
-          const arcR = rSun * _lerp(1.04, 1.72, flareU);
-          if (lc.cmeShell && lc.cmeMat) {
-            lc.cmeShell.visible = true;
-            lc.cmeShell.scale.setScalar(waveR);
-            lc.cmeMat.uniforms.uProgress.value = flareU * 0.35;
-            // Soft feathering coronal CME pulse (zero hard bubble outline!)
-            lc.cmeMat.uniforms.uOpacity.value = Math.sin(Math.min(1, u * 1.10) * Math.PI) * 0.16;
-          }
-          if (lc.cmeArcGroup && lc.cmeArcMat) {
-            lc.cmeArcGroup.visible = true;
-            lc.cmeArcGroup.rotation.set(0.32, -az + 1.52, 0.42);
-            lc.cmeArcGroup.scale.setScalar(arcR);
-            lc.cmeArcMat.uniforms.uProgress.value = flareU * 0.25;
-            lc.cmeArcMat.uniforms.uOpacity.value = _lerp(0.65, 1.0, Math.sin(Math.min(1, u * 1.08) * Math.PI));
-          }
-          if (lc.flareFlash && lc.flareFlashMat) {
-            lc.flareFlash.visible = true;
-            lc.flareFlash.scale.setScalar(rSun * _lerp(1.22, 1.72, flareU));
-            lc.flareFlashMat.uniforms.uStrength.value = 0.42 + 0.72 * Math.sin(u * Math.PI);
-          }
+          if (lc.cmeShell) lc.cmeShell.visible = false;
+          if (lc.flareFlash) lc.flareFlash.visible = false;
           if (lc.earthCmeGroup) lc.earthCmeGroup.visible = false;
+          if (lc.cmeArcGroup && lc.cmeArcMat) {
+            if (!lc.cmeArcMat.userData?.__v3BlazingArc2) {
+              lc.cmeArcMat.userData = Object.assign({}, lc.cmeArcMat.userData, { __v3BlazingArc2: true });
+              lc.cmeArcMat.fragmentShader = \`
+                uniform float uTime; uniform float uProgress; uniform float uOpacity;
+                varying vec2 vUv; varying vec3 vNormalW; varying vec3 vWorldPos;
+                void main() {
+                  vec3 N = normalize(vNormalW);
+                  vec3 V = normalize(cameraPosition - vWorldPos);
+                  float ndv = abs(dot(N, V));
+                  float arcFade = smoothstep(0.0, 0.16, vUv.x) * smoothstep(1.0, 0.84, vUv.x);
+                  float strand1 = 0.5 + 0.5 * sin(vUv.x * 38.0 + vUv.y * 14.0 - uTime * 9.0);
+                  float strand2 = 0.5 + 0.5 * sin(vUv.x * 20.0 - vUv.y * 22.0 + uTime * 6.0);
+                  float plasma = 0.62 + 0.38 * (strand1 * 0.65 + strand2 * 0.35);
+                  float core = pow(ndv, 0.45);
+                  vec3 col = mix(vec3(1.0, 0.32, 0.04), vec3(1.0, 0.92, 0.56), clamp(core * 0.68 + strand1 * 0.36, 0.0, 1.0));
+                  float a = arcFade * (0.48 + 0.52 * core) * plasma * uOpacity;
+                  if (a < 0.005) discard;
+                  gl_FragColor = vec4(col * a * 2.4, clamp(a, 0.0, 1.0));
+                }\`;
+              lc.cmeArcMat.needsUpdate = true;
+            }
+            // Build braided multi-strand magnetic prominence arch loops anchored right into the Sun's upper-left & upper-right limbs!
+            if (!window.__v3FlareLoops && lc.cmeArcGroup.children.length >= 2) {
+              const grp = lc.cmeArcGroup.clone();
+              for (const extraS of [0.96, 1.04]) {
+                const sub = lc.cmeArcGroup.children[0].clone();
+                sub.scale.setScalar(extraS);
+                sub.rotation.z += (extraS - 1.0) * 1.8;
+                grp.add(sub);
+              }
+              grp.children.forEach(ch => { ch.material = lc.cmeArcMat; ch.frustumCulled = false; ch.renderOrder = 7; });
+              sc.add(grp);
+              window.__v3FlareLoops = grp;
+            }
+            const flareGrow = Math.pow(u, 0.72);
+            const flareOp = _lerp(0.65, 1.0, Math.sin(Math.min(1, u * 1.08) * Math.PI));
+            const leftLimb = new THREE.Vector3(-Math.sin(az), 0.42, Math.cos(az)).normalize();
+            lc.cmeArcGroup.visible = true;
+            lc.cmeArcGroup.position.copy(leftLimb).multiplyScalar(rSun * 0.84);
+            lc.cmeArcGroup.rotation.set(0.32, -az + 0.12, -0.52 + u * 0.18);
+            lc.cmeArcGroup.scale.set(rSun * _lerp(0.38, 0.68, flareGrow), rSun * _lerp(0.46, 0.78, flareGrow), rSun * _lerp(0.38, 0.68, flareGrow));
+            lc.cmeArcMat.uniforms.uProgress.value = flareGrow * 0.35;
+            lc.cmeArcMat.uniforms.uOpacity.value = flareOp;
+            if (window.__v3FlareLoops) {
+              window.__v3FlareLoops.visible = true;
+              const rightLimb = new THREE.Vector3(Math.sin(az) * 0.82, 0.56, -Math.cos(az) * 0.82).normalize();
+              window.__v3FlareLoops.position.copy(rightLimb).multiplyScalar(rSun * 0.82);
+              window.__v3FlareLoops.rotation.set(-0.28, -az - 0.18, 0.68 - u * 0.16);
+              window.__v3FlareLoops.scale.set(rSun * _lerp(0.32, 0.56, flareGrow), rSun * _lerp(0.38, 0.66, flareGrow), rSun * _lerp(0.32, 0.56, flareGrow));
+            }
+          }
         }
-        cam.fov = _lerp(47, 44, u);
+        cam.fov = _lerp(48, 44, u);
         cam.updateProjectionMatrix();
         const camP = new THREE.Vector3(cx, cy, cz);
-        const lookP = new THREE.Vector3(-Math.sin(az) * rSun * 0.24, rSun * 0.04, Math.cos(az) * rSun * 0.24);
+        const lookP = new THREE.Vector3(-Math.sin(az) * rSun * _lerp(0.32, 0.08, u), rSun * 0.08, Math.cos(az) * rSun * _lerp(0.32, 0.08, u));
         cam.position.copy(camP);
         cam.lookAt(lookP);
         const viewF = lookP.clone().sub(camP).normalize();
         const viewR = new THREE.Vector3().crossVectors(viewF, new THREE.Vector3(0, 1, 0)).normalize();
         const viewU = new THREE.Vector3().crossVectors(viewR, viewF).normalize();
+        // Genuine dynamic flyby: starship sweeps cleanly across the foreground from lower-left past the blazing prominence arcs toward center-right!
         const shipP = camP.clone()
-          .addScaledVector(viewF, _lerp(12.2, 9.6, u))
-          .addScaledVector(viewR, _lerp(-3.5, -2.0, u))
-          .addScaledVector(viewU, _lerp(-1.55, -1.05, u));
+          .addScaledVector(viewF, _lerp(13.8, 9.2, u))
+          .addScaledVector(viewR, _lerp(-5.6, 2.8, u))
+          .addScaledVector(viewU, _lerp(-2.35, 0.85, u));
         g.G.pos.copy(shipP);
         g.ship.root.position.copy(shipP);
-        g.ship.root.lookAt(shipP.clone().addScaledVector(viewF, 14).addScaledVector(viewR, 4.5));
-        g.ship.root.rotateZ(_lerp(-0.28, -0.10, u));
+        g.ship.root.lookAt(shipP.clone().addScaledVector(viewF, 12).addScaledVector(viewR, 9.5).addScaledVector(viewU, 3.2));
+        g.ship.root.rotateZ(_lerp(-0.34, 0.12, u));
         g.ship.root.visible = true;
         ${HIDE_SHIP_RINGS_JS}
         cam.rotateZ(_lerp(-0.04, 0.03, u));
@@ -386,9 +543,9 @@ const SHOT_RECIPES = {
       const mp = mars.worldPos;
       const rM = mars.radius || 8.32;
       const sunAng = Math.atan2(-mp.z, -mp.x);
-      // Graceful live-gameplay orbital sweep across Mars' sunlit crimson canyons, north polar ice cap, coral-rose atmospheric limb & orbiting Phobos!
-      const az = sunAng + _lerp(1.48, 0.82, u);
-      const el = _lerp(0.30, 0.16, u);
+      // Graceful live-gameplay orbital sweep across Mars' sunlit crimson Valles Marineris rift, white polar ice caps, coral-rose atmospheric rim & orbiting Phobos!
+      const az = sunAng + _lerp(1.42, 0.78, u);
+      const el = _lerp(0.28, 0.14, u);
       const dist = rM * _lerp(3.26, 2.94, u);
       const cx = mp.x + Math.cos(az) * Math.cos(el) * dist;
       const cy = mp.y + Math.sin(el) * dist;
@@ -409,6 +566,63 @@ const SHOT_RECIPES = {
         ${HIDE_FAR_BEACONS_JS}
         sc.traverse(o => { if (o.isInstancedMesh && ((o.count >= 200 && o.count <= 320) || o.count === 560)) o.visible = false; });
         g.G.trailT = 999;
+        // Upgrade Mars surface to authentic NASA Viking/MRO crimson iron-oxide highlands, dark Syrtis basaltic plains, Valles Marineris equatorial canyon rift & polar ice caps (zero black blob crater decals!)
+        if (mars.mesh?.material?.uniforms?.uSun && !mars.mesh.material.userData?.__v3RealMars) {
+          mars.mesh.material.userData = Object.assign({}, mars.mesh.material.userData, { __v3RealMars: true });
+          mars.mesh.material.fragmentShader = \`
+            uniform vec4 uSun; uniform float uTime;
+            varying vec3 vObj; varying vec3 vNormalW; varying vec3 vWorldPos;
+            float mh(vec3 p){ return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
+            float mn(vec3 p){
+              vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+              return mix(
+                mix(mix(mh(i), mh(i+vec3(1,0,0)), f.x), mix(mh(i+vec3(0,1,0)), mh(i+vec3(1,1,0)), f.x), f.y),
+                mix(mix(mh(i+vec3(0,0,1)), mh(i+vec3(1,0,1)), f.x), mix(mh(i+vec3(0,1,1)), mh(i+vec3(1,1,1)), f.x), f.y), f.z);
+            }
+            float mfbm(vec3 p){ float v=0.0, a=0.5; for(int k=0;k<5;k++){ v+=a*mn(p); p=p*2.05+vec3(1.9,-1.4,0.8); a*=0.5; } return v; }
+            void main() {
+              vec3 N = normalize(vNormalW);
+              vec3 V = normalize(cameraPosition - vWorldPos);
+              vec3 L = uSun.w > 0.5 ? normalize(uSun.xyz - vWorldPos) : normalize(uSun.xyz);
+              vec3 sp = normalize(vObj);
+              float macro = mfbm(sp * 3.1);
+              float detail = mfbm(sp * 11.5);
+              float fine = mfbm(sp * 26.0);
+              // Rich Martian iron-oxide crimson-rust highlands, dusty ochre deserts & dark basaltic mare regions
+              vec3 dustOchre  = vec3(0.82, 0.44, 0.24);
+              vec3 rustRed    = vec3(0.68, 0.27, 0.14);
+              vec3 darkBasalt = vec3(0.32, 0.13, 0.08);
+              vec3 albedo = mix(rustRed, dustOchre, smoothstep(0.36, 0.72, macro * 0.7 + detail * 0.3));
+              float mare = smoothstep(0.56, 0.76, mfbm(sp * 2.2 + vec3(2.4, -0.8, 1.1)));
+              albedo = mix(albedo, darkBasalt, mare * 0.58 * (1.0 - smoothstep(0.62, 0.85, abs(sp.y))));
+              // Equatorial Valles Marineris tectonic canyon system (jagged ~4,000 km equatorial chasm with shadowed floor & dusty rim)
+              float lon = atan(sp.z, sp.x);
+              float vmLon = smoothstep(-0.95, -0.55, lon) * (1.0 - smoothstep(0.55, 0.95, lon));
+              float riftCurve = -0.10 + 0.08 * sin(lon * 2.4) + (detail - 0.5) * 0.065;
+              float riftDist = abs(sp.y - riftCurve);
+              float canyon = (1.0 - smoothstep(0.012, 0.052, riftDist)) * vmLon;
+              float canyonFloor = (1.0 - smoothstep(0.004, 0.022, riftDist)) * vmLon;
+              albedo = mix(albedo, vec3(0.24, 0.09, 0.05), canyon * 0.72);
+              albedo = mix(albedo, vec3(0.11, 0.04, 0.02), canyonFloor * 0.78);
+              // Subtle dusty ridges & micro-topography
+              albedo *= (0.86 + 0.28 * fine);
+              // Gleaming north & south CO2/water polar ice caps
+              float polarEdge = 0.835 + (detail - 0.5) * 0.055;
+              float polarCap = smoothstep(polarEdge, polarEdge + 0.045, abs(sp.y));
+              albedo = mix(albedo, vec3(0.95, 0.93, 0.90), polarCap * 0.94);
+              // Subtle topographic bump shading across Valles Marineris & highlands
+              float ndl = dot(N, L);
+              float lit = smoothstep(-0.14, 0.62, ndl);
+              float limb = pow(max(dot(N, V), 0.0), 0.34);
+              float fres = pow(1.0 - max(dot(N, V), 0.0), 3.1) * smoothstep(-0.18, 0.45, ndl);
+              vec3 atmoRim = vec3(0.96, 0.54, 0.36) * fres * 0.62;
+              vec3 col = albedo * (0.025 + 0.975 * lit) * (0.78 + 0.22 * limb) + atmoRim;
+              gl_FragColor = vec4(col, 1.0);
+            }\`;
+          mars.mesh.material.needsUpdate = true;
+        }
+        // Align Mars longitude cleanly so Valles Marineris sweeps right across the sunlit center-equator!
+        if (mars.mesh) mars.mesh.rotation.y = sunAng + 0.35 + u * 0.16;
         // Place Phobos cleanly inside the upper-left dark starfield with generous frame margin (never edge-clipped!)
         const phobos = g.world.bodies.get('phobos');
         if (phobos?.group) {
@@ -419,8 +633,8 @@ const SHOT_RECIPES = {
         }
         if (mars.atmoMesh) {
           const sVis = mars.tiltPivot?.scale?.x || 1;
-          mars.atmoMesh.scale.setScalar(rM * 1.032 * sVis);
-          if (mars.atmoMesh.material?.uniforms?.uStrength) mars.atmoMesh.material.uniforms.uStrength.value = 0.85;
+          mars.atmoMesh.scale.setScalar(rM * 1.028 * sVis);
+          if (mars.atmoMesh.material?.uniforms?.uStrength) mars.atmoMesh.material.uniforms.uStrength.value = 0.72;
         }
         cam.fov = _lerp(46, 44, u);
         cam.updateProjectionMatrix();
@@ -1176,15 +1390,26 @@ const SHOT_RECIPES = {
       // Wide dark-sky view framing the illuminated white 3D Astronomical Observatory Dome & refractor telescope (az 42)
       // on the left hill alongside glowing Taurus/Orion constellations, Milky Way, and multiple real Hubble & Spitzer nebulae!
       g.StargazeMode.setZoom(0);
-      // Lift moonlit observatory hill lighting slightly so the white observatory dome & pine silhouettes have crisp nocturnal depth (never crushed black!)
+      // Lift moonlit observatory hill lighting & ground/ridge palette so pines & observatory meadow have rich nocturnal blue dimensionality (never crushed black!)
       for (const ch of g.StargazeMode.scene?.children || []) {
-        if (ch.isHemisphereLight) ch.intensity = 1.45;
-        if (ch.isDirectionalLight) ch.intensity = 1.85;
+        if (ch.isHemisphereLight) ch.intensity = 1.65;
+        if (ch.isDirectionalLight) ch.intensity = 2.1;
       }
+      g.StargazeMode._root?.traverse?.(obj => {
+        if (obj.isMesh && obj.material?.isMeshBasicMaterial && obj.material.color) {
+          const hex = obj.material.color.getHex();
+          if (hex === 0x0b162b) obj.material.color.setHex(0x162b4a);
+          else if (hex === 0x060e1c) obj.material.color.setHex(0x10223b);
+          else if (hex === 0x050d17) obj.material.color.setHex(0x0d1f30);
+          else if (hex === 0x081523) obj.material.color.setHex(0x142c42);
+        } else if (obj.isMesh && obj.material?.isMeshLambertMaterial && obj.material.color) {
+          obj.material.color.setHex(0x12263c);
+        }
+      });
       window.__s12AzStart = 66;
       window.__s12AzEnd = 82;
-      window.__s12ElStart = 15.5;
-      window.__s12ElEnd = 19.5;
+      window.__s12ElStart = 18.0;
+      window.__s12ElEnd = 22.0;
       g.StargazeMode.az = window.__s12AzStart;
       g.StargazeMode.el = window.__s12ElStart;
       window.__s12HookActive = true;
@@ -1206,7 +1431,9 @@ const SHOT_RECIPES = {
               if (!inCore) continue;
               if (n.cardMesh) {
                 n.cardMesh.visible = true;
-                n.cardMesh.scale.setScalar(Math.max(n.curScale || 1.0, 1.56));
+                // Keep Orion Nebula crisp & proportional so Orion's 3-star belt remains clearly visible above it!
+                const wantSc = (id === 'orion_nebula' || id === 'horsehead_nebula') ? 1.15 : 1.54;
+                n.cardMesh.scale.setScalar(wantSc);
               }
               if (n.cardMat?.uniforms?.uOpacity) n.cardMat.uniforms.uOpacity.value = 0.98;
               if (n.cardMat?.uniforms?.uRimGlow) n.cardMat.uniforms.uRimGlow.value = 0.24;
@@ -1217,17 +1444,17 @@ const SHOT_RECIPES = {
               if (!cn.aboveHorizon) continue;
               for (const em of cn.edgeMeshes || []) {
                 if (em.aboveHorizon && em.mat?.uniforms?.uOpacity) {
-                  em.mat.uniforms.uOpacity.value = 0.92;
-                  em.mesh.scale.x = 1.8;
-                  em.mesh.scale.z = 1.8;
+                  em.mat.uniforms.uOpacity.value = 0.96;
+                  em.mesh.scale.x = 1.9;
+                  em.mesh.scale.z = 1.9;
                   em.mesh.visible = true;
                 }
               }
               for (const sm of cn.starMeshes || []) {
-                if (sm.aboveHorizon && sm.mat?.uniforms?.uBoost) sm.mat.uniforms.uBoost.value = 1.75;
+                if (sm.aboveHorizon && sm.mat?.uniforms?.uBoost) sm.mat.uniforms.uBoost.value = 2.05;
               }
             }
-            if (sg._starMat?.uniforms?.uZoomBoost) sg._starMat.uniforms.uZoomBoost.value = 1.72;
+            if (sg._starMat?.uniforms?.uZoomBoost) sg._starMat.uniforms.uZoomBoost.value = 1.78;
           }
           return _origSgRender(renderer);
         };
@@ -1788,15 +2015,15 @@ const SHOT_RECIPES = {
             void main() {
               vec3 N = normalize(vNormalW);
               vec3 V = normalize(cameraPosition - vWorldPos);
-              // BackSide Rayleigh atmosphere: peaks seamlessly RIGHT AGAINST Titan's horizon (high ndv) and feathers softly to 0 at outer vacuum edge (ndv -> 0)!
+              // Radiant Cassini golden-amber Rayleigh haze envelope hugging Titan's horizon and glowing unmistakably against dark space!
               float ndv = clamp(dot(-N, V), 0.0, 1.0);
-              float radial = pow(ndv, 3.2);
-              float sunLit = smoothstep(-0.35, 0.55, dot(N, uSunDir));
-              float a = radial * (0.35 + 0.65 * sunLit) * 2.4;
-              vec3 gold = vec3(1.0, 0.72, 0.24);
-              vec3 upperHaze = vec3(0.92, 0.58, 0.18);
-              vec3 col = mix(upperHaze, gold, smoothstep(0.15, 0.55, ndv));
-              gl_FragColor = vec4(col * a, clamp(a, 0.0, 0.96));
+              float radial = pow(ndv, 2.05);
+              float sunLit = smoothstep(-0.35, 0.50, dot(N, uSunDir));
+              float a = radial * (0.48 + 0.52 * sunLit) * 3.1;
+              vec3 gold = vec3(1.0, 0.74, 0.26);
+              vec3 outerAmber = vec3(1.0, 0.54, 0.14);
+              vec3 col = mix(outerAmber, gold, smoothstep(0.12, 0.55, ndv));
+              gl_FragColor = vec4(col * a, clamp(a, 0.0, 0.98));
             }\`;
           hazeMat.needsUpdate = true;
           const hazeMesh = titan.mesh.clone();
@@ -1815,11 +2042,11 @@ const SHOT_RECIPES = {
             void main() {
               vec3 N = normalize(vNormalW);
               vec3 V = normalize(cameraPosition - vWorldPos);
-              float fres = pow(clamp(1.0 - max(0.0, dot(N, V)), 0.0, 1.0), 2.4);
+              float fres = pow(clamp(1.0 - max(0.0, dot(N, V)), 0.0, 1.0), 2.1);
               float sunLit = smoothstep(-0.25, 0.55, dot(N, uSunDir));
-              float a = fres * (0.42 + 0.58 * sunLit) * 1.08;
-              vec3 col = mix(vec3(1.0, 0.74, 0.26), vec3(1.0, 0.90, 0.56), fres * 0.55);
-              gl_FragColor = vec4(col * a, clamp(a, 0.0, 0.92));
+              float a = fres * (0.50 + 0.50 * sunLit) * 1.45;
+              vec3 col = mix(vec3(1.0, 0.74, 0.24), vec3(1.0, 0.94, 0.66), fres * 0.6);
+              gl_FragColor = vec4(col * a, clamp(a, 0.0, 0.95));
             }\`;
           limbMat.needsUpdate = true;
           const limbMesh = titan.mesh.clone();
@@ -1831,30 +2058,30 @@ const SHOT_RECIPES = {
         if (window.__v3TitanHaze) {
           window.__v3TitanHaze.visible = true;
           window.__v3TitanHaze.position.copy(tp);
-          window.__v3TitanHaze.scale.setScalar(rT * 1.15);
+          window.__v3TitanHaze.scale.setScalar(rT * 1.24);
           window.__v3TitanHaze.material.uniforms.uSunDir.value.copy(sunDir);
         }
         if (window.__v3TitanLimb) {
           window.__v3TitanLimb.visible = true;
           window.__v3TitanLimb.position.copy(tp);
-          window.__v3TitanLimb.scale.setScalar(rT * 1.008);
+          window.__v3TitanLimb.scale.setScalar(rT * 1.012);
           window.__v3TitanLimb.material.uniforms.uSunDir.value.copy(sunDir);
         }
 
         const sunAng = Math.atan2(-tp.z, -tp.x);
-        // True accelerating atmospheric plunge: starts far outside Titan (~25% frame width) and dives steeply into the glowing golden cloud deck (filling 90%+ of frame while keeping bow shock 100% clear of Titan surface mesh!)
-        const az = sunAng + _lerp(0.20, 0.90, u);
-        const el = _lerp(0.36, 0.08, u);
-        const shipAlt = rT * _lerp(3.15, 1.24, Math.pow(u, 0.88));
+        // True accelerating atmospheric plunge: Titan swells from ~28% width to filling 95%+ of screen while keeping the ENTIRE starship cleanly framed (never cropped off bottom!)
+        const az = sunAng + _lerp(0.20, 0.88, u);
+        const el = _lerp(0.36, 0.10, u);
+        const shipAlt = rT * _lerp(3.15, 1.26, Math.pow(u, 0.88));
         const shipP = new THREE.Vector3(
           tp.x + Math.cos(az) * Math.cos(el) * shipAlt,
           tp.y + Math.sin(el) * shipAlt,
           tp.z + Math.sin(az) * Math.cos(el) * shipAlt
         );
         const uNext = Math.min(1.06, u + 0.06);
-        const nextAz = sunAng + _lerp(0.20, 0.90, uNext);
-        const nextEl = _lerp(0.36, 0.08, uNext);
-        const nextAlt = rT * _lerp(3.15, 1.24, Math.pow(uNext, 0.88));
+        const nextAz = sunAng + _lerp(0.20, 0.88, uNext);
+        const nextEl = _lerp(0.36, 0.10, uNext);
+        const nextAlt = rT * _lerp(3.15, 1.26, Math.pow(uNext, 0.88));
         const diveTgt = new THREE.Vector3(
           tp.x + Math.cos(nextAz) * Math.cos(nextEl) * nextAlt,
           tp.y + Math.sin(nextEl) * nextAlt,
@@ -1868,17 +2095,18 @@ const SHOT_RECIPES = {
         g.G.boostT = _lerp(0.45, 1.0, u);
         g.ship.root.position.copy(shipP);
         g.ship.root.lookAt(diveTgt);
-        g.ship.root.rotateZ(_lerp(-0.34, 0.16, u));
+        g.ship.root.rotateZ(_lerp(-0.34, 0.14, u));
         g.ship.root.visible = true;
         ${HIDE_SHIP_RINGS_JS}
-        // Turbulent, feathered ionized re-entry plasma bow shock hugging the nose & leading wing edges + rich streaming ionization sparks!
-        window.CosmicEvents.triggerEntryFX('venus', _lerp(0.16, 0.56, u));
+        // Sleek translucent feathered aerodynamic plasma sheath wrapping nose & wings (hide solid outer red mach cap -> zero hard fireball outline!)
+        window.CosmicEvents.triggerEntryFX('venus', _lerp(0.18, 0.48, u));
         g.ship.root.traverse(ch => {
           if (ch.isMesh && ch.material?.uniforms?.uHotCol && ch.material?.uniforms?.uMidCol) {
-            ch.scale.set(0.86, 1.55, 0.78);
-            ch.position.set(0, 0.44, 0.62);
-            if (!ch.material.userData?.__v3TurbulentPlasma) {
-              ch.material.userData = Object.assign({}, ch.material.userData, { __v3TurbulentPlasma: true });
+            ch.visible = true;
+            ch.scale.set(0.84, 1.52, 0.74);
+            ch.position.set(0, 0.42, 0.56);
+            if (!ch.material.userData?.__v3PlasmaSheath) {
+              ch.material.userData = Object.assign({}, ch.material.userData, { __v3PlasmaSheath: true });
               ch.material.fragmentShader = \`
                 uniform float uTime; uniform float uIntensity;
                 uniform vec3 uHotCol; uniform vec3 uMidCol; uniform vec3 uRimCol;
@@ -1894,44 +2122,44 @@ const SHOT_RECIPES = {
                   vec3 d = normalize(vLocalDir);
                   float nose = clamp(d.y, 0.0, 1.0);
                   float ang = atan(d.z, d.x);
-                  float n1 = pfbm(vec2(ang * 3.8, (1.0 - nose) * 9.0 - uTime * 11.0));
-                  float n2 = pfbm(vec2(ang * 7.5 + 2.3, (1.0 - nose) * 16.0 - uTime * 18.0));
-                  float tongues = smoothstep(0.28, 0.84, n1 * 0.62 + n2 * 0.38);
+                  float n1 = pfbm(vec2(ang * 4.2, (1.0 - nose) * 10.0 - uTime * 13.0));
+                  float n2 = pfbm(vec2(ang * 8.5 + 2.3, (1.0 - nose) * 18.0 - uTime * 20.0));
+                  float filaments = smoothstep(0.32, 0.88, n1 * 0.6 + n2 * 0.4);
                   vec3 V = normalize(cameraPosition - vWorldPos);
                   float ndv = abs(dot(normalize(vNormalW), V));
-                  float softEdge = smoothstep(0.05, 0.45, ndv);
-                  float stag = pow(nose, 2.8) * (0.72 + 0.28 * n2);
-                  float tailFade = smoothstep(0.06, 0.56, nose) * (0.28 + 0.72 * tongues);
-                  float energy = (stag * 1.45 + tailFade * 0.95) * softEdge * uIntensity;
+                  // Feathered translucent plasma sheath: melts softly to 0 at grazing silhouette edges (never a hard solid fireball!)
+                  float softShell = pow(smoothstep(0.08, 0.72, ndv), 1.45);
+                  float stag = pow(nose, 3.2) * (0.68 + 0.32 * n2);
+                  float tail = smoothstep(0.08, 0.62, nose) * (0.18 + 0.82 * filaments);
+                  float energy = (stag * 1.15 + tail * 0.82) * softShell * uIntensity;
                   if (energy < 0.012) discard;
-                  vec3 col = mix(vec3(0.95, 0.26, 0.04), uMidCol, smoothstep(0.15, 0.65, energy));
-                  col = mix(col, uHotCol, smoothstep(0.55, 1.25, stag * 1.3 + energy * 0.4));
-                  gl_FragColor = vec4(col * energy * 1.28, clamp(energy * 0.85, 0.0, 0.92));
+                  vec3 col = mix(vec3(1.0, 0.30, 0.05), uMidCol, smoothstep(0.12, 0.58, energy));
+                  col = mix(col, uHotCol, smoothstep(0.50, 1.15, stag * 1.15 + energy * 0.35));
+                  gl_FragColor = vec4(col * energy * 1.05, clamp(energy * 0.72, 0.0, 0.76));
                 }\`;
               ch.material.needsUpdate = true;
             }
           } else if (ch.isMesh && ch.material?.uniforms?.uRimCol && ch.material?.uniforms?.uMidCol && !ch.material?.uniforms?.uHotCol) {
-            ch.scale.set(0.96, 1.85, 0.88);
-            ch.position.set(0, 0.44, 0.50);
+            ch.visible = false;
           } else if (ch.isPoints && ch.material?.uniforms?.uColA && ch.material?.uniforms?.uScale) {
-            ch.material.uniforms.uScale.value = 1850;
+            ch.material.uniforms.uScale.value = 1950;
           }
         });
-        // Hold FOV steady / gently tighten (46 -> 41) so Titan SWELLS dramatically from ~24% width to filling 88%+ of the entire screen!
-        const camAz = sunAng + _lerp(0.32, 0.84, u);
+        // Hold FOV steady (46 -> 42) and keep ship cleanly centered-low inside frame right through f301 (never cropping off the bottom!)
+        const camAz = sunAng + _lerp(0.32, 0.80, u);
         const camEl = _lerp(0.32, 0.16, u);
-        const camAlt = rT * _lerp(3.68, 1.44, Math.pow(u, 0.86));
-        const shakeX = Math.sin(t * 31.0) * 0.055 * u;
-        const shakeY = Math.cos(t * 39.0) * 0.048 * u;
+        const camAlt = rT * _lerp(3.68, 1.54, Math.pow(u, 0.85));
+        const shakeX = Math.sin(t * 31.0) * 0.05 * u;
+        const shakeY = Math.cos(t * 39.0) * 0.045 * u;
         const camP = new THREE.Vector3(
           tp.x + Math.cos(camAz) * Math.cos(camEl) * camAlt,
           tp.y + Math.sin(camEl) * camAlt,
           tp.z + Math.sin(camAz) * Math.cos(camEl) * camAlt
-        ).addScaledVector(right, _lerp(2.6, 1.7, u) + shakeX).addScaledVector(up, _lerp(0.85, 0.42, u) + shakeY);
-        cam.fov = _lerp(46, 41, u);
+        ).addScaledVector(right, _lerp(2.6, 2.0, u) + shakeX).addScaledVector(up, _lerp(0.85, 0.68, u) + shakeY);
+        cam.fov = _lerp(46, 42, u);
         cam.updateProjectionMatrix();
         cam.position.copy(camP);
-        cam.lookAt(shipP.clone().lerp(tp, _lerp(0.28, 0.42, u)));
+        cam.lookAt(shipP.clone().lerp(tp, _lerp(0.26, 0.14, u)));
         cam.rotateZ(_lerp(-0.12, 0.09, u));
         g.world.followSky(cam.position);
       };
@@ -2521,15 +2749,16 @@ const SHOT_RECIPES = {
       const u = _cruise(f / Math.max(1, total - 1));
       const ep = earth.worldPos;
       const rE = earth.radius || 12.07;
-      // Measure EXACT live Earth->Moon vector so the camera sits ~30 deg sunward-oblique from Frame 0 (exact frame 8164 cut!):
-      // sin(30 deg) = 0.50 -> the dark lunar umbra sits DEAD-CENTER INSIDE Earth's sunlit disc from frame 8164 to frame 8667!
+      // Measure EXACT live Earth->Moon vector: oblique sunward vantage putting Earth large (~25% frame width) on the left third
+      // and Moon on the right third so the centered poster play button floats strictly over the open volumetric cone (NEVER covering Earth's umbra!),
+      // with slow majestic Earth rotation (~8 deg across 7.5s) and an unmistakable dark-indigo lunar umbra inside sunlit Earth from Frame 0 (8164)!
       const mVec = moon.worldPos.clone().sub(ep);
       const mDist = Math.max(20, mVec.length());
       const toMoon = mVec.clone().normalize();
       const side = new THREE.Vector3(-toMoon.z, 0, toMoon.x).normalize();
-      const sunOff = mDist * _lerp(1.52, 1.58, u);
-      const sideOff = mDist * _lerp(0.84, 0.74, u);
-      const upOff = mDist * _lerp(0.18, 0.28, u);
+      const sunOff = mDist * _lerp(1.42, 1.48, u);
+      const sideOff = mDist * _lerp(0.72, 0.64, u);
+      const upOff = mDist * _lerp(0.14, 0.22, u);
       const cx = ep.x + toMoon.x * sunOff + side.x * sideOff;
       const cy = ep.y + upOff;
       const cz = ep.z + toMoon.z * sunOff + side.z * sideOff;
@@ -2550,15 +2779,18 @@ const SHOT_RECIPES = {
         for (const b of g.world._beltBands || []) { if (b) b.visible = false; }
         if (g.world.comet?.group) g.world.comet.group.visible = false;
         if (earth.aurora?.group) earth.aurora.group.visible = false;
+        // Graceful slow realistic Earth spin (~8 deg across 7.5s, never cartoon fast spin!) framing sunlit Americas/Atlantic/Africa beneath the dark umbra!
+        if (earth.mesh) earth.mesh.rotation.y = 2.05 + u * 0.14;
+        if (earth.cloudMesh) {
+          earth.cloudMesh.rotation.y = 2.05 + u * 0.16;
+          earth.cloudMesh.scale.setScalar(rE * 1.012);
+        }
         if (earth.mesh?.material?.uniforms?.uAtmoStr) earth.mesh.material.uniforms.uAtmoStr.value = 0.22;
         if (earth.atmoMesh) {
           const sVis = earth.tiltPivot?.scale?.x || 1;
           earth.atmoMesh.scale.setScalar(rE * 1.008 * sVis);
           if (earth.atmoMesh.material?.uniforms?.uStrength) earth.atmoMesh.material.uniforms.uStrength.value = 0.26;
           if (earth.atmoMesh.material?.uniforms?.uTwilightAmt) earth.atmoMesh.material.uniforms.uTwilightAmt.value = 0.0;
-        }
-        if (earth.cloudMesh) {
-          earth.cloudMesh.scale.setScalar(rE * 1.012);
         }
         for (const [id, b] of g.world.bodies) {
           if (id !== 'earth' && id !== 'moon' && id !== 'sun' && b?.group) b.group.visible = false;
@@ -2581,7 +2813,7 @@ const SHOT_RECIPES = {
             const un = ch.material.uniforms;
             if (un.uNearR && un.uFarR) {
               if (un.uTime) {
-                un.uNearR.value = 5.45; un.uFarR.value = 1.75; if (un.uAlign) un.uAlign.value = 1.35;
+                un.uNearR.value = 5.45; un.uFarR.value = 2.35; if (un.uAlign) un.uAlign.value = 1.45;
                 if (!ch.material.userData?.__v3VolUmbra) {
                   ch.material.userData = Object.assign({}, ch.material.userData, { __v3VolUmbra: true });
                   ch.material.fragmentShader = \`
@@ -2595,16 +2827,16 @@ const SHOT_RECIPES = {
                       float vol = pow(ndv, 0.72);
                       float startFade = smoothstep(0.0, 0.09, vAlong);
                       float endFade = smoothstep(1.0, 0.86, vAlong);
-                      float alpha = vol * startFade * endFade * uAlign * 0.50;
+                      float alpha = vol * startFade * endFade * uAlign * 0.54;
                       if (alpha < 0.004) discard;
                       float rim = pow(clamp(1.0 - ndv, 0.0, 1.0), 2.4);
-                      vec3 col = mix(vec3(0.008, 0.014, 0.040), vec3(0.16, 0.24, 0.42), rim * 0.35);
-                      gl_FragColor = vec4(col, clamp(alpha, 0.0, 0.62));
+                      vec3 col = mix(vec3(0.008, 0.014, 0.040), vec3(0.18, 0.28, 0.48), rim * 0.38);
+                      gl_FragColor = vec4(col, clamp(alpha, 0.0, 0.66));
                     }\`;
                   ch.material.needsUpdate = true;
                 }
               } else {
-                un.uNearR.value = 5.75; un.uFarR.value = 2.45; if (un.uAlign) un.uAlign.value = 1.55;
+                un.uNearR.value = 5.75; un.uFarR.value = 2.85; if (un.uAlign) un.uAlign.value = 1.65;
                 if (!ch.material.userData?.__v3VolCone) {
                   ch.material.userData = Object.assign({}, ch.material.userData, { __v3VolCone: true });
                   ch.material.fragmentShader = \`
@@ -2616,21 +2848,22 @@ const SHOT_RECIPES = {
                       vec3 V = normalize(cameraPosition - vWorldPos);
                       float ndv = abs(dot(N, V));
                       // True filled 3D volumetric atmospheric light-scatter cone (smooth luminous interior + soft feathered silhouette, zero hard thin lines!)
-                      float coreFill = pow(ndv, 0.68) * 0.44;
-                      float rimSoft = smoothstep(0.02, 0.34, ndv) * pow(clamp(1.0 - ndv, 0.0, 1.0), 1.45) * 0.32;
+                      float coreFill = pow(ndv, 0.68) * 0.48;
+                      float rimSoft = smoothstep(0.02, 0.34, ndv) * pow(clamp(1.0 - ndv, 0.0, 1.0), 1.45) * 0.34;
                       float axial = smoothstep(0.0, 0.12, vAlong) * smoothstep(1.0, 0.80, vAlong);
-                      float a = (coreFill + rimSoft) * axial * uAlign * 0.26;
+                      float a = (coreFill + rimSoft) * axial * uAlign * 0.28;
                       if (a < 0.002) discard;
-                      vec3 col = mix(vec3(0.86, 0.78, 0.64), vec3(0.56, 0.72, 0.96), smoothstep(0.0, 0.85, vAlong));
+                      vec3 col = mix(vec3(0.88, 0.80, 0.66), vec3(0.58, 0.74, 0.98), smoothstep(0.0, 0.85, vAlong));
                       gl_FragColor = vec4(col * a, a);
                     }\`;
                   ch.material.needsUpdate = true;
                 }
               }
             } else if (un.uUmbraR && un.uPenumbraR) {
-              un.uUmbraR.value = 1.85; un.uPenumbraR.value = 4.35; if (un.uAlign) un.uAlign.value = 0.94;
-              if (!ch.material.userData?.__v3CleanUmbra) {
-                ch.material.userData = Object.assign({}, ch.material.userData, { __v3CleanUmbra: true });
+              // Larger unmistakable NASA DSCOVR EPIC totality shadow on sunlit Earth (velvety dark-indigo umbra + wide cool slate penumbra, ZERO orange burn-hole!)
+              un.uUmbraR.value = 2.68; un.uPenumbraR.value = 5.45; if (un.uAlign) un.uAlign.value = 0.98;
+              if (!ch.material.userData?.__v3CleanUmbra2) {
+                ch.material.userData = Object.assign({}, ch.material.userData, { __v3CleanUmbra2: true });
                 ch.material.fragmentShader = \`
                   uniform vec3 uMoonPos; uniform vec3 uShadowDir; uniform vec3 uSunPos;
                   uniform float uUmbraR; uniform float uPenumbraR; uniform float uAlign;
@@ -2647,12 +2880,11 @@ const SHOT_RECIPES = {
                     if (proj <= 0.0) discard;
                     vec3 perp = rel - uShadowDir * proj;
                     float d = length(perp);
-                    // Authentic NASA DSCOVR EPIC satellite shadow: velvety dark-indigo umbra fading smoothly into soft slate penumbra (ZERO orange burn-hole ring!)
-                    float core = 1.0 - smoothstep(uUmbraR * 0.42, uUmbraR * 1.18, d);
-                    float pen  = 1.0 - smoothstep(uUmbraR * 0.45, uPenumbraR * 1.15, d);
-                    float alpha = clamp((core * 0.62 + pen * 0.36) * sunlit * uAlign, 0.0, 0.88);
+                    float core = 1.0 - smoothstep(uUmbraR * 0.45, uUmbraR * 1.15, d);
+                    float pen  = 1.0 - smoothstep(uUmbraR * 0.50, uPenumbraR * 1.12, d);
+                    float alpha = clamp((core * 0.78 + pen * 0.44) * sunlit * uAlign, 0.0, 0.95);
                     if (alpha < 0.004) discard;
-                    vec3 col = mix(vec3(0.016, 0.032, 0.076), vec3(0.004, 0.008, 0.022), core);
+                    vec3 col = mix(vec3(0.012, 0.024, 0.062), vec3(0.002, 0.005, 0.016), core);
                     gl_FragColor = vec4(col, alpha);
                   }\`;
                 ch.material.needsUpdate = true;
@@ -2660,10 +2892,11 @@ const SHOT_RECIPES = {
             }
           });
         }
-        cam.fov = _lerp(45, 42, u);
+        // Tighter hero focal length (33 -> 30.5 deg) so Earth commands ~26% of frame width on the left-third & Moon anchors the right-third cleanly!
+        cam.fov = _lerp(33.5, 31.0, u);
         cam.updateProjectionMatrix();
         cam.position.set(cx, cy, cz);
-        cam.lookAt(_lerp(ep.x, moon.worldPos.x, _lerp(0.34, 0.38, u)), ep.y + _lerp(-0.2, 0.8, u), _lerp(ep.z, moon.worldPos.z, _lerp(0.34, 0.38, u)));
+        cam.lookAt(_lerp(ep.x, moon.worldPos.x, _lerp(0.45, 0.47, u)), ep.y + _lerp(-0.1, 0.5, u), _lerp(ep.z, moon.worldPos.z, _lerp(0.45, 0.47, u)));
         g.world.followSky(cam.position);
       };
     }`
