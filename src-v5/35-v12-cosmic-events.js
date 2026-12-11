@@ -303,7 +303,9 @@ const CosmicEvents = (() => {
     savedEpochMs: null,
     savedMoonAngle: null,
     savedTimeRate: null,
-    inEclipseJump: false
+    inEclipseJump: false,
+    directorFraming: false,
+    toastVisible: false
   };
 
   function _ensureEclipseMeshes(sc) {
@@ -701,6 +703,7 @@ const CosmicEvents = (() => {
     if (typeof launchSim !== 'undefined' && launchSim?.active) launchSim.exit?.(true);
     if (typeof galaxyExplorer !== 'undefined' && galaxyExplorer?.active) galaxyExplorer.exit?.(true);
     _eclipse.glide = null;
+    _eclipse.directorFraming = false;
     if (typeof window !== 'undefined') {
       if (window.CameraDirector?.busy) window.CameraDirector.release?.({ reason: 'replaced', silent: true });
       if (window.ObjectTracker?.active) window.ObjectTracker.release?.({ reason: 'eclipse', silent: true });
@@ -775,6 +778,9 @@ const CosmicEvents = (() => {
       if (typeof V5Flight !== 'undefined' && V5Flight.vel3) {
         V5Flight.vel3.set(0, 0, 0);
         V5Flight.climbRate = 0;
+        V5Flight._wThrottle = 0;
+        V5Flight._orbitSeedU = 0;
+        V5Flight._orbitSeedKmS = 0;
       }
       _vAim.set(
         _lerp(px, moon.worldPos.x, 0.22),
@@ -804,6 +810,7 @@ const CosmicEvents = (() => {
 
     if (typeof window !== 'undefined' && window.CameraDirector && typeof window.CameraDirector.frame === 'function') {
       const rE = earth.radius || 12.07;
+      _eclipse.directorFraming = true;
       window.CameraDirector.frame({
         shipAlpha: 0,
         duration: 11.0,
@@ -833,6 +840,7 @@ const CosmicEvents = (() => {
           );
         },
         onRelease: relOpts => {
+          _eclipse.directorFraming = false;
           if (relOpts?.reason === 'phase' || relOpts?.reason === 'powers10' || relOpts?.reason === 'replaced' || relOpts?.reason === 'comet') return;
           if (!g || g.state !== 'run' || g.phase !== 'roam') return;
           const p = earth.worldPos;
@@ -866,6 +874,7 @@ const CosmicEvents = (() => {
       // Force transition frame
       void toast.offsetWidth;
       toast.classList.add('show');
+      _eclipse.toastVisible = true;
     }
 
     try {
@@ -889,6 +898,8 @@ const CosmicEvents = (() => {
     const aud = _getAudio(ctx);
     _eclipse.glide = null;
     _eclipse.inEclipseJump = false;
+    _eclipse.directorFraming = false;
+    _eclipse.toastVisible = false;
 
     if (typeof LivingCosmos !== 'undefined' && LivingCosmos) {
       LivingCosmos._eclipseWatch = null;
@@ -1924,48 +1935,65 @@ const CosmicEvents = (() => {
     }
   }
 
+  // Cached target descriptors updated in-place so per-frame comet proximity queries allocate zero objects
+  const _targetDescHalley = {
+    id: 'comet',
+    name: "Halley's Comet",
+    shortName: 'Halley',
+    kind: 'Periodic Comet',
+    group: null,
+    mesh: null,
+    worldPos: null,
+    radius: 1.35,
+    activity: 0,
+    helioAU: 34.9,
+    landable: true,
+    gravity: '0.0001g',
+    surfaceSpec: COMET_SURFACE_SPEC.comet,
+    flyTo: () => flyToComet('comet'),
+    land: () => landOnComet('comet')
+  };
+  const _targetDesc67P = {
+    id: 'comet_67p',
+    name: _comet67P.def.name,
+    shortName: _comet67P.def.shortName,
+    kind: _comet67P.def.kind,
+    group: null,
+    mesh: null,
+    worldPos: _comet67P.worldPos,
+    radius: _comet67P.radius,
+    activity: _comet67P.activity,
+    helioAU: _comet67P.helioAU,
+    landable: true,
+    gravity: _comet67P.def.gravity,
+    jetsCount: 5,
+    surfaceSpec: COMET_SURFACE_SPEC.comet_67p,
+    flyTo: () => flyToComet('comet_67p'),
+    land: () => landOnComet('comet_67p')
+  };
+
   function _formatTargetDescriptor(which, w) {
     if (which === 'comet' || which === 'halley') {
       const h = w?.cometRec;
       if (!h) return null;
-      return {
-        id: 'comet',
-        name: h.def?.name || "Halley's Comet",
-        shortName: 'Halley',
-        kind: 'Periodic Comet',
-        group: h.group,
-        mesh: h.mesh,
-        worldPos: h.worldPos,
-        radius: h.radius || 1.35,
-        activity: h.cometaryActivity ?? 0,
-        helioAU: h.trueHelioAU ?? 34.9,
-        landable: true,
-        gravity: '0.0001g',
-        surfaceSpec: COMET_SURFACE_SPEC.comet,
-        flyTo: () => flyToComet('comet'),
-        land: () => landOnComet('comet')
-      };
+      _targetDescHalley.name = h.def?.name || "Halley's Comet";
+      _targetDescHalley.group = h.group;
+      _targetDescHalley.mesh = h.mesh;
+      _targetDescHalley.worldPos = h.worldPos;
+      _targetDescHalley.radius = h.radius || 1.35;
+      _targetDescHalley.activity = h.cometaryActivity ?? 0;
+      _targetDescHalley.helioAU = h.trueHelioAU ?? 34.9;
+      return _targetDescHalley;
     }
     if (!_comet67P.built && w?.scene) _ensureComet67P(w, w.scene);
     if (!_comet67P.group) return null;
-    return {
-      id: 'comet_67p',
-      name: _comet67P.def.name,
-      shortName: _comet67P.def.shortName,
-      kind: _comet67P.def.kind,
-      group: _comet67P.group,
-      mesh: _comet67P.nucleus,
-      worldPos: _comet67P.worldPos,
-      radius: _comet67P.radius,
-      activity: _comet67P.activity,
-      helioAU: _comet67P.helioAU,
-      landable: true,
-      gravity: _comet67P.def.gravity,
-      jetsCount: 5,
-      surfaceSpec: COMET_SURFACE_SPEC.comet_67p,
-      flyTo: () => flyToComet('comet_67p'),
-      land: () => landOnComet('comet_67p')
-    };
+    _targetDesc67P.group = _comet67P.group;
+    _targetDesc67P.mesh = _comet67P.nucleus;
+    _targetDesc67P.worldPos = _comet67P.worldPos;
+    _targetDesc67P.radius = _comet67P.radius;
+    _targetDesc67P.activity = _comet67P.activity;
+    _targetDesc67P.helioAU = _comet67P.helioAU;
+    return _targetDesc67P;
   }
 
   function getCometTarget(preferredId = null, ctx = null) {
@@ -2014,6 +2042,7 @@ const CosmicEvents = (() => {
     if (typeof launchSim !== 'undefined' && launchSim?.active) launchSim.exit?.(true);
     if (typeof galaxyExplorer !== 'undefined' && galaxyExplorer?.active) galaxyExplorer.exit?.(true);
     _eclipse.glide = null;
+    _eclipse.directorFraming = false;
     if (typeof window !== 'undefined') {
       if (window.CameraDirector?.busy) window.CameraDirector.release?.({ reason: 'comet', silent: true });
       if (window.ObjectTracker?.active) window.ObjectTracker.release?.({ reason: 'comet', silent: true });
@@ -2048,6 +2077,9 @@ const CosmicEvents = (() => {
       if (typeof V5Flight !== 'undefined' && V5Flight.vel3) {
         V5Flight.vel3.set(0, 0, 0);
         V5Flight.climbRate = 0;
+        V5Flight._wThrottle = 0;
+        V5Flight._orbitSeedU = 0;
+        V5Flight._orbitSeedKmS = 0;
       }
       g.heading = Math.atan2(tgt.worldPos.x - g.pos.x, tgt.worldPos.z - g.pos.z);
       if (sh?.root) {
@@ -2064,6 +2096,7 @@ const CosmicEvents = (() => {
       if (typeof updateControlVisibility === 'function') updateControlVisibility();
     }
     if (sc && tgt.id === 'comet_67p') _orientComet67P();
+    _syncEclipseToast(w, g, _getCamera(ctx));
     aud?.warpExit?.();
     if (typeof showBanner === 'function') {
       showBanner(`☄ <b>${_esc(tgt.name)}</b> · Inspecting active sun-facing cryo-jets &amp; anti-solar tails!`, 4.4);
@@ -2152,6 +2185,42 @@ const CosmicEvents = (() => {
     return true;
   }
 
+  function _syncEclipseToast(w, g, cam) {
+    if (!_eclipseToastEl || !_eclipse.inEclipseJump) return;
+    const inRoam = !!(g && g.state === 'run' && g.phase === 'roam'
+      && !(typeof launchSim !== 'undefined' && launchSim?.active)
+      && !(typeof galaxyExplorer !== 'undefined' && galaxyExplorer?.active));
+    let nearEarth = false;
+    if (inRoam) {
+      const framingEclipse = !!(_eclipse.directorFraming && typeof window !== 'undefined' && window.CameraDirector?.busy);
+      if (framingEclipse) {
+        nearEarth = true;
+      } else {
+        const earthPos = w?.bodies?.get?.('earth')?.worldPos || null;
+        const refPos = g?.pos || cam?.position || null;
+        if (earthPos && refPos) {
+          const dx = refPos.x - earthPos.x;
+          const dy = refPos.y - earthPos.y;
+          const dz = refPos.z - earthPos.z;
+          nearEarth = (dx * dx + dy * dy + dz * dz) <= (220 * 220);
+        }
+      }
+    }
+    const shouldShow = inRoam && nearEarth;
+    if (shouldShow) {
+      if (!_eclipse.toastVisible || _eclipseToastEl.classList.contains('hidden')) {
+        _eclipseToastEl.classList.remove('hidden');
+        void _eclipseToastEl.offsetWidth;
+        _eclipseToastEl.classList.add('show');
+        _eclipse.toastVisible = true;
+      }
+    } else if (_eclipse.toastVisible || !_eclipseToastEl.classList.contains('hidden')) {
+      _eclipseToastEl.classList.remove('show');
+      _eclipseToastEl.classList.add('hidden');
+      _eclipse.toastVisible = false;
+    }
+  }
+
   // ==========================================================================
   // Main Per-Frame Coordinator Update Hook: CosmicEvents.update(dt, ctx)
   // ==========================================================================
@@ -2194,14 +2263,9 @@ const CosmicEvents = (() => {
       }
     }
 
-    // Hide eclipse toast if user enters surface/launch/title
-    if (_eclipseToastEl && _eclipse.inEclipseJump && g && (g.state !== 'run' || g.phase === 'surface')) {
-      _eclipseToastEl.classList.remove('show');
-      _eclipseToastEl.classList.add('hidden');
-    } else if (_eclipseToastEl && _eclipse.inEclipseJump && g && g.state === 'run' && g.phase === 'roam') {
-      _eclipseToastEl.classList.remove('hidden');
-      _eclipseToastEl.classList.add('show');
-    }
+    // Context-aware eclipse toast: visible in roam within 220 u of Earth (or while CameraDirector frames eclipse);
+    // cleanly hidden if player flies far away (e.g. Comet 67P / outer planets) or enters surface/launch/title.
+    _syncEclipseToast(w, g, cam);
   }
 
   function onHalleyEpochUpdate(w, rec) {

@@ -1,5 +1,5 @@
 // ============================================================================
-// 29-v9-rumor-mystery-web.js — Solar System Odyssey v9.0 Cosmic Mystery Board
+// 29-v9-rumor-mystery-web.js — Odyssey Cosmic Mystery Board
 // Outer Wilds-inspired Rumor Web: 5 interconnected real-science mystery threads
 // (25 clue nodes), automatic discovery sync, pulsing ? rumor leads, orange *
 // "More Here" indicators, interactive SVG node-and-thread detective board,
@@ -1571,7 +1571,7 @@ body.touch-ui .v9m-close,body.touch-ui .v9mf-close{width:44px;height:44px}
       '<div class="v9m-panel">' +
         '<div class="v9m-head">' +
           '<div>' +
-            '<div class="v9m-ey">OUTER WILDS RUMOR WEB · SOLAR SYSTEM ODYSSEY</div>' +
+            '<div class="v9m-ey">COSMIC MYSTERY WEB · ODYSSEY</div>' +
             '<div class="v9m-title-row">' +
               '<h2 class="v9m-title">🕸 Cosmic Mystery Board</h2>' +
               '<span class="v9m-stat-pill" id="v9m-stat-pill">0/25 Clues · 0/5 Solved</span>' +

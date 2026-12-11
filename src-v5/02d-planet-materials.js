@@ -221,8 +221,9 @@ function makeCloudMaterial(sun = PLANET_SUN) {
         // Deep earthshine shading on night-side clouds so real NASA Blue/Black Marble shines cleanly
         vec3 nightCloud = vec3(0.028, 0.044, 0.085) * (1.0 - lit * 0.8);
         vec3 col = nightCloud + vec3(0.97, 0.99, 1.0) * (1.02 * lit * max(ndl, 0.0) * eShadow);
-        float ctm = ndl * 5.8;
-        col += vec3(1.0, 0.64, 0.34) * exp(-ctm * ctm * 6.0) * 0.055 * eShadow;
+        float cTw = smoothstep(-0.12, 0.03, ndl) * smoothstep(0.22, 0.04, ndl);
+        vec3 cTwCol = mix(vec3(0.96, 0.44, 0.44), vec3(1.0, 0.70, 0.38), smoothstep(-0.08, 0.14, ndl));
+        col += cTwCol * cTw * 0.085 * eShadow;
         float edge = pow(max(clamp(1.0 - max(dot(N, V), 0.0), 0.0, 1.0), 0.0001), 3.0);
         float cloudAlpha = a * (mix(0.24, 0.80, lit) - edge * 0.42);
         gl_FragColor = vec4(col, clamp(cloudAlpha, 0.0, 1.0));
@@ -231,10 +232,17 @@ function makeCloudMaterial(sun = PLANET_SUN) {
 }
 
 // Volumetric-looking scattering halo (BackSide shell just outside the planet).
-function createAtmosphereShell(radius, color, strength = 0.75, sun = PLANET_SUN) {
+function createAtmosphereShell(radius, color, strength = 0.75, sun = PLANET_SUN, twilightColor = null) {
+  const hasTw = twilightColor !== null && twilightColor !== undefined;
   const mat = new THREE.ShaderMaterial({
     transparent: true, side: THREE.BackSide, blending: THREE.AdditiveBlending, depthWrite: false,
-    uniforms: { uColor: { value: new THREE.Color(color) }, uStrength: { value: strength }, uSun: sun },
+    uniforms: {
+      uColor: { value: new THREE.Color(color) },
+      uStrength: { value: strength },
+      uSun: sun,
+      uTwilight: { value: new THREE.Color(hasTw ? twilightColor : color) },
+      uTwilightAmt: { value: hasTw ? 1.0 : 0.0 }
+    },
     vertexShader: `
       varying vec3 vNormalW; varying vec3 vWorldPos;
       void main() {
@@ -245,6 +253,7 @@ function createAtmosphereShell(radius, color, strength = 0.75, sun = PLANET_SUN)
       }`,
     fragmentShader: `
       uniform vec3 uColor; uniform float uStrength; uniform vec4 uSun;
+      uniform vec3 uTwilight; uniform float uTwilightAmt;
       varying vec3 vNormalW; varying vec3 vWorldPos;
       vec3 sunDirAt(vec4 s, vec3 wp){ return s.w > 0.5 ? normalize(s.xyz - wp) : normalize(s.xyz); }
       void main() {
@@ -254,13 +263,13 @@ function createAtmosphereShell(radius, color, strength = 0.75, sun = PLANET_SUN)
         float rim = pow(max(clamp(0.78 - dot(-N, V), 0.0, 1.0), 0.0001), 3.5);
         float ndl = dot(N, L);
         float sunLit = smoothstep(-0.3, 0.5, ndl);
-        float tm = (ndl + 0.05) * 4.0;
-        float term = exp(-tm * tm);
+        float twBand = smoothstep(-0.14, 0.03, ndl) * smoothstep(0.24, 0.04, ndl);
         float fwd = pow(max(dot(-V, L), 0.0001), 6.0);
-        // Warm terminator tint only on warm/dusty worlds (Mars, Venus, gas giants); keep ice giants & blue limbs pure azure
+        // Physically motivated Rayleigh twilight tint across terminator on atmospheric worlds; keep ice giants pure azure
         float warmAtmo = smoothstep(0.68, 0.94, uColor.r);
-        vec3 termCol = mix(uColor * 1.08, vec3(1.0, 0.72, 0.42), warmAtmo * 0.42);
-        vec3 col = mix(uColor, termCol, term * 0.55) * rim * uStrength * (0.09 + 0.91 * sunLit);
+        vec3 autoTermCol = mix(uColor * 1.08, vec3(1.0, 0.72, 0.42), warmAtmo * 0.42);
+        vec3 termCol = mix(autoTermCol, uTwilight, uTwilightAmt);
+        vec3 col = mix(uColor, termCol, twBand * mix(0.46, 0.42, uTwilightAmt)) * rim * uStrength * (0.09 + 0.91 * sunLit);
         col += uColor * fwd * rim * 0.52 * uStrength;
         gl_FragColor = vec4(col, 1.0);
       }`
@@ -345,4 +354,162 @@ function makeCoronaSprite(radius, color = 0xffc860, strength = 1, coreFrac = 0.3
   m.scale.setScalar(radius);
   m.frustumCulled = false;
   return m;
+}
+
+// ============================================================================
+// Volumetric Polar Auroras (Aurora Borealis & Aurora Australis)
+// Single shared open-ended tapered cylinder geometry reused across all 5
+// magnetized worlds (Earth, Jupiter, Saturn, Uranus, Neptune) — zero leaks.
+// ============================================================================
+const AURORA_CURTAIN_GEO = markShared(new THREE.CylinderGeometry(1, 1.09, 0.32, 48, 1, true));
+
+const AURORA_PLANET_CONFIGS = {
+  earth:   { bot: 0x3ef5a4, top: 0xa46eff, opacity: 0.78, ovalR: 0.42, heightScale: 0.70, poleY: 0.985, magTilt: 0.14, driftSpeed: 0.075, seed: 1.3 },
+  jupiter: { bot: 0x5edaff, top: 0x9782ff, opacity: 0.74, ovalR: 0.35, heightScale: 0.56, poleY: 1.005, magTilt: 0.12, driftSpeed: 0.095, seed: 4.7 },
+  saturn:  { bot: 0x76ecff, top: 0xbe9dff, opacity: 0.68, ovalR: 0.34, heightScale: 0.52, poleY: 1.006, magTilt: 0.02, driftSpeed: 0.065, seed: 8.1 },
+  uranus:  { bot: 0x6ce0ff, top: 0xa8d4ff, opacity: 0.64, ovalR: 0.38, heightScale: 0.54, poleY: 0.998, magTilt: 0.22, driftSpeed: 0.055, seed: 11.4 },
+  neptune: { bot: 0x6cdbff, top: 0x8eaaff, opacity: 0.68, ovalR: 0.38, heightScale: 0.54, poleY: 0.998, magTilt: 0.18, driftSpeed: 0.060, seed: 14.9 }
+};
+
+function makeAuroraMaterial(cfg, sun = PLANET_SUN) {
+  return markShared(new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+    blending: THREE.AdditiveBlending,
+    fog: false,
+    uniforms: {
+      uTime: { value: 0 },
+      uSun: sun,
+      uColorBot: { value: new THREE.Color(cfg.bot) },
+      uColorTop: { value: new THREE.Color(cfg.top) },
+      uOpacity: { value: cfg.opacity },
+      uBoost: { value: 0 },
+      uSeed: { value: cfg.seed }
+    },
+    vertexShader: `
+      varying vec2 vUv;
+      varying vec3 vWorldPos;
+      varying vec3 vWorldN;
+      varying vec3 vPoleAxisW;
+      varying float vOvalR;
+      void main() {
+        vUv = uv;
+        vec4 wp = modelMatrix * vec4(position, 1.0);
+        vWorldPos = wp.xyz;
+        vec3 radialLocal = normalize(vec3(position.x, 0.0, position.z));
+        vWorldN = normalize(mat3(modelMatrix) * radialLocal);
+        vPoleAxisW = normalize(mat3(modelMatrix) * vec3(0.0, 1.0, 0.0));
+        vOvalR = length(modelMatrix[0].xyz);
+        gl_Position = projectionMatrix * viewMatrix * wp;
+      }`,
+    fragmentShader: `
+      uniform float uTime;
+      uniform vec4 uSun;
+      uniform vec3 uColorBot;
+      uniform vec3 uColorTop;
+      uniform float uOpacity;
+      uniform float uBoost;
+      uniform float uSeed;
+      varying vec2 vUv;
+      varying vec3 vWorldPos;
+      varying vec3 vWorldN;
+      varying vec3 vPoleAxisW;
+      varying float vOvalR;
+      vec3 sunDirAt(vec4 s, vec3 wp){ return s.w > 0.5 ? normalize(s.xyz - wp) : normalize(s.xyz); }
+      float h2(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+      float n2(vec2 p){
+        vec2 i = floor(p), f = fract(p);
+        f = f * f * (3.0 - 2.0 * f);
+        return mix(
+          mix(h2(i), h2(i + vec2(1.0, 0.0)), f.x),
+          mix(h2(i + vec2(0.0, 1.0)), h2(i + vec2(1.0, 1.0)), f.x),
+          f.y
+        );
+      }
+      void main() {
+        float camDist = length(cameraPosition - vWorldPos);
+        float distInOvals = camDist / max(vOvalR, 0.001);
+        // Gracefully fade out at deep-space distances so distant planets stay crisp without glowing halos
+        float distFade = smoothstep(46.0 + uBoost * 24.0, 14.0, distInOvals);
+        if (distFade < 0.003) discard;
+
+        // Strictly periodic 2*PI azimuth + circular noise coordinates (zero vertical seam)
+        float ang = vUv.x * 6.2831853;
+        vec2 ringP = vec2(cos(ang), sin(ang));
+        float t = uTime;
+        float w1 = sin(ang * 3.0 + t * 0.32 + uSeed);
+        float w2 = cos(ang * 5.0 - t * 0.24 + uSeed * 1.7);
+        float rip1 = n2(ringP * 3.4 + vec2(t * 0.14 + uSeed, vUv.y * 1.6 - t * 0.10));
+        float rip2 = n2(ringP * 7.2 - vec2(t * 0.18, vUv.y * 2.4 + uSeed));
+        float pAng = ang + w1 * 0.15 + w2 * 0.08 + (rip1 - 0.5) * 0.22;
+
+        // Crisp luminous vertical field-line drapery striations
+        float ray1 = 0.5 + 0.5 * sin(pAng * 13.0 + t * 0.72 + uSeed);
+        float ray2 = 0.5 + 0.5 * sin(pAng * 23.0 - t * 0.58 + w1 * 1.4);
+        float ray3 = 0.5 + 0.5 * cos(pAng * 37.0 + t * 0.44 + w2 * 1.1 - vUv.y * 1.6);
+        float striations = (0.48 + 0.52 * ray1) * (0.68 + 0.32 * ray2) * (0.78 + 0.22 * ray3);
+        float arcMod = 0.58 + 0.42 * smoothstep(0.15, 0.85, rip1 * 0.62 + rip2 * 0.38);
+        float curtain = striations * arcMod;
+
+        // Smooth top & undulating lower altitude fade peaking cleanly near lower emission rim
+        float baseWave = 0.055 * (w1 * 0.6 + w2 * 0.4);
+        float yShift = clamp(vUv.y - baseWave, 0.0, 1.0);
+        float botFade = smoothstep(0.0, 0.18, yShift) * smoothstep(0.0, 0.04, vUv.y);
+        float topFade = pow(max(smoothstep(1.0, 0.22, vUv.y), 0.0001), 1.22) * smoothstep(1.0, 0.96, vUv.y);
+        float vEnv = botFade * topFade;
+
+        // Feather silhouette fold in equatorial views while keeping overhead Hubble/Juno polar views luminous
+        vec3 N = normalize(vWorldN);
+        vec3 poleW = normalize(vPoleAxisW);
+        vec3 V = normalize(cameraPosition - vWorldPos);
+        float polarView = abs(dot(poleW, V));
+        float ndv = abs(dot(N, V));
+        float edgeSoft = mix(smoothstep(0.04, 0.28, ndv), 0.92, smoothstep(0.40, 0.85, polarView));
+
+        // Physically inspired night & twilight terminator brightness bias (still clearly readable in daylight orbit)
+        vec3 L = sunDirAt(uSun, vWorldPos);
+        vec3 outDirW = normalize(poleW * 0.90 + N * 0.43);
+        float ndl = dot(outDirW, L);
+        float nightBias = mix(1.28, 0.72, smoothstep(-0.22, 0.42, ndl));
+        float cusp = exp(-ndl * ndl * 14.0) * 0.18;
+        float solarMod = nightBias + cusp;
+
+        float effOp = uOpacity * solarMod + uBoost * 0.55;
+        float a = curtain * vEnv * edgeSoft * distFade * effOp;
+        if (a < 0.003) discard;
+
+        vec3 col = mix(uColorBot, uColorTop, smoothstep(0.22, 0.78, vUv.y));
+        col = mix(col, min(col * 1.32 + vec3(0.10), vec3(1.0)), smoothstep(0.50, 0.88, curtain) * 0.42);
+        gl_FragColor = vec4(col * a * 2.15, clamp(a, 0.0, 0.92));
+      }`
+  }));
+}
+
+function createPlanetAuroras(id, radius, sun = PLANET_SUN) {
+  const cfg = AURORA_PLANET_CONFIGS[id];
+  if (!cfg) return null;
+  const mat = makeAuroraMaterial(cfg, sun);
+  const group = new THREE.Group();
+  group.rotation.z = cfg.magTilt;
+
+  const r = radius || 1;
+  const sx = r * cfg.ovalR;
+  const sy = r * cfg.heightScale;
+  const yOff = r * cfg.poleY;
+
+  const north = new THREE.Mesh(AURORA_CURTAIN_GEO, mat);
+  north.position.set(0, yOff, 0);
+  north.scale.set(sx, sy, sx);
+  north.renderOrder = 3;
+  group.add(north);
+
+  const south = new THREE.Mesh(AURORA_CURTAIN_GEO, mat);
+  south.position.set(0, -yOff, 0);
+  south.rotation.x = Math.PI;
+  south.scale.set(sx, sy, sx);
+  south.renderOrder = 3;
+  group.add(south);
+
+  return { id, group, mat, north, south, driftSpeed: cfg.driftSpeed, baseOpacity: cfg.opacity };
 }

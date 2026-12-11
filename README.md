@@ -1,10 +1,10 @@
 <div align="center">
 
-<img src="icon-192.png" alt="Solar System Odyssey" width="96" height="96" />
+<img src="icon-192.png" alt="Odyssey" width="96" height="96" />
 
-# Solar System Odyssey
+# Odyssey
 
-**A Single-File 3D Solar System, Deep-Space Flight & Interactive Astronomy Adventure for Desktop and iPad**
+**A Single-File 3D Spaceflight, Planetary Exploration & Interactive Astronomy Adventure for Desktop and iPad**
 
 [![Play Live Now](https://img.shields.io/badge/PLAY_LIVE_NOW-adityavkk.github.io%2Fsolar--system--odyssey-0ea5e9?style=for-the-badge&logoColor=white)](https://adityavkk.github.io/solar-system-odyssey/)
 [![Watch Official 1080p 60fps Trailer](https://img.shields.io/badge/WATCH_OFFICIAL_TRAILER-1080p_60_FPS-f59e0b?style=for-the-badge)](https://adityavkk.github.io/solar-system-odyssey/trailer/solar-system-odyssey-trailer.mp4)

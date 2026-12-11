@@ -75,7 +75,8 @@ const SURFACE_VISTA = {
     skyTop: 0x010308, skyMid: 0x02040b, skyHoriz: 0x040712, fogColor: 0x040712, fogNear: 120, fogFar: 390, haze: 18 },
   enceladus: { az: -42, el: 28, sunCol: 0xf7fbff, glowCol: 0xcceeff, glow: 0.14, size: 0.008, flare: 0.68,
     skyTop: 0x010308, skyMid: 0x02050d, skyHoriz: 0x040712, fogColor: 0x040712, fogNear: 120, fogFar: 400, haze: 18 },
-  triton: { az: 38, el: 26, sunCol: 0xfff8f4, glowCol: 0xdcc8f0, glow: 0.32, size: 0.007, flare: 0.55, fogNear: 110, fogFar: 375, haze: 6.5 },
+  triton: { az: 38, el: 24, sunCol: 0xfff8f4, glowCol: 0xa8d4ff, glow: 0.34, size: 0.007, flare: 0.55,
+    skyTop: 0x050b24, skyMid: 0x162a5a, skyHoriz: 0x6285bc, fogColor: 0x334770, fogNear: 96, fogFar: 355, haze: 6.2 },
   ganymede: { az: -46, el: 28, sunCol: 0xfffcf2, glowCol: 0xd8e8ff, glow: 0.14, size: 0.010, flare: 0.70,
     skyTop: 0x010308, skyMid: 0x02050d, skyHoriz: 0x040712, fogColor: 0x040712, fogNear: 120, fogFar: 395, haze: 18 },
   phobos: { az: -42, el: 30, sunCol: 0xfff8ec, glowCol: 0xffdfc0, glow: 0.14, size: 0.015, flare: 0.78,
@@ -1003,8 +1004,17 @@ Object.assign(PlanetSurfaceWorld.prototype, {
         this.skyAnims.push({ obj: deimos, spinY: 0.08 });
       }
     } else if (p === 'neptuneSky') {
-      // Vivid cobalt-blue banded Neptune disc with pale cirrus streaks, Great Dark Spot & thin rim glow over Triton
-      const nepGrp = this._skyPlanet('neptune', at(-14, 12.5, 355), 74, { atmo: 0x70b4ff, spin: 0.022, frontLit: true, rotY: -2.57 });
+      // Monumental deep-azure banded Neptune looming dramatically above Triton's horizon
+      // with subtle crescent/gibbous limb lighting & luminous pale-sapphire Rayleigh rim glow!
+      const nepPos = at(-12, 13.5, 335);
+      const toV = nepPos.clone().normalize().negate();
+      const upRef = new THREE.Vector3(0, 1, 0);
+      const right = new THREE.Vector3().crossVectors(upRef, toV).normalize();
+      const camUp = new THREE.Vector3().crossVectors(toV, right).normalize();
+      // Oblique sunlit crescent/gibbous angle: ~42% illuminated sapphire crescent + rich cobalt shadow curve
+      const nepSunVec = right.multiplyScalar(0.84).addScaledVector(camUp, 0.34).addScaledVector(toV, 0.36).normalize();
+      const nepSun = { value: new THREE.Vector4(nepSunVec.x, nepSunVec.y, nepSunVec.z, 0) };
+      const nepGrp = this._skyPlanet('neptune', nepPos, 96, { atmo: 0x74beff, spin: 0.018, rotY: -2.42, customSun: nepSun });
       nepGrp.rotation.set(-0.18, 0, 0.24);
     } else if (p === 'charonBig') {
       this._skyPlanet('charon', at(-28, 14, 230), 28, { spin: 0.01, frontLit: true });
@@ -1925,27 +1935,32 @@ Object.assign(PlanetSurfaceWorld.prototype, {
   _captureDaySkyState() {
     if (this._daySnap) return this._daySnap;
     const b = this._skyBase || SURFACE_VISTA[this.bodyId] || SURFACE_VISTA.moon;
-    const isBrightDay = ['earth', 'mars', 'venus'].includes(this.bodyId);
+    const su = this.skyMat?.uniforms;
+    const isBrightDay = ['earth', 'mars', 'venus', 'exo_trappist1e'].includes(this.bodyId);
     const dayHeadlamp = this.bodyId === 'titan' ? 0.68 : (this.astronaut ? (this.astronaut._headlamp ?? 0.25) : 0.25);
+    const liveSunDir = (su?.uSunDir?.value ? su.uSunDir.value.clone().normalize() : (this.sunDir ? this.sunDir.clone().normalize() : vistaSunDir(b)));
+    const liveLightDir = (typeof GLOBAL_LIGHT_DIR !== 'undefined' && GLOBAL_LIGHT_DIR?.value)
+      ? GLOBAL_LIGHT_DIR.value.clone().normalize()
+      : liveSunDir.clone();
     this._daySnap = {
-      sunDir: vistaSunDir(b),
-      lightDir: vistaSunDir(b),
-      skyTop: new THREE.Color(b.skyTop ?? this.spec.skyTop),
-      skyMid: new THREE.Color(b.skyMid ?? this.spec.skyMid),
-      skyHoriz: new THREE.Color(b.skyHoriz ?? this.spec.skyHoriz),
-      fogColor: new THREE.Color(b.fogColor ?? this.spec.fogColor),
-      sunCol: new THREE.Color(b.sunCol),
-      glowCol: new THREE.Color(b.glowCol),
+      sunDir: liveSunDir,
+      lightDir: liveLightDir,
+      skyTop: su?.uTop?.value ? su.uTop.value.clone() : new THREE.Color(b.skyTop ?? this.spec.skyTop),
+      skyMid: su?.uMid?.value ? su.uMid.value.clone() : new THREE.Color(b.skyMid ?? this.spec.skyMid),
+      skyHoriz: su?.uHoriz?.value ? su.uHoriz.value.clone() : new THREE.Color(b.skyHoriz ?? this.spec.skyHoriz),
+      fogColor: this.scene?.fog?.color ? this.scene.fog.color.clone() : new THREE.Color(b.fogColor ?? this.spec.fogColor),
+      sunCol: su?.uSunCol?.value ? su.uSunCol.value.clone() : new THREE.Color(b.sunCol),
+      glowCol: su?.uGlowCol?.value ? su.uGlowCol.value.clone() : new THREE.Color(b.glowCol),
       sunLightCol: this.sunL.color.clone(),
       hemiSky: this.hemi.color.clone(),
       hemiGround: this.hemi.groundColor.clone(),
       sunIntensity: this._baseSunInt ?? this.sunL.intensity,
       hemiIntensity: this._baseHemiInt ?? this.hemi.intensity,
-      glow: b.glow,
-      flare: b.flare,
+      glow: su?.uGlow ? su.uGlow.value : b.glow,
+      flare: this.vista?.flare ?? b.flare,
       blueSunset: 0,
       night: 0,
-      starOp: this._dayStarOp ?? 0,
+      starOp: this.skyStars?.material ? this.skyStars.material.opacity : (this._dayStarOp ?? 0),
       horizonShade: 1.0,
       brightDay: isBrightDay ? 1.0 : 0.0,
       headlamp: dayHeadlamp,
@@ -2031,18 +2046,36 @@ Object.assign(PlanetSurfaceWorld.prototype, {
         const sd = vistaDirFromAngles(-32, 8.0);
         return {
           sunDir: sd, lightDir: sd.clone(),
-          skyTop: new THREE.Color(0x2c1406),
-          skyMid: new THREE.Color(0x6b3510),
-          skyHoriz: new THREE.Color(0xa65c20),
-          fogColor: new THREE.Color(0x7a4218),
-          sunCol: new THREE.Color(0xffc980),
-          glowCol: new THREE.Color(0xd97d2c),
-          sunLightCol: new THREE.Color(0xf5aa60),
-          hemiSky: new THREE.Color(0x9e5c26),
-          hemiGround: new THREE.Color(0x452814),
-          sunIntensity: 1.38, hemiIntensity: 1.05,
-          glow: 0.78, flare: 0.0, blueSunset: 0.0, night: 0.0,
-          starOp: 0.0, horizonShade: 0.78, brightDay: 0.0, headlamp: 0.78, auroraMul: 1.0
+          skyTop: new THREE.Color(0x321607),
+          skyMid: new THREE.Color(0x783d13),
+          skyHoriz: new THREE.Color(0xbe6d26),
+          fogColor: new THREE.Color(0x884c1c),
+          sunCol: new THREE.Color(0xffd28a),
+          glowCol: new THREE.Color(0xe68c36),
+          sunLightCol: new THREE.Color(0xffb668),
+          hemiSky: new THREE.Color(0xb06a2e),
+          hemiGround: new THREE.Color(0x523018),
+          sunIntensity: 1.60, hemiIntensity: 1.22,
+          glow: 0.92, flare: 0.0, blueSunset: 0.0, night: 0.0,
+          starOp: 0.0, horizonShade: 0.82, brightDay: 0.0, headlamp: 0.72, auroraMul: 1.0
+        };
+      }
+      if (id === 'exo_trappist1e') {
+        const sd = vistaDirFromAngles(-24, 9.5);
+        return {
+          sunDir: sd, lightDir: sd.clone(),
+          skyTop: new THREE.Color(0x1b0b28),
+          skyMid: new THREE.Color(0x78283e),
+          skyHoriz: new THREE.Color(0xf58458),
+          fogColor: new THREE.Color(0x9a4248),
+          sunCol: new THREE.Color(0xffb484),
+          glowCol: new THREE.Color(0xff8456),
+          sunLightCol: new THREE.Color(0xffb882),
+          hemiSky: new THREE.Color(0xe08e7c),
+          hemiGround: new THREE.Color(0x2f5062),
+          sunIntensity: 2.35, hemiIntensity: 1.66,
+          glow: 1.18, flare: 0.45, blueSunset: 0.0, night: 0.0,
+          starOp: 0.42, horizonShade: 0.90, brightDay: 0.72, headlamp: 0.28, auroraMul: 1.0
         };
       }
       if (id === 'venus') {
@@ -2081,27 +2114,29 @@ Object.assign(PlanetSurfaceWorld.prototype, {
           starOp: 0.0, horizonShade: 0.90, brightDay: 0.78, headlamp: 0.12, auroraMul: 1.0
         };
       }
-      // Airless moons, ice worlds & gas giants: crisp low-angle sunlight & long shadows
+      // Airless moons, ice worlds & gas giants: crisp low-angle grazing sunlight & long shadows
       const az = clamp(-(b.az || 28) * 0.85, -42, 42);
-      const sd = vistaDirFromAngles(az, 7.6);
       const isGiant = ['jupiter', 'saturn', 'uranus', 'neptune'].includes(id);
       const isAirless = AIRLESS_SURFACE_WORLDS.has(id);
+      const isTriton = id === 'triton';
       const isVacSun = _isAirlessSunWorld(id, this.spec);
+      const sd = vistaDirFromAngles(az, (isAirless || isTriton) ? 6.8 : 7.6);
       return {
         sunDir: sd, lightDir: sd.clone(),
-        skyTop: isAirless ? new THREE.Color(0x010308) : day.skyTop.clone().lerp(new THREE.Color(0x131d3b), 0.35),
-        skyMid: isAirless ? new THREE.Color(0x02040b) : day.skyMid.clone().lerp(new THREE.Color(0x6b5678), 0.32),
-        skyHoriz: isAirless ? new THREE.Color(0x040712) : day.skyHoriz.clone().lerp(new THREE.Color(0xf0baa2), isGiant ? 0.42 : 0.34),
-        fogColor: isAirless ? new THREE.Color(0x040712) : day.fogColor.clone().lerp(new THREE.Color(0x9b7a8a), 0.32),
-        sunCol: new THREE.Color(isAirless ? 0xfffaf0 : 0xfff1dc),
-        glowCol: new THREE.Color(isAirless ? 0xeef4ff : 0xf5c4a8),
-        sunLightCol: new THREE.Color(isAirless ? 0xfaf6ee : 0xffe4cc),
-        hemiSky: isAirless ? day.hemiSky.clone() : day.hemiSky.clone().lerp(new THREE.Color(0xcab6d4), 0.36),
-        hemiGround: day.hemiGround.clone().multiplyScalar(0.86),
-        sunIntensity: 2.15, hemiIntensity: isAirless ? 1.05 : 1.38,
+        skyTop: isAirless ? new THREE.Color(0x010308) : isTriton ? new THREE.Color(0x060d2a) : day.skyTop.clone().lerp(new THREE.Color(0x131d3b), 0.35),
+        skyMid: isAirless ? new THREE.Color(0x02040b) : isTriton ? new THREE.Color(0x1c3266) : day.skyMid.clone().lerp(new THREE.Color(0x6b5678), 0.32),
+        skyHoriz: isAirless ? new THREE.Color(0x040712) : isTriton ? new THREE.Color(0x7a96cc) : day.skyHoriz.clone().lerp(new THREE.Color(0xf0baa2), isGiant ? 0.42 : 0.34),
+        fogColor: isAirless ? new THREE.Color(0x040712) : isTriton ? new THREE.Color(0x425680) : day.fogColor.clone().lerp(new THREE.Color(0x9b7a8a), 0.32),
+        sunCol: new THREE.Color(isAirless ? 0xfffaf2 : 0xfff2de),
+        glowCol: new THREE.Color(isAirless ? 0xeef4ff : isTriton ? 0xbadbff : 0xf5c4a8),
+        sunLightCol: new THREE.Color(isAirless ? 0xfff9f0 : isTriton ? 0xfff0e8 : 0xffe4cc),
+        hemiSky: isAirless ? day.hemiSky.clone().multiplyScalar(1.04) : isTriton ? new THREE.Color(0x9ec4f4) : day.hemiSky.clone().lerp(new THREE.Color(0xcab6d4), 0.36),
+        hemiGround: day.hemiGround.clone().multiplyScalar(isAirless ? 0.94 : 0.88),
+        sunIntensity: (isAirless || isTriton) ? 2.38 : 2.18,
+        hemiIntensity: isAirless ? 1.16 : isTriton ? 1.42 : 1.42,
         glow: isVacSun ? (id === 'mercury' ? 0.08 : 0.02) : Math.max(b.glow || 0.3, 0.62), flare: isVacSun ? (id === 'mercury' ? 0.20 : 0.08) : Math.min(b.flare || 0.6, 0.72),
         blueSunset: 0.0, night: 0.0,
-        starOp: isAirless ? 1.0 : isGiant ? 0.50 : 0.78, horizonShade: 0.86, brightDay: isAirless ? 0.0 : 0.46, headlamp: 0.48, auroraMul: 1.05
+        starOp: isAirless ? 1.0 : isGiant ? 0.50 : 0.78, horizonShade: 0.88, brightDay: isAirless ? 0.0 : 0.46, headlamp: 0.44, auroraMul: 1.05
       };
     }
 
@@ -2111,71 +2146,89 @@ Object.assign(PlanetSurfaceWorld.prototype, {
         return {
           sunDir: sd, lightDir: sd.clone(),
           skyTop: new THREE.Color(0x281722),
-          skyMid: new THREE.Color(0x6e352e),
-          skyHoriz: new THREE.Color(0xbd6246),
-          fogColor: new THREE.Color(0x944d3d),
+          skyMid: new THREE.Color(0x743930),
+          skyHoriz: new THREE.Color(0xcb6b4a),
+          fogColor: new THREE.Color(0x9e5340),
           sunCol: new THREE.Color(0xebf9ff),
-          glowCol: new THREE.Color(0x66bcff),
-          sunLightCol: new THREE.Color(0xffb58a),
-          hemiSky: new THREE.Color(0x7ca6d4),
-          hemiGround: new THREE.Color(0x6b3222),
-          sunIntensity: 1.95, hemiIntensity: 1.28,
-          glow: 1.35, flare: 0.55, blueSunset: 1.0, night: 0.0,
-          starOp: 0.36, horizonShade: 0.78, brightDay: 0.58, headlamp: 0.48, auroraMul: 1.0
+          glowCol: new THREE.Color(0x6cc2ff),
+          sunLightCol: new THREE.Color(0xffbe8e),
+          hemiSky: new THREE.Color(0x84add8),
+          hemiGround: new THREE.Color(0x753826),
+          sunIntensity: 2.08, hemiIntensity: 1.38,
+          glow: 1.42, flare: 0.55, blueSunset: 1.0, night: 0.0,
+          starOp: 0.34, horizonShade: 0.82, brightDay: 0.62, headlamp: 0.44, auroraMul: 1.0
         };
       }
       if (id === 'earth') {
         const sd = vistaDirFromAngles(24, 5.6);
         return {
           sunDir: sd, lightDir: sd.clone(),
-          skyTop: new THREE.Color(0x14204a),
-          skyMid: new THREE.Color(0x883b5d),
-          skyHoriz: new THREE.Color(0xff7d3c),
-          fogColor: new THREE.Color(0xc9664c),
-          sunCol: new THREE.Color(0xffd288),
-          glowCol: new THREE.Color(0xff6b38),
-          sunLightCol: new THREE.Color(0xffa95e),
-          hemiSky: new THREE.Color(0xd87e6c),
-          hemiGround: new THREE.Color(0x32473c),
-          sunIntensity: 2.15, hemiIntensity: 1.38,
-          glow: 1.35, flare: 0.65, blueSunset: 0.0, night: 0.0,
-          starOp: 0.34, horizonShade: 0.80, brightDay: 0.62, headlamp: 0.42, auroraMul: 1.15
+          skyTop: new THREE.Color(0x162452),
+          skyMid: new THREE.Color(0x944060),
+          skyHoriz: new THREE.Color(0xff8a44),
+          fogColor: new THREE.Color(0xd26f50),
+          sunCol: new THREE.Color(0xffd88e),
+          glowCol: new THREE.Color(0xff743a),
+          sunLightCol: new THREE.Color(0xffb468),
+          hemiSky: new THREE.Color(0xe0866e),
+          hemiGround: new THREE.Color(0x3e5446),
+          sunIntensity: 2.24, hemiIntensity: 1.48,
+          glow: 1.48, flare: 0.65, blueSunset: 0.0, night: 0.0,
+          starOp: 0.32, horizonShade: 0.84, brightDay: 0.66, headlamp: 0.38, auroraMul: 1.15
         };
       }
       if (id === 'titan') {
         const sd = vistaDirFromAngles(18, 6.0);
         return {
           sunDir: sd, lightDir: sd.clone(),
-          skyTop: new THREE.Color(0x240e04),
-          skyMid: new THREE.Color(0x5c260a),
-          skyHoriz: new THREE.Color(0x994a16),
-          fogColor: new THREE.Color(0x6b3210),
-          sunCol: new THREE.Color(0xffb55c),
-          glowCol: new THREE.Color(0xd4621c),
-          sunLightCol: new THREE.Color(0xe6883c),
-          hemiSky: new THREE.Color(0x924a1e),
-          hemiGround: new THREE.Color(0x3a1e0e),
-          sunIntensity: 1.25, hemiIntensity: 0.92,
-          glow: 0.85, flare: 0.0, blueSunset: 0.0, night: 0.0,
-          starOp: 0.0, horizonShade: 0.72, brightDay: 0.0, headlamp: 0.88, auroraMul: 1.0
+          skyTop: new THREE.Color(0x2c1105),
+          skyMid: new THREE.Color(0x6d2f0e),
+          skyHoriz: new THREE.Color(0xb45b1c),
+          fogColor: new THREE.Color(0x7d3d14),
+          sunCol: new THREE.Color(0xffc268),
+          glowCol: new THREE.Color(0xe67422),
+          sunLightCol: new THREE.Color(0xffa44c),
+          hemiSky: new THREE.Color(0xa85824),
+          hemiGround: new THREE.Color(0x4c2914),
+          sunIntensity: 1.52, hemiIntensity: 1.14,
+          glow: 1.08, flare: 0.0, blueSunset: 0.0, night: 0.0,
+          starOp: 0.0, horizonShade: 0.78, brightDay: 0.0, headlamp: 0.80, auroraMul: 1.0
         };
       }
       if (id === 'venus') {
         const sd = vistaDirFromAngles(-16, 6.5);
         return {
           sunDir: sd, lightDir: sd.clone(),
-          skyTop: new THREE.Color(0x421c08),
-          skyMid: new THREE.Color(0x9e4914),
-          skyHoriz: new THREE.Color(0xed8528),
-          fogColor: new THREE.Color(0xb8581c),
-          sunCol: new THREE.Color(0xffcb78),
-          glowCol: new THREE.Color(0xff8a2c),
-          sunLightCol: new THREE.Color(0xffa84c),
-          hemiSky: new THREE.Color(0xd97d32),
-          hemiGround: new THREE.Color(0x542c16),
-          sunIntensity: 1.85, hemiIntensity: 1.32,
-          glow: 1.25, flare: 0.0, blueSunset: 0.0, night: 0.0,
-          starOp: 0.08, horizonShade: 0.78, brightDay: 0.55, headlamp: 0.56, auroraMul: 1.0
+          skyTop: new THREE.Color(0x4a200a),
+          skyMid: new THREE.Color(0xab5118),
+          skyHoriz: new THREE.Color(0xff9438),
+          fogColor: new THREE.Color(0xc46222),
+          sunCol: new THREE.Color(0xffd482),
+          glowCol: new THREE.Color(0xff9432),
+          sunLightCol: new THREE.Color(0xffb65a),
+          hemiSky: new THREE.Color(0xe4883a),
+          hemiGround: new THREE.Color(0x62341a),
+          sunIntensity: 2.00, hemiIntensity: 1.42,
+          glow: 1.38, flare: 0.0, blueSunset: 0.0, night: 0.0,
+          starOp: 0.08, horizonShade: 0.82, brightDay: 0.58, headlamp: 0.50, auroraMul: 1.0
+        };
+      }
+      if (id === 'exo_trappist1e') {
+        const sd = vistaDirFromAngles(18, 5.4);
+        return {
+          sunDir: sd, lightDir: sd.clone(),
+          skyTop: new THREE.Color(0x16071f),
+          skyMid: new THREE.Color(0x721e34),
+          skyHoriz: new THREE.Color(0xf06b42),
+          fogColor: new THREE.Color(0x8e333c),
+          sunCol: new THREE.Color(0xff9662),
+          glowCol: new THREE.Color(0xff643c),
+          sunLightCol: new THREE.Color(0xff9a64),
+          hemiSky: new THREE.Color(0xd87466),
+          hemiGround: new THREE.Color(0x2c4a5e),
+          sunIntensity: 2.26, hemiIntensity: 1.54,
+          glow: 1.42, flare: 0.50, blueSunset: 0.0, night: 0.0,
+          starOp: 0.58, horizonShade: 0.84, brightDay: 0.62, headlamp: 0.36, auroraMul: 1.15
         };
       }
       if (id === 'sun') {
@@ -2196,48 +2249,51 @@ Object.assign(PlanetSurfaceWorld.prototype, {
           starOp: 0.0, horizonShade: 0.85, brightDay: 0.65, headlamp: 0.15, auroraMul: 1.0
         };
       }
-      // Other solid/airless & giant worlds: rich low-angle dramatic long-shadow twilight
-      const az = clamp((b.az || 25) * 0.65, -34, 34);
-      const sd = vistaDirFromAngles(az, 5.5);
+      // Airless worlds (Moon, Mercury, Ceres), Triton & gas giants: crisp low-angle grazing sunlight
+      // casting dramatic long terminator shadows while keeping terrain brightly readable!
+      const az = clamp((b.az || 25) * 0.72, -36, 36);
       const isGiant = ['jupiter', 'saturn', 'uranus', 'neptune'].includes(id);
       const isAirless = AIRLESS_SURFACE_WORLDS.has(id);
+      const isTriton = id === 'triton';
       const isVacSun = _isAirlessSunWorld(id, this.spec);
+      const sd = vistaDirFromAngles(az, (isAirless || isTriton) ? 4.8 : 5.6);
       return {
         sunDir: sd, lightDir: sd.clone(),
-        skyTop: isAirless ? new THREE.Color(0x010308) : day.skyTop.clone().multiplyScalar(isGiant ? 0.42 : 0.65).lerp(new THREE.Color(0x0b1024), 0.45),
-        skyMid: isAirless ? new THREE.Color(0x02040b) : day.skyMid.clone().multiplyScalar(isGiant ? 0.55 : 0.72).lerp(new THREE.Color(0x4b2b4a), 0.38),
-        skyHoriz: isAirless ? new THREE.Color(0x040712) : day.skyHoriz.clone().lerp(new THREE.Color(0xd97a54), isGiant ? 0.45 : 0.34),
-        fogColor: isAirless ? new THREE.Color(0x040712) : day.fogColor.clone().lerp(new THREE.Color(0x7c4648), 0.42),
-        sunCol: new THREE.Color(isAirless ? 0xfff8eb : 0xffe0b2),
-        glowCol: new THREE.Color(isAirless ? 0xe0eeff : 0xffab66),
-        sunLightCol: new THREE.Color(isAirless ? 0xf5efe6 : 0xffd29e),
-        hemiSky: isAirless ? day.hemiSky.clone().multiplyScalar(0.92) : day.hemiSky.clone().lerp(new THREE.Color(0xc47e78), 0.42),
-        hemiGround: day.hemiGround.clone().multiplyScalar(0.76),
-        sunIntensity: 1.95, hemiIntensity: isAirless ? 0.96 : 1.15,
+        skyTop: isAirless ? new THREE.Color(0x010308) : isTriton ? new THREE.Color(0x040920) : day.skyTop.clone().multiplyScalar(isGiant ? 0.42 : 0.65).lerp(new THREE.Color(0x0b1024), 0.45),
+        skyMid: isAirless ? new THREE.Color(0x02040b) : isTriton ? new THREE.Color(0x162958) : day.skyMid.clone().multiplyScalar(isGiant ? 0.55 : 0.72).lerp(new THREE.Color(0x4b2b4a), 0.38),
+        skyHoriz: isAirless ? new THREE.Color(0x040712) : isTriton ? new THREE.Color(0x7c86ba) : day.skyHoriz.clone().lerp(new THREE.Color(0xd97a54), isGiant ? 0.45 : 0.34),
+        fogColor: isAirless ? new THREE.Color(0x040712) : isTriton ? new THREE.Color(0x3a4870) : day.fogColor.clone().lerp(new THREE.Color(0x7c4648), 0.42),
+        sunCol: new THREE.Color(isAirless ? 0xfff9ee : isTriton ? 0xfff0e4 : 0xffe0b2),
+        glowCol: new THREE.Color(isAirless ? 0xe6f0ff : isTriton ? 0xa8c8ff : 0xffab66),
+        sunLightCol: new THREE.Color(isAirless ? 0xfff6e8 : isTriton ? 0xffeadc : 0xffd29e),
+        hemiSky: isAirless ? day.hemiSky.clone().multiplyScalar(0.98) : isTriton ? new THREE.Color(0x88b2e8) : day.hemiSky.clone().lerp(new THREE.Color(0xc47e78), 0.42),
+        hemiGround: day.hemiGround.clone().multiplyScalar(isAirless ? 0.90 : 0.84),
+        sunIntensity: (isAirless || isTriton) ? 2.32 : 2.04,
+        hemiIntensity: isAirless ? 1.12 : isTriton ? 1.28 : 1.24,
         glow: isVacSun ? (id === 'mercury' ? 0.08 : 0.02) : Math.max(b.glow || 0.3, 0.72), flare: isVacSun ? (id === 'mercury' ? 0.20 : 0.08) : Math.min(b.flare || 0.6, 0.68),
         blueSunset: 0.0, night: 0.0,
-        starOp: isAirless ? 1.0 : isGiant ? 0.64 : 0.92, horizonShade: 0.76, brightDay: isAirless ? 0.0 : 0.32, headlamp: 0.68, auroraMul: 1.1
+        starOp: isAirless ? 1.0 : isGiant ? 0.64 : 0.92, horizonShade: 0.80, brightDay: isAirless ? 0.0 : 0.36, headlamp: 0.58, auroraMul: 1.1
       };
     }
 
-    // 'night': Deep starry sky with lifted cool moonlight/ring-shine bounce (hemi >= 0.42) & bright EVA headlamps!
+    // 'night': Deep starry sky with lifted cool moonlight/planet-shine bounce (never pitch-black!) & bright EVA headlamps!
     const sunSetDir = vistaDirFromAngles((b.az || 24), -14);
     const moonKeyDir = vistaDirFromAngles((b.az || 24) + 148, 38);
     const hazyNight = id === 'titan' || id === 'venus';
     const isMars = id === 'mars';
     const isSun = id === 'sun';
     const moonKeyCol = isSun ? new THREE.Color(0xff8c42)
-      : hazyNight ? new THREE.Color(0xd49d68)
-      : isMars ? new THREE.Color(0x8db2eb)
-      : new THREE.Color(0x9ac2ff);
+      : hazyNight ? new THREE.Color(0xdca670)
+      : isMars ? new THREE.Color(0x96baef)
+      : new THREE.Color(0xa6cbff);
     const hemiSkyCol = isSun ? new THREE.Color(0xb84c20)
-      : hazyNight ? new THREE.Color(0x6e5444)
-      : isMars ? new THREE.Color(0x52658f)
-      : new THREE.Color(0x5b7fb8);
+      : hazyNight ? new THREE.Color(0x7c5e4a)
+      : isMars ? new THREE.Color(0x5a6e98)
+      : new THREE.Color(0x6489c2);
     const hemiGndCol = isSun ? new THREE.Color(0x4a1d10)
-      : hazyNight ? new THREE.Color(0x3a281e)
-      : isMars ? new THREE.Color(0x36262c)
-      : new THREE.Color(0x283552);
+      : hazyNight ? new THREE.Color(0x422e22)
+      : isMars ? new THREE.Color(0x3e2d34)
+      : new THREE.Color(0x324060);
     const isAirlessNight = AIRLESS_SURFACE_WORLDS.has(id);
     return {
       sunDir: isSun ? vistaDirFromAngles(0, 14) : sunSetDir,
@@ -2247,19 +2303,19 @@ Object.assign(PlanetSurfaceWorld.prototype, {
       skyHoriz: new THREE.Color(isSun ? 0x7c2610 : hazyNight ? 0x422618 : isAirlessNight ? 0x030610 : 0x16274a),
       fogColor: new THREE.Color(isSun ? 0x5c1c0e : hazyNight ? 0x321e14 : isAirlessNight ? 0x030610 : 0x122140),
       sunCol: moonKeyCol.clone(),
-      glowCol: new THREE.Color(isSun ? 0xff6a24 : 0x3c5f9e),
+      glowCol: new THREE.Color(isSun ? 0xff6a24 : 0x4268aa),
       sunLightCol: moonKeyCol,
       hemiSky: hemiSkyCol,
       hemiGround: hemiGndCol,
-      sunIntensity: isSun ? 1.1 : 0.72,
-      hemiIntensity: Math.max(0.84, 0.42), // strictly >= 0.42 so terrain never turns pitch-black
+      sunIntensity: isSun ? 1.15 : 0.88,
+      hemiIntensity: isAirlessNight ? 0.96 : 0.92, // brightly readable starlight/planetshine floor (never pitch-black!)
       glow: isSun ? 0.65 : isAirlessNight ? 0.08 : 0.14,
       flare: 0.0,
       blueSunset: 0.0,
       night: 1.0,
       starOp: (isSun || id === 'titan') ? 0.0 : isAirlessNight ? 1.0 : hazyNight ? 0.20 : 0.96,
-      horizonShade: 0.40,
-      brightDay: 0.18,
+      horizonShade: 0.44,
+      brightDay: 0.22,
       headlamp: isSun ? 0.45 : 1.38,
       auroraMul: 1.35
     };
@@ -2377,9 +2433,15 @@ Object.assign(PlanetSurfaceWorld.prototype, {
     this._syncSkyTimeBtn?.();
     const skyBtn = typeof document !== 'undefined' ? document.getElementById('btn-eva-sky') : null;
     if (skyBtn) {
-      const lbl = valid === 'dawn' ? '🌅 Dawn' : valid === 'dusk' ? '🌇 Dusk' : valid === 'night' ? '☾ Night' : '☀ Day';
-      skyBtn.innerHTML = `<span>${lbl}</span>`;
-      skyBtn.title = 'Cycle Dawn / Day / Dusk / Night (T)';
+      const ico = valid === 'dawn' ? '🌅' : valid === 'dusk' ? '🌇' : valid === 'night' ? '☾' : '☀';
+      const lbl = valid === 'dawn' ? 'Dawn' : valid === 'dusk' ? 'Dusk' : valid === 'night' ? 'Night' : 'Day';
+      if (skyBtn.classList.contains('icon-only')) {
+        skyBtn.innerHTML = `<span aria-hidden="true">${ico}</span>`;
+      } else {
+        skyBtn.innerHTML = `<span>${ico} ${lbl}</span>`;
+      }
+      skyBtn.setAttribute('aria-label', `Cycle time of day · ${lbl}`);
+      skyBtn.title = `Cycle time of day · ${lbl} (T)`;
     }
     return valid;
   },
@@ -2403,8 +2465,14 @@ Object.assign(PlanetSurfaceWorld.prototype, {
           ? (this.bodyId === 'mars'
             ? '🌇 <b>Martian Blue Sunset</b> · Fine red dust Mie-scatters blue light around the low Sun'
             : this.bodyId === 'titan'
-              ? '🌇 <b>Titan Amber Twilight</b> · Low Sun filtering through dense hydrocarbon haze'
-              : '🌇 <b>Golden Twilight</b> · Low-angle grazing sunlight &amp; long dramatic shadows')
+              ? '🌇 <b>Titan Amber Twilight</b> · Low Sun warming dense golden hydrocarbon haze'
+              : this.bodyId === 'exo_trappist1e'
+                ? '🌇 <b>TRAPPIST-1e Crimson Dusk</b> · Warm red-dwarf golden hour across island horizons'
+                : this.bodyId === 'triton'
+                  ? '🌇 <b>Triton Sapphire Terminator</b> · Low-angle sunlight &amp; Neptune-shine across cantaloupe ice'
+                  : AIRLESS_SURFACE_WORLDS.has(this.bodyId)
+                    ? '🌇 <b>Airless Terminator Light</b> · Crisp grazing Sun casting long dramatic crater shadows'
+                    : '🌇 <b>Golden Twilight</b> · Warm low-angle sunlight &amp; long dramatic shadows')
           : next === 'night'
             ? '☾ <b>Starlit Night</b> · EVA twin headlamps active'
             : '☀ <b>Planetary Daylight</b>';

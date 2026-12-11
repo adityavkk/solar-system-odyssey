@@ -1,4 +1,4 @@
-# Solar System Odyssey v6 (`src-v5/`)
+# Odyssey (`src-v5/`)
 
 Zero-dependency offline single-file 3D space, planetary surface, rocket launch, Earth stargazing, and deep-sky exploration game compiled from 66 modular JavaScript files + Three.js r170, 18 embedded real NASA/ESA photographs (+ 35 sibling real NASA sky/moon photographs & 6 NASA MP4 videos in `sky-media/`), and 1,647 Kokoro-82M v1.0 multi-cast narration clips.
 

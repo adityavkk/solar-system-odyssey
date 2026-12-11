@@ -417,3 +417,39 @@ class SpaceSpeedField {
     u.uAccent.value.setHex(accentHex || 0x6ee7ff);
   }
 }
+
+// --- Hertzsprung-Russell Spectral Starfield Color Science --------------------
+// Authentic blackbody-inspired O/B/A/F/G/K/M spectral stops with restrained
+// deep-field astrophotographic saturation (zero garish monochrome/neon dots).
+const HR_STAR_STOPS = [
+  { t: 0.00, r: 0.60, g: 0.76, b: 1.00 }, // O  (~32,000 K) blue-white
+  { t: 0.14, r: 0.74, g: 0.85, b: 1.00 }, // B  (~16,000 K) crisp ice blue-white
+  { t: 0.34, r: 0.92, g: 0.95, b: 1.00 }, // A  (~9,200 K)  pure crystalline white
+  { t: 0.54, r: 0.99, g: 0.98, b: 0.95 }, // F  (~6,800 K)  pure white
+  { t: 0.72, r: 1.00, g: 0.94, b: 0.82 }, // G  (~5,800 K)  warm cream (Sol-like)
+  { t: 0.88, r: 1.00, g: 0.84, b: 0.63 }, // K  (~4,500 K)  pale gold
+  { t: 1.00, r: 1.00, g: 0.69, b: 0.53 }  // M  (~3,300 K)  soft coral-amber
+];
+
+function sampleHRStarColor(u, out, satScale = 1.0) {
+  const x = clamp(u, 0, 1);
+  let i = 0;
+  while (i < HR_STAR_STOPS.length - 2 && x > HR_STAR_STOPS[i + 1].t) i++;
+  const a = HR_STAR_STOPS[i];
+  const b = HR_STAR_STOPS[i + 1];
+  const f = clamp((x - a.t) / Math.max(1e-5, b.t - a.t), 0, 1);
+  let r = lerp(a.r, b.r, f);
+  let g = lerp(a.g, b.g, f);
+  let bl = lerp(a.b, b.b, f);
+  if (satScale !== 1.0) {
+    const lum = r * 0.2126 + g * 0.7152 + bl * 0.0722;
+    r = clamp(lerp(lum, r, satScale), 0, 1);
+    g = clamp(lerp(lum, g, satScale), 0, 1);
+    bl = clamp(lerp(lum, bl, satScale), 0, 1);
+  }
+  if (out) {
+    out.setRGB(r, g, bl);
+    return out;
+  }
+  return new THREE.Color(r, g, bl);
+}

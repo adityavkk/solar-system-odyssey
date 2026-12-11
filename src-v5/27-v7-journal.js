@@ -1,5 +1,5 @@
 // ============================================================================
-// 27-v7-journal.js — Solar System Odyssey v6.5 Cosmic Journal (P16)
+// 27-v7-journal.js — Odyssey Cosmic Journal (P16)
 // Dark-glass Scrapbook Timeline + Cross-Mode Mission Patch Strip + Smart
 // "Next Wonder" Recommender + Safe IndexedDB Thumbnail Cache + World Codex Tab.
 // ============================================================================
@@ -482,7 +482,7 @@ const CosmicJournal = (() => {
       '<div class="v7j-panel">' +
         '<div class="v7j-head">' +
           '<div>' +
-            '<div class="v7j-eyebrow">EXPLORER LOGBOOK · SOLAR SYSTEM ODYSSEY</div>' +
+            '<div class="v7j-eyebrow">EXPLORER LOGBOOK · ODYSSEY</div>' +
             '<div class="v7j-title-row">' +
               '<h2 class="v7j-title" id="v7j-title">Cosmic Journal</h2>' +
               '<button type="button" class="v7j-mystery-stat" id="v7j-mystery-stat" data-jtab="mystery" title="Open Cosmic Mystery Board">🕸 0/25 Clues · 0/5 Mysteries</button>' +

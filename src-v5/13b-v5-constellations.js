@@ -407,7 +407,7 @@ function _makeRibbonMat(colorHex, opacity, phase) {
     transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
     uniforms: { uColor: { value: new THREE.Color(colorHex) }, uOpacity: { value: opacity }, uTime: GLOBAL_TIME, uPhase: { value: phase } },
     vertexShader: 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
-    fragmentShader: 'uniform vec3 uColor; uniform float uOpacity,uTime,uPhase; varying vec2 vUv; void main(){ float d=abs(vUv.y*2.0-1.0); float core=exp(-d*d*18.0), halo=exp(-d*d*4.2)*0.46; float ends=smoothstep(0.0,0.08,vUv.x)*smoothstep(1.0,0.92,vUv.x); float pulse=0.88+0.12*sin(uTime*1.15+uPhase+vUv.x*3.14159); gl_FragColor=vec4(mix(uColor,vec3(0.95,0.98,1.0),core*0.55),(core+halo)*ends*uOpacity*pulse); }'
+    fragmentShader: 'uniform vec3 uColor; uniform float uOpacity,uTime,uPhase; varying vec2 vUv; void main(){ float d=abs(vUv.y*2.0-1.0); float core=exp(-d*d*28.0), halo=exp(-d*d*5.2)*0.28; float ends=smoothstep(0.0,0.08,vUv.x)*smoothstep(1.0,0.92,vUv.x); float pulse=0.92+0.08*sin(uTime*0.9+uPhase+vUv.x*3.14159); gl_FragColor=vec4(mix(uColor,vec3(0.92,0.97,1.0),core*0.62),(core+halo)*ends*uOpacity*pulse); }'
   });
 }
 function _placeCyl(mesh, a, b, radius, trim) {
@@ -421,55 +421,118 @@ function _placeCyl(mesh, a, b, radius, trim) {
   mesh.scale.set(radius, len, radius);
 }
 
+// Supplementary Hipparcos J2000 sky-atlas figures rendered ONLY by ConstellationSky
+// so toggling Constellation Lines reveals a balanced all-sky observatory atlas in every direction.
+const _SKY_ATLAS_EXTRA = [
+  { id: 'pegasus', name: 'Pegasus', color: 0xbce6ff,
+    stars: [
+      { name: 'Markab',    ra: 23.0793, dec: 15.205, mag: 2.49, color: 0xd8ecff },
+      { name: 'Scheat',    ra: 23.0629, dec: 28.083, mag: 2.42, color: 0xffd2a8 },
+      { name: 'Algenib',   ra:  0.2206, dec: 15.184, mag: 2.83, color: 0xb8d8ff },
+      { name: 'Alpheratz', ra:  0.1398, dec: 29.091, mag: 2.06, color: 0xd2e8ff } ],
+    edges: [[0,1],[1,3],[3,2],[2,0]] },
+  { id: 'taurus', name: 'Taurus', color: 0xc2e6ff,
+    stars: [
+      { name: 'Aldebaran', ra: 4.5987, dec: 16.509, mag: 0.87, color: 0xffb880 },
+      { name: 'Elnath',    ra: 5.4382, dec: 28.607, mag: 1.65, color: 0xc2dfff },
+      { name: 'Zeta Tau',  ra: 5.6274, dec: 21.143, mag: 3.00, color: 0xbcd8ff },
+      { name: 'Ain',       ra: 4.4769, dec: 19.180, mag: 3.53, color: 0xffdca8 },
+      { name: 'Hyadum I',  ra: 4.3299, dec: 15.628, mag: 3.65, color: 0xffe0b2 },
+      { name: 'Lambda Tau',ra: 4.0112, dec: 12.490, mag: 3.47, color: 0xc6e0ff } ],
+    edges: [[5,4],[4,0],[4,3],[3,1],[0,2]] },
+  { id: 'canis_major', name: 'Canis Major', color: 0xb8e6ff,
+    stars: [
+      { name: 'Sirius', ra: 6.7525, dec: -16.716, mag: -1.46, color: 0xeaf4ff },
+      { name: 'Mirzam', ra: 6.3783, dec: -17.956, mag:  1.98, color: 0xb8d6ff },
+      { name: 'Wezen',  ra: 7.1399, dec: -26.393, mag:  1.83, color: 0xfff2d4 },
+      { name: 'Adhara', ra: 6.9771, dec: -28.972, mag:  1.50, color: 0xbcd8ff },
+      { name: 'Aludra', ra: 7.4016, dec: -29.303, mag:  2.45, color: 0xc4deff } ],
+    edges: [[1,0],[0,2],[2,3],[2,4]] },
+  { id: 'gemini', name: 'Gemini', color: 0xc4e8ff,
+    stars: [
+      { name: 'Castor',  ra: 7.5767, dec: 31.888, mag: 1.58, color: 0xe6f2ff },
+      { name: 'Pollux',  ra: 7.7553, dec: 28.026, mag: 1.14, color: 0xffd6a4 },
+      { name: 'Alhena',  ra: 6.6285, dec: 16.399, mag: 1.93, color: 0xeaf3ff },
+      { name: 'Wasat',   ra: 7.3355, dec: 21.982, mag: 3.53, color: 0xf4f6ec },
+      { name: 'Mebsuta', ra: 6.7322, dec: 25.131, mag: 3.06, color: 0xffdca8 },
+      { name: 'Tejat',   ra: 6.3827, dec: 22.514, mag: 2.87, color: 0xffc494 } ],
+    edges: [[0,1],[0,4],[4,5],[1,3],[3,2],[4,3]] },
+  { id: 'bootes', name: 'Boötes', color: 0xc6e8ff,
+    stars: [
+      { name: 'Arcturus',  ra: 14.2610, dec: 19.182, mag: -0.05, color: 0xffc68c },
+      { name: 'Izar',      ra: 14.7498, dec: 27.074, mag:  2.35, color: 0xffdaa4 },
+      { name: 'Muphrid',   ra: 13.9114, dec: 18.398, mag:  2.68, color: 0xfff2d8 },
+      { name: 'Seginus',   ra: 14.5346, dec: 38.308, mag:  3.04, color: 0xedf4ff },
+      { name: 'Nekkar',    ra: 15.0323, dec: 40.391, mag:  3.49, color: 0xffdea8 },
+      { name: 'Delta Boo', ra: 15.2586, dec: 33.315, mag:  3.46, color: 0xffdca4 } ],
+    edges: [[2,0],[0,1],[1,5],[5,4],[4,3],[3,0]] },
+  { id: 'aquila', name: 'Aquila', color: 0xbce6ff,
+    stars: [
+      { name: 'Altair',       ra: 19.8464, dec:  8.868, mag: 0.76, color: 0xedf5ff },
+      { name: 'Tarazed',      ra: 19.7710, dec: 10.613, mag: 2.72, color: 0xffce94 },
+      { name: 'Alshain',      ra: 19.9219, dec:  6.407, mag: 3.71, color: 0xffe4bc },
+      { name: 'Deneb el Okab',ra: 19.0902, dec: 13.863, mag: 2.99, color: 0xe8f2ff },
+      { name: 'Theta Aql',    ra: 20.1884, dec: -0.821, mag: 3.24, color: 0xdceeff } ],
+    edges: [[3,1],[1,0],[0,2],[0,4]] }
+];
+
+const _SKY_SILVER_CYAN = new THREE.Color(0xc2e8ff);
+const _SKY_STAR_SILVER = new THREE.Color(0xeef6ff);
+
 class ConstellationSky {
   constructor(scene, radius = 1080) {
     this.radius = radius; this.visible = false; this.highlightedId = null;
-    this.entries = new Map(); this._owned = [];
+    this.entries = new Map(); this.lines = []; this._owned = [];
     this.group = new THREE.Group(); this.group.visible = false;
     const starTex = _getConstStarTex(), sc = radius / 1080;
+    const atlas = CONSTELLATIONS.concat(_SKY_ATLAS_EXTRA);
 
-    CONSTELLATIONS.forEach((cdef, ci) => {
+    atlas.forEach((cdef, ci) => {
       const sub = new THREE.Group(), pts = [], center = new THREE.Vector3();
       const starMats = [], starSprites = [], starBaseScales = [];
+      const lineTint = new THREE.Color(cdef.color).lerp(_SKY_SILVER_CYAN, 0.68).getHex();
       cdef.stars.forEach(st => {
         const dir = raDecToDir(st.ra, st.dec);
         center.add(dir);
         const p = dir.multiplyScalar(radius);
         pts.push(p);
-        const magT = clamp((4.2 - st.mag) / 4.1, 0.2, 1.0);
-        const sm = new THREE.SpriteMaterial({ map: starTex, color: st.color, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
+        const magT = clamp((4.2 - st.mag) / 4.1, 0.18, 1.0);
+        const starTint = new THREE.Color(st.color).lerp(_SKY_STAR_SILVER, 0.34).getHex();
+        const sm = new THREE.SpriteMaterial({ map: starTex, color: starTint, transparent: true, opacity: 0.78, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
         const sp = new THREE.Sprite(sm);
-        const sz = lerp(17, 42, Math.pow(magT, 1.12)) * sc;
+        const sz = lerp(13, 30, Math.pow(magT, 1.15)) * sc;
         sp.position.copy(p); sp.scale.set(sz, sz, 1);
         sub.add(sp); starMats.push(sm); starSprites.push(sp); starBaseScales.push(sz); this._owned.push(sm);
       });
-      const rGeo = _buildRibbonGeo(pts, cdef.edges, 2.75 * sc, 7.5 * sc, true);
-      const rMat = _makeRibbonMat(cdef.color, 0.36, ci * 1.13);
+      const rGeo = _buildRibbonGeo(pts, cdef.edges, 1.85 * sc, 8.5 * sc, true);
+      const rMat = _makeRibbonMat(lineTint, 0.34, ci * 1.13);
       const rMesh = new THREE.Mesh(rGeo, rMat); rMesh.frustumCulled = false;
-      sub.add(rMesh); this._owned.push(rGeo, rMat);
+      rMesh.userData.constellationId = cdef.id;
+      sub.add(rMesh); this.lines.push(rMesh); this._owned.push(rGeo, rMat);
 
       center.normalize();
-      const lTex = _makeConstLabelTex(cdef.name.toUpperCase(), null, cdef.color);
-      const lMat = new THREE.SpriteMaterial({ map: lTex, transparent: true, opacity: 0.44, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
+      const lTex = _makeConstLabelTex(cdef.name.toUpperCase(), null, lineTint);
+      const lMat = new THREE.SpriteMaterial({ map: lTex, transparent: true, opacity: 0.36, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
       const label = new THREE.Sprite(lMat);
-      label.position.copy(center).multiplyScalar(radius * 0.992); label.position.y -= 26 * sc;
-      label.scale.set(148 * sc, 37 * sc, 1);
+      label.position.copy(center).multiplyScalar(radius * 0.992); label.position.y -= 24 * sc;
+      label.scale.set(132 * sc, 33 * sc, 1);
       sub.add(label); this._owned.push(lTex, lMat);
 
       this.group.add(sub);
-      this.entries.set(cdef.id, { cdef, sub, rMat, starMats, starSprites, starBaseScales, lMat, centerDir: center });
+      this.entries.set(cdef.id, { cdef, sub, rMesh, rMat, starMats, starSprites, starBaseScales, lMat, centerDir: center });
     });
     if (scene) scene.add(this.group);
   }
-  setVisible(on) { this.visible = !!on; this.group.visible = this.visible; }
+  setVisible(on) { this.visible = !!on; this.group.visible = this.visible; return this.visible; }
+  toggle(force) { return this.setVisible(force !== undefined ? !!force : !this.visible); }
   follow(pos) { if (pos) this.group.position.copy(pos); }
   highlight(idOrNull) {
     this.highlightedId = idOrNull || null;
     this.entries.forEach((e, id) => {
       const f = !this.highlightedId ? 0 : (id === this.highlightedId ? 1 : -1);
-      e.rMat.uniforms.uOpacity.value = f === 1 ? 0.88 : (f === -1 ? 0.11 : 0.36);
-      e.lMat.opacity = f === 1 ? 0.96 : (f === -1 ? 0.14 : 0.44);
-      const sOp = f === 1 ? 1.0 : (f === -1 ? 0.36 : 0.9), sMul = f === 1 ? 1.28 : (f === -1 ? 0.82 : 1.0);
+      e.rMat.uniforms.uOpacity.value = f === 1 ? 0.84 : (f === -1 ? 0.10 : 0.34);
+      e.lMat.opacity = f === 1 ? 0.92 : (f === -1 ? 0.12 : 0.36);
+      const sOp = f === 1 ? 0.96 : (f === -1 ? 0.32 : 0.78), sMul = f === 1 ? 1.24 : (f === -1 ? 0.82 : 1.0);
       for (let i = 0; i < e.starMats.length; i++) {
         e.starMats[i].opacity = sOp;
         const sz = e.starBaseScales[i] * sMul;
@@ -480,6 +543,7 @@ class ConstellationSky {
   dispose() {
     this._owned.forEach(o => { if (o && o.dispose) o.dispose(); });
     this._owned.length = 0;
+    this.lines.length = 0;
     if (this.group.parent) this.group.parent.remove(this.group);
   }
 }

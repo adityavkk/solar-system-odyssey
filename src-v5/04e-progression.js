@@ -1,5 +1,5 @@
 // ============================================================================
-// 04e-progression.js — Solar System Odyssey v12 RPG Progression Spine
+// 04e-progression.js — Odyssey v13 RPG Progression Spine
 //   - Phase 1: 5 Explorer Ranks across Levels 1–20 + 5 Upgrade Pillars × Mk.I–IV
 //   - Phase 2: 3 Unlockable Field Gadgets (Subsurface Radar, Orbital Relay, Jet-Glider)
 //              & getUpgradeTiers() -> { thrust, warp, scanner, suit, rover }
@@ -17,7 +17,7 @@ const RPGProgression = (() => {
     { id: 'scout',      minLevel: 4,  maxLevel: 7,  name: 'Helio Scout',           icon: '◈', color: '#5ae6a8' },
     { id: 'pathfinder', minLevel: 8,  maxLevel: 12, name: 'Deep-Space Pathfinder', icon: '❖', color: '#a78bfa' },
     { id: 'pioneer',    minLevel: 13, maxLevel: 16, name: 'Planetary Pioneer',     icon: '✧', color: '#ffb84d' },
-    { id: 'legend',     minLevel: 17, maxLevel: 20, name: 'Solar Odyssey Legend',  icon: '☀', color: '#ffd24a' }
+    { id: 'legend',     minLevel: 17, maxLevel: 20, name: 'Odyssey Legend',        icon: '☀', color: '#ffd24a' }
   ];
 
   // Gentle XP delta required to advance from level L to L+1 (L = 1..19)

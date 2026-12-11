@@ -4159,3 +4159,90 @@ body:has(#v9-mystery-finale.on) #mission-tracker {
     mask-image: linear-gradient(to right, transparent 0%, #000 10%, #000 100%);
   }
 }
+
+/* ==========================================================================
+   v13.0 Portrait iPad (768x1024) & Compact Tablet (681-880px) Top-Lane Stack
+   Gives #mission-tracker ("Find Signals") full unclipped width on Row 1 and
+   gives #autopilot-hud ("ORBITING EARTH ...") its own clean Row 2 lane below,
+   with zero horizontal or vertical overlap and >= 44x44px touch targets!
+   ========================================================================== */
+@media (min-width: 681px) and (max-width: 880px) {
+  body.phase-roam #mission-tracker:not(.mt-collapsed),
+  body.phase-roam #mission-tracker.v52:not(.mt-collapsed),
+  body.touch-ui.phase-roam #mission-tracker:not(.mt-collapsed),
+  body.touch-ui.phase-roam #mission-tracker.v52:not(.mt-collapsed) {
+    top: calc(56px + var(--safe-t, 0px));
+    left: calc(12px + var(--safe-l, 0px));
+    width: auto;
+    min-width: 256px;
+    max-width: min(360px, calc(100vw - 148px));
+    box-sizing: border-box;
+  }
+  body.phase-roam:not(.ov-collapsed) #mission-tracker:not(.mt-collapsed),
+  body.phase-roam:not(.ov-collapsed) #mission-tracker.v52:not(.mt-collapsed),
+  body.touch-ui.phase-roam:not(.ov-collapsed) #mission-tracker:not(.mt-collapsed),
+  body.touch-ui.phase-roam:not(.ov-collapsed) #mission-tracker.v52:not(.mt-collapsed) {
+    max-width: min(336px, calc(100vw - 316px));
+  }
+
+  /* Row 2: #autopilot-hud cleanly below #mission-tracker when expanded (never collides!) */
+  body.phase-roam:not(:has(#v10-engine-config:not(.hidden))) #autopilot-hud {
+    top: calc(56px + var(--safe-t, 0px));
+    max-width: min(460px, calc(100vw - 248px)) !important;
+  }
+  body.phase-roam:not(:has(#v10-engine-config:not(.hidden))):has(#mission-tracker:not(.hidden):not(.mt-collapsed)) #autopilot-hud {
+    top: calc(126px + var(--safe-t, 0px)) !important;
+    max-width: min(520px, calc(100vw - 24px)) !important;
+  }
+  body.phase-roam:not(:has(#v10-engine-config:not(.hidden))):has(#mission-tracker.lead-only:not(.hidden):not(.mt-collapsed)) #autopilot-hud {
+    top: calc(156px + var(--safe-t, 0px)) !important;
+  }
+  body.phase-roam:not(:has(#v10-engine-config:not(.hidden))):has(#mission-tracker.has-lead:not(.lead-only):not(.hidden):not(.mt-collapsed)) #autopilot-hud {
+    top: calc(206px + var(--safe-t, 0px)) !important;
+  }
+
+  /* When right-hand Overview drawer is expanded on portrait tablet, keep #autopilot-hud in open left lane */
+  body.phase-roam:not(.ov-collapsed):not(:has(#v10-engine-config:not(.hidden))) #autopilot-hud {
+    left: calc(12px + var(--safe-l, 0px)) !important;
+    transform: none !important;
+    top: calc(108px + var(--safe-t, 0px)) !important;
+    max-width: calc(100vw - 316px) !important;
+  }
+  body.phase-roam:not(.ov-collapsed):not(:has(#v10-engine-config:not(.hidden))):has(#mission-tracker:not(.hidden):not(.mt-collapsed)) #autopilot-hud {
+    top: calc(126px + var(--safe-t, 0px)) !important;
+  }
+  body.phase-roam:not(.ov-collapsed):not(:has(#v10-engine-config:not(.hidden))):has(#mission-tracker.lead-only:not(.hidden):not(.mt-collapsed)) #autopilot-hud {
+    top: calc(156px + var(--safe-t, 0px)) !important;
+  }
+  body.phase-roam:not(.ov-collapsed):not(:has(#v10-engine-config:not(.hidden))):has(#mission-tracker.has-lead:not(.lead-only):not(.hidden):not(.mt-collapsed)) #autopilot-hud {
+    top: calc(206px + var(--safe-t, 0px)) !important;
+  }
+
+  /* Row 3: transient space #banner stays cleanly below Row 1 / Row 2 chips */
+  body.phase-roam:not(:has(#v10-engine-config:not(.hidden))):has(#mission-tracker:not(.hidden):not(.mt-collapsed)) #banner {
+    top: calc(126px + var(--safe-t, 0px)) !important;
+  }
+  body.phase-roam:not(:has(#v10-engine-config:not(.hidden))):has(#mission-tracker.lead-only:not(.hidden):not(.mt-collapsed)) #banner {
+    top: calc(156px + var(--safe-t, 0px)) !important;
+  }
+  body.phase-roam:not(:has(#v10-engine-config:not(.hidden))):has(#mission-tracker.has-lead:not(.lead-only):not(.hidden):not(.mt-collapsed)) #banner {
+    top: calc(206px + var(--safe-t, 0px)) !important;
+  }
+  body.phase-roam:not(:has(#v10-engine-config:not(.hidden))):has(#mission-tracker:not(.hidden):not(.mt-collapsed)):has(#autopilot-hud:not(.hidden)) #banner {
+    top: calc(188px + var(--safe-t, 0px)) !important;
+  }
+  body.phase-roam:not(:has(#v10-engine-config:not(.hidden))):has(#mission-tracker.lead-only:not(.hidden):not(.mt-collapsed)):has(#autopilot-hud:not(.hidden)) #banner {
+    top: calc(218px + var(--safe-t, 0px)) !important;
+  }
+  body.phase-roam:not(:has(#v10-engine-config:not(.hidden))):has(#mission-tracker.has-lead:not(.lead-only):not(.hidden):not(.mt-collapsed)):has(#autopilot-hud:not(.hidden)) #banner {
+    top: calc(268px + var(--safe-t, 0px)) !important;
+  }
+
+  /* Keep left-docked photo & signature dossiers below Row 2 chips when open */
+  body.phase-roam:has(#autopilot-hud:not(.hidden)) #photo-card,
+  body.phase-roam:has(#autopilot-hud:not(.hidden)) #sig-card,
+  body.phase-roam:has(#ot-chip:not(.hidden)) #photo-card,
+  body.phase-roam:has(#ot-chip:not(.hidden)) #sig-card {
+    top: calc(188px + var(--safe-t, 0px));
+  }
+}

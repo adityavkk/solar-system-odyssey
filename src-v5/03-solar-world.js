@@ -442,6 +442,7 @@ class SolarWorld {
     this.scene = scene;
     this.bodies = new Map(); // id -> { def, group, mesh, worldPos, radius, orbitR, angle, parentId }
     this.moons = [];
+    this.auroras = [];
     this.orbitRings = [];
     this.moonOrbitRings = [];
     this.orbitsEnabled = typeof SAVE === 'undefined' || SAVE.orbitsOn !== false;
@@ -546,8 +547,9 @@ class SolarWorld {
     this.nebulaDome.position.copy(pos);
   }
 
-  // Razor-sharp multi-spectral GPU starfield (O/B/A/F/G/K/M spectral classes,
-  // realistic power-law apparent magnitude, dense tilted Milky Way river, crisp diffraction)
+  // Razor-sharp Hertzsprung-Russell spectral GPU starfield (continuous O/B/A/F/G/K/M
+  // blackbody tinting with restrained saturation, realistic power-law apparent magnitude,
+  // dense tilted Milky Way river, crisp deep-field astrophotograph optical PSF)
   buildStarfield() {
     const rng = makeRng(42077);
     const total = 3900;
@@ -555,13 +557,14 @@ class SolarWorld {
     const col = new Float32Array(total * 3);
     const sz = new Float32Array(total);
     const phase = new Float32Array(total);
-    const starPalette = [
-      new THREE.Color(0x9ecaff), // O/B blue-white
-      new THREE.Color(0xcce2ff), // B/A crisp ice-white
-      new THREE.Color(0xf6f9ff), // A pure white
-      new THREE.Color(0xfff4d6), // F/G ivory-gold
-      new THREE.Color(0xffcfa0), // K amber
-      new THREE.Color(0xff9b7d)  // M pale red-orange
+    const tmpCol = new THREE.Color();
+    const fallbackPalette = [
+      new THREE.Color(0x9ac2ff), // O/B blue-white
+      new THREE.Color(0xbfd8ff), // B/A crisp ice-white
+      new THREE.Color(0xf4f7ff), // A/F pure white
+      new THREE.Color(0xfff0d1), // G warm cream
+      new THREE.Color(0xffd6a0), // K pale gold
+      new THREE.Color(0xffaf86)  // M soft coral-amber
     ];
 
     const tiltC = Math.cos(0.61), tiltS = Math.sin(0.61); // matches nebula galactic plane
@@ -592,7 +595,14 @@ class SolarWorld {
       const mag = Math.pow(rng(), 4.2);
       const isHero = i >= total - 95;
       const bright = isHero ? (0.95 + rng() * 0.48) : (0.32 + mag * 0.95);
-      const sc = starPalette[Math.floor(Math.pow(rng(), 0.88) * starPalette.length)];
+      // Authentic H-R spectral distribution: young O/B/A enriched slightly in Milky Way, balanced K/M giants across sky
+      const specT = isHero
+        ? rng()
+        : (inMilkyWay ? Math.pow(rng(), 1.12) : Math.pow(rng(), 0.94));
+      const satScale = isHero ? 1.08 : lerp(0.84, 1.06, mag);
+      const sc = typeof sampleHRStarColor === 'function'
+        ? sampleHRStarColor(specT, tmpCol, satScale)
+        : fallbackPalette[Math.min(fallbackPalette.length - 1, Math.floor(specT * fallbackPalette.length))];
       col[i * 3] = sc.r * bright;
       col[i * 3 + 1] = sc.g * bright;
       col[i * 3 + 2] = sc.b * bright;
@@ -638,12 +648,14 @@ class SolarWorld {
         void main() {
           vec2 d = gl_PointCoord - 0.5;
           float r = length(d);
-          float core = exp(-r * r * 52.0);
-          float halo = exp(-r * 8.0) * 0.28;
+          float core = exp(-r * r * 54.0);
+          float halo = exp(-r * 7.8) * 0.30;
           float spike = (exp(-abs(d.x) * 38.0) * exp(-abs(d.y) * 6.5) + exp(-abs(d.y) * 38.0) * exp(-abs(d.x) * 6.5)) * vHero * 0.42;
           float a = core + halo + spike;
           if (a < 0.01) discard;
-          vec3 c = vCol * a + vec3(1.0) * core * core * vHero * 0.45 * uStarBright;
+          // Deep-field astrophotograph PSF: crisp luminous pinpoint core + delicate spectrally tinted halo & spikes
+          vec3 coreTint = mix(vCol, vec3(1.0, 0.99, 0.97) * max(vCol.r, max(vCol.g, vCol.b)), 0.28 + 0.24 * vHero);
+          vec3 c = coreTint * core + vCol * (halo * 1.12 + spike) + vec3(1.0, 0.99, 0.97) * core * core * vHero * 0.36 * uStarBright;
           gl_FragColor = vec4(c, clamp(a, 0.0, 1.0));
         }`
     });
@@ -755,9 +767,20 @@ class SolarWorld {
       }
 
       let atmoMesh = null;
+      const twilightMap = { earth: 0xf48c68, mars: 0xf0925c, venus: 0xffc060 };
       if (atmoMap[def.id]) {
-        atmoMesh = createAtmosphereShell(def.radius, atmoMap[def.id], atmoStrMap[def.id] * 0.95);
+        atmoMesh = createAtmosphereShell(def.radius, atmoMap[def.id], atmoStrMap[def.id] * 0.95, PLANET_SUN, twilightMap[def.id] ?? null);
         group.add(atmoMesh);
+      }
+
+      // Volumetric polar auroras (Earth, Jupiter, Saturn, Uranus, Neptune) sharing 1 lightweight cylinder geometry
+      let auroraRec = null;
+      if (typeof createPlanetAuroras === 'function') {
+        auroraRec = createPlanetAuroras(def.id, def.radius, PLANET_SUN);
+        if (auroraRec) {
+          tiltPivot.add(auroraRec.group);
+          this.auroras.push(auroraRec);
+        }
       }
 
       // Planetary ring systems: lit by the sun, with the planet's shadow across them
@@ -790,7 +813,7 @@ class SolarWorld {
       }
 
       const rec = {
-        id: def.id, def, group, mesh, cloudMesh, tiltPivot, atmoMesh,
+        id: def.id, def, group, mesh, cloudMesh, tiltPivot, atmoMesh, aurora: auroraRec,
         _atmoBaseScale: atmoMesh ? atmoMesh.scale.x : 1,
         ringMesh, _ringBaseR: ringBaseR,
         angle,
@@ -1717,6 +1740,30 @@ class SolarWorld {
     if (nepRec && this.nepTrojanL4 && this.nepTrojanL5) {
       this.nepTrojanL4.rotation.y = -(nepRec.angle + Math.PI / 3);
       this.nepTrojanL5.rotation.y = -(nepRec.angle - Math.PI / 3);
+    }
+
+    // Update volumetric polar aurora curtains (zero per-frame heap allocations)
+    if (this.auroras && this.auroras.length) {
+      const lcAuroras = (typeof LivingCosmos !== 'undefined' && LivingCosmos && LivingCosmos.auroras) ? LivingCosmos.auroras : null;
+      const aurTime = typeof t === 'number' ? t : (typeof GLOBAL_TIME !== 'undefined' ? GLOBAL_TIME.value : 0);
+      for (let i = 0; i < this.auroras.length; i++) {
+        const a = this.auroras[i];
+        a.mat.uniforms.uTime.value = aurTime;
+        let boost = 0;
+        if (lcAuroras) {
+          const lc = lcAuroras.get(a.id);
+          if (lc) {
+            // Suppress legacy duplicate curtains on Earth/Jupiter/Saturn while coupling CME solar-flare boost
+            if (lc.north && lc.north.visible) lc.north.visible = false;
+            if (lc.south && lc.south.visible) lc.south.visible = false;
+            boost = lc.boost || 0;
+          }
+        }
+        a.mat.uniforms.uBoost.value = boost;
+        const drift = aurTime * a.driftSpeed;
+        a.north.rotation.y = drift;
+        a.south.rotation.y = -drift * 0.85;
+      }
     }
 
     // 2. Interactive Mission Objects during Spaceflight

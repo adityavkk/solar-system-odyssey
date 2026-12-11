@@ -1,8 +1,8 @@
 {
   "id": "./",
-  "name": "Solar System Odyssey",
-  "short_name": "Solar Odyssey",
-  "description": "Interactive 3D Solar System, Milky Way & Deep-Space Explorer — fly across 56 worlds, 32 cosmic signatures, and 12 star systems.",
+  "name": "Odyssey",
+  "short_name": "Odyssey",
+  "description": "Interactive 3D space explorer — explore 40 landable worlds, 32 cosmic signatures, and 12 star systems.",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",

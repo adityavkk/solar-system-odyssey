@@ -546,6 +546,46 @@ const ObjectTracker = (() => {
             max-width: calc(100vw - min(352px, 34.4vw) - 24px) !important;
           }
         }
+        @media (min-width: 681px) and (max-width: 880px) {
+          body.phase-roam:not(:has(#v10-engine-config:not(.hidden))) #ot-chip {
+            top: calc(56px + var(--safe-t, env(safe-area-inset-top, 0px)));
+            max-width: min(460px, calc(100vw - 248px));
+          }
+          body.phase-roam:not(:has(#v10-engine-config:not(.hidden))):has(#mission-tracker:not(.hidden):not(.mt-collapsed)) #ot-chip {
+            top: calc(126px + var(--safe-t, env(safe-area-inset-top, 0px))) !important;
+            max-width: calc(100vw - 24px) !important;
+          }
+          body.phase-roam:not(:has(#v10-engine-config:not(.hidden))):has(#mission-tracker.lead-only:not(.hidden):not(.mt-collapsed)) #ot-chip {
+            top: calc(156px + var(--safe-t, env(safe-area-inset-top, 0px))) !important;
+          }
+          body.phase-roam:not(:has(#v10-engine-config:not(.hidden))):has(#mission-tracker.has-lead:not(.lead-only):not(.hidden):not(.mt-collapsed)) #ot-chip {
+            top: calc(206px + var(--safe-t, env(safe-area-inset-top, 0px))) !important;
+          }
+          body.phase-roam:not(.ov-collapsed):not(:has(#v10-engine-config:not(.hidden))) #ot-chip {
+            left: calc(12px + var(--safe-l, env(safe-area-inset-left, 0px))) !important;
+            transform: none !important;
+            top: calc(108px + var(--safe-t, env(safe-area-inset-top, 0px))) !important;
+            max-width: calc(100vw - 316px) !important;
+          }
+          body.phase-roam:not(.ov-collapsed):not(:has(#v10-engine-config:not(.hidden))):has(#mission-tracker:not(.hidden):not(.mt-collapsed)) #ot-chip {
+            top: calc(126px + var(--safe-t, env(safe-area-inset-top, 0px))) !important;
+          }
+          body.phase-roam:not(.ov-collapsed):not(:has(#v10-engine-config:not(.hidden))):has(#mission-tracker.lead-only:not(.hidden):not(.mt-collapsed)) #ot-chip {
+            top: calc(156px + var(--safe-t, env(safe-area-inset-top, 0px))) !important;
+          }
+          body.phase-roam:not(.ov-collapsed):not(:has(#v10-engine-config:not(.hidden))):has(#mission-tracker.has-lead:not(.lead-only):not(.hidden):not(.mt-collapsed)) #ot-chip {
+            top: calc(206px + var(--safe-t, env(safe-area-inset-top, 0px))) !important;
+          }
+          body.phase-roam:not(:has(#v10-engine-config:not(.hidden))):has(#mission-tracker:not(.hidden):not(.mt-collapsed)):has(#ot-chip:not(.hidden)) #banner {
+            top: calc(188px + var(--safe-t, env(safe-area-inset-top, 0px))) !important;
+          }
+          body.phase-roam:not(:has(#v10-engine-config:not(.hidden))):has(#mission-tracker.lead-only:not(.hidden):not(.mt-collapsed)):has(#ot-chip:not(.hidden)) #banner {
+            top: calc(218px + var(--safe-t, env(safe-area-inset-top, 0px))) !important;
+          }
+          body.phase-roam:not(:has(#v10-engine-config:not(.hidden))):has(#mission-tracker.has-lead:not(.lead-only):not(.hidden):not(.mt-collapsed)):has(#ot-chip:not(.hidden)) #banner {
+            top: calc(268px + var(--safe-t, env(safe-area-inset-top, 0px))) !important;
+          }
+        }
         body.v6-studio-on #ot-reticle,
         body.v6-studio-on #ot-chip,
         body.v12-tour-active #ot-reticle,

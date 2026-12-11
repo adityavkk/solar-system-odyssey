@@ -10,6 +10,165 @@ const SCAN_TIME = 0.0; // legacy constant kept for compatibility
 const _SW_POS = new THREE.Vector3();
 const _SW_VEL = new THREE.Vector3();
 
+// ============================================================================
+// SurfaceFootprintPool — Fixed 36-slot pooled InstancedMesh boot-print ring
+// buffer (ZERO per-step allocation, ZERO WebGL leaks, disposed cleanly on exit)
+// ============================================================================
+class SurfaceFootprintPool {
+  constructor(opts = {}) {
+    const max = opts.max || 36;
+    this.max = max;
+    this.lifetime = opts.lifetime || 42;
+    this._cursor = 0;
+    this._seqCount = 0;
+    this._side = 1;
+    this._born = new Float32Array(max).fill(-1e5);
+    this._seq = new Float32Array(max).fill(-1e5);
+    this._alphas = new Float32Array(max);
+    this._vN = new THREE.Vector3();
+    this._vF = new THREE.Vector3();
+    this._vX = new THREE.Vector3();
+    this._mat = new THREE.Matrix4();
+
+    const geo = new THREE.PlaneGeometry(0.28, 0.44);
+    geo.rotateX(-Math.PI / 2);
+    this._alphaAttr = new THREE.InstancedBufferAttribute(this._alphas, 1);
+    geo.setAttribute('aAlpha', this._alphaAttr);
+
+    this._shader = new THREE.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -3,
+      polygonOffsetUnits: -3,
+      uniforms: {
+        uColor: { value: new THREE.Color(opts.color ?? 0x2c2a2e) },
+        uOpacity: { value: opts.opacity ?? 0.36 }
+      },
+      vertexShader: `
+        attribute float aAlpha;
+        varying vec2 vUv;
+        varying float vAlpha;
+        void main() {
+          vUv = uv;
+          vAlpha = aAlpha;
+          gl_Position = projectionMatrix * viewMatrix * modelMatrix * instanceMatrix * vec4(position, 1.0);
+        }
+      `,
+      fragmentShader: `
+        uniform vec3 uColor;
+        uniform float uOpacity;
+        varying vec2 vUv;
+        varying float vAlpha;
+        void main() {
+          if (vAlpha < 0.006) discard;
+          // Crisp, subtle oval boot-sole & heel impression with horizontal tread ribs
+          vec2 p = vUv * 2.0 - 1.0;
+          // Slight waist pinch between forefoot (p.y > 0) and heel (p.y < -0.18)
+          float wy = (p.y + 0.18) / 0.24;
+          float pinch = 1.0 - 0.16 * exp(-(wy * wy));
+          float rx = p.x / (0.78 * pinch);
+          float ry = p.y / 0.90;
+          float d = sqrt(rx * rx + ry * ry);
+          float sole = smoothstep(1.0, 0.70, d);
+          if (sole < 0.01) discard;
+          // Subtle recessed heel gap + 5 tactile Apollo-style boot tread bars
+          float hy = (p.y + 0.24) / 0.075;
+          float heelGap = 1.0 - 0.55 * exp(-(hy * hy));
+          float ribs = 0.72 + 0.28 * smoothstep(-0.2, 0.55, sin(p.y * 22.0));
+          float rimShadow = 0.80 + 0.20 * smoothstep(0.35, 0.92, d);
+          float a = sole * heelGap * ribs * vAlpha * uOpacity;
+          if (a < 0.008) discard;
+          gl_FragColor = vec4(uColor * rimShadow, a);
+        }
+      `
+    });
+
+    this.mesh = new THREE.InstancedMesh(geo, this._shader, max);
+    this.mesh.frustumCulled = false;
+    this.mesh.renderOrder = 2;
+    this._mat.makeScale(0, 0, 0);
+    for (let i = 0; i < max; i++) this.mesh.setMatrixAt(i, this._mat);
+    this.mesh.instanceMatrix.needsUpdate = true;
+    this.root = this.mesh;
+    this._disposed = false;
+  }
+
+  stamp(x, z, yaw, surfaceOrFn, t, side = null) {
+    if (this._disposed) return;
+    const s = side != null ? side : (this._side = -this._side);
+    const sy = Math.sin(yaw), cy = Math.cos(yaw);
+    const fx = x + s * 0.17 * cy;
+    const fz = z - s * 0.17 * sy;
+    const hC = surfaceOrFn
+      ? (typeof surfaceOrFn === 'function' ? surfaceOrFn(fx, fz) : surfaceOrFn.getHeight(fx, fz))
+      : 0;
+    const hX = surfaceOrFn
+      ? (typeof surfaceOrFn === 'function' ? surfaceOrFn(fx + 0.18, fz) : surfaceOrFn.getHeight(fx + 0.18, fz))
+      : hC;
+    const hZ = surfaceOrFn
+      ? (typeof surfaceOrFn === 'function' ? surfaceOrFn(fx, fz + 0.18) : surfaceOrFn.getHeight(fx, fz + 0.18))
+      : hC;
+
+    this._vN.set(hC - hX, 0.18, hC - hZ).normalize();
+    this._vF.set(sy, 0, cy).addScaledVector(this._vN, -(sy * this._vN.x + cy * this._vN.z));
+    if (this._vF.lengthSq() < 1e-5) this._vF.set(0, 0, 1);
+    else this._vF.normalize();
+    this._vX.crossVectors(this._vN, this._vF).normalize();
+
+    this._mat.makeBasis(this._vX, this._vN, this._vF).setPosition(fx, hC + 0.042, fz);
+    const idx = this._cursor;
+    this._cursor = (this._cursor + 1) % this.max;
+    this._seqCount += 1;
+    this._born[idx] = t;
+    this._seq[idx] = this._seqCount;
+    this._alphas[idx] = 1.0;
+    this.mesh.setMatrixAt(idx, this._mat);
+    this.mesh.instanceMatrix.needsUpdate = true;
+    this._alphaAttr.needsUpdate = true;
+  }
+
+  update(t) {
+    if (this._disposed) return;
+    let dirty = false;
+    const curSeq = this._seqCount;
+    const max = this.max;
+    const fadeTail = 10;
+    for (let i = 0; i < max; i++) {
+      const age = t - this._born[i];
+      let next = 0;
+      if (age >= 0 && age < this.lifetime) {
+        const timeK = clamp(1 - Math.max(0, age / this.lifetime - 0.55) / 0.45, 0, 1);
+        const ringAge = curSeq - this._seq[i];
+        const ringK = ringAge <= (max - fadeTail) ? 1.0 : clamp((max - ringAge) / fadeTail, 0, 1);
+        next = timeK * ringK;
+      }
+      if (Math.abs(next - this._alphas[i]) > 0.002) {
+        this._alphas[i] = next;
+        dirty = true;
+      }
+    }
+    if (dirty) this._alphaAttr.needsUpdate = true;
+  }
+
+  clear() {
+    if (this._disposed) return;
+    this._born.fill(-1e5);
+    this._seq.fill(-1e5);
+    this._alphas.fill(0);
+    this._seqCount = 0;
+    this._alphaAttr.needsUpdate = true;
+  }
+
+  dispose() {
+    if (this._disposed) return;
+    this._disposed = true;
+    this.mesh.geometry?.dispose?.();
+    this._shader?.dispose?.();
+    this.mesh.dispose?.();
+  }
+}
+
 class PlanetSurfaceWorld {
   constructor() {
     this.scene = new THREE.Scene();
@@ -423,11 +582,15 @@ class PlanetSurfaceWorld {
     }
     this.shoulderDrone = typeof CompanionDrone !== 'undefined' ? new CompanionDrone(this.mission?.color || 0x6ee7ff) : null;
     if (this.shoulderDrone) this.worldGroup.add(this.shoulderDrone.root);
-    this.footprints = (this.spec.mode !== 'clouddeck' && typeof FootprintTrail !== 'undefined')
-      ? new FootprintTrail({ max: 64, lifetime: 34, color: this._footprintColor(), opacity: 0.76 })
+    this.footprints = (this.spec.mode !== 'clouddeck')
+      ? new SurfaceFootprintPool({ max: 36, lifetime: 42, color: this._footprintColor(), opacity: 0.36 })
       : null;
     if (this.footprints) this.worldGroup.add(this.footprints.root);
     this._stepSide = 1;
+    this._fpDistAcc = 0;
+    this._fpLastX = 0;
+    this._fpLastZ = 13;
+    this._fpHasLast = true;
     this._prevYaw = Math.PI;
     this._buildV5Tools?.();
 
@@ -472,8 +635,15 @@ class PlanetSurfaceWorld {
     this._exitPlanetModule?.();
     this._exitToys();
     this._exitV5Tools?.();
+    this._disposeRoverWake?.();
     this.shoulderDrone = null;
-    this.footprints = null;
+    if (this.footprints) {
+      if (this.footprints.root?.parent) this.footprints.root.parent.remove(this.footprints.root);
+      this.footprints.dispose?.();
+      this.footprints = null;
+    }
+    this._fpDistAcc = 0;
+    this._fpHasLast = false;
     audio.jet(false);
     audio?.updateSurfaceAmbience?.(this.bodyId, false);
     this.active = false;
@@ -1073,6 +1243,14 @@ class PlanetSurfaceWorld {
         } else if (impactV < -5 || dropPeakH > 4.5) {
           this._land(Math.max(-impactV, dropPeakH > 4.5 ? 8.5 : 0), dropPeakH);
         }
+        if (!deckless && spec.mode !== 'clouddeck' && this.footprints && dropPeakH > 0.45) {
+          this.footprints.stamp(this.pos.x, this.pos.z, this.yaw, this, t, -1);
+          this.footprints.stamp(this.pos.x, this.pos.z, this.yaw, this, t, 1);
+          this._fpLastX = this.pos.x;
+          this._fpLastZ = this.pos.z;
+          this._fpHasLast = true;
+          this._fpDistAcc = 0;
+        }
         // Big low-G leap payoff (airT >= 1.8 s or >= 20 m horizontal leap, 12 s cooldown)
         if (!deckless && (hangT >= 1.8 || leapDist >= 20) && dropPeakH >= 1.2 && this._leapStuntCd <= 0) {
           this._leapStuntCd = 12.0;
@@ -1110,20 +1288,43 @@ class PlanetSurfaceWorld {
     }
     if (this.fellT > 0) this.fellT -= dt;
 
-    // 3. Footsteps, fading boot footprints & gravity-tuned dust arcs
+    // 3. Footsteps, distance-pooled boot footprints (~1.15 m stride) & gravity-tuned dust arcs
     const effGrav = spec.gravity * gravScale;
+    if (this.grounded && !deckless && spec.mode !== 'clouddeck' && this.footprints) {
+      if (!this._fpHasLast) {
+        this._fpLastX = this.pos.x;
+        this._fpLastZ = this.pos.z;
+        this._fpHasLast = true;
+      } else {
+        const dStep = Math.hypot(this.pos.x - this._fpLastX, this.pos.z - this._fpLastZ);
+        if (dStep > 6.0) {
+          this._fpLastX = this.pos.x;
+          this._fpLastZ = this.pos.z;
+          this._fpDistAcc = 0;
+        } else if (dStep > 0.001) {
+          this._fpDistAcc += dStep;
+          this._fpLastX = this.pos.x;
+          this._fpLastZ = this.pos.z;
+          if (this._fpDistAcc >= 1.15) {
+            this._fpDistAcc = this._fpDistAcc % 1.15;
+            this._stepSide = -(this._stepSide || 1);
+            this.footprints.stamp(this.pos.x, this.pos.z, this.yaw, this, t, this._stepSide);
+          }
+        }
+      }
+    } else if (!this.grounded) {
+      this._fpHasLast = false;
+    }
     if (this.grounded && planar > 2.0 && !deckless) {
       this.stepT -= dt * (planar / 11.2);
       if (this.stepT <= 0) {
         this.stepT = effGrav < 10 ? 0.40 : 0.28;
         audio.footstep(spec.mode === 'clouddeck' ? 0.9 : 0.4);
         if (spec.mode !== 'clouddeck') {
-          this._stepSide = -(this._stepSide || 1);
-          const rx = Math.cos(this.yaw) * 0.16 * this._stepSide;
-          const rz = -Math.sin(this.yaw) * 0.16 * this._stepSide;
+          const rx = Math.cos(this.yaw) * 0.16 * (this._stepSide || 1);
+          const rz = -Math.sin(this.yaw) * 0.16 * (this._stepSide || 1);
           const fx_ = this.pos.x + rx, fz = this.pos.z + rz;
           const fy = this.getHeight(fx_, fz);
-          this.footprints?.stamp(this.pos.x, this.pos.z, this.yaw, (x, z) => this.getHeight(x, z), t, this._stepSide);
           _SW_POS.set(fx_, fy + 0.10, fz);
           _SW_VEL.set(-this.vel.x * 0.10, effGrav < 10 ? 1.35 : 0.85, -this.vel.z * 0.10);
           this.fx.spawn(_SW_POS, {
@@ -1183,7 +1384,6 @@ class PlanetSurfaceWorld {
       getHeight: (spec.mode !== 'clouddeck') ? (x, z) => this.getHeight(x, z) : null
     });
     this.shoulderDrone?.update(dt, t, this.pos, this.yaw, interestPos);
-    this.footprints?.update(t);
 
     // Suit Mk.III holographic glider winglets visual attached to astronaut backpack
     if (this._wingGliding) {
@@ -1320,6 +1520,8 @@ class PlanetSurfaceWorld {
     this._updatePlanetModule?.(dt, t, callbacks);
     this._updateRoute(dt, t, callbacks);
     this._updateV5Tools?.(dt, t, callbacks);
+    this.footprints?.update(t);
+    this._updateRoverWake?.(dt, t);
     this.fx.update(dt);
   }
 
@@ -1328,12 +1530,15 @@ class PlanetSurfaceWorld {
   }
 
   _footprintColor() {
-    if (this.bodyId === 'comet') return 0x8fbcd9;
-    if (this.bodyId === 'europa' || this.bodyId === 'haumea' || this.bodyId === 'eris') return 0x264766;
+    if (this.bodyId === 'comet') return 0x42586e;
+    if (this.bodyId === 'europa' || this.bodyId === 'enceladus' || this.bodyId === 'haumea' || this.bodyId === 'eris') return 0x4e6c88;
+    if (this.bodyId === 'triton') return 0x6c5460;
+    if (this.bodyId === 'ceres') return 0x262930;
     const hex = this._dustColor();
     const r = (hex >> 16) & 255, g = (hex >> 8) & 255, b = hex & 255;
     const lum = (r * 0.299 + g * 0.587 + b * 0.114) / 255;
-    const k = lum > 0.5 ? 0.20 : 0.24;
+    // Gently darkened relative to ground color for subtle, physically grounded boot impressions
+    const k = lum > 0.55 ? 0.44 : 0.38;
     return ((Math.round(r * k) & 255) << 16) | ((Math.round(g * k) & 255) << 8) | (Math.round(b * k) & 255);
   }
 

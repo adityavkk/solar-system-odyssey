@@ -477,6 +477,7 @@ function enterPlanetSurface(base) {
   updateControlVisibility();
   updateHudReadouts();
   audio.land();
+  audio.setSurfaceAmbience?.(base.bodyId);
 
   const meta = getBodyMeta(base.bodyId);
   if (typeof CosmicEvents !== 'undefined') CosmicEvents.clearEntryFX?.();
@@ -526,6 +527,7 @@ function leaveSurfaceToSpace(instant = false) {
   G._returnToExoFlyMode = false;
   resetTransient();
   surface.exit();
+  audio.stopSurfaceAmbience?.();
   if (typeof CosmicEvents !== 'undefined') CosmicEvents.clearEntryFX?.();
 
   const fade = $('entry-flash');

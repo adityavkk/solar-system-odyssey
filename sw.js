@@ -1,6 +1,5 @@
-// Solar System Odyssey v12.2 — Offline-Ready Service Worker
-const CACHE_NAME = 'sso-v12-2-cache';
-const CACHE_PREFIX = 'sso-';
+// Odyssey v13.0 — Offline-Ready Service Worker
+const CACHE_NAME = 'odyssey-v13-cache';
 
 const PRECACHE_URLS = [
   './index.html',
@@ -33,7 +32,7 @@ self.addEventListener('activate', (event) => {
       .then((keys) =>
         Promise.all(
           keys
-            .filter((key) => key.startsWith(CACHE_PREFIX) && key !== CACHE_NAME)
+            .filter((key) => (key.startsWith('odyssey-') || key.startsWith('sso-')) && key !== CACHE_NAME)
             .map((key) => caches.delete(key))
         )
       )
@@ -91,10 +90,16 @@ async function sliceRangeResponse(response, rangeHeader) {
 
 async function networkFirstHtml(req, url) {
   const cache = await caches.open(CACHE_NAME);
-  // Deduplicate equivalent main-bundle routes (/, /index.html, /CosmicSpellExplorer-v5.html) under one cache key (~9 MB instead of ~27 MB)
+  // Deduplicate equivalent main-bundle routes (/, /index.html, /v5.html, /CosmicSpellExplorer-v5.html) under one cache key
+  const scopePath = (self.location && self.location.href)
+    ? new URL('./', self.location.href).pathname
+    : '/';
+  const relPath = url.pathname.startsWith(scopePath)
+    ? url.pathname.slice(scopePath.length)
+    : null;
   const isMainBundle =
-    url.pathname.endsWith('/') ||
-    /\/(?:index|v5|CosmicSpellExplorer-v5)\.html$/i.test(url.pathname);
+    relPath === '' ||
+    /^(?:index|v5|CosmicSpellExplorer-v5)\.html$/i.test(relPath || '');
   const canonicalKey = isMainBundle ? './index.html' : (url.origin + url.pathname);
   try {
     const networkRes = await fetch(req);
@@ -103,14 +108,20 @@ async function networkFirstHtml(req, url) {
     }
     return networkRes;
   } catch (_) {
-    const cached =
-      (await cache.match(canonicalKey)) ||
-      (await cache.match(req)) ||
-      (await cache.match('./index.html'));
-    if (cached) return cached;
-    return new Response('Solar System Odyssey is offline. Reconnect once to update the app cache.', {
+    if (isMainBundle) {
+      const cached =
+        (await cache.match('./index.html')) ||
+        (await cache.match(req));
+      if (cached) return cached;
+    } else {
+      const cached =
+        (await cache.match(req)) ||
+        (await cache.match(canonicalKey));
+      if (cached) return cached;
+    }
+    return new Response('Odyssey is offline. Reconnect once to update the app cache.', {
       status: 503,
-      statusText: 'Service Unavailable',
+      statusText: 'Offline',
       headers: { 'Content-Type': 'text/plain; charset=utf-8' }
     });
   }

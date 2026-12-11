@@ -1033,7 +1033,18 @@ void main() {
 #endif
   vec3 H = normalize(L + V);
   float nh = max(dot(N, H), 0.0001);
+#ifdef S_EARTH
+  // Subtle sunlit ocean solar specular glint masked strictly to water areas
+  vec3 R = reflect(-L, N);
+  float rv = max(dot(R, V), 0.0001);
+  float oceanGlint = pow(rv, 28.0) * smoothstep(0.0, 0.04, dot(R, V));
+  float glintFres = 0.68 + 0.52 * pow(clamp(1.0 - ndv, 0.0, 1.0), 2.5);
+  vec3 glintCol = mix(vec3(1.0, 0.96, 0.89), vec3(1.0, 0.76, 0.52), smoothstep(0.30, 0.03, ndlG));
+  float oceanSun = oceanMask * smoothstep(0.01, 0.24, ndlG) * shadow;
+  col += oceanSun * (oceanGlint * 0.78 * glintFres + pow(nh, 14.0) * 0.06) * glintCol;
+#else
   col += specMask * (pow(nh, 70.0) * 1.35 + pow(nh, 12.0) * 0.10) * day * shadow * vec3(1.0, 0.95, 0.85);
+#endif
   float fBase = clamp(1.0 - ndv, 0.0, 1.0);
   float fres = fBase * fBase * fBase;
   float lit = smoothstep(-0.36, 0.34, ndlG);
@@ -1046,16 +1057,29 @@ void main() {
   col += (uAtmo * 0.14 * uAtmoStr + vec3(0.06, 0.08, 0.13)) * nightRim;
 #endif
   float tm = ndlG * 5.8;
+  // Physically motivated Rayleigh twilight envelope across the solar day/night transition [-0.12, +0.22]
+  float twBand = smoothstep(-0.12, 0.03, ndlG) * smoothstep(0.22, 0.04, ndlG);
+  float twPhase = smoothstep(-0.08, 0.14, ndlG);
+  float twLimb = 0.58 + 0.62 * fBase;
 #ifdef S_EARTH
-  // Narrow realistic golden twilight scatter strictly on Earth (never a wide muddy rust stripe across oceans)
-  col += vec3(1.0, 0.62, 0.28) * exp(-tm * tm * 18.0) * 0.045 * (1.0 - oceanMask * 0.65) * uAtmoStr;
+  // Warm amber-rose Rayleigh twilight scattering along Earth's terminator (keeps daylight & night city lights crisp)
+  vec3 earthTw = mix(vec3(0.92, 0.36, 0.42), vec3(1.0, 0.66, 0.34), twPhase);
+  col += earthTw * twBand * twLimb * (0.58 + 0.42 * (1.0 - oceanMask)) * 0.105 * uAtmoStr * shadow;
+  col += vec3(1.0, 0.56, 0.36) * exp(-tm * tm * 14.0) * fBase * 0.055 * uAtmoStr * shadow;
   // Strictly gate Earth city lights across golden twilight into the night side
   col += emissive * smoothstep(0.14, -0.18, ndlG);
 #elif defined(S_MARS)
-  col += vec3(1.0, 0.52, 0.24) * exp(-tm * tm * 2.2) * 0.14 * uAtmoStr;
+  // Dusty peach-ochre Rayleigh/aerosol scattering across Mars's twilight terminator
+  vec3 marsTw = mix(vec3(0.88, 0.44, 0.30), vec3(0.98, 0.68, 0.42), twPhase);
+  col += marsTw * twBand * twLimb * 0.19 * uAtmoStr * shadow;
+  col += vec3(0.96, 0.56, 0.32) * exp(-tm * tm * 2.4) * 0.065 * uAtmoStr * shadow;
   col += emissive * smoothstep(0.12, -0.20, ndlG);
 #elif defined(S_TITAN)
-  col += vec3(1.0, 0.58, 0.20) * exp(-tm * tm * 1.4) * 0.16 * uAtmoStr;
+  // Dense organic-haze golden-amber twilight glow across Titan's terminator
+  float tTw = smoothstep(-0.14, 0.03, ndlG) * smoothstep(0.23, 0.04, ndlG);
+  vec3 titanTw = mix(vec3(0.94, 0.48, 0.16), vec3(1.0, 0.74, 0.32), twPhase);
+  col += titanTw * tTw * twLimb * 0.13 * uAtmoStr * shadow;
+  col += vec3(1.0, 0.58, 0.22) * exp(-tm * tm * 1.6) * 0.055 * uAtmoStr * shadow;
   col += emissive * smoothstep(0.12, -0.20, ndlG);
 #elif defined(S_ICEGIANT)
   // Pure cool deep-sapphire / cyan atmospheric wrap on Neptune & Uranus — ZERO reddish-magenta terminator stripe!
@@ -1067,7 +1091,11 @@ void main() {
   col += vec3(0.95, 0.88, 0.74) * exp(-tm * tm * 2.2) * 0.065 * uAtmoStr;
   col += emissive * smoothstep(0.12, -0.20, ndlG);
 #elif defined(S_VENUS)
-  col += vec3(1.0, 0.84, 0.52) * exp(-tm * tm * 1.6) * 0.09 * uAtmoStr;
+  // Super-dense sulfuric cloud golden-amber twilight refraction across Venus's terminator
+  float vTw = smoothstep(-0.14, 0.03, ndlG) * smoothstep(0.23, 0.04, ndlG);
+  vec3 venusTw = mix(vec3(0.96, 0.60, 0.24), vec3(1.0, 0.84, 0.48), twPhase);
+  col += venusTw * vTw * twLimb * 0.115 * uAtmoStr * shadow;
+  col += vec3(1.0, 0.80, 0.46) * exp(-tm * tm * 1.8) * 0.045 * uAtmoStr * shadow;
   col += emissive * smoothstep(0.12, -0.20, ndlG);
 #else
   col += uAtmo * exp(-tm * tm * 2.5) * 0.04 * uAtmoStr;

@@ -107,7 +107,7 @@ const EngineConfig = (() => {
   const PRESETS = {
     balanced: {
       id: 'balanced', name: 'Balanced Default', short: 'Balanced', icon: '◎',
-      desc: 'Factory-calibrated Solar System Odyssey baseline',
+      desc: 'Factory-calibrated Odyssey baseline',
       values: {}
     },
     turbo: {

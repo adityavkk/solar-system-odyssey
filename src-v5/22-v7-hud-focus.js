@@ -205,6 +205,60 @@ const HUDFocus = (() => {
     };
   }
 
+  function _getConstellationSky() {
+    try {
+      if (typeof constellationSky !== 'undefined' && constellationSky) return constellationSky;
+    } catch {}
+    return (typeof window !== 'undefined' && window.__cosmicGame?.constellationSky) || null;
+  }
+
+  function _isConstellationsOn() {
+    const sky = _getConstellationSky();
+    if (sky) return !!(sky.visible || sky.group?.visible);
+    try { if (typeof SAVE !== 'undefined' && SAVE) return SAVE.constellationsOn === true; } catch {}
+    return false;
+  }
+
+  function _syncConstellationMenuBtn() {
+    const b = _el('btn-v13-constellations');
+    if (!b) return;
+    const on = _isConstellationsOn();
+    b.classList.toggle('on', on);
+    b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    b.innerHTML = on
+      ? '<span>✨ Constellation Lines</span><span class="v7-mm-pill" style="flex-shrink:0;font:700 9px/1 var(--font-mono,ui-monospace,monospace);padding:2px 5px;border-radius:3px;background:rgba(110,231,255,0.22);border:1px solid rgba(110,231,255,0.65);color:#aef6ff;letter-spacing:0.35px">✓ ON</span>'
+      : '<span>✨ Constellation Lines</span><span class="v7-mm-pill" style="flex-shrink:0;font:600 9px/1 var(--font-mono,ui-monospace,monospace);padding:2px 5px;border-radius:3px;background:rgba(8,15,30,0.72);border:1px solid rgba(132,188,226,0.26);color:#8aa6c6;letter-spacing:0.35px">OFF</span>';
+  }
+
+  function toggleConstellations(force) {
+    const next = force !== undefined ? !!force : !_isConstellationsOn();
+    const sky = _getConstellationSky();
+    if (sky) {
+      if (typeof sky.toggle === 'function') sky.toggle(next);
+      else sky.setVisible?.(next);
+    }
+    try {
+      if (typeof SAVE !== 'undefined' && SAVE) {
+        SAVE.constellationsOn = next;
+        if (typeof persistSave === 'function') persistSave();
+      }
+    } catch {}
+    _el('sc-tog-const')?.classList.toggle('on', next);
+    _syncConstellationMenuBtn();
+    try { if (typeof audio !== 'undefined') audio?.tick?.(); } catch {}
+    try {
+      if (typeof showBanner === 'function') {
+        showBanner(
+          next
+            ? '<b>✨ Constellation Lines ON</b> · Silver-cyan Hipparcos star atlas'
+            : '<b>✨ Constellation Lines OFF</b> · Pure deep-space sky',
+          2.4
+        );
+      }
+    } catch {}
+    return next;
+  }
+
   function _makeQuickModeBtn(id, html, title, onClick) {
     const b = document.createElement('button');
     b.type = 'button'; b.id = id; b.className = 'pill-btn v7-mm-item'; b.title = title; b.innerHTML = html;
@@ -280,6 +334,13 @@ const HUDFocus = (() => {
       v9Host.appendChild(_makeQuickModeBtn('btn-v12-comet', '☄ Comet 67P Rendezvous', 'Fly to bilobed Comet 67P with active outgassing cryo-jets',
         () => window.CosmicEvents?.flyToComet?.('comet_67p')));
     }
+    if (v9Host && !_el('btn-v13-constellations')) {
+      const constBtn = _makeQuickModeBtn('btn-v13-constellations', '✨ Constellation Lines', 'Toggle delicate silver-cyan space constellation overlay',
+        () => toggleConstellations());
+      constBtn.setAttribute('aria-pressed', 'false');
+      v9Host.appendChild(constBtn);
+      _syncConstellationMenuBtn();
+    }
     if (v9Host && !_el('btn-v9-visor')) {
       const visorBtn = _makeQuickModeBtn('btn-v9-visor', '◎ Field Analysis Visor <kbd>F</kbd>', 'Toggle Surface Field Analysis Visor (F)',
         () => window.SurfaceExpedition?.toggleVisor?.());
@@ -333,6 +394,7 @@ const HUDFocus = (() => {
     if (!_modesMenu) return;
     if (_legendOpen) closeKeyLegend();
     _syncSurfaceModeItems(_getGame());
+    _syncConstellationMenuBtn();
     _positionModesMenu();
     _modesOpen = true;
     _setCalm(false);
@@ -664,6 +726,7 @@ const HUDFocus = (() => {
     openModesMenu, closeModesMenu, toggleModesMenu,
     openKeyLegend, closeKeyLegend, closeKeysLegend: closeKeyLegend, toggleKeyLegend,
     noteOverviewInteract, cancelOverviewIdle, setOverviewPinned, toggleOverview,
+    toggleConstellations,
     wakeHud: _noteCalmActivity
   };
 

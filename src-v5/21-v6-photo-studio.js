@@ -1,5 +1,5 @@
 // ============================================================================
-// 21-v6-photo-studio.js — Solar System Odyssey v6.0
+// 21-v6-photo-studio.js — Odyssey Mission Photo Studio
 // HUD-Free NASA Mission Postcard Photo Studio (Spaceflight, Surface, Galaxy,
 // Rocket Launch, and Earth Stargazing).
 // Zero Three.js allocations, zero persistent HUD bloat when closed, and
@@ -17,6 +17,12 @@ const PhotoStudio = (() => {
     { id: 'classic', label: 'NASA Classic' },
     { id: 'minimal', label: 'Minimal' },
     { id: 'clean', label: 'Clean Full-Bleed' }
+  ];
+
+  const ASPECTS = [
+    { id: 'full', label: 'Full (16:9)', shortLabel: '16:9', tag: '16:9 FULL', ratio: 16 / 9 },
+    { id: 'cinema', label: 'Cinema (2.39:1)', shortLabel: '2.39:1', tag: '2.39:1 CINEMA', ratio: 2.39 },
+    { id: 'postcard', label: 'Postcard (4:3)', shortLabel: '4:3', tag: '4:3 POSTCARD', ratio: 4 / 3 }
   ];
 
   const ORBIT_SUBTITLES = {
@@ -44,6 +50,7 @@ const PhotoStudio = (() => {
   let _active = false;
   let _mode = 'roam';
   let _gridOn = true;
+  let _aspectId = 'full';
   let _styleIdx = 0;
   let _shipVisible = true;
   let _flyShipVisible = true;
@@ -59,11 +66,12 @@ const PhotoStudio = (() => {
   let _lastHookMs = 0;
 
   let _lastDataUrl = null;
-  let _lastSlug = 'solar-system-odyssey';
+  let _lastSlug = 'odyssey';
   let _toastTimer = null;
   let _flashTimer = null;
 
   let _stylesInjected = false;
+  let _matteEl = null;
   let _vfEl = null;
   let _barEl = null;
   let _flashEl = null;
@@ -261,14 +269,52 @@ const PhotoStudio = (() => {
         display: none !important;
       }
 
-      /* Whisper-delicate optical rule-of-thirds viewfinder */
+      /* Subtle translucent cinema / postcard framing matte overlay (Studio only) */
+      #v6-studio-matte {
+        position: fixed;
+        inset: 0;
+        z-index: 31;
+        pointer-events: none;
+      }
+      #v6-studio-matte.hidden { display: none !important; }
+      .v6-matte-bar {
+        position: absolute;
+        background: rgba(3, 6, 13, 0.80);
+        backdrop-filter: blur(2px);
+        -webkit-backdrop-filter: blur(2px);
+        transition: width 0.2s ease, height 0.2s ease;
+      }
+      .v6-matte-t { top: 0; left: 0; right: 0; height: 0; }
+      .v6-matte-b { bottom: 0; left: 0; right: 0; height: 0; }
+      .v6-matte-l { top: 0; bottom: 0; left: 0; width: 0; }
+      .v6-matte-r { top: 0; bottom: 0; right: 0; width: 0; }
+      .v6-matte-aperture {
+        position: absolute;
+        border: 1px solid rgba(172, 228, 255, 0.30);
+        box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.35);
+        box-sizing: border-box;
+        transition: left 0.2s ease, top 0.2s ease, width 0.2s ease, height 0.2s ease;
+      }
+      .v6-matte-tag {
+        position: absolute;
+        top: 8px;
+        right: 10px;
+        font-family: var(--font-mono, ui-monospace, Menlo, Consolas, monospace);
+        font-size: 9.5px;
+        font-weight: 700;
+        letter-spacing: 1.1px;
+        color: rgba(186, 232, 255, 0.56);
+        text-shadow: 0 1px 4px rgba(0, 0, 0, 0.85);
+      }
+
+      /* Whisper-delicate optical rule-of-thirds viewfinder (never baked into PNG) */
       #v6-studio-vf {
         position: fixed;
         inset: 0;
         z-index: 32;
         pointer-events: none;
         opacity: 1;
-        transition: opacity 0.22s ease;
+        transition: opacity 0.2s ease;
       }
       #v6-studio-vf.hidden { display: none !important; }
       #v6-studio-vf.grid-off { opacity: 0; }
@@ -276,10 +322,12 @@ const PhotoStudio = (() => {
       .v6-vf-frame {
         position: absolute;
         inset: max(22px, env(safe-area-inset-top, 22px)) max(24px, env(safe-area-inset-right, 24px)) calc(78px + env(safe-area-inset-bottom, 0px)) max(24px, env(safe-area-inset-left, 24px));
+        transition: left 0.2s ease, top 0.2s ease, width 0.2s ease, height 0.2s ease;
       }
       .v6-vf-line {
         position: absolute;
-        background: rgba(186, 230, 255, 0.14);
+        background: rgba(196, 236, 255, 0.22);
+        box-shadow: 0 0 1px rgba(0, 0, 0, 0.45);
       }
       .v6-vf-v1 { left: 33.3333%; top: 0; bottom: 0; width: 1px; }
       .v6-vf-v2 { left: 66.6666%; top: 0; bottom: 0; width: 1px; }
@@ -382,6 +430,47 @@ const PhotoStudio = (() => {
         height: 20px;
         background: rgba(132, 188, 226, 0.20);
         flex-shrink: 0;
+      }
+
+      .v6-st-aspect {
+        display: inline-flex;
+        align-items: center;
+        gap: 2px;
+        padding: 2px;
+        border-radius: 999px;
+        background: rgba(10, 19, 36, 0.78);
+        border: 1px solid rgba(132, 188, 226, 0.24);
+        flex-shrink: 0;
+      }
+      .v6-st-asp {
+        appearance: none;
+        border: 1px solid transparent;
+        background: transparent;
+        color: #b7d3ec;
+        height: 32px;
+        padding: 0 9px;
+        border-radius: 999px;
+        font-size: 11px;
+        font-weight: 600;
+        font-family: inherit;
+        letter-spacing: 0.2px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        white-space: nowrap;
+        transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease, transform 0.12s ease;
+      }
+      .v6-st-asp:hover {
+        background: rgba(24, 48, 78, 0.75);
+        color: #ffffff;
+      }
+      .v6-st-asp:active { transform: scale(0.96); }
+      .v6-st-asp.on {
+        background: rgba(24, 70, 106, 0.90);
+        border-color: rgba(110, 231, 255, 0.68);
+        color: #ffffff;
+        box-shadow: 0 0 10px rgba(110, 231, 255, 0.18);
       }
 
       .v6-st-fov {
@@ -567,12 +656,47 @@ const PhotoStudio = (() => {
         border-color: rgba(110, 231, 255, 0.48);
       }
 
+      @media (max-width: 780px) {
+        .v6-st-asp .v6-asp-word { display: none; }
+      }
       @media (max-width: 640px) {
         #v6-studio-bar { gap: 4px; padding: 5px 6px; }
         .v6-st-btn { height: 34px; padding: 0 9px; font-size: 11.5px; }
         .v6-st-btn .v6-lbl-opt { display: none; }
         #v6-studio-toast { right: 50%; transform: translate(50%, 10px) scale(0.98); }
         #v6-studio-toast.show { transform: translate(50%, 0) scale(1); }
+      }
+
+      /* 44px touch targets inside Photo Studio drawer on touch viewports */
+      body.touch-ui #v6-studio-bar .v6-st-btn,
+      body.touch-ui #v6-studio-bar .v6-st-asp,
+      body.touch-ui #v6-studio-bar .v6-st-fov,
+      body.touch-ui #v6-studio-bar .v6-st-fov button,
+      body.touch-ui #v6-studio-toast .v6-toast-dl,
+      body.touch-ui #v6-studio-toast .v6-toast-x {
+        min-height: 44px;
+        height: 44px;
+      }
+      body.touch-ui #v6-studio-bar .v6-st-asp,
+      body.touch-ui #v6-studio-bar .v6-st-fov button,
+      body.touch-ui #v6-studio-toast .v6-toast-x {
+        min-width: 44px;
+      }
+      @media (pointer: coarse) {
+        #v6-studio-bar .v6-st-btn,
+        #v6-studio-bar .v6-st-asp,
+        #v6-studio-bar .v6-st-fov,
+        #v6-studio-bar .v6-st-fov button,
+        #v6-studio-toast .v6-toast-dl,
+        #v6-studio-toast .v6-toast-x {
+          min-height: 44px;
+          height: 44px;
+        }
+        #v6-studio-bar .v6-st-asp,
+        #v6-studio-bar .v6-st-fov button,
+        #v6-studio-toast .v6-toast-x {
+          min-width: 44px;
+        }
       }
     `;
     document.head.appendChild(st);
@@ -586,6 +710,24 @@ const PhotoStudio = (() => {
   function _ensureDom() {
     if (typeof document === 'undefined') return;
     _injectStyles();
+
+    if (!_matteEl || !_matteEl.isConnected) {
+      _matteEl = document.getElementById('v6-studio-matte');
+      if (!_matteEl) {
+        _matteEl = document.createElement('div');
+        _matteEl.id = 'v6-studio-matte';
+        _matteEl.className = 'hidden';
+        _matteEl.setAttribute('aria-hidden', 'true');
+        _matteEl.innerHTML = `
+          <div class="v6-matte-bar v6-matte-t"></div>
+          <div class="v6-matte-bar v6-matte-b"></div>
+          <div class="v6-matte-bar v6-matte-l"></div>
+          <div class="v6-matte-bar v6-matte-r"></div>
+          <div class="v6-matte-aperture"><span class="v6-matte-tag" id="v6-matte-tag"></span></div>
+        `;
+        document.body.appendChild(_matteEl);
+      }
+    }
 
     if (!_vfEl || !_vfEl.isConnected) {
       _vfEl = document.getElementById('v6-studio-vf');
@@ -620,9 +762,14 @@ const PhotoStudio = (() => {
         _barEl.setAttribute('role', 'toolbar');
         _barEl.setAttribute('aria-label', 'NASA Mission Photo Studio Controls');
         _barEl.innerHTML = `
-          <button type="button" class="v6-st-btn on" id="v6-st-grid" title="Toggle rule-of-thirds viewfinder grid" aria-label="Toggle Grid">
-            <span>⊞</span><span class="v6-lbl-opt">Grid</span>
+          <button type="button" class="v6-st-btn on" id="v6-st-grid" title="Toggle rule-of-thirds composition grid (viewfinder only)" aria-label="Toggle Rule-of-Thirds Grid" aria-pressed="true">
+            <span>#</span><span>Grid</span>
           </button>
+          <div class="v6-st-aspect" id="v6-st-aspect" role="group" aria-label="Framing Aspect Ratio">
+            <button type="button" class="v6-st-asp on" data-aspect="full" title="Full viewport framing (16:9)" aria-pressed="true"><span class="v6-asp-word">Full&nbsp;</span>16:9</button>
+            <button type="button" class="v6-st-asp" data-aspect="cinema" title="Anamorphic cinema letterbox framing (2.39:1)" aria-pressed="false"><span class="v6-asp-word">Cinema&nbsp;</span>2.39:1</button>
+            <button type="button" class="v6-st-asp" data-aspect="postcard" title="Classic mission postcard framing (4:3)" aria-pressed="false"><span class="v6-asp-word">Postcard&nbsp;</span>4:3</button>
+          </div>
           <button type="button" class="v6-st-btn on" id="v6-st-ship" title="Toggle player spacecraft visibility" aria-label="Toggle Ship Visibility">
             <span>🚀</span><span class="v6-lbl-opt">Ship</span>
           </button>
@@ -641,7 +788,7 @@ const PhotoStudio = (() => {
             <span class="v6-st-dots" id="v6-st-style-dots" aria-hidden="true"><i class="on"></i><i></i><i></i></span>
           </button>
           <span class="v6-st-sep" aria-hidden="true"></span>
-          <button type="button" class="v6-st-btn primary" id="v6-st-capture" title="Capture NASA mission postcard PNG">
+          <button type="button" class="v6-st-btn primary" id="v6-st-capture" title="Capture Odyssey mission postcard PNG">
             <span>📸 Save Postcard</span>
           </button>
           <button type="button" class="v6-st-btn done" id="v6-st-close" title="Exit Photo Studio (Esc)">
@@ -655,6 +802,12 @@ const PhotoStudio = (() => {
         _barEl.querySelector('#v6-st-grid').addEventListener('click', e => {
           e.stopPropagation();
           toggleGrid();
+        });
+        _barEl.querySelectorAll('#v6-st-aspect .v6-st-asp').forEach(btn => {
+          btn.addEventListener('click', e => {
+            e.stopPropagation();
+            setAspect(btn.dataset.aspect);
+          });
         });
         _barEl.querySelector('#v6-st-ship').addEventListener('click', e => {
           e.stopPropagation();
@@ -734,6 +887,90 @@ const PhotoStudio = (() => {
     }
   }
 
+  function _computeFrameRect(vw, vh, aspectId) {
+    const w = Math.max(1, vw);
+    const h = Math.max(1, vh);
+    if (aspectId === 'full') return { x: 0, y: 0, w, h, masked: false };
+    const asp = ASPECTS.find(a => a.id === aspectId);
+    const target = asp ? asp.ratio : (w / h);
+    const cur = w / h;
+    if (Math.abs(cur - target) < 0.015) return { x: 0, y: 0, w, h, masked: false };
+    if (cur < target) {
+      const fh = Math.max(1, Math.round(w / target));
+      const fy = Math.max(0, Math.round((h - fh) * 0.5));
+      return { x: 0, y: fy, w, h: fh, masked: true };
+    }
+    const fw = Math.max(1, Math.round(h * target));
+    const fx = Math.max(0, Math.round((w - fw) * 0.5));
+    return { x: fx, y: 0, w: fw, h, masked: true };
+  }
+
+  function _layoutFramingOverlay() {
+    if (!_vfEl || !_matteEl) return;
+    const vfFrame = _vfEl.querySelector('.v6-vf-frame');
+    if (!_active) {
+      _matteEl.classList.add('hidden');
+      _vfEl.classList.add('hidden');
+      return;
+    }
+
+    const vw = typeof window !== 'undefined' ? window.innerWidth : 1280;
+    const vh = typeof window !== 'undefined' ? window.innerHeight : 720;
+    const rect = _computeFrameRect(vw, vh, _aspectId);
+    const asp = ASPECTS.find(a => a.id === _aspectId) || ASPECTS[0];
+
+    if (!rect.masked) {
+      _matteEl.classList.add('hidden');
+      if (vfFrame) {
+        vfFrame.style.left = '';
+        vfFrame.style.top = '';
+        vfFrame.style.right = '';
+        vfFrame.style.bottom = '';
+        vfFrame.style.width = '';
+        vfFrame.style.height = '';
+      }
+      return;
+    }
+
+    _matteEl.classList.remove('hidden');
+    const barT = _matteEl.querySelector('.v6-matte-t');
+    const barB = _matteEl.querySelector('.v6-matte-b');
+    const barL = _matteEl.querySelector('.v6-matte-l');
+    const barR = _matteEl.querySelector('.v6-matte-r');
+    const aperture = _matteEl.querySelector('.v6-matte-aperture');
+    const tag = _matteEl.querySelector('#v6-matte-tag');
+
+    const topH = Math.max(0, rect.y);
+    const botH = Math.max(0, vh - rect.y - rect.h);
+    const leftW = Math.max(0, rect.x);
+    const rightW = Math.max(0, vw - rect.x - rect.w);
+
+    if (barT) barT.style.height = `${topH}px`;
+    if (barB) barB.style.height = `${botH}px`;
+    if (barL) barL.style.width = `${leftW}px`;
+    if (barR) barR.style.width = `${rightW}px`;
+    if (aperture) {
+      aperture.style.left = `${rect.x}px`;
+      aperture.style.top = `${rect.y}px`;
+      aperture.style.width = `${rect.w}px`;
+      aperture.style.height = `${rect.h}px`;
+    }
+    if (tag) tag.textContent = asp.tag;
+
+    if (vfFrame) {
+      vfFrame.style.left = `${rect.x}px`;
+      vfFrame.style.top = `${rect.y}px`;
+      vfFrame.style.right = 'auto';
+      vfFrame.style.bottom = 'auto';
+      vfFrame.style.width = `${rect.w}px`;
+      vfFrame.style.height = `${rect.h}px`;
+    }
+  }
+
+  function _onResize() {
+    if (_active) _layoutFramingOverlay();
+  }
+
   function _syncUi() {
     if (!_barEl || !_vfEl) return;
     const mode = _getActiveMode();
@@ -744,7 +981,18 @@ const PhotoStudio = (() => {
     _barEl.classList.toggle('hidden', !_active);
 
     const gridBtn = _barEl.querySelector('#v6-st-grid');
-    if (gridBtn) gridBtn.classList.toggle('on', _gridOn);
+    if (gridBtn) {
+      gridBtn.classList.toggle('on', _gridOn);
+      gridBtn.setAttribute('aria-pressed', _gridOn ? 'true' : 'false');
+    }
+
+    _barEl.querySelectorAll('#v6-st-aspect .v6-st-asp').forEach(btn => {
+      const on = btn.dataset.aspect === _aspectId;
+      btn.classList.toggle('on', on);
+      btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+
+    _layoutFramingOverlay();
 
     const shipBtn = _barEl.querySelector('#v6-st-ship');
     if (shipBtn) {
@@ -1113,14 +1361,92 @@ const PhotoStudio = (() => {
     return px;
   }
 
-  function _composePostcardCanvas(srcCanvas, styleId, tel) {
+  function _prepareFramedCanvas(srcCanvas, aspectId) {
     const srcW = Math.max(1, srcCanvas.width);
     const srcH = Math.max(1, srcCanvas.height);
+    const srcAspect = srcW / srcH;
+
+    if (aspectId === 'postcard') {
+      const target = 4 / 3;
+      let cropW = srcW, cropH = srcH, sx = 0, sy = 0;
+      if (srcAspect > target) {
+        cropW = Math.max(1, Math.round(srcH * target));
+        sx = Math.max(0, Math.round((srcW - cropW) * 0.5));
+      } else {
+        cropH = Math.max(1, Math.round(srcW / target));
+        sy = Math.max(0, Math.round((srcH - cropH) * 0.5));
+      }
+      const fc = document.createElement('canvas');
+      fc.width = cropW;
+      fc.height = cropH;
+      const fctx = fc.getContext('2d');
+      if (fctx) {
+        fctx.imageSmoothingEnabled = true;
+        fctx.imageSmoothingQuality = 'high';
+        fctx.drawImage(srcCanvas, sx, sy, cropW, cropH, 0, 0, cropW, cropH);
+      }
+      return { canvas: fc, owned: true, aspectTag: '4:3 POSTCARD', barBot: 0 };
+    }
+
+    if (aspectId === 'cinema') {
+      const CINE = 2.39;
+      let outW = srcW;
+      let outH = srcH;
+      if (srcAspect < 1.5) {
+        // On portrait phones or 4:3 tablets, frame the 2.39:1 cinema strip inside a balanced 16:9 letterbox
+        outH = Math.max(1, Math.round(outW / (16 / 9)));
+      }
+      let winW = outW;
+      let winH = Math.max(1, Math.round(outW / CINE));
+      if (winH > outH * 0.88) {
+        // Ensure authentic cinema letterbox matte bars even on ultra-wide displays
+        winH = Math.max(1, Math.round(outH * 0.84));
+        winW = Math.min(outW, Math.round(winH * CINE));
+      }
+      const dx = Math.max(0, Math.round((outW - winW) * 0.5));
+      const dy = Math.max(0, Math.round((outH - winH) * 0.5));
+
+      const winAspect = winW / winH;
+      let scW = srcW, scH = srcH;
+      if (srcAspect > winAspect) scW = Math.max(1, Math.round(srcH * winAspect));
+      else scH = Math.max(1, Math.round(srcW / winAspect));
+      const ssx = Math.max(0, Math.round((srcW - scW) * 0.5));
+      const ssy = Math.max(0, Math.round((srcH - scH) * 0.5));
+
+      const fc = document.createElement('canvas');
+      fc.width = outW;
+      fc.height = outH;
+      const fctx = fc.getContext('2d');
+      if (fctx) {
+        fctx.fillStyle = '#03050b';
+        fctx.fillRect(0, 0, outW, outH);
+        fctx.imageSmoothingEnabled = true;
+        fctx.imageSmoothingQuality = 'high';
+        fctx.drawImage(srcCanvas, ssx, ssy, scW, scH, dx, dy, winW, winH);
+        // Subtle 1px cinema aperture hairlines along matte seams
+        fctx.fillStyle = 'rgba(156, 218, 255, 0.16)';
+        if (dy > 0) fctx.fillRect(dx, dy - 1, winW, 1);
+        if (dy + winH < outH) fctx.fillRect(dx, dy + winH, winW, 1);
+      }
+      return { canvas: fc, owned: true, aspectTag: '2.39:1 CINEMA', barBot: Math.max(0, outH - dy - winH) };
+    }
+
+    return { canvas: srcCanvas, owned: false, aspectTag: '16:9 FULL', barBot: 0 };
+  }
+
+  function _composePostcardCanvas(srcCanvas, styleId, tel, aspectId = 'full') {
+    const framed = _prepareFramedCanvas(srcCanvas, aspectId);
+    const frameSrc = framed.canvas;
+    const srcW = Math.max(1, frameSrc.width);
+    const srcH = Math.max(1, frameSrc.height);
     const aspect = srcW / srcH;
 
     const c = document.createElement('canvas');
     const ctx = c.getContext('2d');
-    if (!ctx) return c;
+    if (!ctx) {
+      if (framed.owned) { frameSrc.width = 0; frameSrc.height = 0; }
+      return c;
+    }
 
     const sansFamily = "-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', system-ui, sans-serif";
     const monoFamily = "'SF Mono', ui-monospace, 'Menlo', 'Consolas', monospace";
@@ -1132,7 +1458,8 @@ const PhotoStudio = (() => {
       c.height = outH;
       ctx.imageSmoothingEnabled = true;
       ctx.imageSmoothingQuality = 'high';
-      ctx.drawImage(srcCanvas, 0, 0, outW, outH);
+      ctx.drawImage(frameSrc, 0, 0, outW, outH);
+      if (framed.owned) { frameSrc.width = 0; frameSrc.height = 0; }
       return c;
     }
 
@@ -1143,7 +1470,7 @@ const PhotoStudio = (() => {
       c.height = outH;
       ctx.imageSmoothingEnabled = true;
       ctx.imageSmoothingQuality = 'high';
-      ctx.drawImage(srcCanvas, 0, 0, outW, outH);
+      ctx.drawImage(frameSrc, 0, 0, outW, outH);
 
       const s = _clamp(outW / 1920, 0.58, 1.0);
       const margin = Math.round(28 * s);
@@ -1156,7 +1483,10 @@ const PhotoStudio = (() => {
       const dotSpace = Math.round(16 * s);
       const pillW = Math.min(outW - margin * 2, tw + padX * 2 + dotSpace);
       const px = margin;
-      const py = outH - margin - pillH;
+      const scaledBarBot = framed.barBot > 0 ? Math.round(framed.barBot * (outH / srcH)) : 0;
+      const py = scaledBarBot >= pillH + Math.round(14 * s)
+        ? Math.round(outH - scaledBarBot * 0.5 - pillH * 0.5)
+        : outH - margin - pillH;
 
       ctx.save();
       _roundRectPath(ctx, px, py, pillW, pillH, Math.round(8 * s));
@@ -1177,12 +1507,13 @@ const PhotoStudio = (() => {
       ctx.textAlign = 'left';
       ctx.fillText(caption, px + padX + dotSpace, py + pillH * 0.5 + 0.5, maxTextW);
       ctx.restore();
+      if (framed.owned) { frameSrc.width = 0; frameSrc.height = 0; }
       return c;
     }
 
     // Default: 'classic' — NASA Classic Obsidian Gallery Frame
     // Exact 32px sides/top & 88px bottom telemetry footer at 1920px width,
-    // scaled gracefully on smaller viewports while matching renderer aspect.
+    // scaled gracefully on smaller viewports while matching framed aspect.
     const maxImgW = 1920 - 64;
     const imgW = Math.min(maxImgW, srcW);
     const s = _clamp(imgW / maxImgW, 0.58, 1.0);
@@ -1204,10 +1535,11 @@ const PhotoStudio = (() => {
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, outW, outH);
 
-    // Draw high-resolution 3D scene viewport
+    // Draw high-resolution framed 3D scene viewport
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = 'high';
-    ctx.drawImage(srcCanvas, sidePad, topPad, imgW, imgH);
+    ctx.drawImage(frameSrc, sidePad, topPad, imgW, imgH);
+    if (framed.owned) { frameSrc.width = 0; frameSrc.height = 0; }
 
     // Subtle hairline mat frame around viewport
     ctx.strokeStyle = 'rgba(110, 231, 255, 0.24)';
@@ -1242,7 +1574,7 @@ const PhotoStudio = (() => {
     const footerContentH = outH - footerContentTop - Math.round(10 * s);
     const footerMidY = footerContentTop + footerContentH * 0.5;
 
-    // Left: Solar System Odyssey Mission Crest Badge
+    // Left: Odyssey Mission Crest Badge
     const crestR = Math.round(17 * s);
     const crestCx = sidePad + crestR + Math.round(2 * s);
     _drawCrest(ctx, crestCx, footerMidY, crestR);
@@ -1256,7 +1588,7 @@ const PhotoStudio = (() => {
     // Left Eyebrow: Mission Crest Label
     ctx.textAlign = 'left';
     ctx.textBaseline = 'alphabetic';
-    const eyebrowText = 'SOLAR SYSTEM ODYSSEY  ·  MISSION ARCHIVE';
+    const eyebrowText = 'ODYSSEY  ·  MISSION ARCHIVE';
     _fitFont(ctx, eyebrowText, 600, Math.round(10.5 * s), 8, monoFamily, maxLeftW);
     ctx.fillStyle = 'rgba(110, 231, 255, 0.80)';
     ctx.fillText(eyebrowText, leftTextX, footerMidY - Math.round(6 * s), maxLeftW);
@@ -1273,7 +1605,9 @@ const PhotoStudio = (() => {
     ctx.fillText(tel.rightLine, rightEdge, footerMidY - Math.round(1 * s), maxRightW);
 
     // Right Secondary Optics Micro-Telemetry
-    const opticsLine = `OPTICS ${Math.round(tel.fov)}° FOV  ·  ${tel.modeLabel}`;
+    const opticsLine = aspectId === 'full'
+      ? `OPTICS ${Math.round(tel.fov)}° FOV  ·  ${tel.modeLabel}`
+      : `OPTICS ${Math.round(tel.fov)}° FOV  ·  ${framed.aspectTag}  ·  ${tel.modeLabel}`;
     _fitFont(ctx, opticsLine, 500, Math.round(10 * s), 8, monoFamily, maxRightW);
     ctx.fillStyle = 'rgba(148, 178, 212, 0.72)';
     ctx.fillText(opticsLine, rightEdge, footerMidY + Math.round(16 * s), maxRightW);
@@ -1338,7 +1672,7 @@ const PhotoStudio = (() => {
     if (!_lastDataUrl || typeof document === 'undefined') return false;
     const a = document.createElement('a');
     a.href = _lastDataUrl;
-    a.download = `solar-odyssey-${_lastSlug}.png`;
+    a.download = `odyssey-${_lastSlug}.png`;
     document.body.appendChild(a);
     a.click();
     a.remove();
@@ -1369,6 +1703,12 @@ const PhotoStudio = (() => {
       e.preventDefault();
       e.stopImmediatePropagation();
       adjustFov(FOV_STEP);
+      return;
+    }
+    if (k === 'g' || k === 'G') {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      toggleGrid();
     }
   }
 
@@ -1416,6 +1756,7 @@ const PhotoStudio = (() => {
 
     if (typeof window !== 'undefined') {
       window.addEventListener('keydown', _onKeyDown, { capture: true });
+      window.addEventListener('resize', _onResize);
     }
     if (typeof pointer !== 'undefined' && pointer && typeof pointer.reset === 'function') {
       pointer.reset();
@@ -1433,6 +1774,7 @@ const PhotoStudio = (() => {
 
     if (typeof window !== 'undefined') {
       window.removeEventListener('keydown', _onKeyDown, { capture: true });
+      window.removeEventListener('resize', _onResize);
     }
 
     _uninstallRenderHooks();
@@ -1462,6 +1804,7 @@ const PhotoStudio = (() => {
       galaxyExplorer._flyShip.visible = _savedFlyShipVisible;
     }
 
+    if (_matteEl) _matteEl.classList.add('hidden');
     if (_vfEl) _vfEl.classList.add('hidden');
     if (_barEl) _barEl.classList.add('hidden');
     _barEl?.querySelector('#v6-st-flare')?.classList.remove('on');
@@ -1487,6 +1830,20 @@ const PhotoStudio = (() => {
   function toggleGrid() {
     try { if (typeof audio !== 'undefined' && audio && audio.tick) audio.tick(); } catch {}
     return setGrid(!_gridOn);
+  }
+
+  function setAspect(aspectId) {
+    const found = ASPECTS.find(a => a.id === aspectId);
+    _aspectId = found ? found.id : 'full';
+    _syncUi();
+    try { if (typeof audio !== 'undefined' && audio && audio.tick) audio.tick(); } catch {}
+    return _aspectId;
+  }
+
+  function cycleAspect() {
+    const idx = ASPECTS.findIndex(a => a.id === _aspectId);
+    const next = ASPECTS[(idx + 1) % ASPECTS.length];
+    return setAspect(next.id);
   }
 
   function setShipVisible(on) {
@@ -1545,6 +1902,9 @@ const PhotoStudio = (() => {
     const styleId = (opts && opts.style && STYLES.some(s => s.id === opts.style))
       ? opts.style
       : (STYLES[_styleIdx] || STYLES[0]).id;
+    const aspectId = (opts && opts.aspect && ASPECTS.some(a => a.id === opts.aspect))
+      ? opts.aspect
+      : _aspectId;
 
     // 1) Synchronous fresh render of the active 3D scene immediately before pixel read
     //    so WebGL's default preserveDrawingBuffer: false never yields a blank canvas.
@@ -1557,7 +1917,7 @@ const PhotoStudio = (() => {
 
     // 2) Composite onto crisp high-resolution offscreen 2D canvas
     const tel = _getTelemetry();
-    const outCanvas = _composePostcardCanvas(srcCanvas, styleId, tel);
+    const outCanvas = _composePostcardCanvas(srcCanvas, styleId, tel, aspectId);
     const dataUrl = outCanvas.toDataURL('image/png');
 
     // Release offscreen 2D backing store immediately after encoding
@@ -1594,16 +1954,20 @@ const PhotoStudio = (() => {
     get active() { return _active; },
     get mode() { return _getActiveMode(); },
     get style() { return (STYLES[_styleIdx] || STYLES[0]).id; },
+    get aspect() { return _aspectId; },
     get fov() { return _targetFov; },
     get gridOn() { return _gridOn; },
     get shipVisible() { return _shipVisible; },
     get lastDataUrl() { return _lastDataUrl; },
     STYLES,
+    ASPECTS,
     open,
     close,
     toggle,
     setGrid,
     toggleGrid,
+    setAspect,
+    cycleAspect,
     setShipVisible,
     toggleShip,
     setFov,

@@ -28,6 +28,185 @@ const _RV_COL_GOLD = new THREE.Color(0xffe048);
 const _RV_COL_HOT = new THREE.Color(0xfff5b8);
 const _RV_COL_SUPERNOVA = new THREE.Color(0xeefaff);
 const _RV_COL_CUR = new THREE.Color();
+const _RV_WAKE_COL = new THREE.Color();
+const _RV_WAKE_M4 = new THREE.Matrix4();
+const _RV_WAKE_POS = new THREE.Vector3();
+const _RV_WAKE_SCL = new THREE.Vector3();
+const _RV_WAKE_Q = new THREE.Quaternion();
+const _RV_WAKE_E = new THREE.Euler();
+
+// ============================================================================
+// RoverWakePool — Fixed 28-slot pooled InstancedMesh dust/ice wake ring-buffer
+// Kicks up subtle world-tinted dust/ice motes behind Hover-Rover thrusters
+// proportional to speed & Drift-Surge (ZERO per-frame allocation, ZERO leaks!)
+// ============================================================================
+class RoverWakePool {
+  constructor(max = 28) {
+    this.max = max;
+    this._cursor = 0;
+    this._activeCount = 0;
+    this._disposed = false;
+
+    this._px = new Float32Array(max);
+    this._py = new Float32Array(max);
+    this._pz = new Float32Array(max);
+    this._vx = new Float32Array(max);
+    this._vy = new Float32Array(max);
+    this._vz = new Float32Array(max);
+    this._age = new Float32Array(max).fill(99);
+    this._life = new Float32Array(max).fill(1);
+    this._baseS = new Float32Array(max).fill(0.5);
+    this._rot = new Float32Array(max);
+
+    this._alphas = new Float32Array(max);
+    this._tints = new Float32Array(max * 3);
+
+    const geo = new THREE.SphereGeometry(0.24, 8, 6);
+    this._alphaAttr = new THREE.InstancedBufferAttribute(this._alphas, 1);
+    this._tintAttr = new THREE.InstancedBufferAttribute(this._tints, 3);
+    geo.setAttribute('aAlpha', this._alphaAttr);
+    geo.setAttribute('aTint', this._tintAttr);
+
+    this._mat = new THREE.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      uniforms: {
+        uLightDir: typeof GLOBAL_LIGHT_DIR !== 'undefined' ? GLOBAL_LIGHT_DIR : { value: new THREE.Vector3(0.4, 0.8, 0.4).normalize() }
+      },
+      vertexShader: `
+        attribute float aAlpha;
+        attribute vec3 aTint;
+        varying vec3 vN;
+        varying vec3 vW;
+        varying float vAlpha;
+        varying vec3 vTint;
+        void main() {
+          vAlpha = aAlpha;
+          vTint = aTint;
+          mat4 im = instanceMatrix;
+          vec4 wp = modelMatrix * im * vec4(position, 1.0);
+          vW = wp.xyz;
+          vN = normalize(mat3(modelMatrix) * mat3(im) * normal);
+          gl_Position = projectionMatrix * viewMatrix * wp;
+        }
+      `,
+      fragmentShader: `
+        uniform vec3 uLightDir;
+        varying vec3 vN;
+        varying vec3 vW;
+        varying float vAlpha;
+        varying vec3 vTint;
+        void main() {
+          if (vAlpha < 0.006) discard;
+          vec3 N = normalize(vN);
+          vec3 V = normalize(cameraPosition - vW);
+          float soft = pow(max(abs(dot(N, V)), 0.0001), 0.72);
+          float ndl = 0.56 + 0.44 * max(dot(N, normalize(uLightDir)), 0.0);
+          float a = soft * vAlpha;
+          if (a < 0.008) discard;
+          gl_FragColor = vec4(vTint * ndl, clamp(a, 0.0, 0.72));
+        }
+      `
+    });
+
+    this.mesh = new THREE.InstancedMesh(geo, this._mat, max);
+    this.mesh.frustumCulled = false;
+    this.mesh.renderOrder = 4;
+    _RV_WAKE_M4.makeScale(0, 0, 0);
+    for (let i = 0; i < max; i++) this.mesh.setMatrixAt(i, _RV_WAKE_M4);
+    this.mesh.instanceMatrix.needsUpdate = true;
+    this.root = this.mesh;
+  }
+
+  emit(x, y, z, vx, vy, vz, scale, life, r, g, b) {
+    if (this._disposed) return;
+    const i = this._cursor;
+    this._cursor = (this._cursor + 1) % this.max;
+    this._px[i] = x;
+    this._py[i] = y;
+    this._pz[i] = z;
+    this._vx[i] = vx;
+    this._vy[i] = vy;
+    this._vz[i] = vz;
+    this._age[i] = 0;
+    this._life[i] = life > 0.05 ? life : 0.6;
+    this._baseS[i] = scale;
+    this._rot[i] = (i * 1.73 + x + z) % 6.283;
+    this._tints[i * 3] = r;
+    this._tints[i * 3 + 1] = g;
+    this._tints[i * 3 + 2] = b;
+    this._alphas[i] = 0.01;
+    this._tintAttr.needsUpdate = true;
+    this._activeCount = this.max;
+  }
+
+  update(dt, grav = 10) {
+    if (this._disposed || this._activeCount <= 0) return;
+    let alive = 0;
+    let dirtyMat = false;
+    let dirtyAlpha = false;
+    const drag = Math.exp(-2.1 * dt);
+    const gPull = Math.min(grav, 18) * 0.16;
+
+    for (let i = 0; i < this.max; i++) {
+      const life = this._life[i];
+      let age = this._age[i];
+      if (age >= life) {
+        if (this._alphas[i] !== 0) {
+          this._alphas[i] = 0;
+          _RV_WAKE_M4.makeScale(0, 0, 0);
+          this.mesh.setMatrixAt(i, _RV_WAKE_M4);
+          dirtyMat = true;
+          dirtyAlpha = true;
+        }
+        continue;
+      }
+      age += dt;
+      this._age[i] = age;
+      if (age >= life) {
+        this._alphas[i] = 0;
+        _RV_WAKE_M4.makeScale(0, 0, 0);
+        this.mesh.setMatrixAt(i, _RV_WAKE_M4);
+        dirtyMat = true;
+        dirtyAlpha = true;
+        continue;
+      }
+      alive++;
+      this._vx[i] *= drag;
+      this._vz[i] *= drag;
+      this._vy[i] = this._vy[i] * drag - gPull * dt;
+      this._px[i] += this._vx[i] * dt;
+      this._py[i] += this._vy[i] * dt;
+      this._pz[i] += this._vz[i] * dt;
+
+      const u = age / life;
+      const fadeIn = u < 0.14 ? (u / 0.14) : 1.0;
+      const fadeOut = 1.0 - Math.max(0, (u - 0.28) / 0.72);
+      this._alphas[i] = fadeIn * fadeOut * fadeOut * 0.56;
+      const sc = this._baseS[i] * (0.58 + u * 1.15);
+      _RV_WAKE_POS.set(this._px[i], this._py[i], this._pz[i]);
+      _RV_WAKE_E.set(this._rot[i] + u * 1.8, this._rot[i] * 0.7 - u * 2.1, 0);
+      _RV_WAKE_Q.setFromEuler(_RV_WAKE_E);
+      _RV_WAKE_SCL.set(sc * 1.12, sc * 0.82, sc * 1.12);
+      _RV_WAKE_M4.compose(_RV_WAKE_POS, _RV_WAKE_Q, _RV_WAKE_SCL);
+      this.mesh.setMatrixAt(i, _RV_WAKE_M4);
+      dirtyMat = true;
+      dirtyAlpha = true;
+    }
+
+    if (dirtyMat) this.mesh.instanceMatrix.needsUpdate = true;
+    if (dirtyAlpha) this._alphaAttr.needsUpdate = true;
+    this._activeCount = alive;
+  }
+
+  dispose() {
+    if (this._disposed) return;
+    this._disposed = true;
+    this.mesh.geometry?.dispose?.();
+    this._mat?.dispose?.();
+    this.mesh.dispose?.();
+  }
+}
 
 function getRoverUpgradeTier() {
   if (typeof getUpgradePillarTier === 'function') return getUpgradePillarTier('rover');
@@ -425,6 +604,31 @@ function buildHangarRoverPreview() {
 Object.assign(PlanetSurfaceWorld.prototype, {
   canRover() { return this.active && this.spec.mode === 'solid'; },
 
+  _ensureRoverWake() {
+    if (!this._roverWake && this.worldGroup) {
+      this._roverWake = new RoverWakePool(28);
+      this._roverWakeAcc = 0;
+      this._roverWakeSide = 1;
+      this.worldGroup.add(this._roverWake.root);
+    }
+    return this._roverWake;
+  },
+
+  _disposeRoverWake() {
+    if (this._roverWake) {
+      if (this._roverWake.root?.parent) this._roverWake.root.parent.remove(this._roverWake.root);
+      this._roverWake.dispose();
+      this._roverWake = null;
+    }
+    this._roverWakeAcc = 0;
+  },
+
+  _updateRoverWake(dt, t) {
+    if (!this._roverWake) return;
+    const grav = this.spec?.gravity || 10;
+    this._roverWake.update(dt, grav);
+  },
+
   // Returns 'on' | 'off' | null (unavailable).
   toggleRover() {
     if (!this.canRover() || this.scan) return null;
@@ -445,6 +649,7 @@ Object.assign(PlanetSurfaceWorld.prototype, {
     } else {
       rv.model.applyUpgrades?.(tier);
     }
+    this._ensureRoverWake();
     if (rv.active) {
       rv.active = false;
       rv.driftCharge = 0;
@@ -834,6 +1039,45 @@ Object.assign(PlanetSurfaceWorld.prototype, {
     m.shadow.position.set(this.pos.x, groundY + 0.06, this.pos.z);
     m.shadow.rotation.z = -rv.heading;
     m.shadow.material.opacity = clamp(1 - (this.pos.y - groundY) * 0.06, 0.15, 1);
+
+    // Pooled 28-mote surface dust/ice wake ring-buffer behind rear thrusters (proportional to speed & Drift-Surge!)
+    const wake = this._ensureRoverWake();
+    const altNow = this.pos.y - groundY;
+    if (wake && altNow < 2.8 && (spd > 2.2 || surging || boosting)) {
+      const spdFrac = clamp(spd / Math.max(1, tune.top), 0, 1.5);
+      const surgeMul = surging ? (rv.driftStage >= 2 ? 2.4 : 1.95) : (boosting ? 1.55 : (drifting ? 1.45 : 1.0));
+      const emitRate = (7.0 + spdFrac * 18.0) * surgeMul * (1.0 - clamp(altNow / 3.2, 0, 0.85));
+      this._roverWakeAcc = (this._roverWakeAcc || 0) + dt * emitRate;
+      const icyBody = this.bodyId === 'europa' || this.bodyId === 'enceladus' || this.bodyId === 'triton'
+        || this.bodyId === 'pluto' || this.bodyId === 'haumea' || this.bodyId === 'eris';
+      _RV_WAKE_COL.setHex(this._dustColor());
+      if (icyBody) _RV_WAKE_COL.lerp(_RV_COL_SUPERNOVA, 0.28);
+      if (surging) {
+        _RV_WAKE_COL.lerp(rv.driftStage >= 2 ? _RV_COL_CYAN : _RV_COL_GOLD, 0.42);
+      } else if (drifting && charge > 0.3) {
+        _RV_WAKE_COL.lerp(_RV_COL_AMBER, 0.26);
+      }
+      let emits = 0;
+      while (this._roverWakeAcc >= 1.0 && emits < 3) {
+        this._roverWakeAcc -= 1.0;
+        emits++;
+        this._roverWakeSide = -(this._roverWakeSide || 1);
+        const side = this._roverWakeSide;
+        const jx = (Math.random() - 0.5) * 0.42;
+        const jz = (Math.random() - 0.5) * 0.42;
+        const wx = this.pos.x - _RV_NF.x * 1.78 + _RV_NR.x * side * 0.86 + jx;
+        const wz = this.pos.z - _RV_NF.z * 1.78 + _RV_NR.z * side * 0.86 + jz;
+        const wy = Math.max(groundY + 0.16, this.pos.y + 0.20);
+        const kickBack = 2.6 + spdFrac * 5.2 + (surging ? 4.2 : 0);
+        const spread = side * (1.15 + Math.random() * 1.45) + (drifting ? vR * 0.22 : 0);
+        const vx = -_RV_NF.x * kickBack + _RV_NR.x * spread;
+        const vz = -_RV_NF.z * kickBack + _RV_NR.z * spread;
+        const vy = 0.85 + Math.random() * (1.25 + (icyBody ? 0.45 : 0)) + (surging ? 0.65 : 0);
+        const sc = (0.72 + spdFrac * 0.65 + (surging ? 0.35 : 0)) * (0.82 + Math.random() * 0.38);
+        const lf = (icyBody ? 0.86 : 0.72) + Math.random() * 0.28;
+        wake.emit(wx, wy, wz, vx, vy, vz, sc, lf, _RV_WAKE_COL.r, _RV_WAKE_COL.g, _RV_WAKE_COL.b);
+      }
+    }
 
     // Dust plumes from the hover pads; drift-charge sparks & golden/supernova surge exhaust!
     if (grounded && spd > 3 && Math.random() < clamp(spd / 18, 0.2, 0.95)) {

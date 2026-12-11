@@ -843,26 +843,55 @@ body:has(#hangar:not(.hidden)) #v7-target-chip { display: none !important; }
   }
 }
 
+body.touch-ui #hangar.hangar-v11 button,
+body.touch-ui #hangar.hangar-v11 button:disabled,
 body.touch-ui #hangar.hangar-v11 .hv-cam-btn,
 body.touch-ui #hangar.hangar-v11 .hv-mode-btn,
 body.touch-ui #hangar.hangar-v11 .hv-sub-btn,
 body.touch-ui #hangar.hangar-v11 .hv-pip,
 body.touch-ui #hangar.hangar-v11 .hv-btn,
-body.touch-ui #hangar.hangar-v11 .hv-demo-stop {
+body.touch-ui #hangar.hangar-v11 .hv-btn:disabled,
+body.touch-ui #hangar.hangar-v11 .hv-btn-max,
+body.touch-ui #hangar.hangar-v11 .hv-demo-stop,
+body.touch-ui #hangar.hangar-v11 .v12-gd-buy,
+body.touch-ui #hangar.hangar-v11 .v12-gd-buy:disabled {
   min-height: 44px;
+}
+body.touch-ui #hangar.hangar-v11 .v12-gd-buy,
+body.touch-ui #hangar.hangar-v11 .v12-gd-buy:disabled {
+  min-width: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
 }
 body.touch-ui #hangar.hangar-v11 .hv-pc-head { flex-wrap: wrap; gap: 8px; }
 body.touch-ui #hangar.hangar-v11 .hv-pips { gap: 6px; }
 body.touch-ui #hangar.hangar-v11 .hv-pip { min-width: 44px; width: 44px; height: 44px; font-size: 11px; }
 
 @media (pointer: coarse) {
+  #hangar.hangar-v11 button,
+  #hangar.hangar-v11 button:disabled,
   #hangar.hangar-v11 .hv-cam-btn,
   #hangar.hangar-v11 .hv-mode-btn,
   #hangar.hangar-v11 .hv-sub-btn,
-  #hangar.hangar-v11 .hv-btn {
+  #hangar.hangar-v11 .hv-pip,
+  #hangar.hangar-v11 .hv-btn,
+  #hangar.hangar-v11 .hv-btn:disabled,
+  #hangar.hangar-v11 .hv-btn-max,
+  #hangar.hangar-v11 .hv-demo-stop,
+  #hangar.hangar-v11 .v12-gd-buy,
+  #hangar.hangar-v11 .v12-gd-buy:disabled {
     min-height: 44px;
   }
+  #hangar.hangar-v11 .v12-gd-buy,
+  #hangar.hangar-v11 .v12-gd-buy:disabled {
+    min-width: 44px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
   #hangar.hangar-v11 .hv-pc-head { flex-wrap: wrap; gap: 8px; }
+  #hangar.hangar-v11 .hv-pips { gap: 6px; }
   #hangar.hangar-v11 .hv-pip { min-width: 44px; width: 44px; height: 44px; font-size: 11px; }
 }
 

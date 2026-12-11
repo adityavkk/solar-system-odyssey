@@ -147,9 +147,14 @@ class CinematicComposer {
           float luma = dot(col, vec3(0.2126, 0.7152, 0.0722));
           float toe = smoothstep(0.014, 0.17, luma) * (1.0 - smoothstep(0.18, 0.62, luma)) * uShadowToe;
           col += col * toe * 0.16 + vec3(0.008, 0.010, 0.014) * toe;
+          // Subtle filmic midtone color preservation (protects spectral star hues, polar auroras & twilight scatter)
+          float midMask = smoothstep(0.04, 0.20, luma) * (1.0 - smoothstep(0.62, 0.92, luma));
+          col = mix(vec3(luma), col, 1.0 + 0.055 * midMask);
           col = clamp(col, 0.0, 1.0);
-          float vig = 1.0 - r2 * (0.14 * uVignette + uWarp * 0.28);
-          col *= clamp(vig, max(0.35, 1.0 - 0.24 * max(uVignette, 1.0)), 1.0);
+          // Whisper-subtle optical photographic vignette (~8% corner softening with clean clear center for HUD readability)
+          float edgeFall = smoothstep(0.08, 0.50, r2);
+          float vig = 1.0 - edgeFall * (0.082 * uVignette) - r2 * (uWarp * 0.28);
+          col *= clamp(vig, max(0.42, 1.0 - 0.24 * max(uVignette, 1.0)), 1.0);
           col = mix(col, vec3(0.86, 0.96, 1.0), clamp(uFlash, 0.0, 1.0) * (1.0 - r2 * 0.8));
           gl_FragColor = vec4(col, 1.0);
         }

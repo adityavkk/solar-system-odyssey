@@ -150,8 +150,8 @@ Object.assign(PlanetSurfaceWorld.prototype, {
         const lineY = lerp(lookY, goalPos.y, u);
         if (lineY < minY) {
           const excess = (minY - lineY) / u;
-          lift = Math.max(lift, Math.min(excess, 14.0));
-          if (excess > 2.6) pullIn = Math.min(pullIn, clamp(u * 0.92, 0.35, 1.0));
+          lift = Math.max(lift, Math.min(excess, 6.2));
+          if (excess > 2.8) pullIn = Math.min(pullIn, clamp(u * 0.94, 0.56, 1.0));
         }
       }
     }
@@ -160,8 +160,12 @@ Object.assign(PlanetSurfaceWorld.prototype, {
     goalPos.x = lerp(this.pos.x, goalPos.x, this.camPull);
     goalPos.z = lerp(this.pos.z, goalPos.z, this.camPull);
     goalPos.y += this.camLift;
+    // Keep effective camera pitch comfortable (~<=48 deg) on rugged terrain while staying cleanly above ground
+    const hDist = Math.hypot(goalPos.x - this.pos.x, goalPos.z - this.pos.z);
+    const maxRelY = Math.max(4.4, hDist * 1.10);
+    if (goalPos.y - lookY > maxRelY) goalPos.y = lookY + maxRelY;
     if (this.spec?.mode !== 'clouddeck') {
-      const goalFloor = this.getHeight(goalPos.x, goalPos.z) + 1.8;
+      const goalFloor = this.getHeight(goalPos.x, goalPos.z) + 1.65;
       if (goalPos.y < goalFloor) goalPos.y = goalFloor;
     }
     this.camShakeY = damp(this.camShakeY, 0, 10, dt);

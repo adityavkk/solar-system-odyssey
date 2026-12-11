@@ -559,7 +559,7 @@ Object.assign(PlanetSurfaceWorld.prototype, {
     geo.computeVertexNormals();
     this._bakeTerrainLight(geo, size, segs);
 
-    const icyWorld = ['europa', 'pluto', 'haumea', 'eris', 'ceres', 'comet'].includes(this.bodyId);
+    const icyWorld = ['europa', 'pluto', 'haumea', 'eris', 'triton', 'enceladus', 'comet'].includes(this.bodyId);
     const isEuropa = this.bodyId === 'europa';
     const isMars = this.bodyId === 'mars';
     const isMoon = this.bodyId === 'moon';
@@ -1390,6 +1390,32 @@ Object.assign(PlanetSurfaceWorld.prototype, {
           meltBeam.position.y = 1.9;
           g.add(meltBeam);
           tagY = 7.4;
+        } else if (this.bodyId === 'triton') {
+          // Triton Tuonela Planitia: smooth frozen pearlescent ammonia-water cryolava basin (never Earth water foam!)
+          const cryoMat = sciFiMat(0xbcd0e4, {
+            roughness: 0.14, metalness: 0.24,
+            emissive: 0x628ec0, emissiveIntensity: 0.16,
+            env: 1, rimColor: 0xf0d0e8, rimStrength: 0.42,
+            opacity: 0.90, transparent: true
+          });
+          const basin = new THREE.Mesh(new THREE.CircleGeometry(f.r * 0.86, 48), cryoMat);
+          basin.rotation.x = -Math.PI / 2;
+          basin.position.y = 0.68;
+          basin.renderOrder = 2;
+          g.add(basin);
+          const rimRockM = sciFiMat(0xcbb2bc, { roughness: 0.52, metalness: 0.10, rimColor: 0xaad8ff, rimStrength: 0.24 });
+          for (let i = 0; i < 10; i++) {
+            const a = (i / 10) * Math.PI * 2 + 0.2;
+            const rr = f.r * (0.78 + (i % 3) * 0.05);
+            const sx = Math.cos(a) * rr, sz = Math.sin(a) * rr;
+            const sy = this.getHeight(f.x + sx, f.z + sz) - y;
+            const sc = 0.65 + (i % 3) * 0.30;
+            addPart(g, GEO.dodeca, rimRockM, [sx, sy + sc * 0.16, sz], {
+              scale: [sc * 1.4, sc * 0.52, sc * 1.1],
+              rot: [0.06, a, 0.06]
+            });
+          }
+          tagY = 4.6;
         } else {
           // Earth turquoise ocean bay OR Titan dark glossy obsidian-mirror liquid methane shoreline!
           const isTitanSea = !!this._isTitanSea?.(f);
@@ -1689,11 +1715,19 @@ Object.assign(PlanetSurfaceWorld.prototype, {
       habHalo.scale.set(8.2, 6.4, 1);
       baseGroup.add(habHalo);
     }
-    this.companion = buildCosmicFriend(this.mission);
+    const missionSafe = this.mission || {
+      bodyId: this.bodyId,
+      name: this.bodyId ? (this.bodyId[0].toUpperCase() + this.bodyId.slice(1)) : 'Outpost',
+      friendName: 'Outpost',
+      species: 'spacefox',
+      color: 0x62f5ff
+    };
+    this.companion = buildCosmicFriend(missionSafe);
     this.companion.position.set(3.2, 0.15, 2.2);
     this.companion.lookAt(0, 0.15, 14);
     baseGroup.add(this.companion);
-    const bTag = makeSurfaceBadgeSprite(`${this.mission.friendName || this.mission.name || 'Base'} • Challenges`, 'rgba(10,13,32,0.84)', '#ffd24a', 0.66, 'friend');
+    const baseTitle = missionSafe.friendName || missionSafe.name || 'Base';
+    const bTag = makeSurfaceBadgeSprite(`${baseTitle} • Challenges`, 'rgba(10,13,32,0.84)', '#ffd24a', 0.66, 'friend');
     bTag.position.set(0, 3.5, 0);
     baseGroup.add(bTag);
     this._trackSurfaceTag?.(bTag);
@@ -2136,7 +2170,7 @@ Object.assign(PlanetSurfaceWorld.prototype, {
     if (BIOME_ICY_OCEAN.has(id)) {
       const bladeTint = id === 'triton' ? 0xe8d0e4 : id === 'charon' ? 0xd4d2dc : id === 'iapetus' ? 0xd4dde8 : 0xbcf2ff;
       // 1) Jagged translucent cyan-white ice penitentes (blades/spires) catching rim specular light
-      const nBlade = touch ? 75 : 120;
+      const nBlade = id === 'triton' ? (touch ? 36 : 54) : (touch ? 75 : 120);
       const bladeMat = _makeInstancedIceBladeMat(bladeTint, fogCfg);
       const bladeInst = new THREE.InstancedMesh(GEO_ICE_BLADE, bladeMat, nBlade);
       for (let i = 0; i < nBlade; i++) {
@@ -2208,27 +2242,29 @@ Object.assign(PlanetSurfaceWorld.prototype, {
       cryInst.computeBoundingSphere();
       this.worldGroup.add(cryInst);
 
-      // 4) Subtle glowing blue sub-ice crevasse strips pulsing gently
-      const nCrev = touch ? 22 : 34;
-      const crevMat = _makeInstancedGlowMat(0x1f82c9, 0x7ef4ff, fogCfg, 1.4, 0.72);
-      const crevInst = new THREE.InstancedMesh(GEO.box, crevMat, nCrev);
-      for (let i = 0; i < nCrev; i++) {
-        const x = (rng() - 0.5) * 170, z = (rng() - 0.5) * 170;
-        if (this._isSceneryBlocked(x, z, 11)) dummy.scale.setScalar(0.001);
-        else {
-          const y = this.getHeight(x, z);
-          dummy.position.set(x, y + 0.06, z);
-          dummy.rotation.set(0, rng() * Math.PI * 2, 0);
-          dummy.scale.set(0.22 + rng() * 0.18, 0.06, 3.8 + rng() * 6.5);
+      // 4) Subtle glowing blue sub-ice crevasse strips pulsing gently (skip on Triton to preserve cantaloupe plains!)
+      if (id !== 'triton') {
+        const nCrev = touch ? 22 : 34;
+        const crevMat = _makeInstancedGlowMat(0x1f82c9, 0x7ef4ff, fogCfg, 1.4, 0.72);
+        const crevInst = new THREE.InstancedMesh(GEO.box, crevMat, nCrev);
+        for (let i = 0; i < nCrev; i++) {
+          const x = (rng() - 0.5) * 170, z = (rng() - 0.5) * 170;
+          if (this._isSceneryBlocked(x, z, 11)) dummy.scale.setScalar(0.001);
+          else {
+            const y = this.getHeight(x, z);
+            dummy.position.set(x, y + 0.06, z);
+            dummy.rotation.set(0, rng() * Math.PI * 2, 0);
+            dummy.scale.set(0.22 + rng() * 0.18, 0.06, 3.8 + rng() * 6.5);
+          }
+          dummy.updateMatrix();
+          crevInst.setMatrixAt(i, dummy.matrix);
+          crevInst.setColorAt(i, col.setRGB(0.75 + rng() * 0.25, 0.92 + rng() * 0.08, 1.0));
         }
-        dummy.updateMatrix();
-        crevInst.setMatrixAt(i, dummy.matrix);
-        crevInst.setColorAt(i, col.setRGB(0.75 + rng() * 0.25, 0.92 + rng() * 0.08, 1.0));
+        crevInst.instanceMatrix.needsUpdate = true;
+        crevInst.instanceColor.needsUpdate = true;
+        crevInst.computeBoundingSphere();
+        this.worldGroup.add(crevInst);
       }
-      crevInst.instanceMatrix.needsUpdate = true;
-      crevInst.instanceColor.needsUpdate = true;
-      crevInst.computeBoundingSphere();
-      this.worldGroup.add(crevInst);
       return;
     }
 

@@ -178,7 +178,7 @@ function _hangarGetLevelInfo() {
   const stamps = typeof SAVE !== 'undefined' && SAVE?.worldStamps ? Object.keys(SAVE.worldStamps).length : 0;
   const xp = (typeof SAVE !== 'undefined' ? (Number(SAVE.xp) || 0) : 0) + (typeof SAVE !== 'undefined' ? (SAVE.stars || 0) * 25 : 0) + stamps * 60;
   const level = Math.max(1, Math.floor(xp / 180) + 1);
-  const titles = ['Orbital Cadet', 'Helio Scout', 'Deep-Space Pathfinder', 'Planetary Pioneer', 'Solar Odyssey Legend'];
+  const titles = ['Orbital Cadet', 'Helio Scout', 'Deep-Space Pathfinder', 'Planetary Pioneer', 'Odyssey Legend'];
   const title = titles[Math.min(titles.length - 1, Math.floor((level - 1) / 4))];
   const pct = ((xp % 180) / 180) * 100;
   return { level, title, icon: '✦', color: '#6ee7ff', xp, nextXp: level * 180, pct };

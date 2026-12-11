@@ -35,6 +35,11 @@ class SpaceAudio {
     this._scan = null;
     this._engine = null;
     this._surfAmb = null;
+    this._surfAmbBody = null;
+    this._desiredSurfBody = null;
+    this._proxHarmonic = null;
+    this.warmNoiseBuf = null;
+    this.pinkNoiseBuf = null;
     this._magRadio = null;
     this._magTargetVol = 0;
     this._lastCfgMusicVol = -1;
@@ -73,11 +78,23 @@ class SpaceAudio {
     const s = this.ctx.createBufferSource(); s.buffer = b; s.connect(this.ctx.destination); s.start(0);
     this._tryResume();
     if (this.wantMusic) this.startMusic();
+    if (this._desiredSurfBody && !this._surfAmb && !this.muted && this.running) {
+      this.setSurfaceAmbience(this._desiredSurfBody);
+    }
   }
 
   _tryResume() {
     if (!this.ctx || document.hidden) return;
-    if (this.ctx.state !== 'running') this.ctx.resume?.().catch(() => {});
+    if (this.ctx.state !== 'running') {
+      const p = this.ctx.resume?.();
+      if (p && typeof p.then === 'function') {
+        p.then(() => {
+          if (this._desiredSurfBody && !this._surfAmb && !this.muted && this.running) {
+            this.setSurfaceAmbience(this._desiredSurfBody);
+          }
+        }).catch(() => {});
+      }
+    }
   }
 
   _cfgVol(key) {
@@ -154,7 +171,15 @@ class SpaceAudio {
   setMuted(m) {
     this.muted = m;
     if (this.master && this.ctx) this.master.gain.setTargetAtTime(m ? 0 : 0.72, this.ctx.currentTime, 0.05);
-    if (m) { this.jet(false); this.scanSweep(null); this.stopEngineHum(); this.stopSurfaceAmbience(); this.stopMagnetosphereRadio(); }
+    if (m) {
+      this.jet(false);
+      this.scanSweep(null);
+      this.stopEngineHum();
+      this.stopSurfaceAmbience({ keepDesired: true });
+      this.stopMagnetosphereRadio();
+    } else if (this._desiredSurfBody && !this._surfAmb && this.running) {
+      this.setSurfaceAmbience(this._desiredSurfBody);
+    }
   }
 
   // Lower the music, ship engine whir & magnetosphere radio gently while a narrator speaks.
@@ -610,6 +635,55 @@ class SpaceAudio {
     this._scan.osc.frequency.setTargetAtTime(330 + progress * 990, this.ctx.currentTime, 0.05);
   }
 
+  // Shared seamlessly-looped warm brown & silky pink noise buffers (built lazily once per AudioContext)
+  _ensureWarmNoiseBuf() {
+    if (this.warmNoiseBuf || !this.ctx) return this.warmNoiseBuf;
+    const ctx = this.ctx;
+    const len = Math.floor(ctx.sampleRate * 2.4);
+    const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+    const ch = buf.getChannelData(0);
+    let acc = 0;
+    for (let i = 0; i < len; i++) {
+      acc = (acc + 0.035 * (Math.random() * 2 - 1)) * 0.985;
+      ch[i] = Math.max(-1, Math.min(1, acc * 4.5));
+    }
+    const fade = Math.min(4096, len >> 2);
+    for (let i = 0; i < fade; i++) {
+      const u = i / fade;
+      ch[len - fade + i] = ch[len - fade + i] * (1 - u) + ch[i] * u;
+    }
+    this.warmNoiseBuf = buf;
+    return buf;
+  }
+
+  _ensurePinkNoiseBuf() {
+    if (this.pinkNoiseBuf || !this.ctx) return this.pinkNoiseBuf;
+    const ctx = this.ctx;
+    const len = Math.floor(ctx.sampleRate * 2.8);
+    const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+    const ch = buf.getChannelData(0);
+    let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0;
+    for (let i = 0; i < len; i++) {
+      const w = Math.random() * 2 - 1;
+      b0 = 0.99886 * b0 + w * 0.0555179;
+      b1 = 0.99332 * b1 + w * 0.0750759;
+      b2 = 0.96900 * b2 + w * 0.1538520;
+      b3 = 0.86650 * b3 + w * 0.3104856;
+      b4 = 0.55000 * b4 + w * 0.5329522;
+      b5 = -0.7616 * b5 - w * 0.0168980;
+      const pink = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + w * 0.5362) * 0.11;
+      b6 = w * 0.115926;
+      ch[i] = Math.max(-1, Math.min(1, pink));
+    }
+    const fade = Math.min(4096, len >> 2);
+    for (let i = 0; i < fade; i++) {
+      const u = i / fade;
+      ch[len - fade + i] = ch[len - fade + i] * (1 - u) + ch[i] * u;
+    }
+    this.pinkNoiseBuf = buf;
+    return buf;
+  }
+
   // Continuous velvety musical starship glide hum (tuned to the game's D Lydian key).
   // Pure sine harmonics + slow acoustic phasing + ultra-soft low-passed sub-breath
   // only during acceleration/boost — zero sawtooth buzz, zero high-mid vacuum hiss.
@@ -665,23 +739,7 @@ class SpaceAudio {
     if (this.echoSend) fifthG.connect(this.echoSend);
 
     // 4. Deep velvet brown-noise sub-breath (strictly low-passed <= 240 Hz; swells only on boost/accel)
-    if (!this.warmNoiseBuf) {
-      const len = Math.floor(ctx.sampleRate * 2.4);
-      const buf = ctx.createBuffer(1, len, ctx.sampleRate);
-      const ch = buf.getChannelData(0);
-      let acc = 0;
-      for (let i = 0; i < len; i++) {
-        acc = (acc + 0.035 * (Math.random() * 2 - 1)) * 0.985;
-        ch[i] = Math.max(-1, Math.min(1, acc * 4.5));
-      }
-      // Seamless loop crossfade over last 4096 samples
-      const fade = Math.min(4096, len >> 2);
-      for (let i = 0; i < fade; i++) {
-        const u = i / fade;
-        ch[len - fade + i] = ch[len - fade + i] * (1 - u) + ch[i] * u;
-      }
-      this.warmNoiseBuf = buf;
-    }
+    this._ensureWarmNoiseBuf();
     const nSrc = ctx.createBufferSource();
     nSrc.buffer = this.warmNoiseBuf;
     nSrc.loop = true;
@@ -747,11 +805,14 @@ class SpaceAudio {
     src.start(t0); src.stop(t0 + 0.11);
   }
 
-  updateEngineHum({ active = false, speedRatio = 0, thrust = 0, boost = false, turn = 0, inCockpit = false, warp = 0, soft = false } = {}) {
+  updateEngineHum({ active = false, speedRatio = 0, thrust = 0, boost = false, turn = 0, inCockpit = false, warp = 0, soft = false, proximityStrength = undefined, proximityPitch = undefined } = {}) {
     if (!active || !this.running || this.muted) {
       if (this._engine && this.ctx) {
         this._engine.out.gain.setTargetAtTime(0.0001, this.ctx.currentTime, 0.22);
         this._engine.state = 'silent';
+      }
+      if (this._proxHarmonic && this.ctx) {
+        this._proxHarmonic.out.gain.setTargetAtTime(0.0001, this.ctx.currentTime, 0.22);
       }
       return;
     }
@@ -814,10 +875,90 @@ class SpaceAudio {
       const slipLvl = Math.max(0.0001, (thr * 0.011 + spd * 0.009 + trn * 0.008 + bst * 0.022) * (inCockpit ? 0.65 : 1.0));
       e.slipG.gain.setTargetAtTime(slipLvl, now, 0.14);
     }
+    if (proximityStrength !== undefined) {
+      this.setSpaceProximityHarmonic(proximityStrength, proximityPitch);
+    }
     e.state = move > 0.12 ? (bst ? 'boost' : 'fly') : 'idle';
   }
 
+  // Subtle warm D-Lydian sub-octave fifth harmonic swell (gain <= 0.03) when gliding close
+  // to massive worlds (Jupiter, Saturn, Sun). Accepts worldPitch as a multiplier (~0.5..2.0)
+  // or direct root frequency in Hz (>= 28 Hz). Safe no-op when muted or AudioContext suspended.
+  setSpaceProximityHarmonic(strength = 0, worldPitch = 1.0) {
+    const rawK = (typeof strength === 'number' && Number.isFinite(strength))
+      ? Math.max(0, Math.min(1, strength))
+      : 0;
+    if (!this.running || this.muted || !this.engineBus || rawK <= 0.005) {
+      if (this._proxHarmonic && this.ctx) {
+        try {
+          this._proxHarmonic.out.gain.setTargetAtTime(0.0001, this.ctx.currentTime, 0.28);
+        } catch {}
+      }
+      return;
+    }
+    try {
+      const ctx = this.ctx;
+      if (!this._proxHarmonic) {
+        const out = ctx.createGain();
+        out.gain.value = 0.0001;
+        out.connect(this.engineBus);
+
+        const flt = ctx.createBiquadFilter();
+        flt.type = 'lowpass';
+        flt.frequency.value = 240;
+        flt.Q.value = 0.7;
+        flt.connect(out);
+
+        // Warm sub-octave root + pure 3:2 fifth (both pure sine, strictly D-Lydian friendly)
+        const subOsc = ctx.createOscillator();
+        subOsc.type = 'sine';
+        subOsc.frequency.value = 73.42;
+        const subG = ctx.createGain();
+        subG.gain.value = 0.62;
+        subOsc.connect(subG); subG.connect(flt);
+
+        const fifthOsc = ctx.createOscillator();
+        fifthOsc.type = 'sine';
+        fifthOsc.frequency.value = 110.13;
+        const fifthG = ctx.createGain();
+        fifthG.gain.value = 0.38;
+        fifthOsc.connect(fifthG); fifthG.connect(flt);
+
+        subOsc.start();
+        fifthOsc.start();
+        this._proxHarmonic = { out, flt, subOsc, fifthOsc };
+      }
+      const p = this._proxHarmonic;
+      const now = ctx.currentTime;
+      const wp = (typeof worldPitch === 'number' && Number.isFinite(worldPitch) && worldPitch > 0) ? worldPitch : 1.0;
+      const rootHz = wp >= 28
+        ? Math.max(36.71, Math.min(146.83, wp))
+        : Math.max(36.71, Math.min(146.83, 73.42 * Math.max(0.5, Math.min(2.0, wp))));
+      const smoothK = rawK * rawK * (3 - 2 * rawK);
+      const gainGoal = Math.min(0.028, 0.0001 + smoothK * 0.028);
+      p.subOsc.frequency.setTargetAtTime(rootHz, now, 0.25);
+      p.fifthOsc.frequency.setTargetAtTime(rootHz * 1.5, now, 0.25);
+      p.flt.frequency.setTargetAtTime(185 + smoothK * 95, now, 0.25);
+      p.out.gain.setTargetAtTime(gainGoal, now, 0.26);
+    } catch {}
+  }
+
+  stopSpaceProximityHarmonic() {
+    if (!this._proxHarmonic || !this.ctx) return;
+    const p = this._proxHarmonic;
+    this._proxHarmonic = null;
+    const now = this.ctx.currentTime;
+    try {
+      p.out.gain.setTargetAtTime(0.0001, now, 0.08);
+      const stopAt = now + 0.35;
+      p.subOsc.stop(stopAt);
+      p.fifthOsc.stop(stopAt);
+      setTimeout(() => { try { p.out.disconnect(); } catch {} }, 420);
+    } catch {}
+  }
+
   stopEngineHum() {
+    this.stopSpaceProximityHarmonic();
     if (!this._engine || !this.ctx) return;
     const e = this._engine;
     this._engine = null;
@@ -831,61 +972,305 @@ class SpaceAudio {
     } catch {}
   }
 
-  // Subtle biome-matched planetary surface ambient audio bed (auto-ducked during speech)
-  updateSurfaceAmbience(worldId, active = false) {
-    if (!active || !this.running || this.muted) {
-      if (this._surfAmb && this.ctx) {
-        this._surfAmb.out.gain.setTargetAtTime(0.0001, this.ctx.currentTime, 0.28);
-      }
-      return;
+  // Whisper-subtle, biome-tailored planetary surface ambience (gain ~0.025–0.045, ~0.8s smooth fade).
+  // Automatically ducks with engineBus during narration, respects mute & suspended AudioContext,
+  // and cleanly releases all nodes on stopSurfaceAmbience().
+  setSurfaceAmbience(bodyId) {
+    const id = String(bodyId || '').toLowerCase().trim();
+    if (!id) { this.stopSurfaceAmbience(); return false; }
+    this._desiredSurfBody = id;
+    if (!this.running || this.muted || !this.engineBus) return false;
+    if (this._surfAmb && this._surfAmbBody === id) {
+      try {
+        this._surfAmb.out.gain.setTargetAtTime(this._surfAmb.targetVol, this.ctx.currentTime, 0.26);
+      } catch {}
+      return true;
     }
-    if (!this._surfAmb && this.ctx && this.engineBus) {
+    if (this._surfAmb) {
+      this.stopSurfaceAmbience({ keepDesired: true });
+    }
+    try {
       const ctx = this.ctx;
-      if (!this.warmNoiseBuf) this._ensureEngine();
+      const now = ctx.currentTime;
+      const warmBuf = this._ensureWarmNoiseBuf() || this.noiseBuf;
+      const pinkBuf = this._ensurePinkNoiseBuf() || warmBuf;
+
       const out = ctx.createGain();
-      out.gain.value = 0.0001;
+      out.gain.setValueAtTime(0.0001, now);
       out.connect(this.engineBus);
-      const src = ctx.createBufferSource();
-      src.buffer = this.warmNoiseBuf || this.noiseBuf;
-      src.loop = true;
-      const flt = ctx.createBiquadFilter();
-      flt.type = 'bandpass'; flt.frequency.value = 260; flt.Q.value = 0.9;
-      const lfo = ctx.createOscillator();
-      lfo.type = 'sine'; lfo.frequency.value = 0.14;
-      const lfoG = ctx.createGain();
-      lfoG.gain.value = 55;
-      lfo.connect(lfoG); lfoG.connect(flt.frequency);
-      src.connect(flt); flt.connect(out);
-      src.start(); lfo.start();
-      this._surfAmb = { out, src, flt, lfo, lfoG };
+
+      const sources = [];
+      let targetVol = 0.028;
+
+      const isWind = id === 'mars' || id === 'venus' || id === 'titan'
+        || id === 'jupiter' || id === 'saturn' || id === 'uranus' || id === 'neptune';
+      const isIce = id === 'europa' || id === 'enceladus' || id === 'triton' || id === 'pluto'
+        || id === 'ganymede' || id === 'callisto' || id === 'miranda' || id === 'ariel'
+        || id === 'oberon' || id === 'titania' || id === 'umbriel' || id === 'rhea'
+        || id === 'iapetus' || id === 'dione' || id === 'tethys' || id === 'mimas'
+        || id === 'charon' || id === 'haumea' || id === 'makemake' || id === 'eris';
+      const isGeo = id === 'io' || id === 'sun';
+      const isOcean = id === 'earth' || id === 'exo_trappist1e' || id === 'trappist1e'
+        || id === 'exo_kepler186f' || id === 'kepler186f'
+        || id === 'exo_proxima_b' || id === 'proxima_b';
+
+      if (isWind) {
+        // Mars / Venus / Titan (+ gas-giant decks): filtered pink/brown wind breath
+        const isTitan = id === 'titan';
+        const isMars = id === 'mars';
+        targetVol = isTitan ? 0.038 : isMars ? 0.032 : 0.035;
+
+        const nSrc = ctx.createBufferSource();
+        nSrc.buffer = isTitan ? warmBuf : pinkBuf;
+        nSrc.loop = true;
+
+        const bp = ctx.createBiquadFilter();
+        bp.type = 'bandpass';
+        bp.frequency.value = isTitan ? 158 : isMars ? 280 : 215;
+        bp.Q.value = isTitan ? 0.72 : isMars ? 1.15 : 0.72;
+
+        const lp = ctx.createBiquadFilter();
+        lp.type = 'lowpass';
+        lp.frequency.value = isTitan ? 240 : isMars ? 620 : 390;
+
+        const lfo = ctx.createOscillator();
+        lfo.type = 'sine';
+        lfo.frequency.value = isTitan ? 0.09 : isMars ? 0.14 : 0.17;
+        const lfoG = ctx.createGain();
+        lfoG.gain.value = isTitan ? 34 : isMars ? 76 : 56;
+        lfo.connect(lfoG);
+        lfoG.connect(bp.frequency);
+
+        const windG = ctx.createGain();
+        windG.gain.value = isTitan ? 0.88 : 0.92;
+        nSrc.connect(bp); bp.connect(lp); lp.connect(windG); windG.connect(out);
+        nSrc.start(now); lfo.start(now);
+        sources.push(nSrc, lfo);
+
+        if (isTitan || id === 'venus') {
+          // Dense-atmosphere warm low haze bed (deeper on Titan's 1.5-bar nitrogen-methane air)
+          const hazeOsc = ctx.createOscillator();
+          hazeOsc.type = 'sine';
+          hazeOsc.frequency.value = isTitan ? 58 : 64;
+          const hazeG = ctx.createGain();
+          hazeG.gain.value = isTitan ? 0.22 : 0.15;
+          hazeOsc.connect(hazeG); hazeG.connect(out);
+          hazeOsc.start(now);
+          sources.push(hazeOsc);
+        }
+      } else if (isIce) {
+        // Europa / Enceladus / Triton / Pluto: soft crystalline high-pass shimmer & sub-glacial pulse
+        targetVol = (id === 'europa' || id === 'enceladus') ? 0.032 : 0.028;
+
+        // 1. Airy high-passed crystalline ice-dust shimmer
+        const iceSrc = ctx.createBufferSource();
+        iceSrc.buffer = pinkBuf;
+        iceSrc.loop = true;
+        const hp = ctx.createBiquadFilter();
+        hp.type = 'highpass';
+        hp.frequency.value = 2300;
+        const iceBp = ctx.createBiquadFilter();
+        iceBp.type = 'bandpass';
+        iceBp.frequency.value = 3100;
+        iceBp.Q.value = 2.0;
+        const iceG = ctx.createGain();
+        iceG.gain.value = 0.15;
+        iceSrc.connect(hp); hp.connect(iceBp); iceBp.connect(iceG); iceG.connect(out);
+        iceSrc.start(now);
+        sources.push(iceSrc);
+
+        // 2. Delicate crystalline D-Lydian bell harmonics (D5 + A5) breathing gently
+        const shimLp = ctx.createBiquadFilter();
+        shimLp.type = 'lowpass';
+        shimLp.frequency.value = 1450;
+        const shimG = ctx.createGain();
+        shimG.gain.value = 0.14;
+        shimLp.connect(shimG); shimG.connect(out);
+
+        const s1 = ctx.createOscillator(); s1.type = 'sine'; s1.frequency.value = 587.33;
+        const s2 = ctx.createOscillator(); s2.type = 'sine'; s2.frequency.value = 880.00;
+        const s2G = ctx.createGain(); s2G.gain.value = 0.55;
+        s1.connect(shimLp); s2.connect(s2G); s2G.connect(shimLp);
+
+        const shimLfo = ctx.createOscillator();
+        shimLfo.type = 'sine'; shimLfo.frequency.value = 0.11;
+        const shimLfoG = ctx.createGain(); shimLfoG.gain.value = 0.05;
+        shimLfo.connect(shimLfoG); shimLfoG.connect(shimG.gain);
+
+        s1.start(now); s2.start(now); shimLfo.start(now);
+        sources.push(s1, s2, shimLfo);
+
+        // 3. Faint sub-glacial tidal pulse beneath the ice crust
+        const subOsc = ctx.createOscillator();
+        subOsc.type = 'sine';
+        subOsc.frequency.value = (id === 'europa' || id === 'enceladus') ? 54 : 48;
+        const subG = ctx.createGain();
+        subG.gain.value = 0.34;
+        const subLfo = ctx.createOscillator();
+        subLfo.type = 'sine'; subLfo.frequency.value = 0.17;
+        const subLfoG = ctx.createGain(); subLfoG.gain.value = 0.12;
+        subLfo.connect(subLfoG); subLfoG.connect(subG.gain);
+        subOsc.connect(subG); subG.connect(out);
+        subOsc.start(now); subLfo.start(now);
+        sources.push(subOsc, subLfo);
+      } else if (isGeo) {
+        // Io (+ solar corona): deep distant geothermal sub-rumble (42 Hz filtered warmth)
+        targetVol = 0.038;
+
+        const geoLp = ctx.createBiquadFilter();
+        geoLp.type = 'lowpass';
+        geoLp.frequency.value = 112;
+        geoLp.Q.value = 0.85;
+        geoLp.connect(out);
+
+        const rOsc = ctx.createOscillator();
+        rOsc.type = 'sine';
+        rOsc.frequency.value = 42;
+        const rG = ctx.createGain();
+        rG.gain.value = 0.60;
+        rOsc.connect(rG); rG.connect(geoLp);
+
+        const hOsc = ctx.createOscillator();
+        hOsc.type = 'triangle';
+        hOsc.frequency.value = 84;
+        const hG = ctx.createGain();
+        hG.gain.value = 0.16;
+        hOsc.connect(hG); hG.connect(geoLp);
+
+        const nSrc = ctx.createBufferSource();
+        nSrc.buffer = warmBuf;
+        nSrc.loop = true;
+        const nFlt = ctx.createBiquadFilter();
+        nFlt.type = 'lowpass';
+        nFlt.frequency.value = 92;
+        nFlt.Q.value = 0.75;
+        const nLfo = ctx.createOscillator();
+        nLfo.type = 'sine'; nLfo.frequency.value = 0.15;
+        const nLfoG = ctx.createGain(); nLfoG.gain.value = 24;
+        nLfo.connect(nLfoG); nLfoG.connect(nFlt.frequency);
+        const nG = ctx.createGain(); nG.gain.value = 0.54;
+        nSrc.connect(nFlt); nFlt.connect(nG); nG.connect(out);
+
+        rOsc.start(now); hOsc.start(now); nSrc.start(now); nLfo.start(now);
+        sources.push(rOsc, hOsc, nSrc, nLfo);
+      } else if (isOcean) {
+        // Earth / TRAPPIST-1e / Kepler-186f / Proxima b: gentle ocean-breeze airy D-Lydian chord pad
+        targetVol = 0.034;
+
+        // 1. Soft ocean-breeze surf whisper
+        const breezeSrc = ctx.createBufferSource();
+        breezeSrc.buffer = pinkBuf;
+        breezeSrc.loop = true;
+        const bp = ctx.createBiquadFilter();
+        bp.type = 'bandpass'; bp.frequency.value = 390; bp.Q.value = 0.72;
+        const lp = ctx.createBiquadFilter();
+        lp.type = 'lowpass'; lp.frequency.value = 920;
+        const breezeG = ctx.createGain();
+        breezeG.gain.value = 0.40;
+        const waveLfo = ctx.createOscillator();
+        waveLfo.type = 'sine'; waveLfo.frequency.value = 0.12;
+        const waveFltG = ctx.createGain(); waveFltG.gain.value = 115;
+        const waveAmpG = ctx.createGain(); waveAmpG.gain.value = 0.12;
+        waveLfo.connect(waveFltG); waveFltG.connect(bp.frequency);
+        waveLfo.connect(waveAmpG); waveAmpG.connect(breezeG.gain);
+        breezeSrc.connect(bp); bp.connect(lp); lp.connect(breezeG); breezeG.connect(out);
+        breezeSrc.start(now); waveLfo.start(now);
+        sources.push(breezeSrc, waveLfo);
+
+        // 2. Airy D-Lydian harmonic chord pad
+        const chord = (id === 'exo_kepler186f' || id === 'kepler186f')
+          ? [123.47, 185.00, 293.66]       // Bm warmth
+          : (id === 'exo_proxima_b' || id === 'proxima_b')
+            ? [110.00, 164.81, 277.18]     // A6/9 glow
+            : (id === 'exo_trappist1e' || id === 'trappist1e')
+              ? [146.83, 220.00, 329.63]   // Dsus2 ocean expanse
+              : [146.83, 220.00, 369.99];  // Earth Dmaj luminous breeze
+        const padLp = ctx.createBiquadFilter();
+        padLp.type = 'lowpass'; padLp.frequency.value = 620; padLp.Q.value = 0.5;
+        const padG = ctx.createGain();
+        padG.gain.value = 0.24;
+        padLp.connect(padG); padG.connect(out);
+        for (let i = 0; i < chord.length; i++) {
+          const osc = ctx.createOscillator();
+          osc.type = 'sine';
+          osc.frequency.value = chord[i];
+          const g = ctx.createGain();
+          g.gain.value = i === 0 ? 0.45 : i === 1 ? 0.34 : 0.21;
+          osc.connect(g); g.connect(padLp);
+          osc.start(now);
+          sources.push(osc);
+        }
+      } else {
+        // Moon / Mercury / Ceres / Comet (and airless bodies): hushed spacesuit cabin quiet hum (68 Hz)
+        targetVol = 0.026;
+
+        const humG = ctx.createGain();
+        humG.gain.value = 0.64;
+        humG.connect(out);
+
+        const o1 = ctx.createOscillator();
+        o1.type = 'sine'; o1.frequency.value = 68;
+        const o2 = ctx.createOscillator();
+        o2.type = 'sine'; o2.frequency.value = 136;
+        const o2G = ctx.createGain(); o2G.gain.value = 0.16;
+        o1.connect(humG); o2.connect(o2G); o2G.connect(humG);
+
+        // Ultra-slow spacesuit PLSS cabin ventilation breath
+        const breathLfo = ctx.createOscillator();
+        breathLfo.type = 'sine'; breathLfo.frequency.value = 0.20;
+        const breathLfoG = ctx.createGain(); breathLfoG.gain.value = 0.07;
+        breathLfo.connect(breathLfoG); breathLfoG.connect(humG.gain);
+
+        const airSrc = ctx.createBufferSource();
+        airSrc.buffer = warmBuf;
+        airSrc.loop = true;
+        const airLp = ctx.createBiquadFilter();
+        airLp.type = 'lowpass'; airLp.frequency.value = 155;
+        const airG = ctx.createGain(); airG.gain.value = 0.14;
+        airSrc.connect(airLp); airLp.connect(airG); airG.connect(out);
+
+        o1.start(now); o2.start(now); breathLfo.start(now); airSrc.start(now);
+        sources.push(o1, o2, breathLfo, airSrc);
+      }
+
+      // Smooth ~0.8s fade-in (tau = 0.26s -> 95% in 0.78s)
+      out.gain.setTargetAtTime(targetVol, now, 0.26);
+      this._surfAmb = { out, sources, targetVol };
+      this._surfAmbBody = id;
+      return true;
+    } catch {
+      return false;
     }
-    const a = this._surfAmb;
-    if (!a) return;
-    const now = this.ctx.currentTime;
-    // Airless vacuum worlds (Moon, Mercury, Ceres, asteroids, airless moons, Kuiper/Oort bodies) are TRUE silence!
-    let freq = 180, q = 0.8, vol = 0.0001, lfoHz = 0.11, lfoDepth = 20;
-    if (worldId === 'mars') { freq = 270; q = 1.2; vol = 0.022; lfoHz = 0.16; lfoDepth = 80; }
-    else if (worldId === 'titan') { freq = 195; q = 0.7; vol = 0.024; lfoHz = 0.13; lfoDepth = 45; }
-    else if (worldId === 'earth') { freq = 420; q = 0.8; vol = 0.017; lfoHz = 0.18; lfoDepth = 95; }
-    else if (['venus', 'jupiter', 'saturn', 'uranus', 'neptune'].includes(worldId)) { freq = 220; q = 0.65; vol = 0.026; lfoHz = 0.22; lfoDepth = 70; }
-    else if (worldId === 'io' || worldId === 'sun') { freq = 110; q = 0.6; vol = 0.024; lfoHz = 0.19; lfoDepth = 30; }
-    else if (['pluto', 'triton'].includes(worldId)) { freq = 310; q = 1.3; vol = 0.009; lfoHz = 0.10; lfoDepth = 35; }
-    a.flt.frequency.setTargetAtTime(freq, now, 0.35);
-    a.flt.Q.setTargetAtTime(q, now, 0.35);
-    a.lfo.frequency.setTargetAtTime(lfoHz, now, 0.35);
-    a.lfoG.gain.setTargetAtTime(lfoDepth, now, 0.35);
-    a.out.gain.setTargetAtTime(vol, now, 0.35);
   }
 
-  stopSurfaceAmbience() {
-    if (!this._surfAmb || !this.ctx) return;
+  // Backwards-compatible wrapper used by SurfaceWorld.enter() / exit()
+  updateSurfaceAmbience(worldId, active = false) {
+    if (!active || !worldId) {
+      this.stopSurfaceAmbience();
+      return;
+    }
+    this.setSurfaceAmbience(worldId);
+  }
+
+  stopSurfaceAmbience({ keepDesired = false } = {}) {
+    if (!keepDesired) this._desiredSurfBody = null;
+    this._surfAmbBody = null;
+    if (!this._surfAmb || !this.ctx) {
+      this._surfAmb = null;
+      return;
+    }
     const a = this._surfAmb;
     this._surfAmb = null;
     const now = this.ctx.currentTime;
     try {
-      a.out.gain.setTargetAtTime(0.0001, now, 0.10);
-      a.src.stop(now + 0.3);
-      a.lfo.stop(now + 0.3);
+      a.out.gain.cancelScheduledValues?.(now);
+      a.out.gain.setTargetAtTime(0.0001, now, 0.24);
+      const stopAt = now + 1.05;
+      const srcs = a.sources || [];
+      for (let i = 0; i < srcs.length; i++) {
+        try { srcs[i].stop(stopAt); } catch {}
+      }
+      setTimeout(() => { try { a.out.disconnect(); } catch {} }, 1150);
     } catch {}
   }
 

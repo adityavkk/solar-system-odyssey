@@ -10,6 +10,14 @@ const _descDir = new THREE.Vector3();
 const _nozzlePos = new THREE.Vector3();
 const _fieldVel = new THREE.Vector3();
 const _assistState = { pos: null, heading: 0, speed: 0, manual: false, boost: false };
+// Massive worlds that elicit a subtle warm D-Lydian sub-octave fifth proximity swell during close flybys
+const _PROX_HARMONIC_WORLDS = [
+  { id: 'sun',     pitch: 0.75,  outerMul: 8.5, innerMul: 2.8, minOuter: 220, weight: 1.00 },
+  { id: 'jupiter', pitch: 0.667, outerMul: 6.5, innerMul: 2.2, minOuter: 120, weight: 1.00 },
+  { id: 'saturn',  pitch: 1.00,  outerMul: 6.5, innerMul: 2.5, minOuter: 120, weight: 1.00 },
+  { id: 'uranus',  pitch: 0.841, outerMul: 5.5, innerMul: 2.2, minOuter: 75,  weight: 0.65 },
+  { id: 'neptune', pitch: 0.841, outerMul: 5.5, innerMul: 2.2, minOuter: 75,  weight: 0.65 }
+];
 let spaceSpeedField = null;
 
 function updateRoam(dt, t) {
@@ -150,6 +158,53 @@ function updateRoam(dt, t) {
   const flMul = (typeof FirstLight !== 'undefined' && typeof FirstLight.getSpeedMultiplier === 'function')
     ? FirstLight.getSpeedMultiplier() : 1.0;
   let maxSpd = baseMaxSpd * boostMul * flMul;
+
+  // Comet proximity inspection envelope (Comet 67P/C-G & Halley):
+  // Within 48 u (when NOT holding Shift Boost / Overdrive), smoothly taper manual cruise speed
+  // down to ~14–25 u/s near 10–25 u so inspecting the nucleus & cryo-jets never overshoots.
+  // Holding Shift boost lifts the envelope immediately for clean breakaway. Zero Vector3 allocs!
+  let cometDist = 99999;
+  const _ceRef = typeof window !== 'undefined' ? window.CosmicEvents : null;
+  const _c67p = _ceRef?.getCometTarget?.('comet_67p') || world?.comet67PRec || null;
+  if (_c67p?.worldPos && _c67p.group?.visible !== false) {
+    const cdx = G.pos.x - _c67p.worldPos.x;
+    const cdy = G.pos.y - _c67p.worldPos.y;
+    const cdz = G.pos.z - _c67p.worldPos.z;
+    const cd = Math.hypot(cdx, cdy, cdz);
+    if (cd < cometDist) cometDist = cd;
+  }
+  const _cHalley = _ceRef?.getCometTarget?.('comet') || world?.cometRec || null;
+  if (_cHalley?.worldPos && _cHalley.group?.visible !== false) {
+    const hdx = G.pos.x - _cHalley.worldPos.x;
+    const hdy = G.pos.y - _cHalley.worldPos.y;
+    const hdz = G.pos.z - _cHalley.worldPos.z;
+    const hd = Math.hypot(hdx, hdy, hdz);
+    if (hd < cometDist) cometDist = hd;
+  }
+  const cometBoostHeld = !!(
+    G.boostT > 0
+    || (G.overdriveT || 0) > 0.05
+    || keysDown.has('Shift')
+    || pointer?.boostHeld
+    || (typeof V5Flight !== 'undefined' && V5Flight.gp?.boost)
+  );
+  let cometSpeedCap = Infinity;
+  if (cometDist < 48 && !cometBoostHeld) {
+    const uIn = clamp((cometDist - 10) / 15, 0, 1);
+    const sIn = uIn * uIn * (3 - 2 * uIn);
+    const innerSpd = lerp(14, 25, sIn) * cruiseMul * flMul;
+    if (cometDist <= 25) {
+      cometSpeedCap = innerSpd;
+    } else {
+      const uOut = clamp((cometDist - 25) / 23, 0, 1);
+      const sOut = uOut * uOut * (3 - 2 * uOut);
+      cometSpeedCap = maxSpd > innerSpd
+        ? innerSpd * Math.pow(maxSpd / Math.max(1, innerSpd), sOut)
+        : maxSpd;
+    }
+    if (cometSpeedCap < maxSpd) maxSpd = cometSpeedCap;
+  }
+  const speedEnvRef = cometSpeedCap < baseMaxSpd ? cometSpeedCap : baseMaxSpd;
   let warpVisual = 0;
 
   if (warpDrive.active) {
@@ -615,9 +670,10 @@ function updateRoam(dt, t) {
         const curH = Math.hypot(V5Flight.vel3.x, V5Flight.vel3.z);
         const wantH = Math.hypot(wantVx, wantVz);
         const spooling = thrustHeld && (V5Flight._wThrottle || 0) < 0.99;
+        const cometBrakeK = (cometSpeedCap < Infinity && curH > cometSpeedCap * 1.25) ? 7.5 : 0;
         const accelK = wantH > curH + 1e-4
           ? (G.boostT > 0 ? 9.0 * thrustResp : (spooling ? Math.max(8.5, 5.0 * thrustResp) : 5.0 * thrustResp))
-          : Math.max(6.0 * thrustResp, approachBrakeK);
+          : Math.max(6.0 * thrustResp, approachBrakeK, cometBrakeK);
         V5Flight.vel3.x = damp(V5Flight.vel3.x, wantVx, accelK, dt);
         V5Flight.vel3.z = damp(V5Flight.vel3.z, wantVz, accelK, dt);
         V5Flight.vel3.y = damp(V5Flight.vel3.y, climbGoal, Math.max(5.0 * thrustResp, approachBrakeK), dt);
@@ -659,7 +715,7 @@ function updateRoam(dt, t) {
     }
     G.bank = damp(G.bank, bankTarget, 6.4, dt);
     const isReversing = mv.y < -0.10 && G.boostT <= 0;
-    const manSpdRatio = isReversing ? 0 : clamp(Math.max(0, G.speed) / Math.max(0.5, baseMaxSpd), 0, 1.45);
+    const manSpdRatio = isReversing ? 0 : clamp(Math.max(0, G.speed) / Math.max(0.5, speedEnvRef), 0, 1.45);
     const manThrDrive = (!isReversing && thrustHeld) ? clamp(Math.max(Math.max(0, thrust), G.boostT > 0 ? 1 : 0), 0.25, 1) : 0;
     const boostFovKick = G.boostT > 0 ? (10.5 + 3.0 * odT) : 0;
     const oberthFovKick = (G._oberthT || 0) > 0 ? 4.0 * clamp(G._oberthT / 0.8, 0, 1) : 0;
@@ -747,7 +803,7 @@ function updateRoam(dt, t) {
   const _otOrbiting = !!(_otActive && window.ObjectTracker.phase === 'orbiting');
   const _otApproaching = !!(_otActive && window.ObjectTracker.phase === 'approaching');
   const isBacking = !warpDrive.active && !orbitPilot.active && !_otActive && !G.tapFlyActive && !G.targetPos && G.boostT <= 0 && (mv.y < -0.10 || fwdVelNow < -0.18);
-  const spdRatio = isBacking ? 0 : clamp(Math.max(Math.max(0, G.speed), Math.max(0, fwdVelNow), spd3 * (fwdVelNow >= -0.05 ? 1 : 0)) / Math.max(0.5, baseMaxSpd), 0, 1.45);
+  const spdRatio = isBacking ? 0 : clamp(Math.max(Math.max(0, G.speed), Math.max(0, fwdVelNow), spd3 * (fwdVelNow >= -0.05 ? 1 : 0)) / Math.max(0.5, speedEnvRef), 0, 1.45);
   const isManualThrust = !warpDrive.active && !orbitPilot.active && !_otActive && !isBacking && (mv.y > 0.08 || climbTouch || G.boostT > 0 || (manualInput && Math.abs(mv.x) > 0.15));
   const activeThrust = isBacking ? 0
     : _otApproaching ? clamp(G.boostT > 0 ? 1.0 : 0.80, 0, 1)
@@ -822,15 +878,42 @@ function updateRoam(dt, t) {
   }
 
   // Responsive continuous starship engine / fly whir + subtle slipstream whoosh in space
+  const engActive = G.state === 'run' && G.phase === 'roam' && !G.challengeOpen && !G.starChartOpen;
+  let proxStrength = 0;
+  let proxPitch = 1.0;
+  if (engActive && !warpDrive.active && world?.bodies) {
+    for (let i = 0; i < _PROX_HARMONIC_WORLDS.length; i++) {
+      const pw = _PROX_HARMONIC_WORLDS[i];
+      const rec = world.bodies.get(pw.id);
+      if (!rec || !rec.worldPos) continue;
+      const dx = G.pos.x - rec.worldPos.x;
+      const dy = G.pos.y - rec.worldPos.y;
+      const dz = G.pos.z - rec.worldPos.z;
+      const dist = Math.hypot(dx, dy, dz);
+      const r = rec.radius || 10;
+      const outer = Math.max(pw.minOuter, r * pw.outerMul);
+      if (dist < outer) {
+        const inner = r * pw.innerMul;
+        const u = clamp(1 - (dist - inner) / Math.max(1, outer - inner), 0, 1);
+        const k = u * pw.weight;
+        if (k > proxStrength) {
+          proxStrength = k;
+          proxPitch = pw.pitch;
+        }
+      }
+    }
+  }
   audio.updateEngineHum({
-    active: G.state === 'run' && G.phase === 'roam' && !G.challengeOpen && !G.starChartOpen,
+    active: engActive,
     speedRatio: spdRatio,
     thrust: activeThrust,
     boost: G.boostT > 0 || !!G.inTail || oberthDrive > 0.1,
     overdrive: Math.max(odT, oberthDrive),
     turn: Math.abs(G.bank) * 1.45 + Math.abs(G.pitch) * 0.7,
     inCockpit: typeof V5Flight !== 'undefined' && V5Flight.camMode === 'cockpit',
-    warp: warpVisual
+    warp: warpVisual,
+    proximityStrength: proxStrength,
+    proximityPitch: proxPitch
   });
 
   // Triple-nozzle continuous silky ion vapor wake (active at ALL forward speeds including cislunar 1-3 u/s; suppressed while reversing!)
@@ -1432,7 +1515,8 @@ function updateDescent(dt, t) {
     boost: hasAtmo ? u < 0.60 : u >= 0.15,
     turn: 0.22,
     inCockpit: typeof V5Flight !== 'undefined' && V5Flight.camMode === 'cockpit',
-    warp: hasAtmo && u < 0.58 ? 0.32 : 0.12
+    warp: hasAtmo && u < 0.58 ? 0.32 : 0.12,
+    proximityStrength: 0
   });
 
   const ecDesc = typeof window !== 'undefined' ? window.EngineConfig?.v : null;

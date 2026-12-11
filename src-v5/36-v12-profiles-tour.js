@@ -1,5 +1,5 @@
 // ============================================================================
-// 36-v12-profiles-tour.js — Solar System Odyssey v12.0
+// 36-v12-profiles-tour.js — Odyssey v13.0
 //   A. window.ExplorerProfiles — 3 Isolated LocalStorage Save Profiles
 //      (Explorer 1 [migrated from SAVE], Explorer 2, Classroom / Sandbox),
 //      rename, one-tap Switch, safe 2-tap Reset, Base64/JSON Export & Import.
@@ -20,7 +20,13 @@
   const SAVE_KEY_LIVE = (typeof SAVE_KEY === 'string' && SAVE_KEY) ? SAVE_KEY : 'sso.save.v5';
   const PROFILES_META_KEY = 'sso.profiles.v12.meta';
   const SLOT_KEY_PREFIX = 'sso.save.v5.slot.';
-  const CODE_PREFIX = 'SSO12:';
+  const CODE_PREFIX = 'ODYSSEY13:';
+  const ACCEPTED_CODE_PREFIX_RE = /^(?:SSO12|SSO|ODYSSEY\d*|V1):/i;
+  const ACCEPTED_ENVELOPE_FORMATS = new Set([
+    'solar-system-odyssey-save',
+    'odyssey-save',
+    'sso-save'
+  ]);
   const SLOT_COUNT = 3;
 
   const DEFAULT_SLOT_META = [
@@ -243,7 +249,7 @@
       }
     } catch {}
     const lv = _clamp(Math.round(Number(saveObj?.rankLevel) || 1), 1, 20);
-    const rankName = lv >= 17 ? 'Solar Odyssey Legend'
+    const rankName = lv >= 17 ? 'Odyssey Legend'
       : lv >= 13 ? 'Planetary Pioneer'
       : lv >= 8 ? 'Deep-Space Pathfinder'
       : lv >= 4 ? 'Helio Scout'
@@ -1104,8 +1110,8 @@
       if (idx === _meta.activeSlot) syncActiveSlot();
       const data = getSlotData(idx);
       const envelope = {
-        format: 'solar-system-odyssey-save',
-        version: 12,
+        format: 'odyssey-save',
+        version: 13,
         exportedAt: new Date().toISOString(),
         profileLabel: _meta.slots[idx].label,
         sandbox: !!_meta.slots[idx].sandbox,
@@ -1120,9 +1126,10 @@
         return { ok: false, error: 'Paste a save code or JSON backup first.' };
       }
       let jsonStr = trimmed;
-      if (trimmed.startsWith(CODE_PREFIX)) {
+      const prefixMatch = ACCEPTED_CODE_PREFIX_RE.exec(trimmed);
+      if (prefixMatch) {
         try {
-          jsonStr = _base64ToUtf8(trimmed.slice(CODE_PREFIX.length));
+          jsonStr = _base64ToUtf8(trimmed.slice(prefixMatch[0].length));
         } catch {
           return { ok: false, error: 'Invalid save code — could not decode Base64 backup.' };
         }
@@ -1130,7 +1137,7 @@
         try {
           jsonStr = _base64ToUtf8(trimmed);
         } catch {
-          return { ok: false, error: 'Invalid save code — expected SSO12 code or JSON backup.' };
+          return { ok: false, error: 'Invalid save code — expected Odyssey save code or JSON backup.' };
         }
       }
       let parsed = null;
@@ -1140,11 +1147,11 @@
         return { ok: false, error: 'Malformed backup data — JSON syntax error.' };
       }
       if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-        return { ok: false, error: 'Backup must be a valid Solar System Odyssey save object.' };
+        return { ok: false, error: 'Backup must be a valid Odyssey save object.' };
       }
       let savePayload = parsed;
       let importedLabel = '';
-      if (parsed.format === 'solar-system-odyssey-save' && parsed.save && typeof parsed.save === 'object' && !Array.isArray(parsed.save)) {
+      if (ACCEPTED_ENVELOPE_FORMATS.has(parsed.format) && parsed.save && typeof parsed.save === 'object' && !Array.isArray(parsed.save)) {
         savePayload = parsed.save;
         if (typeof parsed.profileLabel === 'string') importedLabel = parsed.profileLabel.trim().slice(0, 24);
       } else {
@@ -1152,7 +1159,7 @@
         const knownKeys = ['crystals', 'worldStamps', 'scannedLandmarks', 'upgrades', 'xp', 'rankLevel', 'look', 'diff', 'photos', 'discoveredSigs'];
         const matches = knownKeys.some(k => Object.prototype.hasOwnProperty.call(savePayload, k));
         if (!matches) {
-          return { ok: false, error: 'Unrecognized backup format — missing Solar System Odyssey save fields.' };
+          return { ok: false, error: 'Unrecognized backup format — missing Odyssey save fields.' };
         }
       }
       return { ok: true, save: savePayload, label: importedLabel };
@@ -1289,7 +1296,7 @@
 
       const showCodeArea = _importOpen || !!_lastCodeText;
       const codePlaceholder = _importOpen
-        ? 'Paste an SSO12:... save code or JSON backup here...'
+        ? 'Paste an Odyssey / SSO12 save code or JSON backup here...'
         : 'Generated save code appears here';
 
       el.innerHTML = `

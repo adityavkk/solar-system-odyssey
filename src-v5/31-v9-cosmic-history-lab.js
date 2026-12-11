@@ -4193,7 +4193,7 @@ const CosmicHistoryLab = (() => {
       ctx.textBaseline = 'top';
       ctx.fillStyle = '#7ee3ff';
       ctx.font = `700 ${Math.round(13 * sc)}px ui-monospace, SFMono-Regular, Menlo, monospace`;
-      ctx.fillText('UNIVERSE SIZE COMPARISON · Solar System Odyssey', padX, Math.round(14 * sc));
+      ctx.fillText('UNIVERSE SIZE COMPARISON · Odyssey', padX, Math.round(14 * sc));
 
       ctx.fillStyle = '#ffffff';
       ctx.font = `800 ${Math.round(22 * sc)}px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif`;
