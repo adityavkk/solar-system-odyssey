@@ -9,17 +9,17 @@
 | Shot | Act | Window (s) | Dur (s) | Transition Out | Visual Choreography |
 |---|---|---|---|---|---|
 | **S01** | 1 | 0.000 - 7.500 | 7.500 | 0.85s fade | Earth volumetric emerald-violet polar aurora, Black Marble cities, ocean glint & all-sky constellations |
-| **S02** | 1 | 7.500 - 14.000 | 6.500 | 0.80s fade | Saturn V Apollo 11 ignition & liftoff at Kennedy LC-39A |
-| **S03** | 1 | 14.000 - 19.717 | 5.717 | 0.75s fade | Saturn V Stage-2 vacuum burn above curved Earth limb with live 2D Keplerian orbital arc |
+| **S02** | 1 | 7.500 - 14.000 | 6.500 | 0.80s fade | Living Sun & erupting Solar Flare / Coronal Mass Ejection prominence arcs flyby |
+| **S03** | 1 | 14.000 - 19.717 | 5.717 | 0.75s fade | Mars crimson terminator, polar ice cap & orbiting Phobos spaceflight sweep |
 | **S04** | 1 | 19.717 - 25.717 | 6.000 | 0.75s fadeblack | Starship breaking free into HR spectral starlight & silver-cyan all-sky constellations |
 | **S05** | 2 | 25.717 - 32.567 | 6.850 | 0.85s fade | Solo Voyage I: Colossal banded Jupiter swirling storms & volcanic Io |
-| **S06** | 2 | 32.567 - 40.283 | 7.717 | 0.85s fade | Solo Voyage II: Saturn golden ice rings & 3D ring boulders (wordless French horn awe beat) |
+| **S06** | 2 | 32.567 - 40.283 | 7.717 | 0.85s fade | Solo Voyage II: Saturn 3/4 terminator, sweeping golden rings, Cassini Division & 3D ice boulders |
 | **S07** | 2 | 40.283 - 46.717 | 6.433 | 0.80s fade | Solo Voyage III: Comet 67P smooth proximity glide & twin anti-solar tails |
 | **S08** | 2 | 46.717 - 53.150 | 6.433 | 0.80s fade | Solo Voyage IV: Bespoke Ceres Occator Crater, gleaming Cerealia Facula & NASA Dawn xenon-ion orbiter |
-| **S09** | 2 | 53.150 - 59.583 | 6.433 | 0.80s fade | Solo Voyage V: Neptune silky Voyager-2 cobalt bands & translucent ice-cyan polar aurora |
+| **S09** | 2 | 53.150 - 59.583 | 6.433 | 0.80s fade | Solo Voyage V: Neptune silky Voyager-2 royal-cobalt atmospheric bands & orbital flyby |
 | **S10** | 2 | 59.583 - 66.433 | 6.850 | 0.80s fadeblack | Solo Voyage VI: Bespoke Triton pink nitrogen frost, Hover-Rover ice wake & colossal Voyager-2 Neptune |
 | **S11** | 3 | 66.433 - 72.100 | 5.667 | 0.80s fade | Real Science I: Live NASA JPL J2000 elliptical orbits & silver-cyan constellations |
-| **S12** | 3 | 72.100 - 78.100 | 6.000 | 0.80s fade | Real Science II: Earth night-sky observatory pine silhouette, Milky Way & Hubble/JWST nebulae |
+| **S12** | 3 | 72.100 - 78.100 | 6.000 | 0.80s fade | Real Science II: Illuminated Earth night-sky observatory dome, Milky Way, constellations & Hubble/Spitzer nebulae |
 | **S13** | 3 | 78.100 - 86.000 | 7.900 | 0.80s fade | Real Science III: Live 3D 100 m gravity drop (sunlit Earth 4.52 s vs textured Mars 7.33 s, wordless) |
 | **S14** | 3 | 86.000 - 95.433 | 9.433 | 0.80s fade | Real Science IV: 3D Universe Scale (`S14a` DNA -> `S14b` Earth/Saturn/Jupiter -> `S14c` Milky Way -> `S14d` 93 Gly Universe) |
 | **S15** | 3 | 95.433 - 100.717 | 5.283 | 0.75s fadeblack | Real Science V: 2.39:1 Cinema Photo Studio over Earth emerald aurora (`ODYSSEY MISSION ARCHIVE` postcard) |

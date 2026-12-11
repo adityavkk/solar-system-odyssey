@@ -40,8 +40,8 @@
   },
   "monoSubVerification": {
     "midBelow115HzRmsDbfs": -20.57,
-    "sideBelow115HzRmsDbfs": -49.58,
-    "monoRejectionDb": 29.01
+    "sideBelow115HzRmsDbfs": -49.59,
+    "monoRejectionDb": 29.02
   },
   "voForbiddenWindowRmsDbfs": {
     "coldOpen": {
@@ -75,7 +75,7 @@
   },
   "voIntelligibilityVerification": {
     "filterStandard": "ITU-R BS.1770-4 (exact 48 kHz pre-filter + RLB)",
-    "minNarratorOverFullBedBs1770Lu": 6.99,
+    "minNarratorOverFullBedBs1770Lu": 7.82,
     "minNarratorOverFullBed1k5kDb": 9.03,
     "minRadioOverFullBedBs1770Lu": null,
     "minRadioOverFullBed1k5kDb": null,
@@ -93,12 +93,12 @@
       {
         "id": "V02",
         "role": "narrator",
-        "startSec": 9.6,
-        "endSec": 13.256,
-        "voOverDuckedScoreBs1770Lu": 13.98,
-        "voOverFullBedBs1770Lu": 6.99,
-        "voOverDuckedScore1k5kDb": 19.32,
-        "voOverFullBed1k5kDb": 18.98
+        "startSec": 9.3,
+        "endSec": 13.565,
+        "voOverDuckedScoreBs1770Lu": 13.71,
+        "voOverFullBedBs1770Lu": 7.82,
+        "voOverDuckedScore1k5kDb": 18.84,
+        "voOverFullBed1k5kDb": 18.56
       },
       {
         "id": "V03",
@@ -106,9 +106,9 @@
         "startSec": 15.2,
         "endSec": 18.607,
         "voOverDuckedScoreBs1770Lu": 12.96,
-        "voOverFullBedBs1770Lu": 9.17,
-        "voOverDuckedScore1k5kDb": 17.26,
-        "voOverFullBed1k5kDb": 17.2
+        "voOverFullBedBs1770Lu": 9.18,
+        "voOverDuckedScore1k5kDb": 17.27,
+        "voOverFullBed1k5kDb": 17.21
       },
       {
         "id": "V04",
@@ -254,8 +254,8 @@
   },
   "voSummary": {
     "count": 17,
-    "minGapAllClipsSec": 1.943,
-    "minNarratorBreathingGapSec": 1.943,
+    "minGapAllClipsSec": 1.635,
+    "minNarratorBreathingGapSec": 1.635,
     "allFitStoryboardMaxDur": true,
     "allFitHardWindows": true,
     "clips": [
@@ -270,7 +270,7 @@
         "endSec": 6.394,
         "actualDurSec": 4.394,
         "maxDurSec": 5.2,
-        "hardWindowMaxSec": 6.75,
+        "hardWindowMaxSec": 6.45,
         "speedUsed": 0.89,
         "pauseSecUsed": 0.36,
         "pausesTightened": false,
@@ -286,22 +286,22 @@
         "role": "narrator",
         "voice": "blend:bm_george:0.60,bm_lewis:0.40",
         "lang": "en-gb",
-        "text": "One spark... and gravity lets go.",
-        "clauses": 2,
-        "startSec": 9.6,
-        "endSec": 13.256,
-        "actualDurSec": 3.656,
-        "maxDurSec": 3.8,
-        "hardWindowMaxSec": 4.75,
-        "speedUsed": 0.88,
-        "pauseSecUsed": 0.44,
-        "pausesTightened": false,
+        "text": "Set sail past a living star, where solar flares light the dark.",
+        "clauses": 1,
+        "startSec": 9.3,
+        "endSec": 13.565,
+        "actualDurSec": 4.265,
+        "maxDurSec": 4.3,
+        "hardWindowMaxSec": 5.05,
+        "speedUsed": 0.91,
+        "pauseSecUsed": 0.27,
+        "pausesTightened": true,
         "atempoUsed": 1.0,
         "fitsMaxDur": true,
         "fitsHardWindow": true,
         "radioFilter": false,
         "file": "trailer/audio/vo/V02.wav",
-        "gapFromPrevSec": 3.206
+        "gapFromPrevSec": 2.906
       },
       {
         "id": "V03",
@@ -323,7 +323,7 @@
         "fitsHardWindow": true,
         "radioFilter": false,
         "file": "trailer/audio/vo/V03.wav",
-        "gapFromPrevSec": 1.944
+        "gapFromPrevSec": 1.635
       },
       {
         "id": "V04",

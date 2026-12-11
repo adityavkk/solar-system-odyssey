@@ -55,8 +55,8 @@
       <sub><b>Volumetric Polar Auroras &amp; Twilight:</b> Emerald-to-violet aurora curtains over Earth's dark pole, Black Marble city lights, and Rayleigh twilight limb</sub>
     </td>
     <td width="50%" align="center">
-      <img src="trailer/gallery/saturn-rings.jpg" alt="Starship Banking Over Saturn's Sunlit Golden Rings and 3D Ice Boulders" width="100%" />
-      <sub><b>Threading Saturn's Golden Rings:</b> Bank your starship across sunlit ring arcs, the Cassini Division, and tumbling 3D ice boulders</sub>
+      <img src="trailer/gallery/saturn-rings.jpg" alt="Starship Banking Past Sunlit Saturn Terminator, Golden Rings, and Cassini Division" width="100%" />
+      <sub><b>Threading Saturn's Golden Rings:</b> Bank your starship across Saturn's sunlit terminator, sweeping ring arcs, Cassini Division, and tumbling 3D ice boulders</sub>
     </td>
   </tr>
   <tr>
@@ -72,21 +72,31 @@
   <tr>
     <td width="50%" align="center">
       <img src="trailer/gallery/ceres-dawn.jpg" alt="Bespoke Ceres Occator Crater Cerealia Facula Salt Domes and NASA Dawn Xenon-Ion Orbiter" width="100%" />
-      <sub><b>Bespoke Ceres &amp; NASA Dawn:</b> Gleaming white Cerealia Facula domes in Occator Crater, Ahuna Mons cryovolcano, and Dawn's xenon-ion orbiter</sub>
+      <sub><b>Bespoke Ceres &amp; NASA Dawn:</b> Gleaming white Cerealia Facula salt domes inside Occator Crater with NASA Dawn's xenon-ion orbiter cruising overhead</sub>
     </td>
     <td width="50%" align="center">
-      <img src="trailer/gallery/nasa-observatory.jpg" alt="Earth Night-Sky Observatory Pine Silhouette, Milky Way, Orion Constellation, and NASA/JWST Nebulae" width="100%" />
-      <sub><b>Earth Observatory &amp; NASA Imagery:</b> Gaze past silhouetted pines at glowing constellations, the Milky Way, and real Hubble &amp; JWST nebulae</sub>
+      <img src="trailer/gallery/nasa-observatory.jpg" alt="Illuminated White 3D Astronomical Observatory Dome Under Milky Way, Constellations, and NASA Nebulae" width="100%" />
+      <sub><b>Earth Observatory &amp; NASA Imagery:</b> Gaze past the illuminated observatory dome at glowing constellations, the Milky Way, and real Hubble &amp; Spitzer nebulae</sub>
     </td>
   </tr>
   <tr>
     <td width="50%" align="center">
+      <img src="trailer/gallery/j2000-orbits.jpg" alt="Live J2000 Elliptical Solar System Orbits Under All-Sky Constellations" width="100%" />
+      <sub><b>Real J2000 Orbital Clockwork:</b> Trace live Keplerian elliptical planetary orbits aligned to any date beneath silver-cyan all-sky constellations</sub>
+    </td>
+    <td width="50%" align="center">
       <img src="trailer/gallery/gravity-drop-lab.jpg" alt="Interactive 3D Scale Lab and Live 100m Side-by-Side Gravity Drop Between Earth and Mars" width="100%" />
       <sub><b>3D Scale Lab &amp; Live Gravity Drop:</b> Compare DNA to the 93 Gly universe and race live 100 m free-fall drops across worlds</sub>
     </td>
+  </tr>
+  <tr>
     <td width="50%" align="center">
-      <img src="trailer/gallery/solar-eclipse.jpg" alt="Real-Time Total Solar Eclipse Umbral Cone Over NASA 2K Blue Marble Earth" width="100%" />
-      <sub><b>Real-Time Total Solar Eclipse:</b> Volumetric umbral shadow cone sweeping across NASA 2K Blue Marble Earth</sub>
+      <img src="trailer/gallery/oort-cloud-zoom.jpg" alt="Unbroken Cosmic Zoom Through the Translucent 3D Spherical Oort Cloud Into Interstellar Space" width="100%" />
+      <sub><b>Past the Oort Cloud to Interstellar Space:</b> Pull smoothly past the outer planets and translucent 3D Oort Cloud out into the Milky Way and Andromeda</sub>
+    </td>
+    <td width="50%" align="center">
+      <img src="trailer/gallery/solar-eclipse.jpg" alt="Real-Time Total Solar Eclipse Lunar Shadow and Volumetric Umbral Cone Across Sunlit Blue Marble Earth" width="100%" />
+      <sub><b>Real-Time Total Solar Eclipse:</b> Soft dark lunar umbra and volumetric shadow cone sweeping across sunlit NASA 2K Blue Marble Earth</sub>
     </td>
   </tr>
 </table>
@@ -104,7 +114,7 @@
 ### Real Science, 3D Universe Scale Lab & Interactive Astronomy
 - **3D Universe Size Comparison & Live Gravity Drop:** Compare 48 cosmic objects side-by-side in interactive 3D, from a **Proton (`1.68 fm`) & DNA Double Helix (`2.5 nm`)** through **Human**, **Earth**, **Saturn**, **Sun**, and **Milky Way** to the **Observable Universe (`93 Gly`)**, and drop objects side-by-side in real time to watch true surface gravity across worlds (`9.81 m/s^2` vs `3.72 m/s^2`).
 - **Earth Night-Sky Observatory (`U`) & NASA Media:** Step onto a dark-sky observatory meadow, dial Bortle light-pollution levels, trace **3D Hipparcos Constellations**, and inspect genuine public-domain NASA, ESA, Hubble, and JWST photographs and mission videos right where they sit in the sky.
-- **Historical Rocket Launch Simulator (`N`) & Educational Narration:** Launch a **Saturn V** or modern orbital booster from 6 global spaceports with a live **2D Keplerian orbital insertion arc**, alongside **1,647 pre-generated Kokoro-82M neural narration lines** performed by a **6-voice cast** across 4 explorer ranks.
+- **Voice-Narrated Educational Exploration:** Explore with **1,647 pre-generated Kokoro-82M neural narration lines** performed by a **6-voice cast** across 4 explorer ranks, guiding you through planetary science, orbital mechanics, and cosmic phenomena as you fly.
 
 ### Seamless Zoom Past the Oort Cloud to Interstellar Space
 - **Unbroken Cosmic Zoom:** Pull continuously outward from your starship past planetary orbits, the Main Asteroid Belt (`3,600` tumbling rocks), the Kuiper Belt (`3,800` KBOs), and the translucent **3D Spherical Oort Cloud** (`4,500` comets) into neighboring star systems (*Alpha Centauri, Sirius, TRAPPIST-1, Tau Ceti*), the **16,000-star GPU barred-spiral Milky Way**, and **Andromeda (M31)**, then dive right back home.
@@ -128,7 +138,7 @@
 | Mode | Controls |
 | :--- | :--- |
 | **Spaceflight** | `W A S D` / Arrows steer · `Space` / `F` climb & dive · `Shift` Overdrive boost · `V` cycle camera (Chase / Cursor / 3D Bridge / Orbit) · `H` Newtonian drift · `Q` / `Enter` Warp · `C` Orbit · `E` Land |
-| **Modes & Labs** | `M` Star Chart & Cosmic Zoom · `G` Galaxy & Exoplanets · `U` Earth Stargaze Observatory · `N` Rocket Launch Sim · `Y` 3D Cockpit Grand Tour · `P` 2.39:1 Cinema Photo Studio · `K` 3D Constellations |
+| **Modes & Labs** | `M` Star Chart & Cosmic Zoom · `G` Galaxy & Exoplanets · `U` Earth Stargaze Observatory · `Y` 3D Cockpit Grand Tour · `P` 2.39:1 Cinema Photo Studio · `K` 3D Constellations |
 | **Planetary Surface** | `W A S D` walk/drive · `Space` jump / glide · `Shift` jetpack / rover turbo · `V` Hover-Rover · `1-4` EVA Tools (Scan / Drill / Seismic / Scout Drone) · `T` Day / Sunset / Night |
 | **iPad & Touch** | Floating virtual joystick or switchable 4-way D-pad · Tap-to-move anywhere in space or on surface · Pinch to zoom smoothly all the way past the Oort Cloud |
 

@@ -133,7 +133,7 @@
     {
       "id": "S02",
       "act": 1,
-      "title": "Saturn V Apollo 11 Ignition & Liftoff at Kennedy LC-39A",
+      "title": "Living Sun & Coronal Mass Ejection Solar Flare Flyby",
       "startBeat": 14,
       "endBeat": 26,
       "beats": 12,
@@ -146,8 +146,8 @@
       "xfadeOutSec": 0.8,
       "frames60fps": 438,
       "recordDurSec": 7.3,
-      "gameMode": "rocket_launch_liftoff",
-      "worldId": "ksc_apollo11",
+      "gameMode": "solar_flare_flyby",
+      "worldId": "sun",
       "hud": {
         "pureCinema": true
       }
@@ -155,7 +155,7 @@
     {
       "id": "S03",
       "act": 1,
-      "title": "Saturn V Stage-2 Vacuum Burn & Live 2D Keplerian Orbital Arc",
+      "title": "Mars Crimson Terminator, Polar Cap & Orbiting Phobos Spaceflight Sweep",
       "startBeat": 26,
       "endBeat": 37,
       "beats": 11,
@@ -168,24 +168,10 @@
       "xfadeOutSec": 0.75,
       "frames60fps": 388,
       "recordDurSec": 6.467,
-      "gameMode": "rocket_launch_orbit",
-      "worldId": "ksc_apollo11_stage2",
+      "gameMode": "mars_phobos_flyby",
+      "worldId": "mars",
       "hud": {
-        "pureCinema": false,
-        "keepSelectors": [
-          "#launch-hud",
-          "#lh-orb-box"
-        ],
-        "hideSelectors": [
-          "#hud",
-          ".lh-top",
-          ".lh-bot",
-          ".lh-acts",
-          ".lh-ctrl",
-          ".lh-center",
-          "#lh-maxq",
-          "#lh-hint"
-        ]
+        "pureCinema": true
       }
     },
     {
@@ -838,12 +824,12 @@
       "role": "narrator",
       "voice": "blend:bm_george:0.60,bm_lewis:0.40",
       "lang": "en-gb",
-      "speed": 0.88,
-      "startSec": 9.6,
-      "maxDurSec": 3.8,
+      "speed": 0.89,
+      "startSec": 9.3,
+      "maxDurSec": 4.3,
       "radioFilter": false,
-      "pauseSec": 0.44,
-      "text": "One spark... and gravity lets go."
+      "pauseSec": 0.36,
+      "text": "Set sail past a living star, where solar flares light the dark."
     },
     {
       "id": "V03",
@@ -1041,9 +1027,9 @@
       "kind": "solar_flare_rumble",
       "startSec": 7.6,
       "durSec": 6.4,
-      "gainDb": -12,
+      "gainDb": -13,
       "lane": "low_mid",
-      "desc": "Saturn V Apollo 11 ignition and deep F-1 thrust rumble"
+      "desc": "Living Sun coronal mass ejection surge and solar flare magnetic swell"
     },
     {
       "id": "SFX03",
