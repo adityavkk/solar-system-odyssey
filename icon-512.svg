@@ -1,0 +1,134 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" role="img" aria-label="Solar System Odyssey">
+  <defs>
+    <linearGradient id="bgSpace" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#050a18"/>
+      <stop offset="52%" stop-color="#09152d"/>
+      <stop offset="100%" stop-color="#0e1e3c"/>
+    </linearGradient>
+    <radialGradient id="nebulaGlow" cx="50%" cy="50%" r="52%">
+      <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.26"/>
+      <stop offset="46%" stop-color="#1d4ed8" stop-opacity="0.11"/>
+      <stop offset="100%" stop-color="#050a18" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="planetGlobe" cx="34%" cy="30%" r="68%">
+      <stop offset="0%" stop-color="#fff8dc"/>
+      <stop offset="22%" stop-color="#f7cf64"/>
+      <stop offset="56%" stop-color="#d88f2a"/>
+      <stop offset="84%" stop-color="#4e3252"/>
+      <stop offset="100%" stop-color="#141b36"/>
+    </radialGradient>
+    <radialGradient id="planetRim" cx="68%" cy="72%" r="55%">
+      <stop offset="55%" stop-color="#6ee7ff" stop-opacity="0"/>
+      <stop offset="87%" stop-color="#6ee7ff" stop-opacity="0.26"/>
+      <stop offset="100%" stop-color="#a5f3fc" stop-opacity="0.50"/>
+    </radialGradient>
+    <linearGradient id="ringOuter" x1="0%" y1="50%" x2="100%" y2="50%">
+      <stop offset="0%" stop-color="#38bdf8"/>
+      <stop offset="30%" stop-color="#6ee7ff"/>
+      <stop offset="52%" stop-color="#e0f7ff"/>
+      <stop offset="74%" stop-color="#6ee7ff"/>
+      <stop offset="100%" stop-color="#38bdf8"/>
+    </linearGradient>
+    <linearGradient id="ringMid" x1="0%" y1="50%" x2="100%" y2="50%">
+      <stop offset="0%" stop-color="#d89230" stop-opacity="0.72"/>
+      <stop offset="28%" stop-color="#f7cf64"/>
+      <stop offset="54%" stop-color="#fff0bc"/>
+      <stop offset="78%" stop-color="#6ee7ff"/>
+      <stop offset="100%" stop-color="#38bdf8" stop-opacity="0.78"/>
+    </linearGradient>
+    <linearGradient id="arcTop" x1="100%" y1="40%" x2="0%" y2="60%">
+      <stop offset="0%" stop-color="#6ee7ff" stop-opacity="0"/>
+      <stop offset="48%" stop-color="#6ee7ff" stop-opacity="0.58"/>
+      <stop offset="88%" stop-color="#bae6fd" stop-opacity="0.96"/>
+      <stop offset="100%" stop-color="#fff8dc" stop-opacity="1"/>
+    </linearGradient>
+    <linearGradient id="arcBot" x1="0%" y1="60%" x2="100%" y2="40%">
+      <stop offset="0%" stop-color="#f5c451" stop-opacity="0"/>
+      <stop offset="55%" stop-color="#f5c451" stop-opacity="0.48"/>
+      <stop offset="100%" stop-color="#6ee7ff" stop-opacity="0.90"/>
+    </linearGradient>
+    <filter id="cyanGlow" x="-35%" y="-35%" width="170%" height="170%">
+      <feGaussianBlur stdDeviation="6.8" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+    <filter id="starGlow" x="-80%" y="-80%" width="260%" height="260%">
+      <feGaussianBlur stdDeviation="5.5" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+    <clipPath id="planetClip">
+      <circle cx="256" cy="256" r="90"/>
+    </clipPath>
+  </defs>
+
+  <!-- Full-bleed deep space backdrop (maskable-safe) -->
+  <rect width="512" height="512" fill="url(#bgSpace)"/>
+  <circle cx="256" cy="256" r="236" fill="url(#nebulaGlow)"/>
+
+  <!-- Crisp deep-space starfield -->
+  <g fill="#e0f2fe">
+    <circle cx="92" cy="96" r="3.0" opacity="0.65"/>
+    <circle cx="420" cy="108" r="3.4" opacity="0.72"/>
+    <circle cx="438" cy="288" r="2.6" opacity="0.50"/>
+    <circle cx="80" cy="394" r="3.0" opacity="0.56"/>
+    <circle cx="362" cy="432" r="2.4" opacity="0.50"/>
+    <circle cx="204" cy="64" r="2.2" opacity="0.48"/>
+    <circle cx="406" cy="416" r="3.2" opacity="0.62"/>
+    <circle cx="144" cy="426" r="2.0" opacity="0.42"/>
+    <circle cx="318" cy="72" r="2.0" opacity="0.44"/>
+    <circle cx="68" cy="240" r="2.2" opacity="0.42"/>
+  </g>
+
+  <!-- Subtle outer aerospace reference ring -->
+  <circle cx="256" cy="256" r="182" fill="none" stroke="#6ee7ff" stroke-opacity="0.09" stroke-width="1.5" stroke-dasharray="6 10"/>
+
+  <!-- Sweeping orbital star arcs (inside 80% safe zone) -->
+  <path d="M 377.8 120.7 A 182 182 0 0 0 127.3 127.3" fill="none" stroke="url(#arcTop)" stroke-width="5.5" stroke-linecap="round" filter="url(#cyanGlow)"/>
+  <path d="M 139.0 395.4 A 182 182 0 0 0 391.3 377.8" fill="none" stroke="url(#arcBot)" stroke-width="4.2" stroke-linecap="round"/>
+
+  <!-- Back half of planetary rings (behind globe) -->
+  <g transform="rotate(-24 256 256)">
+    <path d="M 70 256 A 186 54 0 0 1 442 256" fill="none" stroke="url(#ringOuter)" stroke-width="11" opacity="0.78" filter="url(#cyanGlow)"/>
+    <path d="M 96 256 A 160 46 0 0 1 416 256" fill="none" stroke="url(#ringMid)" stroke-width="12.5" opacity="0.76"/>
+    <path d="M 120 256 A 136 38.5 0 0 1 392 256" fill="none" stroke="#ffe599" stroke-width="3.8" opacity="0.54"/>
+  </g>
+
+  <!-- Stylized golden planet globe -->
+  <circle cx="256" cy="256" r="90" fill="url(#planetGlobe)"/>
+
+  <!-- Atmospheric latitude bands clipped to planet -->
+  <g clip-path="url(#planetClip)" transform="rotate(-24 256 256)">
+    <ellipse cx="246" cy="220" rx="102" ry="16" fill="#fff6d6" opacity="0.22"/>
+    <ellipse cx="260" cy="250" rx="106" ry="13.5" fill="#a85d18" opacity="0.24"/>
+    <ellipse cx="256" cy="278" rx="102" ry="14.5" fill="#ffd97d" opacity="0.17"/>
+    <ellipse cx="272" cy="308" rx="96" ry="13.5" fill="#0d132b" opacity="0.32"/>
+  </g>
+
+  <!-- Crisp cyan atmospheric rim reflection -->
+  <circle cx="256" cy="256" r="90" fill="url(#planetRim)"/>
+  <circle cx="256" cy="256" r="89" fill="none" stroke="#fff7d6" stroke-opacity="0.24" stroke-width="2"/>
+
+  <!-- Front half of planetary rings (crossing cleanly in front of globe) -->
+  <g transform="rotate(-24 256 256)">
+    <path d="M 70 256 A 186 54 0 0 0 442 256" fill="none" stroke="url(#ringOuter)" stroke-width="11.5" filter="url(#cyanGlow)"/>
+    <path d="M 96 256 A 160 46 0 0 0 416 256" fill="none" stroke="url(#ringMid)" stroke-width="13.5"/>
+    <path d="M 120 256 A 136 38.5 0 0 0 392 256" fill="none" stroke="#fff2c6" stroke-width="4.2" opacity="0.84"/>
+  </g>
+
+  <!-- Guiding 4-point beacon star at orbital arc apex -->
+  <g transform="translate(127.3 127.3)" filter="url(#starGlow)">
+    <path d="M 0 -25 L 5.8 -5.8 L 25 0 L 5.8 5.8 L 0 25 L -5.8 5.8 L -25 0 L -5.8 -5.8 Z" fill="#e0f7ff"/>
+    <circle cx="0" cy="0" r="6.8" fill="#fff7d6"/>
+  </g>
+
+  <!-- Secondary orbital waypoint moon on lower arc -->
+  <g transform="translate(391.3 377.8)" filter="url(#starGlow)">
+    <circle cx="0" cy="0" r="8.8" fill="#6ee7ff"/>
+    <circle cx="-1.8" cy="-1.8" r="3.4" fill="#ffffff"/>
+  </g>
+</svg>
