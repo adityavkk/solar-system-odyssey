@@ -227,14 +227,14 @@ function buildPosterHtml(bgDataUri) {
       0 0 24px rgba(56, 189, 248, 0.55);
   }
 
-  /* Center sweet-spot glowing circular play button */
+  /* Center sweet-spot glowing circular play button nestled squarely inside the open volumetric shadow cone well clear of Earth & Moon */
   .play-anchor {
     position: fixed;
-    left: 50%;
+    left: 55.2%;
     top: 56%;
     transform: translate(-50%, -50%);
-    width: 240px;
-    height: 240px;
+    width: 212px;
+    height: 212px;
     z-index: 7;
     display: flex;
     align-items: center;
@@ -244,8 +244,8 @@ function buildPosterHtml(bgDataUri) {
   .play-orbit-svg {
     position: absolute;
     inset: 0;
-    width: 240px;
-    height: 240px;
+    width: 212px;
+    height: 212px;
     pointer-events: none;
   }
 
