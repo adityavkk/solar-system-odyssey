@@ -381,7 +381,7 @@ function buildPosterHtml(bgDataUri) {
   <div class="badge-shell">
     <div class="badge-inner">
       <span class="badge-dot"></span>
-      <span class="badge-text">OFFICIAL 2-MINUTE TRAILER</span>
+      <span class="badge-text">OFFICIAL GAMEPLAY TRAILER</span>
     </div>
   </div>
 

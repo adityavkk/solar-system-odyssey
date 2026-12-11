@@ -1,16 +1,16 @@
 {
-  "project": "Solar System Odyssey - Official Gameplay Teaser Trailer",
+  "project": "Solar System Odyssey - Official Cinema Teaser Trailer (v2)",
   "version": "12.2",
   "liveUrl": "https://adityavkk.github.io/solar-system-odyssey/",
   "bpm": 112,
   "beatsPerBar": 4,
   "beatDurationSec": 0.5357142857142857,
   "barDurationSec": 2.142857142857143,
-  "totalBars": 58,
-  "totalBeats": 232,
-  "totalDurationSec": 124.286,
+  "totalBars": 77,
+  "totalBeats": 308,
+  "totalDurationSec": 165,
   "fps": 60,
-  "totalFrames": 7457,
+  "totalFrames": 9900,
   "resolution": {
     "width": 1920,
     "height": 1080
@@ -20,628 +20,581 @@
     "truePeakDbtp": -1,
     "lraTargetLu": [
       7.5,
-      11
+      11.5
     ],
     "monoBelowHz": 120,
     "voHighPassHz": 85,
     "voPresenceBoostHz": 3000,
     "voPresenceBoostDb": 2,
-    "musicSidechainDuckDb": -5.2,
-    "musicSidechainDuckAct3Db": -8.0,
-    "musicSidechainDuckClimaxDb": -9.0,
+    "musicSidechainDuckDb": -5.4,
+    "musicSidechainDuckAct3Db": -7.8,
+    "musicSidechainDuckClimaxDb": -9.2,
     "musicSidechainAttackMs": 14,
     "musicSidechainHoldMs": 115,
-    "musicSidechainReleaseMs": 360,
+    "musicSidechainReleaseMs": 380,
     "musicSpectralCarveHz": [
       1000,
       5000
     ],
-    "musicSpectralCarveDb": -4.8,
+    "musicSpectralCarveDb": -5,
     "musicSpectralCarveAct3Db": -6.8,
-    "musicSpectralCarveClimaxDb": -7.2,
+    "musicSpectralCarveClimaxDb": -7.4,
     "silenceDropWindowSec": [
-      109.821,
-      110.893
+      150,
+      151.071
     ],
     "silenceDropGateFadeMs": 25
   },
   "acts": [
     {
       "act": 1,
-      "name": "Wonder & Invitation",
+      "name": "The Invitation",
       "startBar": 1,
-      "endBar": 13,
-      "startBeat": 0,
-      "endBeat": 52,
+      "endBar": 10,
       "startSec": 0,
-      "endSec": 27.857,
-      "durSec": 27.857,
+      "endSec": 21.429,
+      "durSec": 21.429,
       "key": "D Lydian",
-      "feel": "Half-time (56 BPM pulse)",
       "energyRange": [
         2,
-        6
-      ],
-      "shotCount": 5,
-      "avgShotLengthSec": 5.571
+        4
+      ]
     },
     {
       "act": 2,
-      "name": "Ignition, Spaceflight & Alien Worlds",
-      "startBar": 14,
-      "endBar": 34,
-      "startBeat": 52,
-      "endBeat": 136,
-      "startSec": 27.857,
-      "endSec": 72.857,
-      "durSec": 45,
-      "key": "D Lydian",
-      "feel": "Driving 112 BPM pulse",
+      "name": "Solo Voyage - Just Fly the System",
+      "startBar": 11,
+      "endBar": 30,
+      "startSec": 21.429,
+      "endSec": 64.286,
+      "durSec": 42.857,
+      "key": "D Lydian / A Mixolydian",
       "energyRange": [
-        7,
-        9
-      ],
-      "shotCount": 12,
-      "avgShotLengthSec": 3.75
+        4,
+        7
+      ]
     },
     {
       "act": 3,
-      "name": "Cosmic Scale, Science & Progression Crescendo",
-      "startBar": 35,
-      "endBar": 50,
-      "startBeat": 136,
-      "endBeat": 200,
-      "startSec": 72.857,
-      "endSec": 107.143,
-      "durSec": 34.286,
-      "key": "E Lydian (+2 semitones)",
-      "feel": "Crisp rhythmic 112 BPM double-pulse montage",
+      "name": "Real Science & Cosmic Wonder",
+      "startBar": 31,
+      "endBar": 48,
+      "startSec": 64.286,
+      "endSec": 102.857,
+      "durSec": 38.571,
+      "key": "G Lydian",
       "energyRange": [
-        8,
-        10
-      ],
-      "shotCount": 12,
-      "avgShotLengthSec": 2.857
+        5,
+        7
+      ]
     },
     {
       "act": 4,
-      "name": "Riser, Silence Drop, Total Solar Eclipse Payoff & Hero CTA",
-      "startBar": 51,
-      "endBar": 58,
-      "startBeat": 200,
-      "endBeat": 232,
-      "startSec": 107.143,
-      "endSec": 124.286,
-      "durSec": 17.143,
+      "name": "The Full Odyssey & Eclipse Climax",
+      "startBar": 49,
+      "endBar": 77,
+      "startSec": 102.857,
+      "endSec": 165,
+      "durSec": 62.143,
       "key": "E Lydian",
-      "feel": "Riser -> 1.07s Silence Drop -> Broad Anthem Bloom -> Natural Tail",
       "energyRange": [
-        0.5,
+        7,
         10
-      ],
-      "shotCount": 4,
-      "avgShotLengthSec": 4.286
+      ]
     }
   ],
   "shots": [
     {
       "id": "S01",
       "act": 1,
-      "title": "Cold Open - NASA 2K Blue Marble Earth Dawn & Aurora Orbital Glide",
+      "title": "Looking Up From Earth - Observatory Night Sky & Auroras",
       "startBeat": 0,
-      "endBeat": 8,
-      "beats": 8,
+      "endBeat": 14,
+      "beats": 14,
       "startSec": 0,
-      "endSec": 4.286,
-      "durSec": 4.286,
-      "frames60fps": 257,
-      "gameMode": "space_roam_cinema",
-      "worldId": "earth",
-      "hud": {
-        "pureCinema": true,
-        "keepSelectors": [],
-        "hideSelectors": [],
-        "hideSurfaceTags": false
-      },
-      "superTitleId": null,
-      "voiceoverIds": [],
-      "sfxCueIds": [
-        "SFX01"
-      ],
-      "musicEnergy": 2.5
-    },
-    {
-      "id": "S02",
-      "act": 1,
-      "title": "Earth Night-Sky Observatory - Rippling Emerald Northern Aurora & Milky Way",
-      "startBeat": 8,
-      "endBeat": 18,
-      "beats": 10,
-      "startSec": 4.286,
-      "endSec": 9.643,
-      "durSec": 5.357,
-      "frames60fps": 321,
-      "gameMode": "stargaze_observatory",
+      "endSec": 7.5,
+      "durSec": 7.5,
+      "netFrames60fps": 450,
+      "xfadeOutType": "dissolve",
+      "xfadeOutFrames": 51,
+      "xfadeOutSec": 0.85,
+      "frames60fps": 501,
+      "recordDurSec": 8.35,
+      "gameMode": "stargaze_aurora",
       "worldId": "earth_observatory",
       "hud": {
         "pureCinema": true,
         "keepSelectors": [],
         "hideSelectors": [
-          "#stargaze-hud"
-        ],
-        "hideSurfaceTags": false
-      },
-      "superTitleId": "T01",
-      "voiceoverIds": [
-        "V01"
-      ],
-      "sfxCueIds": [
-        "SFX02"
-      ],
-      "musicEnergy": 3
+          "#sg-hud",
+          "#sg-controls",
+          "#sg-card"
+        ]
+      }
+    },
+    {
+      "id": "S02",
+      "act": 1,
+      "title": "NASA 2K Blue Marble Earth & Starship Emergence",
+      "startBeat": 14,
+      "endBeat": 27,
+      "beats": 13,
+      "startSec": 7.5,
+      "endSec": 14.467,
+      "durSec": 6.967,
+      "netFrames60fps": 418,
+      "xfadeOutType": "dissolve",
+      "xfadeOutFrames": 51,
+      "xfadeOutSec": 0.85,
+      "frames60fps": 469,
+      "recordDurSec": 7.817,
+      "gameMode": "space_orbit_reveal",
+      "worldId": "earth",
+      "hud": {
+        "pureCinema": true
+      }
     },
     {
       "id": "S03",
       "act": 1,
-      "title": "3D Armored Bridge Cockpit - Gliding Past Sunlit Earth & Moon",
-      "startBeat": 18,
-      "endBeat": 28,
-      "beats": 10,
-      "startSec": 9.643,
-      "endSec": 15,
-      "durSec": 5.357,
-      "frames60fps": 322,
-      "gameMode": "cockpit_bridge",
-      "worldId": "earth",
+      "title": "3D Armored Bridge Cockpit Looking Out at Earth & Moon",
+      "startBeat": 27,
+      "endBeat": 40,
+      "beats": 13,
+      "startSec": 14.467,
+      "endSec": 21.433,
+      "durSec": 6.967,
+      "netFrames60fps": 418,
+      "xfadeOutType": "fadeblack",
+      "xfadeOutFrames": 54,
+      "xfadeOutSec": 0.9,
+      "frames60fps": 472,
+      "recordDurSec": 7.867,
+      "gameMode": "bridge_cockpit",
+      "worldId": "earth_orbit",
       "hud": {
-        "pureCinema": true,
-        "keepSelectors": [],
-        "hideSelectors": [
-          "#cockpit-tour-hud",
-          "#cockpit-hud"
-        ],
-        "hideSurfaceTags": false
-      },
-      "superTitleId": null,
-      "voiceoverIds": [
-        "V02"
-      ],
-      "sfxCueIds": [
-        "SFX03"
-      ],
-      "musicEnergy": 4
+        "pureCinema": true
+      }
     },
     {
       "id": "S04",
-      "act": 1,
-      "title": "Cosmic Event - Solar Flare & CME Shockwave Igniting Polar Auroras",
-      "startBeat": 28,
-      "endBeat": 40,
-      "beats": 12,
-      "startSec": 15,
-      "endSec": 21.429,
-      "durSec": 6.429,
-      "frames60fps": 386,
-      "gameMode": "solar_flare_cme",
-      "worldId": "sun_earth_cme",
+      "act": 2,
+      "title": "Solo Voyage I - Cruising Colossal Jupiter & Volcanic Io",
+      "startBeat": 40,
+      "endBeat": 58,
+      "beats": 18,
+      "startSec": 21.433,
+      "endSec": 31.067,
+      "durSec": 9.633,
+      "netFrames60fps": 578,
+      "xfadeOutType": "dissolve",
+      "xfadeOutFrames": 54,
+      "xfadeOutSec": 0.9,
+      "frames60fps": 632,
+      "recordDurSec": 10.533,
+      "gameMode": "solo_flight",
+      "worldId": "jupiter_io",
       "hud": {
-        "pureCinema": true,
-        "keepSelectors": [],
-        "hideSelectors": [],
-        "hideSurfaceTags": false
-      },
-      "superTitleId": null,
-      "voiceoverIds": [
-        "V03"
-      ],
-      "sfxCueIds": [
-        "SFX04"
-      ],
-      "musicEnergy": 5
+        "pureCinema": true
+      }
     },
     {
       "id": "S05",
-      "act": 1,
-      "title": "Saturn V Ascent - Liftoff into Thinning Rayleigh Sky & Live Orbital Arc",
-      "startBeat": 40,
-      "endBeat": 52,
-      "beats": 12,
-      "startSec": 21.429,
-      "endSec": 27.857,
-      "durSec": 6.428,
-      "frames60fps": 386,
-      "gameMode": "rocket_launch_ascent_orbit",
-      "worldId": "earth_kennedy_lc39a",
+      "act": 2,
+      "title": "Solo Voyage II - Threading Saturn's Golden Ice Rings",
+      "startBeat": 58,
+      "endBeat": 78,
+      "beats": 20,
+      "startSec": 31.067,
+      "endSec": 41.783,
+      "durSec": 10.717,
+      "netFrames60fps": 643,
+      "xfadeOutType": "dissolve",
+      "xfadeOutFrames": 54,
+      "xfadeOutSec": 0.9,
+      "frames60fps": 697,
+      "recordDurSec": 11.617,
+      "gameMode": "solo_flight",
+      "worldId": "saturn_rings",
       "hud": {
-        "pureCinema": true,
-        "keepSelectors": [
-          "#launch-hud"
-        ],
-        "hideSelectors": [
-          "#lh-hint",
-          "#lh-pick",
-          "#lh-exit",
-          "#lh-cockpit",
-          "#lh-ignite",
-          ".lh-btns",
-          "#lh-top-right"
-        ],
-        "hideSurfaceTags": false
-      },
-      "superTitleId": null,
-      "voiceoverIds": [
-        "V04"
-      ],
-      "sfxCueIds": [
-        "SFX05"
-      ],
-      "musicEnergy": 6.5
+        "pureCinema": true
+      }
     },
     {
       "id": "S06",
       "act": 2,
-      "title": "Jovian Majesty - Lingering Orbit Around Jupiter & The Galilean Moons",
-      "startBeat": 52,
-      "endBeat": 62,
+      "title": "Solo Voyage III - Sideways-Ringed Uranus & Moons",
+      "startBeat": 78,
+      "endBeat": 88,
       "beats": 10,
-      "startSec": 27.857,
-      "endSec": 33.214,
-      "durSec": 5.357,
-      "frames60fps": 321,
-      "gameMode": "space_jovian_orbit",
-      "worldId": "jupiter",
+      "startSec": 41.783,
+      "endSec": 47.15,
+      "durSec": 5.367,
+      "netFrames60fps": 322,
+      "xfadeOutType": "dissolve",
+      "xfadeOutFrames": 48,
+      "xfadeOutSec": 0.8,
+      "frames60fps": 370,
+      "recordDurSec": 6.167,
+      "gameMode": "solo_flight",
+      "worldId": "uranus",
       "hud": {
-        "pureCinema": true,
-        "keepSelectors": [],
-        "hideSelectors": [],
-        "hideSurfaceTags": false
-      },
-      "superTitleId": "T02",
-      "voiceoverIds": [
-        "V05"
-      ],
-      "sfxCueIds": [
-        "SFX06"
-      ],
-      "musicEnergy": 7.5
+        "pureCinema": true
+      }
     },
     {
       "id": "S07",
       "act": 2,
-      "title": "Saturn Ring Overdrive - Threading 960 Dynamic Ice Boulders & Moons",
-      "startBeat": 62,
-      "endBeat": 72,
-      "beats": 10,
-      "startSec": 33.214,
-      "endSec": 38.571,
-      "durSec": 5.357,
-      "frames60fps": 322,
-      "gameMode": "space_flight_overdrive",
-      "worldId": "saturn",
+      "title": "Solo Voyage IV - Active Bilobed Comet 67P Cryo-Jets",
+      "startBeat": 88,
+      "endBeat": 96,
+      "beats": 8,
+      "startSec": 47.15,
+      "endSec": 51.433,
+      "durSec": 4.283,
+      "netFrames60fps": 257,
+      "xfadeOutType": "dissolve",
+      "xfadeOutFrames": 48,
+      "xfadeOutSec": 0.8,
+      "frames60fps": 305,
+      "recordDurSec": 5.083,
+      "gameMode": "solo_flight",
+      "worldId": "comet_67p",
       "hud": {
-        "pureCinema": true,
-        "keepSelectors": [],
-        "hideSelectors": [],
-        "hideSurfaceTags": false
-      },
-      "superTitleId": "T03",
-      "voiceoverIds": [],
-      "sfxCueIds": [
-        "SFX08"
-      ],
-      "musicEnergy": 8
+        "pureCinema": true
+      }
     },
     {
       "id": "S08",
       "act": 2,
-      "title": "Outer Ice Giants - Sideways-Ringed Uranus & Icy Moons",
-      "startBeat": 72,
-      "endBeat": 80,
-      "beats": 8,
-      "startSec": 38.571,
-      "endSec": 42.857,
-      "durSec": 4.286,
-      "frames60fps": 257,
-      "gameMode": "space_ice_giant_orbit",
-      "worldId": "uranus",
+      "title": "Solo Voyage V - Boiling Solar Prominence Eruption",
+      "startBeat": 96,
+      "endBeat": 106,
+      "beats": 10,
+      "startSec": 51.433,
+      "endSec": 56.783,
+      "durSec": 5.35,
+      "netFrames60fps": 321,
+      "xfadeOutType": "dissolve",
+      "xfadeOutFrames": 48,
+      "xfadeOutSec": 0.8,
+      "frames60fps": 369,
+      "recordDurSec": 6.15,
+      "gameMode": "cosmic_event",
+      "worldId": "sun_flare",
       "hud": {
-        "pureCinema": true,
-        "keepSelectors": [],
-        "hideSelectors": [],
-        "hideSurfaceTags": false
-      },
-      "superTitleId": null,
-      "voiceoverIds": [],
-      "sfxCueIds": [
-        "SFX07"
-      ],
-      "musicEnergy": 7.5
+        "pureCinema": true
+      }
     },
     {
       "id": "S09",
       "act": 2,
-      "title": "Hyperspace Warp Tunnel - Interplanetary Streak",
-      "startBeat": 80,
-      "endBeat": 85,
-      "beats": 5,
-      "startSec": 42.857,
-      "endSec": 45.536,
-      "durSec": 2.679,
-      "frames60fps": 161,
-      "gameMode": "hyperspace_warp_tunnel",
-      "worldId": "interplanetary_warp",
+      "title": "Solo Voyage VI - Earth Polar Auroras Along Twilight Limb",
+      "startBeat": 106,
+      "endBeat": 120,
+      "beats": 14,
+      "startSec": 56.783,
+      "endSec": 64.283,
+      "durSec": 7.5,
+      "netFrames60fps": 450,
+      "xfadeOutType": "fadeblack",
+      "xfadeOutFrames": 57,
+      "xfadeOutSec": 0.95,
+      "frames60fps": 507,
+      "recordDurSec": 8.45,
+      "gameMode": "cosmic_event",
+      "worldId": "earth_auroras",
       "hud": {
-        "pureCinema": true,
-        "keepSelectors": [],
-        "hideSelectors": [],
-        "hideSurfaceTags": false
-      },
-      "superTitleId": null,
-      "voiceoverIds": [],
-      "sfxCueIds": [
-        "SFX09"
-      ],
-      "musicEnergy": 8.5
+        "pureCinema": true
+      }
     },
     {
       "id": "S10",
-      "act": 2,
-      "title": "Comet 67P Flyby - Bilobed Nucleus, Cryo-Jets & Twin Anti-Solar Tails",
-      "startBeat": 85,
-      "endBeat": 93,
-      "beats": 8,
-      "startSec": 45.536,
-      "endSec": 49.821,
-      "durSec": 4.285,
-      "frames60fps": 257,
-      "gameMode": "space_comet_flyby",
-      "worldId": "comet_67p",
+      "act": 3,
+      "title": "Real Astronomy I - Live J2000 Elliptical Orbits",
+      "startBeat": 120,
+      "endBeat": 132,
+      "beats": 12,
+      "startSec": 64.283,
+      "endSec": 70.717,
+      "durSec": 6.433,
+      "netFrames60fps": 386,
+      "xfadeOutType": "dissolve",
+      "xfadeOutFrames": 48,
+      "xfadeOutSec": 0.8,
+      "frames60fps": 434,
+      "recordDurSec": 7.233,
+      "gameMode": "j2000_orrery",
+      "worldId": "solar_system_orbits",
       "hud": {
-        "pureCinema": true,
-        "keepSelectors": [],
-        "hideSelectors": [],
-        "hideSurfaceTags": false
-      },
-      "superTitleId": null,
-      "voiceoverIds": [
-        "V06"
-      ],
-      "sfxCueIds": [
-        "SFX10"
-      ],
-      "musicEnergy": 8
+        "pureCinema": true
+      }
     },
     {
       "id": "S11",
-      "act": 2,
-      "title": "Atmospheric Entry Plasma Bow-Shock Plunge (Mars)",
-      "startBeat": 93,
-      "endBeat": 99,
-      "beats": 6,
-      "startSec": 49.821,
-      "endSec": 53.036,
-      "durSec": 3.215,
-      "frames60fps": 193,
-      "gameMode": "atmospheric_entry_fx",
-      "worldId": "mars",
+      "act": 3,
+      "title": "Real Astronomy II - NASA & JWST Sky Photos & Constellations",
+      "startBeat": 132,
+      "endBeat": 142,
+      "beats": 10,
+      "startSec": 70.717,
+      "endSec": 76.067,
+      "durSec": 5.35,
+      "netFrames60fps": 321,
+      "xfadeOutType": "dissolve",
+      "xfadeOutFrames": 48,
+      "xfadeOutSec": 0.8,
+      "frames60fps": 369,
+      "recordDurSec": 6.15,
+      "gameMode": "stargaze_nasa",
+      "worldId": "earth_observatory",
       "hud": {
         "pureCinema": true,
         "keepSelectors": [],
-        "hideSelectors": [],
-        "hideSurfaceTags": false
-      },
-      "superTitleId": null,
-      "voiceoverIds": [
-        "V07"
-      ],
-      "sfxCueIds": [
-        "SFX12"
-      ],
-      "musicEnergy": 8.5
+        "hideSelectors": [
+          "#sg-hud",
+          "#sg-controls",
+          "#sg-card"
+        ]
+      }
     },
     {
       "id": "S12",
-      "act": 2,
-      "title": "Mars - Mk.IV Hover-Rover Drift-Surge past Kodiak Butte",
-      "startBeat": 99,
-      "endBeat": 106,
-      "beats": 7,
-      "startSec": 53.036,
-      "endSec": 56.786,
-      "durSec": 3.75,
-      "frames60fps": 225,
-      "gameMode": "surface_hover_rover",
-      "worldId": "mars",
+      "act": 3,
+      "title": "Real Astronomy III - 3D Universe Scale: DNA to 93 Gly",
+      "startBeat": 142,
+      "endBeat": 160,
+      "beats": 18,
+      "startSec": 76.067,
+      "endSec": 85.717,
+      "durSec": 9.65,
+      "netFrames60fps": 579,
+      "xfadeOutType": "dissolve",
+      "xfadeOutFrames": 48,
+      "xfadeOutSec": 0.8,
+      "frames60fps": 627,
+      "recordDurSec": 10.45,
+      "gameMode": "universe_scale_3d",
+      "worldId": "scale_lab_journey",
       "hud": {
-        "pureCinema": true,
-        "keepSelectors": [],
-        "hideSelectors": [],
-        "hideSurfaceTags": true
-      },
-      "superTitleId": "T04",
-      "voiceoverIds": [],
-      "sfxCueIds": [
-        "SFX13"
-      ],
-      "musicEnergy": 8.5
+        "pureCinema": false,
+        "keepSelectors": [
+          "#v9-compare-modal"
+        ],
+        "hideSelectors": [
+          "#hud",
+          "#minimap",
+          "#chat"
+        ]
+      }
     },
     {
       "id": "S13",
-      "act": 2,
-      "title": "Mars - Low-G Jet-Glider Wings Over Blue Martian Sunset",
-      "startBeat": 106,
-      "endBeat": 112,
-      "beats": 6,
-      "startSec": 56.786,
-      "endSec": 60,
-      "durSec": 3.214,
-      "frames60fps": 193,
-      "gameMode": "surface_jet_glider",
-      "worldId": "mars",
+      "act": 3,
+      "title": "Real Astronomy IV - Live 3D Side-by-Side Gravity Drop",
+      "startBeat": 160,
+      "endBeat": 174,
+      "beats": 14,
+      "startSec": 85.717,
+      "endSec": 93.217,
+      "durSec": 7.5,
+      "netFrames60fps": 450,
+      "xfadeOutType": "dissolve",
+      "xfadeOutFrames": 48,
+      "xfadeOutSec": 0.8,
+      "frames60fps": 498,
+      "recordDurSec": 8.3,
+      "gameMode": "gravity_drop_3d",
+      "worldId": "scale_lab_gravity",
       "hud": {
-        "pureCinema": true,
-        "keepSelectors": [],
-        "hideSelectors": [],
-        "hideSurfaceTags": true
-      },
-      "superTitleId": null,
-      "voiceoverIds": [],
-      "sfxCueIds": [
-        "SFX14"
-      ],
-      "musicEnergy": 8
+        "pureCinema": false,
+        "keepSelectors": [
+          "#v9-compare-modal"
+        ],
+        "hideSelectors": [
+          "#hud",
+          "#minimap",
+          "#chat"
+        ]
+      }
     },
     {
       "id": "S14",
-      "act": 2,
-      "title": "Titan - Golden Kraken Mare Methane Sea & NASA Dragonfly Octocopter",
-      "startBeat": 112,
-      "endBeat": 120,
-      "beats": 8,
-      "startSec": 60,
-      "endSec": 64.286,
-      "durSec": 4.286,
-      "frames60fps": 257,
-      "gameMode": "surface_vista_exploration",
-      "worldId": "titan",
+      "act": 3,
+      "title": "Field Discovery I - Titan Methane Sea & NASA Dragonfly",
+      "startBeat": 174,
+      "endBeat": 184,
+      "beats": 10,
+      "startSec": 93.217,
+      "endSec": 98.567,
+      "durSec": 5.35,
+      "netFrames60fps": 321,
+      "xfadeOutType": "dissolve",
+      "xfadeOutFrames": 48,
+      "xfadeOutSec": 0.8,
+      "frames60fps": 369,
+      "recordDurSec": 6.15,
+      "gameMode": "field_science",
+      "worldId": "titan_dragonfly",
       "hud": {
         "pureCinema": true,
-        "keepSelectors": [],
-        "hideSelectors": [],
         "hideSurfaceTags": true
-      },
-      "superTitleId": null,
-      "voiceoverIds": [
-        "V08"
-      ],
-      "sfxCueIds": [
-        "SFX15"
-      ],
-      "musicEnergy": 8
+      }
     },
     {
       "id": "S15",
-      "act": 2,
-      "title": "Io - Molten Loki Patera, Volcanic Plumes & Colossal Jupiter Overhead",
-      "startBeat": 120,
-      "endBeat": 128,
+      "act": 3,
+      "title": "Field Discovery II - Enceladus Cryovolcanic Plumes",
+      "startBeat": 184,
+      "endBeat": 192,
       "beats": 8,
-      "startSec": 64.286,
-      "endSec": 68.571,
-      "durSec": 4.285,
-      "frames60fps": 257,
-      "gameMode": "surface_vista_exploration",
-      "worldId": "io",
+      "startSec": 98.567,
+      "endSec": 102.85,
+      "durSec": 4.283,
+      "netFrames60fps": 257,
+      "xfadeOutType": "fadeblack",
+      "xfadeOutFrames": 54,
+      "xfadeOutSec": 0.9,
+      "frames60fps": 311,
+      "recordDurSec": 5.183,
+      "gameMode": "field_science",
+      "worldId": "enceladus_geysers",
       "hud": {
         "pureCinema": true,
-        "keepSelectors": [],
-        "hideSelectors": [],
         "hideSurfaceTags": true
-      },
-      "superTitleId": null,
-      "voiceoverIds": [],
-      "sfxCueIds": [
-        "SFX16"
-      ],
-      "musicEnergy": 8.5
+      }
     },
     {
       "id": "S16",
-      "act": 2,
-      "title": "Enceladus - Cryo-Geysers, Cassini & Massive Ringed Saturn Overhead",
-      "startBeat": 128,
-      "endBeat": 136,
+      "act": 4,
+      "title": "Full Odyssey I - Mars Hover-Rover Drift-Surge",
+      "startBeat": 192,
+      "endBeat": 200,
       "beats": 8,
-      "startSec": 68.571,
-      "endSec": 72.857,
-      "durSec": 4.286,
-      "frames60fps": 257,
-      "gameMode": "surface_vista_exploration",
-      "worldId": "enceladus",
+      "startSec": 102.85,
+      "endSec": 107.15,
+      "durSec": 4.3,
+      "netFrames60fps": 258,
+      "xfadeOutType": "dissolve",
+      "xfadeOutFrames": 42,
+      "xfadeOutSec": 0.7,
+      "frames60fps": 300,
+      "recordDurSec": 5,
+      "gameMode": "surface_rover",
+      "worldId": "mars_rover",
       "hud": {
         "pureCinema": true,
-        "keepSelectors": [],
-        "hideSelectors": [],
         "hideSurfaceTags": true
-      },
-      "superTitleId": null,
-      "voiceoverIds": [],
-      "sfxCueIds": [
-        "SFX17"
-      ],
-      "musicEnergy": 8.5
+      }
     },
     {
       "id": "S17",
-      "act": 3,
-      "title": "Seamless Cosmic Zoom OUT I - Planetary Orbits -> Kuiper Belt -> 3D Oort Cloud",
-      "startBeat": 136,
-      "endBeat": 145,
-      "beats": 9,
-      "startSec": 72.857,
-      "endSec": 77.679,
-      "durSec": 4.822,
-      "frames60fps": 289,
-      "gameMode": "seamless_cosmic_zoom",
-      "worldId": "sol_to_oort_cloud",
+      "act": 4,
+      "title": "Full Odyssey II - Mars Low-G Jet-Glider Flight",
+      "startBeat": 200,
+      "endBeat": 208,
+      "beats": 8,
+      "startSec": 107.15,
+      "endSec": 111.433,
+      "durSec": 4.283,
+      "netFrames60fps": 257,
+      "xfadeOutType": "dissolve",
+      "xfadeOutFrames": 42,
+      "xfadeOutSec": 0.7,
+      "frames60fps": 299,
+      "recordDurSec": 4.983,
+      "gameMode": "surface_glider",
+      "worldId": "mars_glider",
       "hud": {
         "pureCinema": true,
-        "keepSelectors": [],
-        "hideSelectors": [
-          "#scz-bar",
-          "#scz-pins"
-        ],
-        "hideSurfaceTags": false
-      },
-      "superTitleId": "T05",
-      "voiceoverIds": [
-        "V09"
-      ],
-      "sfxCueIds": [
-        "SFX18"
-      ],
-      "musicEnergy": 9
+        "hideSurfaceTags": true
+      }
     },
     {
       "id": "S18",
-      "act": 3,
-      "title": "Seamless Cosmic Zoom OUT II - Past Oort Cloud to Neighboring Stars, Milky Way & Andromeda",
-      "startBeat": 145,
-      "endBeat": 154,
-      "beats": 9,
-      "startSec": 77.679,
-      "endSec": 82.5,
-      "durSec": 4.821,
-      "frames60fps": 289,
-      "gameMode": "seamless_cosmic_zoom",
-      "worldId": "milky_way_andromeda",
+      "act": 4,
+      "title": "Full Odyssey III - Io Molten Lava Lake Under Jupiter",
+      "startBeat": 208,
+      "endBeat": 216,
+      "beats": 8,
+      "startSec": 111.433,
+      "endSec": 115.717,
+      "durSec": 4.283,
+      "netFrames60fps": 257,
+      "xfadeOutType": "dissolve",
+      "xfadeOutFrames": 48,
+      "xfadeOutSec": 0.8,
+      "frames60fps": 305,
+      "recordDurSec": 5.083,
+      "gameMode": "surface_volcanic",
+      "worldId": "io_loki_patera",
       "hud": {
         "pureCinema": true,
-        "keepSelectors": [],
-        "hideSelectors": [
-          "#scz-bar",
-          "#scz-pins"
-        ],
-        "hideSurfaceTags": false
-      },
-      "superTitleId": null,
-      "voiceoverIds": [],
-      "sfxCueIds": [],
-      "musicEnergy": 9.5
+        "hideSurfaceTags": true
+      }
     },
     {
       "id": "S19",
-      "act": 3,
-      "title": "Interstellar Doppler Starbow Hyper-Warp",
-      "startBeat": 154,
-      "endBeat": 159,
-      "beats": 5,
-      "startSec": 82.5,
-      "endSec": 85.179,
-      "durSec": 2.679,
-      "frames60fps": 161,
-      "gameMode": "interstellar_hyper_warp",
-      "worldId": "interstellar_transit_trappist1",
+      "act": 4,
+      "title": "Full Odyssey IV - Seamless Zoom Past 3D Oort Cloud",
+      "startBeat": 216,
+      "endBeat": 230,
+      "beats": 14,
+      "startSec": 115.717,
+      "endSec": 123.217,
+      "durSec": 7.5,
+      "netFrames60fps": 450,
+      "xfadeOutType": "dissolve",
+      "xfadeOutFrames": 45,
+      "xfadeOutSec": 0.75,
+      "frames60fps": 495,
+      "recordDurSec": 8.25,
+      "gameMode": "cosmic_zoom_out",
+      "worldId": "oort_cloud",
+      "hud": {
+        "pureCinema": true
+      }
+    },
+    {
+      "id": "S20",
+      "act": 4,
+      "title": "Full Odyssey V - Milky Way Golden Bloom to Andromeda M31",
+      "startBeat": 230,
+      "endBeat": 242,
+      "beats": 12,
+      "startSec": 123.217,
+      "endSec": 129.65,
+      "durSec": 6.433,
+      "netFrames60fps": 386,
+      "xfadeOutType": "fadewhite",
+      "xfadeOutFrames": 27,
+      "xfadeOutSec": 0.45,
+      "frames60fps": 413,
+      "recordDurSec": 6.883,
+      "gameMode": "galactic_zoom",
+      "worldId": "milky_way_andromeda",
+      "hud": {
+        "pureCinema": true
+      }
+    },
+    {
+      "id": "S21",
+      "act": 4,
+      "title": "Full Odyssey VI - Relativistic Doppler Starbow Warp",
+      "startBeat": 242,
+      "endBeat": 248,
+      "beats": 6,
+      "startSec": 129.65,
+      "endSec": 132.85,
+      "durSec": 3.2,
+      "netFrames60fps": 192,
+      "xfadeOutType": "fadewhite",
+      "xfadeOutFrames": 24,
+      "xfadeOutSec": 0.4,
+      "frames60fps": 216,
+      "recordDurSec": 3.6,
+      "gameMode": "interstellar_warp",
+      "worldId": "starbow_transit",
       "hud": {
         "pureCinema": true,
         "keepSelectors": [
@@ -651,320 +604,239 @@
           "#ij-status",
           "#ij-prompt",
           "#galaxy-hud"
-        ],
-        "hideSurfaceTags": false
-      },
-      "superTitleId": null,
-      "voiceoverIds": [
-        "V10"
-      ],
-      "sfxCueIds": [
-        "SFX19"
-      ],
-      "musicEnergy": 9.5
-    },
-    {
-      "id": "S20",
-      "act": 3,
-      "title": "TRAPPIST-1e - Crimson Dwarf Star & 5 Giant Sibling Crescent Worlds",
-      "startBeat": 159,
-      "endBeat": 166,
-      "beats": 7,
-      "startSec": 85.179,
-      "endSec": 88.929,
-      "durSec": 3.75,
-      "frames60fps": 225,
-      "gameMode": "exoplanet_surface",
-      "worldId": "exo_trappist1e",
-      "hud": {
-        "pureCinema": true,
-        "keepSelectors": [],
-        "hideSelectors": [],
-        "hideSurfaceTags": true
-      },
-      "superTitleId": null,
-      "voiceoverIds": [
-        "V11"
-      ],
-      "sfxCueIds": [],
-      "musicEnergy": 9
-    },
-    {
-      "id": "S21",
-      "act": 3,
-      "title": "Sagittarius A* - Supermassive Black Hole Gravitational-Lensing Disk",
-      "startBeat": 166,
-      "endBeat": 171,
-      "beats": 5,
-      "startSec": 88.929,
-      "endSec": 91.607,
-      "durSec": 2.678,
-      "frames60fps": 161,
-      "gameMode": "galaxy_deep_sky_wonder",
-      "worldId": "sgr_a",
-      "hud": {
-        "pureCinema": true,
-        "keepSelectors": [],
-        "hideSelectors": [
-          "#galaxy-hud"
-        ],
-        "hideSurfaceTags": false
-      },
-      "superTitleId": null,
-      "voiceoverIds": [
-        "V12"
-      ],
-      "sfxCueIds": [
-        "SFX20"
-      ],
-      "musicEnergy": 9.5
+        ]
+      }
     },
     {
       "id": "S22",
-      "act": 3,
-      "title": "Seamless Cosmic Zoom BACK IN - Diving from Milky Way Through the 3D Oort Cloud Home to Sol",
-      "startBeat": 171,
-      "endBeat": 180,
-      "beats": 9,
-      "startSec": 91.607,
-      "endSec": 96.429,
-      "durSec": 4.822,
-      "frames60fps": 289,
-      "gameMode": "seamless_cosmic_zoom_in",
-      "worldId": "galaxy_to_sol_dive",
+      "act": 4,
+      "title": "Full Odyssey VII - Crimson Alien Sky on TRAPPIST-1e",
+      "startBeat": 248,
+      "endBeat": 256,
+      "beats": 8,
+      "startSec": 132.85,
+      "endSec": 137.15,
+      "durSec": 4.3,
+      "netFrames60fps": 258,
+      "xfadeOutType": "dissolve",
+      "xfadeOutFrames": 45,
+      "xfadeOutSec": 0.75,
+      "frames60fps": 303,
+      "recordDurSec": 5.05,
+      "gameMode": "exoplanet_surface",
+      "worldId": "trappist1e",
       "hud": {
         "pureCinema": true,
-        "keepSelectors": [],
-        "hideSelectors": [
-          "#scz-bar",
-          "#scz-pins"
-        ],
-        "hideSurfaceTags": false
-      },
-      "superTitleId": "T06",
-      "voiceoverIds": [],
-      "sfxCueIds": [],
-      "musicEnergy": 9.5
+        "hideSurfaceTags": true
+      }
     },
     {
       "id": "S23",
-      "act": 3,
-      "title": "3D Universe Size Comparison & Live Gravity Drop (Uncluttered 3D Stage)",
-      "startBeat": 180,
-      "endBeat": 186,
+      "act": 4,
+      "title": "Full Odyssey VIII - Sagittarius A* Black Hole Lensing",
+      "startBeat": 256,
+      "endBeat": 262,
       "beats": 6,
-      "startSec": 96.429,
-      "endSec": 99.643,
-      "durSec": 3.214,
-      "frames60fps": 193,
-      "gameMode": "physics_gravity_drop_lab",
-      "worldId": "cosmic_scale_lab_gravity",
+      "startSec": 137.15,
+      "endSec": 140.35,
+      "durSec": 3.2,
+      "netFrames60fps": 192,
+      "xfadeOutType": "dissolve",
+      "xfadeOutFrames": 45,
+      "xfadeOutSec": 0.75,
+      "frames60fps": 237,
+      "recordDurSec": 3.95,
+      "gameMode": "deep_sky_wonder",
+      "worldId": "sgr_a_black_hole",
       "hud": {
-        "pureCinema": true,
-        "keepSelectors": [
-          "#v9-compare-modal"
-        ],
-        "hideSelectors": [
-          "#v9-lab-open-hist",
-          "#v9-lab-close",
-          ".v9-lab-tabs",
-          "#v9-lab-worlds",
-          ".s3d-catalog-wrap",
-          ".s3d-catalog",
-          ".s3d-active-row",
-          ".s3d-search-row",
-          ".s3d-presets"
-        ],
-        "hideSurfaceTags": false
-      },
-      "superTitleId": "T07",
-      "voiceoverIds": [
-        "V13"
-      ],
-      "sfxCueIds": [
-        "SFX21"
-      ],
-      "musicEnergy": 9.5
+        "pureCinema": true
+      }
     },
     {
       "id": "S24",
-      "act": 3,
-      "title": "Living 6-Module LEO Orbital Station Sweeping Past Earth's Limb",
-      "startBeat": 186,
-      "endBeat": 193,
-      "beats": 7,
-      "startSec": 99.643,
-      "endSec": 103.393,
-      "durSec": 3.75,
-      "frames60fps": 225,
-      "gameMode": "leo_orbital_station_flyby",
-      "worldId": "earth_leo_station",
+      "act": 4,
+      "title": "Full Odyssey IX - 6-Module LEO Orbital Station",
+      "startBeat": 262,
+      "endBeat": 270,
+      "beats": 8,
+      "startSec": 140.35,
+      "endSec": 144.65,
+      "durSec": 4.3,
+      "netFrames60fps": 258,
+      "xfadeOutType": "fadeblack",
+      "xfadeOutFrames": 51,
+      "xfadeOutSec": 0.85,
+      "frames60fps": 309,
+      "recordDurSec": 5.15,
+      "gameMode": "orbital_station",
+      "worldId": "leo_station",
       "hud": {
-        "pureCinema": true,
-        "keepSelectors": [],
-        "hideSelectors": [],
-        "hideSurfaceTags": false
-      },
-      "superTitleId": "T08",
-      "voiceoverIds": [],
-      "sfxCueIds": [
-        "SFX22"
-      ],
-      "musicEnergy": 10
+        "pureCinema": true
+      }
     },
     {
       "id": "S25",
-      "act": 3,
-      "title": "Aerospace Hangar - Mk.IV Starship, Hover-Rover & Suit Showcase",
-      "startBeat": 193,
-      "endBeat": 197,
-      "beats": 4,
-      "startSec": 103.393,
-      "endSec": 105.536,
-      "durSec": 2.143,
-      "frames60fps": 128,
-      "gameMode": "aerospace_hangar_showcase",
-      "worldId": "aerospace_hangar",
+      "act": 4,
+      "title": "Climax I - Total Solar Eclipse & 1.07s Silence Drop",
+      "startBeat": 270,
+      "endBeat": 282,
+      "beats": 12,
+      "startSec": 144.65,
+      "endSec": 151.067,
+      "durSec": 6.417,
+      "netFrames60fps": 385,
+      "xfadeOutType": "cut",
+      "xfadeOutFrames": 0,
+      "xfadeOutSec": 0,
+      "frames60fps": 385,
+      "recordDurSec": 6.417,
+      "gameMode": "solar_eclipse",
+      "worldId": "eclipse_totality",
       "hud": {
-        "pureCinema": true,
-        "keepSelectors": [
-          "#hangar"
-        ],
-        "hideSelectors": [
-          ".hv-demo-strip"
-        ],
-        "hideSurfaceTags": false
-      },
-      "superTitleId": null,
-      "voiceoverIds": [],
-      "sfxCueIds": [],
-      "musicEnergy": 10
+        "pureCinema": true
+      }
     },
     {
       "id": "S26",
-      "act": 3,
-      "title": "Pre-Climax Velocity Punch - Mk.IV Starship Blazing Sunward",
-      "startBeat": 197,
-      "endBeat": 200,
-      "beats": 3,
-      "startSec": 105.536,
-      "endSec": 107.143,
-      "durSec": 1.607,
-      "frames60fps": 97,
-      "gameMode": "space_flight_overdrive",
-      "worldId": "inner_solar_system",
+      "act": 4,
+      "title": "Climax II - Hero Umbral Shadow Cone Over Blue Marble",
+      "startBeat": 282,
+      "endBeat": 296,
+      "beats": 14,
+      "startSec": 151.067,
+      "endSec": 158.567,
+      "durSec": 7.5,
+      "netFrames60fps": 450,
+      "xfadeOutType": "dissolve",
+      "xfadeOutFrames": 54,
+      "xfadeOutSec": 0.9,
+      "frames60fps": 504,
+      "recordDurSec": 8.4,
+      "gameMode": "solar_eclipse",
+      "worldId": "eclipse_umbra_cone",
       "hud": {
-        "pureCinema": true,
-        "keepSelectors": [],
-        "hideSelectors": [],
-        "hideSurfaceTags": false
-      },
-      "superTitleId": null,
-      "voiceoverIds": [],
-      "sfxCueIds": [],
-      "musicEnergy": 10
+        "pureCinema": true
+      }
     },
     {
       "id": "S27",
       "act": 4,
-      "title": "Climax Riser - Dark Lunar Limb Sliding Edge-to-Edge Across Blazing Sun Corona",
-      "startBeat": 200,
-      "endBeat": 205,
-      "beats": 5,
-      "startSec": 107.143,
-      "endSec": 109.821,
-      "durSec": 2.678,
-      "frames60fps": 160,
-      "gameMode": "solar_eclipse_riser",
-      "worldId": "earth_moon_sun_eclipse",
-      "hud": {
-        "pureCinema": true,
-        "keepSelectors": [],
-        "hideSelectors": [],
-        "hideSurfaceTags": false
-      },
-      "superTitleId": null,
-      "voiceoverIds": [],
-      "sfxCueIds": [],
-      "musicEnergy": 10
-    },
-    {
-      "id": "S28",
-      "act": 4,
-      "title": "THE SILENCE DROP - Exact Diamond-Ring Totality Contact",
-      "startBeat": 205,
-      "endBeat": 207,
-      "beats": 2,
-      "startSec": 109.821,
-      "endSec": 110.893,
-      "durSec": 1.072,
-      "frames60fps": 65,
-      "gameMode": "solar_eclipse_diamond_ring",
-      "worldId": "earth_moon_sun_eclipse",
-      "hud": {
-        "pureCinema": true,
-        "keepSelectors": [],
-        "hideSelectors": [],
-        "hideSurfaceTags": false
-      },
-      "superTitleId": null,
-      "voiceoverIds": [],
-      "sfxCueIds": [
-        "SFX23"
-      ],
-      "musicEnergy": 0.5
-    },
-    {
-      "id": "S29",
-      "act": 4,
-      "title": "Hero Anthem Payoff - Real-Time Total Solar Eclipse Umbral Cone Over NASA 2K Earth",
-      "startBeat": 207,
-      "endBeat": 220,
-      "beats": 13,
-      "startSec": 110.893,
-      "endSec": 117.857,
-      "durSec": 6.964,
-      "frames60fps": 417,
-      "gameMode": "solar_eclipse_hero_payoff",
-      "worldId": "earth_moon_sun_eclipse",
-      "hud": {
-        "pureCinema": true,
-        "keepSelectors": [],
-        "hideSelectors": [],
-        "hideSurfaceTags": false
-      },
-      "superTitleId": null,
-      "voiceoverIds": [
-        "V14"
-      ],
-      "sfxCueIds": [
-        "SFX24"
-      ],
-      "musicEnergy": 10
-    },
-    {
-      "id": "S30",
-      "act": 4,
-      "title": "Title Sting & Crisp CTA Over Shimmering Eclipsed Earth Horizon",
-      "startBeat": 220,
-      "endBeat": 232,
+      "title": "End Slate - Serene Earth Horizon & Play Free CTA",
+      "startBeat": 296,
+      "endBeat": 308,
       "beats": 12,
-      "startSec": 117.857,
-      "endSec": 124.286,
-      "durSec": 6.429,
+      "startSec": 158.567,
+      "endSec": 165,
+      "durSec": 6.433,
+      "netFrames60fps": 386,
+      "xfadeOutType": "none",
+      "xfadeOutFrames": 0,
+      "xfadeOutSec": 0,
       "frames60fps": 386,
-      "gameMode": "solar_eclipse_end_slate_horizon",
-      "worldId": "earth_moon_sun_eclipse",
+      "recordDurSec": 6.433,
+      "gameMode": "end_slate_horizon",
+      "worldId": "earth_horizon",
       "hud": {
-        "pureCinema": true,
-        "keepSelectors": [],
-        "hideSelectors": [],
-        "hideSurfaceTags": false
-      },
-      "superTitleId": "T09",
-      "voiceoverIds": [],
-      "sfxCueIds": [],
-      "musicEnergy": 4
+        "pureCinema": true
+      }
+    }
+  ],
+  "titles": [
+    {
+      "id": "T01",
+      "kind": "super_title",
+      "shotId": "S03",
+      "startSec": 15.5,
+      "endSec": 19.8,
+      "position": "top_left",
+      "text": "A LIVING 3D COSMOS",
+      "sub": "REAL ORBITS · 60 FPS IN YOUR BROWSER",
+      "eyebrowNum": "01",
+      "eyebrowLabel": "THE BRIDGE",
+      "accentHex": "#38BDF8"
+    },
+    {
+      "id": "T02",
+      "kind": "super_title",
+      "shotId": "S04",
+      "startSec": 22.5,
+      "endSec": 27,
+      "position": "top_left",
+      "text": "JUST FLY",
+      "sub": "56 WORLDS · ZERO RAILS",
+      "eyebrowNum": "02",
+      "eyebrowLabel": "SOLO VOYAGE",
+      "accentHex": "#FBBF24"
+    },
+    {
+      "id": "T03",
+      "kind": "super_title",
+      "shotId": "S10",
+      "startSec": 65.5,
+      "endSec": 70,
+      "position": "top_left",
+      "text": "REAL ASTRONOMY",
+      "sub": "J2000 ORBITS · NASA & JWST IMAGERY",
+      "eyebrowNum": "03",
+      "eyebrowLabel": "COSMIC SCIENCE",
+      "accentHex": "#38BDF8"
+    },
+    {
+      "id": "T04",
+      "kind": "super_title",
+      "shotId": "S12",
+      "startSec": 77.2,
+      "endSec": 81.8,
+      "position": "top_left",
+      "text": "COMPARE THE UNIVERSE",
+      "sub": "DNA TO 93 BILLION LIGHT-YEARS",
+      "eyebrowNum": "04",
+      "eyebrowLabel": "3D SCALE LAB",
+      "accentHex": "#A78BFA"
+    },
+    {
+      "id": "T05",
+      "kind": "super_title",
+      "shotId": "S16",
+      "startSec": 103.8,
+      "endSec": 108.2,
+      "position": "top_left",
+      "text": "LAND · DRIVE · GLIDE",
+      "sub": "40+ WALKABLE WORLDS",
+      "eyebrowNum": "05",
+      "eyebrowLabel": "FULL ODYSSEY",
+      "accentHex": "#F97316"
+    },
+    {
+      "id": "T06",
+      "kind": "super_title",
+      "shotId": "S19",
+      "startSec": 116.8,
+      "endSec": 121.4,
+      "position": "top_left",
+      "text": "BEYOND THE OORT CLOUD",
+      "sub": "TO MILKY WAY & ANDROMEDA",
+      "eyebrowNum": "06",
+      "eyebrowLabel": "DEEP SPACE",
+      "accentHex": "#38BDF8"
+    },
+    {
+      "id": "T09",
+      "kind": "end_slate",
+      "shotId": "S27",
+      "startSec": 158.571,
+      "endSec": 165,
+      "headline": "SOLAR SYSTEM ODYSSEY",
+      "subtitle": "EXPLORE · LEARN · DISCOVER",
+      "ctaPill": "PLAY FREE NOW  |  BROWSER & iPAD",
+      "url": "adityavkk.github.io/solar-system-odyssey",
+      "staggerSec": {
+        "headlineIn": 158.571,
+        "subtitleIn": 159.286,
+        "ctaPillIn": 160,
+        "urlIn": 160.357,
+        "fadeTailStart": 164
+      }
     }
   ],
   "voiceover": [
@@ -972,837 +844,359 @@
       "id": "V01",
       "role": "narrator",
       "voice": "bm_george",
-      "shotId": "S02",
-      "startBeat": 9,
-      "startSec": 4.821,
-      "maxDurSec": 2.6,
-      "text": "Every voyage begins by looking up.",
-      "radioFilter": false
+      "speed": 0.94,
+      "startSec": 4.65,
+      "maxDurSec": 2.7,
+      "radioFilter": false,
+      "text": "Every great voyage begins by looking up."
     },
     {
       "id": "V02",
       "role": "narrator",
       "voice": "bm_george",
-      "shotId": "S03",
-      "startBeat": 19,
-      "startSec": 10.179,
+      "speed": 0.94,
+      "startSec": 9.8,
       "maxDurSec": 2.8,
-      "text": "Step onto the bridge. Take the helm.",
-      "radioFilter": false
+      "radioFilter": false,
+      "text": "Step beyond the sky, and take the helm."
     },
     {
       "id": "V03",
       "role": "narrator",
       "voice": "bm_george",
-      "shotId": "S04",
-      "startBeat": 29,
-      "startSec": 15.536,
-      "maxDurSec": 3.3,
-      "text": "Witness solar flares, auroras, and living orbits.",
-      "radioFilter": false
+      "speed": 0.96,
+      "startSec": 24.1,
+      "maxDurSec": 4.1,
+      "radioFilter": false,
+      "text": "No rush. No rails. Just your ship drifting across living orbits."
     },
     {
       "id": "V04",
-      "role": "ship_ai",
-      "voice": "bf_emma",
-      "shotId": "S05",
-      "startBeat": 45,
-      "startSec": 24.107,
-      "maxDurSec": 1.7,
-      "text": "Orbital insertion nominal.",
-      "radioFilter": true
+      "role": "narrator",
+      "voice": "bm_george",
+      "speed": 0.98,
+      "startSec": 42.6,
+      "maxDurSec": 3.6,
+      "radioFilter": false,
+      "text": "Glide past giant worlds, ring systems, and active comets."
     },
     {
       "id": "V05",
       "role": "narrator",
       "voice": "bm_george",
-      "shotId": "S06",
-      "startBeat": 53,
-      "startSec": 28.393,
-      "maxDurSec": 3.4,
-      "text": "Drift through the orbits of giant worlds and their moons.",
-      "radioFilter": false
+      "speed": 0.96,
+      "startSec": 52,
+      "maxDurSec": 3.1,
+      "radioFilter": false,
+      "text": "Watch our living sun unleash solar storms."
     },
     {
       "id": "V06",
       "role": "narrator",
       "voice": "bm_george",
-      "shotId": "S10",
-      "startBeat": 86,
-      "startSec": 46.071,
-      "maxDurSec": 2.9,
-      "text": "Thread Saturn's rings. Chase living comets.",
-      "radioFilter": false
+      "speed": 0.96,
+      "startSec": 57.6,
+      "maxDurSec": 3.2,
+      "radioFilter": false,
+      "text": "And paint Earth's poles in shimmering auroras."
     },
     {
       "id": "V07",
       "role": "narrator",
       "voice": "bm_george",
-      "shotId": "S11",
-      "startBeat": 95,
-      "startSec": 50.893,
-      "maxDurSec": 3.1,
-      "text": "Plunge through fire - and walk alien worlds.",
-      "radioFilter": false
+      "speed": 0.98,
+      "startSec": 65.4,
+      "maxDurSec": 3.9,
+      "radioFilter": false,
+      "text": "Built on real J2000 orbital mechanics and genuine NASA imagery."
     },
     {
       "id": "V08",
       "role": "narrator",
       "voice": "bm_george",
-      "shotId": "S14",
-      "startBeat": 113,
-      "startSec": 60.536,
-      "maxDurSec": 3.6,
-      "text": "Cross methane seas, volcanic fire, and frozen geysers.",
-      "radioFilter": false
+      "speed": 0.98,
+      "startSec": 77.2,
+      "maxDurSec": 4.1,
+      "radioFilter": false,
+      "text": "Compare the scale of reality in 3D, from DNA to the observable universe."
     },
     {
       "id": "V09",
       "role": "narrator",
       "voice": "bm_george",
-      "shotId": "S17",
-      "startBeat": 137,
-      "startSec": 73.393,
-      "maxDurSec": 3.6,
-      "text": "Pull back past the Oort Cloud into interstellar space.",
-      "radioFilter": false
+      "speed": 0.98,
+      "startSec": 86.8,
+      "maxDurSec": 3.9,
+      "radioFilter": false,
+      "text": "Drop objects side by side to feel real gravity across every world."
     },
     {
       "id": "V10",
-      "role": "ship_ai",
-      "voice": "bf_emma",
-      "shotId": "S19",
-      "startBeat": 156,
-      "startSec": 83.571,
-      "maxDurSec": 1.7,
-      "text": "Interstellar jump complete.",
-      "radioFilter": true
+      "role": "narrator",
+      "voice": "bm_george",
+      "speed": 0.98,
+      "startSec": 94.3,
+      "maxDurSec": 4.1,
+      "radioFilter": false,
+      "text": "Learn as you explore, with over sixteen hundred voiced science stories."
     },
     {
       "id": "V11",
       "role": "narrator",
       "voice": "bm_george",
-      "shotId": "S20",
-      "startBeat": 160,
-      "startSec": 85.714,
-      "maxDurSec": 3,
-      "text": "Leave our sun behind for distant alien skies.",
-      "radioFilter": false
+      "speed": 0.98,
+      "startSec": 103.9,
+      "maxDurSec": 4.3,
+      "radioFilter": false,
+      "text": "Land on over forty worlds. Drive rovers, glide Martian skies, and brave volcanic moons."
     },
     {
       "id": "V12",
       "role": "narrator",
       "voice": "bm_george",
-      "shotId": "S21",
-      "startBeat": 170,
-      "startSec": 91.071,
-      "maxDurSec": 3.3,
-      "text": "Zoom from distant galaxies straight back home.",
-      "radioFilter": false
+      "speed": 0.98,
+      "startSec": 117.1,
+      "maxDurSec": 3.8,
+      "radioFilter": false,
+      "text": "Pull back past the Oort Cloud, and leave our galaxy behind."
     },
     {
       "id": "V13",
       "role": "narrator",
       "voice": "bm_george",
-      "shotId": "S23",
-      "startBeat": 184,
-      "startSec": 98.571,
-      "maxDurSec": 3.2,
-      "text": "Test real gravity. Build your home in orbit.",
-      "radioFilter": false
+      "speed": 0.98,
+      "startSec": 133.4,
+      "maxDurSec": 4.2,
+      "radioFilter": false,
+      "text": "Jump to alien skies, orbit black holes, and build your home in orbit."
     },
     {
       "id": "V14",
       "role": "narrator",
       "voice": "bm_george",
-      "shotId": "S29",
-      "startBeat": 214,
-      "startSec": 114.643,
-      "maxDurSec": 2.8,
-      "text": "Solar System Odyssey. The universe awaits.",
-      "radioFilter": false
-    }
-  ],
-  "titles": [
-    {
-      "id": "T01",
-      "kind": "super_title",
-      "shotId": "S02",
-      "startBeat": 12,
-      "endBeat": 16,
-      "startSec": 6.429,
-      "endSec": 8.571,
-      "durSec": 2.142,
-      "text": "ONE SOLAR SYSTEM",
-      "position": "top_left_safe",
-      "safeCoordsPct": {
-        "x": 12,
-        "y": 18
-      },
-      "accentColor": "#38BDF8",
-      "style": "uppercase_tracked_nasa_punk_with_hairline_rule"
-    },
-    {
-      "id": "T02",
-      "kind": "super_title",
-      "shotId": "S06",
-      "startBeat": 54,
-      "endBeat": 58,
-      "startSec": 28.929,
-      "endSec": 31.071,
-      "durSec": 2.142,
-      "text": "EXPLORE THE COSMOS",
-      "position": "top_left_safe",
-      "safeCoordsPct": {
-        "x": 12,
-        "y": 16
-      },
-      "accentColor": "#FBBF24",
-      "style": "uppercase_tracked_nasa_punk_with_hairline_rule"
-    },
-    {
-      "id": "T03",
-      "kind": "super_title",
-      "shotId": "S07",
-      "startBeat": 64,
-      "endBeat": 68,
-      "startSec": 34.286,
-      "endSec": 36.429,
-      "durSec": 2.143,
-      "text": "40+ EXPLORABLE WORLDS",
-      "position": "top_left_safe",
-      "safeCoordsPct": {
-        "x": 12,
-        "y": 16
-      },
-      "accentColor": "#FBBF24",
-      "style": "uppercase_tracked_nasa_punk_with_hairline_rule"
-    },
-    {
-      "id": "T04",
-      "kind": "super_title",
-      "shotId": "S12",
-      "startBeat": 100,
-      "endBeat": 104,
-      "startSec": 53.571,
-      "endSec": 55.714,
-      "durSec": 2.143,
-      "text": "ROAM EVERY SURFACE",
-      "position": "top_left_safe",
-      "safeCoordsPct": {
-        "x": 12,
-        "y": 16
-      },
-      "accentColor": "#38BDF8",
-      "style": "uppercase_tracked_nasa_punk_with_hairline_rule"
-    },
-    {
-      "id": "T05",
-      "kind": "super_title",
-      "shotId": "S17",
-      "startBeat": 137,
-      "endBeat": 142,
-      "startSec": 73.393,
-      "endSec": 76.071,
-      "durSec": 2.678,
-      "text": "BEYOND THE OORT CLOUD",
-      "position": "bottom_left_safe",
-      "safeCoordsPct": {
-        "x": 12,
-        "y": 78
-      },
-      "accentColor": "#38BDF8",
-      "style": "uppercase_tracked_nasa_punk_with_hairline_rule"
-    },
-    {
-      "id": "T06",
-      "kind": "super_title",
-      "shotId": "S22",
-      "startBeat": 172,
-      "endBeat": 179,
-      "startSec": 92.143,
-      "endSec": 95.893,
-      "durSec": 3.75,
-      "text": "EVERY SCALE. SEAMLESS.",
-      "position": "bottom_left_safe",
-      "safeCoordsPct": {
-        "x": 12,
-        "y": 80
-      },
-      "accentColor": "#38BDF8",
-      "style": "uppercase_tracked_nasa_punk_with_hairline_rule"
-    },
-    {
-      "id": "T07",
-      "kind": "super_title",
-      "shotId": "S23",
-      "startBeat": 181,
-      "endBeat": 185,
-      "startSec": 96.964,
-      "endSec": 99.107,
-      "durSec": 2.143,
-      "text": "PLAY REAL PHYSICS",
-      "position": "bottom_left_safe",
-      "safeCoordsPct": {
-        "x": 12,
-        "y": 80
-      },
-      "accentColor": "#FBBF24",
-      "style": "uppercase_tracked_nasa_punk_with_hairline_rule"
-    },
-    {
-      "id": "T08",
-      "kind": "super_title",
-      "shotId": "S24",
-      "startBeat": 187,
-      "endBeat": 192,
-      "startSec": 100.179,
-      "endSec": 102.857,
-      "durSec": 2.678,
-      "text": "BUILD YOUR ODYSSEY",
-      "position": "top_left_safe",
-      "safeCoordsPct": {
-        "x": 12,
-        "y": 16
-      },
-      "accentColor": "#FBBF24",
-      "style": "uppercase_tracked_nasa_punk_with_hairline_rule"
-    },
-    {
-      "id": "T09",
-      "kind": "end_slate",
-      "shotId": "S30",
-      "startBeat": 220,
-      "endBeat": 232,
-      "startSec": 117.857,
-      "endSec": 124.286,
-      "durSec": 6.429,
-      "headline": "SOLAR SYSTEM ODYSSEY",
-      "subtitle": "40+ Worlds · Real Physics · 1,647 Narrated Lines",
-      "ctaPill": "PLAY FREE IN BROWSER & iPAD · ZERO INSTALL · OFFLINE PWA",
-      "url": "adityavkk.github.io/solar-system-odyssey",
-      "position": "center_upper_over_live_horizon",
-      "safeCoordsPct": {
-        "x": 50,
-        "y": 42
-      },
-      "vignetteScrim": "radial_feathered_03060E_52pct_preserving_live_eclipse_horizon",
-      "accentColor": "#FBBF24",
-      "staggerSec": {
-        "headlineIn": 117.857,
-        "subtitleIn": 118.571,
-        "ctaPillIn": 119.286,
-        "urlIn": 119.643,
-        "fadeTailStart": 123.393
-      }
+      "speed": 0.96,
+      "startSec": 154,
+      "maxDurSec": 3.2,
+      "radioFilter": false,
+      "text": "Solar System Odyssey. The universe awaits."
     }
   ],
   "sfxCues": [
     {
       "id": "SFX01",
-      "shotId": "S01",
-      "startBeat": 0,
+      "kind": "cosmic_air_shimmer",
       "startSec": 0,
-      "durSec": 4,
+      "durSec": 5.5,
+      "gainDb": -18,
       "lane": "air",
-      "gainDb": -16,
-      "pan": 0,
-      "description": "Warm orbital breath-in harmonic swell + whisper-soft ion drive purr",
-      "synthSpec": "filtered_pink_breath_swell_150ms + harmonic_chime_D5_A5 + soft_ion_hum_110Hz"
+      "desc": "Quiet observatory night-sky aurora shimmer"
     },
     {
       "id": "SFX02",
-      "shotId": "S02",
-      "startBeat": 8,
-      "startSec": 4.286,
-      "durSec": 5.5,
+      "kind": "orbital_hum_swell",
+      "startSec": 7.5,
+      "durSec": 6.5,
+      "gainDb": -19,
       "lane": "air",
-      "gainDb": -20,
-      "pan": 0,
-      "description": "Quiet mountain meadow night breeze & shimmering aurora curtain harmonics",
-      "synthSpec": "bandpass_night_wind_600Hz + stereo_shimmer_bells_4kHz_to_9kHz"
+      "desc": "Gentle orbital horizon breeze & ship arrival hum"
     },
     {
       "id": "SFX03",
-      "shotId": "S03",
-      "startBeat": 20,
-      "startSec": 10.714,
+      "kind": "bridge_console_ping",
+      "startSec": 14.8,
       "durSec": 4.8,
+      "gainDb": -16,
       "lane": "presence",
-      "gainDb": -15,
-      "pan": 0.15,
-      "description": "Tactile cockpit switch clicks, MFD telemetry boot chirp & cabin turbine hum",
-      "synthSpec": "dual_mechanical_toggle_clicks + soft_sine_telemetry_ping_1760Hz + cabin_hum_140Hz"
+      "desc": "Warm 3D bridge instrumentation power-up chime"
     },
     {
       "id": "SFX04",
-      "shotId": "S04",
-      "startBeat": 32,
-      "startSec": 17.143,
-      "durSec": 6,
-      "lane": "presence",
-      "gainDb": -14,
-      "pan": -0.2,
-      "description": "Venting LOX cryogenic steam hiss + heavy gantry umbilical clamp retraction clanks",
-      "synthSpec": "highpass_cryo_steam_2200Hz + metallic_hydraulic_clank_420Hz_at_20.8s"
+      "kind": "soft_thruster_glide",
+      "startSec": 21.429,
+      "durSec": 7.5,
+      "gainDb": -16,
+      "lane": "low_mid",
+      "desc": "Velvety sub-bass starship cruise past Jupiter"
     },
     {
       "id": "SFX05",
-      "shotId": "S05",
-      "startBeat": 44,
-      "startSec": 23.571,
-      "durSec": 4.286,
-      "lane": "sub",
-      "gainDb": -10,
-      "pan": 0,
-      "description": "Rising Saturn V F-1 pre-ignition sub-bass rumble & turbine spool crescendo",
-      "synthSpec": "sub_rumble_38Hz_to_68Hz + crackling_lowmid_roar_rise_ending_27.857s"
+      "kind": "ring_ice_sparkle",
+      "startSec": 31.071,
+      "durSec": 8.5,
+      "gainDb": -17,
+      "lane": "air",
+      "desc": "Crystalline ice-ring shimmer across Saturn"
     },
     {
       "id": "SFX06",
-      "shotId": "S06",
-      "startBeat": 52,
-      "startSec": 27.857,
-      "durSec": 4.286,
-      "lane": "sub",
-      "gainDb": -7,
-      "pan": 0,
-      "description": "Thunderous F-1 liftoff sub-impact and sustained roaring rocket exhaust crackle",
-      "synthSpec": "mono_sub_boom_42Hz + textured_rocket_crackle_120Hz_to_1800Hz_ducked_for_groove"
+      "kind": "outer_flyby_whoosh",
+      "startSec": 41.786,
+      "durSec": 4.5,
+      "gainDb": -16,
+      "lane": "air",
+      "desc": "Silky outer-giant orbital sweep past Uranus"
     },
     {
       "id": "SFX07",
-      "shotId": "S07",
-      "startBeat": 64,
-      "startSec": 34.286,
-      "durSec": 1.6,
+      "kind": "comet_cryo_hiss",
+      "startSec": 47.143,
+      "durSec": 4.2,
+      "gainDb": -16,
       "lane": "presence",
-      "gainDb": -12,
-      "pan": 0,
-      "description": "Crisp Stage-1 pneumatic explosive-bolt separation pop & upper-atmosphere air thinning",
-      "synthSpec": "sharp_pneumatic_snap_1400Hz + high_altitude_whoosh_fade"
+      "desc": "Comet 67P sublimating cryo-jet sparkle"
     },
     {
       "id": "SFX08",
-      "shotId": "S08",
-      "startBeat": 68,
-      "startSec": 36.429,
-      "durSec": 4.2,
-      "lane": "low_mid",
+      "kind": "solar_flare_rumble",
+      "startSec": 51.429,
+      "durSec": 5.2,
       "gainDb": -13,
-      "pan": -0.35,
-      "description": "Hold-Shift Overdrive plasma thruster spool & stereo panning Saturn ice-boulder whooshes",
-      "synthSpec": "harmonic_plasma_turbine_260Hz_to_520Hz + L_to_R_icy_doppler_whooshes"
+      "lane": "low_mid",
+      "desc": "Deep solar coronal plasma magnetic rumble"
     },
     {
       "id": "SFX09",
-      "shotId": "S09",
-      "startBeat": 76,
-      "startSec": 40.714,
-      "durSec": 2.679,
-      "lane": "sub",
-      "gainDb": -10,
-      "pan": 0,
-      "description": "Hyperspace Warp Tunnel harmonic charge-up & shimmering speed-streak wind",
-      "synthSpec": "rising_pitch_chord_sweep_180Hz_to_1400Hz + stereo_noise_tunnel_swell"
+      "kind": "aurora_veil_chime",
+      "startSec": 56.786,
+      "durSec": 6.8,
+      "gainDb": -17,
+      "lane": "air",
+      "desc": "Shimmering geomagnetic polar aurora harmonics"
     },
     {
       "id": "SFX10",
-      "shotId": "S10",
-      "startBeat": 81,
-      "startSec": 43.393,
-      "durSec": 3.4,
-      "lane": "air",
-      "gainDb": -11,
-      "pan": 0.25,
-      "description": "Warp arrival sub-drop thump into Comet 67P supersonic icy cryo-jet crystalline hiss",
-      "synthSpec": "sub_drop_55Hz_to_30Hz + crystalline_jet_hiss_3500Hz_to_12000Hz"
+      "kind": "orrery_clock_chime",
+      "startSec": 64.286,
+      "durSec": 5.5,
+      "gainDb": -17,
+      "lane": "presence",
+      "desc": "Crisp J2000 celestial mechanics glass chimes"
     },
     {
       "id": "SFX11",
-      "shotId": "S11",
-      "startBeat": 88,
-      "startSec": 47.143,
-      "durSec": 2.6,
-      "lane": "presence",
-      "gainDb": -16,
-      "pan": 0,
-      "description": "Soft crunchy regolith push-off & weightless EVA micro-thruster gas puff",
-      "synthSpec": "gravel_crunch_transient + soft_n2_thruster_hiss_450ms"
+      "kind": "telescope_shutter",
+      "startSec": 70.714,
+      "durSec": 4.5,
+      "gainDb": -17,
+      "lane": "air",
+      "desc": "Observatory dome shimmer & constellation harmonic"
     },
     {
       "id": "SFX12",
-      "shotId": "S12",
-      "startBeat": 95,
-      "startSec": 50.893,
-      "durSec": 3.75,
-      "lane": "low_mid",
-      "gainDb": -9,
-      "pan": 0,
-      "description": "Incandescent Mars atmospheric entry plasma bow-shock roar & heat-shield spark crackle",
-      "synthSpec": "sweeping_bandpass_roar_180Hz_to_900Hz + metallic_hull_creak + spark_sizzle_6kHz"
+      "kind": "scale_zoom_whoosh",
+      "startSec": 76.071,
+      "durSec": 8.5,
+      "gainDb": -16,
+      "lane": "presence",
+      "desc": "Logarithmic 3D scale harmonic sweep DNA -> Universe"
     },
     {
       "id": "SFX13",
-      "shotId": "S13",
-      "startBeat": 102,
-      "startSec": 54.643,
-      "durSec": 4.2,
-      "lane": "low_mid",
-      "gainDb": -12,
-      "pan": -0.25,
-      "description": "Mk.IV Hover-Rover repulsor hum, Supernova Drift-Charge whine & golden boost surge",
-      "synthSpec": "hover_hum_160Hz + rising_drift_charge_440Hz_to_1320Hz + boost_whoosh_at_57.2s"
+      "kind": "gravity_drop_pulse",
+      "startSec": 85.714,
+      "durSec": 6.5,
+      "gainDb": -15,
+      "lane": "presence",
+      "desc": "3D gravity drop release & double landing ping"
     },
     {
       "id": "SFX14",
-      "shotId": "S14",
-      "startBeat": 110,
-      "startSec": 58.929,
-      "durSec": 3,
+      "kind": "titan_methane_wind",
+      "startSec": 93.214,
+      "durSec": 5,
+      "gainDb": -16,
       "lane": "air",
-      "gainDb": -14,
-      "pan": 0.2,
-      "description": "Low-G Jet-Glider carbon wing-deploy snap & smooth thin-air Martian slipstream whistle",
-      "synthSpec": "crisp_wing_unfold_snap_1800Hz + airy_glide_whistle_1200Hz_to_3200Hz"
+      "desc": "Titan hazy atmospheric breeze & Dragonfly rotor hum"
     },
     {
       "id": "SFX15",
-      "shotId": "S15",
-      "startBeat": 116,
-      "startSec": 62.143,
-      "durSec": 3.5,
-      "lane": "low_mid",
+      "kind": "enceladus_geyser",
+      "startSec": 98.571,
+      "durSec": 4,
       "gainDb": -15,
-      "pan": 0.3,
-      "description": "Titan thick-atmosphere methane shore lap & NASA Dragonfly 8-rotor octocopter flyover hum",
-      "synthSpec": "warm_filtered_shore_wash + panning_coaxial_rotor_pulse_190Hz"
+      "lane": "air",
+      "desc": "Enceladus supersonic icy cryovolcanic plume hiss"
     },
     {
       "id": "SFX16",
-      "shotId": "S16",
-      "startBeat": 123,
-      "startSec": 65.893,
-      "durSec": 3.1,
-      "lane": "sub",
-      "gainDb": -11,
-      "pan": -0.2,
-      "description": "Io Loki Patera molten magma deep bass rumble & towering sulfur plume hiss",
-      "synthSpec": "volcanic_sub_rumble_48Hz + bubbling_magma_lowmid + plume_hiss"
+      "kind": "rover_drift_surge",
+      "startSec": 102.857,
+      "durSec": 4,
+      "gainDb": -13,
+      "lane": "low_mid",
+      "desc": "Martian Hover-Rover boost surge across dunes"
     },
     {
       "id": "SFX17",
-      "shotId": "S17",
-      "startBeat": 129,
-      "startSec": 69.107,
-      "durSec": 3.6,
+      "kind": "glider_wind_rush",
+      "startSec": 107.143,
+      "durSec": 4,
+      "gainDb": -15,
       "lane": "air",
-      "gainDb": -12,
-      "pan": 0,
-      "description": "Enceladus supersonic Tiger-Stripe cryovolcanic ice-geyser blast & glittering ice chime",
-      "synthSpec": "pressurized_cryo_blast_2800Hz + crystalline_ice_shimmer_8kHz"
+      "desc": "Low-G Jet-Glider aerodynamic twilight glide"
     },
     {
       "id": "SFX18",
-      "shotId": "S18",
-      "startBeat": 136,
-      "startSec": 72.857,
-      "durSec": 2.679,
+      "kind": "io_volcano_rumble",
+      "startSec": 111.429,
+      "durSec": 4,
+      "gainDb": -12,
       "lane": "sub",
-      "gainDb": -9,
-      "pan": 0,
-      "description": "Interstellar Doppler Starbow rainbow hyper-warp tear & resonant arrival boom",
-      "synthSpec": "wide_doppler_choir_sweep + deep_sub_boom_36Hz_at_75.536s"
+      "desc": "Io molten Loki Patera magma rumble"
     },
     {
       "id": "SFX19",
-      "shotId": "S20",
-      "startBeat": 147,
-      "startSec": 78.75,
-      "durSec": 2.6,
+      "kind": "oort_pullback_sub",
+      "startSec": 115.714,
+      "durSec": 7.5,
+      "gainDb": -11,
       "lane": "sub",
-      "gainDb": -12,
-      "pan": 0,
-      "description": "Sagittarius A* relativistic gravity-well sub-bass drone & eerie photon-ring shimmer",
-      "synthSpec": "deep_mono_drone_34Hz + detuned_glass_harmonic_shimmer"
+      "desc": "Deep cinematic cosmic zoom-out sub-swell"
     },
     {
       "id": "SFX20",
-      "shotId": "S21",
-      "startBeat": 152,
-      "startSec": 81.429,
-      "durSec": 5.8,
+      "kind": "galaxy_bloom_swell",
+      "startSec": 123.214,
+      "durSec": 6,
+      "gainDb": -12,
       "lane": "presence",
-      "gainDb": -15,
-      "pan": 0,
-      "description": "Clean logarithmic holographic telemetry ticks accelerating gently across orders of magnitude",
-      "synthSpec": "rhythmic_soft_glass_ticks_2400Hz_synced_to_16th_grid"
+      "desc": "Golden bloom from Milky Way to Andromeda M31"
     },
     {
       "id": "SFX21",
-      "shotId": "S23",
-      "startBeat": 164,
-      "startSec": 87.857,
-      "durSec": 2.8,
-      "lane": "presence",
-      "gainDb": -12,
-      "pan": 0,
-      "description": "Gravity Drop magnetic release chirp & staggered Jupiter/Earth/Moon tactile impact thuds",
-      "synthSpec": "release_chirp_1500Hz + heavy_thud_at_88.6s + medium_thud_at_89.4s + soft_thud_at_90.5s"
+      "kind": "starbow_hyper_warp",
+      "startSec": 129.643,
+      "durSec": 3.5,
+      "gainDb": -10,
+      "lane": "sub",
+      "desc": "Relativistic Doppler Starbow hyper-warp rush"
     },
     {
       "id": "SFX22",
-      "shotId": "S26",
-      "startBeat": 182,
-      "startSec": 97.5,
-      "durSec": 2.4,
-      "lane": "presence",
-      "gainDb": -14,
-      "pan": 0,
-      "description": "Aerospace Hangar hydraulic bay lock & harmonic Mk.IV shield-capacitor power chime",
-      "synthSpec": "clean_servo_whir + rising_major9_power_chime_E5_B5_F#6"
+      "kind": "black_hole_lens_hum",
+      "startSec": 137.143,
+      "durSec": 3.2,
+      "gainDb": -12,
+      "lane": "sub",
+      "desc": "Sagittarius A* relativistic gravitational hum"
     },
     {
       "id": "SFX23",
-      "shotId": "S31",
-      "startBeat": 205,
-      "startSec": 109.821,
-      "durSec": 1.072,
+      "kind": "eclipse_riser_void",
+      "startSec": 144.643,
+      "durSec": 5.35,
+      "gainDb": -11,
       "lane": "air",
-      "gainDb": -24,
-      "pan": 0,
-      "description": "Silence Drop crystalline diamond-ring harmonic glint + whisper-soft astronaut breath",
-      "synthSpec": "solitary_crystalline_bell_E6_28dB_tail + intimate_breath_180ms"
+      "desc": "Totality tension riser into the 1.07s Silence Drop"
     },
     {
       "id": "SFX24",
-      "shotId": "S32",
-      "startBeat": 207,
-      "startSec": 110.893,
-      "durSec": 8,
+      "kind": "eclipse_climax_boom",
+      "startSec": 151.071,
+      "durSec": 8.5,
+      "gainDb": -8,
       "lane": "sub",
-      "gainDb": -7,
-      "pan": 0,
-      "description": "Climax Total Solar Eclipse sub-drop boom (45->28 Hz) + Title Sting crystal resonance at 117.857 s",
-      "synthSpec": "massive_mono_sub_drop_45Hz_to_28Hz_at_110.893s + radiant_bell_sting_E5_B5_G#6_at_117.857s"
-    }
-  ],
-  "musicSections": [
-    {
-      "id": "M01_COLD_OPEN",
-      "name": "Cold Open - Weightless Dawn Shimmer",
-      "startBar": 1,
-      "endBar": 2,
-      "startBeat": 0,
-      "endBeat": 8,
-      "startSec": 0,
-      "endSec": 4.286,
-      "durSec": 4.286,
-      "key": "D",
-      "mode": "Lydian",
-      "semitoneShift": 0,
-      "feel": "half_time_rubato",
-      "energyStart": 2,
-      "energyEnd": 3,
-      "chordProgression": [
-        "Dmaj7(#11)",
-        "E/D"
-      ],
-      "instrumentation": [
-        "felt_piano_pickup",
-        "warm_sub_swell",
-        "airy_lydian_pad"
-      ],
-      "notes": "Instant harmonic pickup on Frame 1 (no silence fade-in), establishing weightless wonder."
-    },
-    {
-      "id": "M02_ACT1_WONDER",
-      "name": "Act 1 - Warm Curiosity to Pre-Launch Tension",
-      "startBar": 3,
-      "endBar": 13,
-      "startBeat": 8,
-      "endBeat": 52,
-      "startSec": 4.286,
-      "endSec": 27.857,
-      "durSec": 23.571,
-      "key": "D",
-      "mode": "Lydian",
-      "semitoneShift": 0,
-      "feel": "half_time_56bpm",
-      "energyStart": 3,
-      "energyEnd": 6,
-      "chordProgression": [
-        "Dmaj7",
-        "E/D",
-        "Bm9",
-        "Gmaj7(#11)",
-        "Dmaj7",
-        "E/D",
-        "Asus4",
-        "A7sus4"
-      ],
-      "instrumentation": [
-        "felt_piano_arpeggios",
-        "warm_cello_drone",
-        "soft_analog_bass_bar6",
-        "muted_pulse_bar9",
-        "taiko_snare_riser_bars12_13"
-      ],
-      "notes": "Intimate Outer Wilds warmth in Bars 3-8 pivoting into tactile KSP2 countdown tension across Bars 9-13, peaking into the ignition flash at 27.857 s."
-    },
-    {
-      "id": "M03_ACT2_PROPULSION",
-      "name": "Act 2 - Driving 112 BPM Spaceflight & Alien Worlds",
-      "startBar": 14,
-      "endBar": 34,
-      "startBeat": 52,
-      "endBeat": 136,
-      "startSec": 27.857,
-      "endSec": 72.857,
-      "durSec": 45,
-      "key": "D",
-      "mode": "Lydian",
-      "semitoneShift": 0,
-      "feel": "driving_112bpm",
-      "energyStart": 7,
-      "energyEnd": 9,
-      "chordProgression": [
-        "D",
-        "A/C#",
-        "Bm7",
-        "Gmaj9",
-        "E/G#",
-        "Asus4"
-      ],
-      "instrumentation": [
-        "driving_synth_bass_112bpm",
-        "cinematic_taiko_tom_groove",
-        "analog_16th_arps",
-        "soaring_upper_strings",
-        "heroic_french_horn_counterline"
-      ],
-      "notes": "Full 112 BPM propulsion detonates on liftoff (27.857 s), sustaining joyful kinetic momentum through Saturn rings, Comet 67P, Mars, Titan, Io, and Enceladus; Bar 34 snare fill pivots cleanly UP +2 semitones."
-    },
-    {
-      "id": "M04_ACT3_CRESCENDO",
-      "name": "Act 3 - E Lydian (+2 Semitones) Cosmic Scale Crescendo",
-      "startBar": 35,
-      "endBar": 50,
-      "startBeat": 136,
-      "endBeat": 200,
-      "startSec": 72.857,
-      "endSec": 107.143,
-      "durSec": 34.286,
-      "key": "E",
-      "mode": "Lydian",
-      "semitoneShift": 2,
-      "feel": "double_pulse_112bpm",
-      "energyStart": 8,
-      "energyEnd": 10,
-      "chordProgression": [
-        "C#m7",
-        "Amaj9",
-        "E",
-        "F#/E",
-        "C#m7",
-        "Amaj9",
-        "Bsus4",
-        "A#halfdim7"
-      ],
-      "instrumentation": [
-        "compounding_16th_string_ostinato",
-        "syncopated_taiko_and_claps",
-        "stereo_shimmer_arps",
-        "brass_stabs",
-        "chromatic_bass_ascent_bars49_50"
-      ],
-      "notes": "Immediate +2 semitone modulation to E Lydian on the Interstellar Starbow warp (72.857 s) delivers unmistakable physiological lift, driving tightly synced rhythmic hits into Bar 50."
-    },
-    {
-      "id": "M05_CLIMAX_RISER",
-      "name": "Climax - 3-Layer Stacked Orchestral Riser",
-      "startBar": 51,
-      "endBar": 52.25,
-      "startBeat": 200,
-      "endBeat": 205,
-      "startSec": 107.143,
-      "endSec": 109.821,
-      "durSec": 2.678,
-      "key": "E",
-      "mode": "Lydian",
-      "semitoneShift": 2,
-      "feel": "accelerating_riser",
-      "energyStart": 9,
-      "energyEnd": 10,
-      "chordProgression": [
-        "Bsus4",
-        "A#halfdim7"
-      ],
-      "instrumentation": [
-        "sub_sweep_40_to_95Hz",
-        "string_tremolo_crescendo",
-        "ion_pitch_climb",
-        "wide_reverse_cymbal_shimmer"
-      ],
-      "notes": "All three stacked frequency layers climb to peak tension and hard-gate cleanly at 109.821 s with a tight 25 ms micro-fade."
-    },
-    {
-      "id": "M06_SILENCE_DROP",
-      "name": "THE SILENCE DROP - Sacred Vacuum Breath",
-      "startBar": 52.25,
-      "endBar": 52.75,
-      "startBeat": 205,
-      "endBeat": 207,
-      "startSec": 109.821,
-      "endSec": 110.893,
-      "durSec": 1.072,
-      "key": "E",
-      "mode": "Lydian",
-      "semitoneShift": 2,
-      "feel": "suspended_vacuum",
-      "energyStart": 0.5,
-      "energyEnd": 0.5,
-      "chordProgression": [
-        "E_harmonic_overtone"
-      ],
-      "instrumentation": [
-        "ghostly_high_bell_tail_minus28dB"
-      ],
-      "notes": "Zero drums, zero bass, zero synth bed, zero VO - pure nervous-system reset framing the Moon kissing the Sun's diamond-ring edge."
-    },
-    {
-      "id": "M07_HERO_ANTHEM_AND_CTA",
-      "name": "Hero Anthem Bloom - Total Solar Eclipse & Title Resolve",
-      "startBar": 52.75,
-      "endBar": 58,
-      "startBeat": 207,
-      "endBeat": 232,
-      "startSec": 110.893,
-      "endSec": 124.286,
-      "durSec": 13.393,
-      "key": "E",
-      "mode": "Lydian",
-      "semitoneShift": 2,
-      "feel": "broad_half_time_anthem",
-      "energyStart": 10,
-      "energyEnd": 1,
-      "chordProgression": [
-        "Emaj9(#11)",
-        "F#/E",
-        "C#m11",
-        "Amaj9",
-        "Emaj9",
-        "E_tonic_tail"
-      ],
-      "instrumentation": [
-        "soaring_brass_horns",
-        "wide_octave_strings",
-        "warm_analog_polysynth",
-        "airy_wordless_choir",
-        "sub_drop_at_110.893",
-        "solo_felt_piano_resolve_at_121.071"
-      ],
-      "notes": "Towering Emaj9(#11) anthem erupts on Beat 207 (110.893 s) for the Total Solar Eclipse sweep, softens gracefully on Title Sting at 117.857 s, and decays organically to -inf dB by 124.286 s."
+      "desc": "Hero Total Solar Eclipse orchestral impact boom"
     }
   ]
 }

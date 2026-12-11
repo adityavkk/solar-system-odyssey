@@ -1,15 +1,18 @@
 #!/usr/bin/env node
 /**
- * Master Video Editor, Compositor & Preview Generator for Solar System Odyssey Trailer.
+ * Master Video Editor, Continuous Xfade Compositor & Preview Generator
+ * for Solar System Odyssey Official Cinema Teaser Trailer (v2, 165.000 s, 1080p60).
  *
- * 1. Concatenates S01.mp4..S33.mp4 (locked 60 FPS 1920x1080) with subtle cinema grade
- *    and beat-synced luminous flash punctuations at ignition / warp / plasma / eclipse cuts.
- * 2. Composites transparent RGBA kinetic super-titles (T01..T08) and the 5-layer staged
- *    End Slate (T09) with smooth fade & upward micro-slide motion curves.
- * 3. Muxes the -14 LUFS mastered audio track into trailer/solar-system-odyssey-trailer.mp4
- *    (1080p 60 FPS H.264 High + AAC, +faststart, ~25-33 MB web-ready).
- * 4. Renders a crisp 13-second highlight loop (trailer/trailer-preview.gif & .webp)
- *    for immediate GitHub README playback.
+ * 1. Chains all 27 locked-60fps takes (S01..S27) through silky FFmpeg xfade transitions
+ *    (dissolve, fadeblack, fadewhite) with exact overlapping handles and an exact hard
+ *    beat cut at the 151.071 s Silence Drop -> Total Solar Eclipse climax bloom.
+ * 2. Applies a cohesive filmic color grade, subtle cinema vignette, one-sided post-cut
+ *    golden eclipse bloom, 6 prestige chapter super-titles (T01..T06), and the 5-layer
+ *    staged End Slate (T09).
+ * 3. Encodes the mastered -14 LUFS broadcast audio track via 2-pass VBR H.264 High L4.2
+ *    BT.709 TV-range (+faststart) with exact transition-aligned IDR keyframes.
+ * 4. Builds crisp 13-second highlight previews (trailer-preview.webp & .gif) showcasing
+ *    all 4 acts including Solo Voyage, Real Science Labs, Oort/Andromeda Zoom & Eclipse.
  */
 'use strict';
 
@@ -40,79 +43,91 @@ function runFF(args, label) {
 function main() {
   fs.mkdirSync(TMP_DIR, { recursive: true });
 
-  // 1. Verify all shot clips exist
-  const concatListPath = path.join(TMP_DIR, 'clips_concat.txt');
-  const lines = [];
-  for (const shot of STORYBOARD.shots) {
-    const p = path.join(CLIPS_DIR, `${shot.id}.mp4`);
-    if (!fs.existsSync(p)) {
-      throw new Error(`Missing shot clip: ${p}`);
-    }
-    lines.push(`file '${p.replace(/'/g, "'\\''")}'`);
-  }
-  fs.writeFileSync(concatListPath, lines.join('\n') + '\n');
-
-  // Step 1: Concatenate all locked-60fps clips into a single seamless intermediate video
-  const rawConcatMp4 = path.join(TMP_DIR, 'concat_raw.mp4');
-  runFF([
-    '-y', '-loglevel', 'warning',
-    '-f', 'concat', '-safe', '0',
-    '-i', concatListPath,
-    '-c', 'copy',
-    rawConcatMp4
-  ], `Concatenating ${STORYBOARD.shots.length} clips (60 FPS lossless stream copy)`);
-
-  // Verify exact concatenated video duration
-  const vidDur = parseFloat(
-    execFileSync(FFPROBE, [
-      '-v', 'error', '-show_entries', 'format=duration',
-      '-of', 'default=noprint_wrappers=1:nokey=1', rawConcatMp4
-    ]).toString().trim()
-  );
-  console.log(`[INFO] Concatenated base video duration: ${vidDur.toFixed(3)} s`);
-
-  // Step 2: Build filter_complex to composite subtle cinema polish + brief motivated flash
-  //         punctuations + all 8 Super-Titles (T01..T08) + 5-layer staged End Slate (T09)
-  const inputs = ['-i', rawConcatMp4];
+  const shots = STORYBOARD.shots;
   const audioIn = fs.existsSync(AUDIO_WAV) ? AUDIO_WAV : AUDIO_M4A;
   if (!fs.existsSync(audioIn)) {
     throw new Error(`Missing mastered audio file: ${AUDIO_WAV} or ${AUDIO_M4A}`);
   }
-  inputs.push('-i', audioIn);
 
+  // 1. Verify all shot clips exist
+  const inputs = [];
+  for (const shot of shots) {
+    const p = path.join(CLIPS_DIR, `${shot.id}.mp4`);
+    if (!fs.existsSync(p)) {
+      throw new Error(`Missing shot clip: ${p}`);
+    }
+    inputs.push('-i', p);
+  }
+
+  const totalDur = Number(STORYBOARD.totalDurationSec || 165.0);
+  const totalFrames = Number(STORYBOARD.totalFrames || Math.round(totalDur * 60));
+
+  // 2. Build continuous xfade transition filter graph across all 27 clips
   const filterParts = [];
+  for (let i = 0; i < shots.length; i++) {
+    filterParts.push(
+      `[${i}:v]fps=60,scale=1920:1080:flags=lanczos,settb=1/60,setpts=PTS-STARTPTS,format=yuv420p[c${i}]`
+    );
+  }
 
-  // Subtle cinema color contrast polish + very brief luminous glow bloom ONLY on motivated
-  // ignition / warp / plasma / starbow / eclipse-eruption match-cuts
-  const flashPts = [27.857, 45.536, 53.036, 85.179, 110.893];
-  const flashExpr = flashPts
-    .map(t0 => `0.36*exp(-pow((t-${t0.toFixed(3)})/0.095,2))`)
-    .join('+');
+  let accTag = 'c0';
+  let accNetFrames = shots[0].netFrames60fps;
+  const keyframeIndices = [];
+  const warpPulseMids = [];
 
+  for (let i = 1; i < shots.length; i++) {
+    const prev = shots[i - 1];
+    const nextTag = `x${i}`;
+    const cutFrame = accNetFrames;
+    keyframeIndices.push(cutFrame);
+
+    if (prev.xfadeOutFrames && prev.xfadeOutFrames > 0 && prev.xfadeOutType && prev.xfadeOutType !== 'cut' && prev.xfadeOutType !== 'none') {
+      const offsetSec = (cutFrame / 60).toFixed(6);
+      const durSec = (prev.xfadeOutFrames / 60).toFixed(6);
+      // Use silky linear optical cross-dissolve ('fade') for both 'dissolve' and 'fadewhite'
+      // (pairing 'fadewhite' with a perfectly symmetric Gaussian warp-bloom bell centered on the midpoint!).
+      const ffTrans = (prev.xfadeOutType === 'dissolve' || prev.xfadeOutType === 'fadewhite') ? 'fade' : prev.xfadeOutType;
+      if (prev.xfadeOutType === 'fadewhite') {
+        warpPulseMids.push((cutFrame + prev.xfadeOutFrames * 0.5) / 60);
+      }
+      filterParts.push(
+        `[${accTag}][c${i}]xfade=transition=${ffTrans}:duration=${durSec}:offset=${offsetSec},settb=1/60[${nextTag}]`
+      );
+    } else {
+      // Exact frame-locked hard beat cut (used exclusively for Silence Drop -> Total Solar Eclipse Climax!)
+      filterParts.push(
+        `[${accTag}][c${i}]concat=n=2:v=1:a=0,fps=60,settb=1/60[${nextTag}]`
+      );
+    }
+    accTag = nextTag;
+    accNetFrames += shots[i].netFrames60fps;
+  }
+
+  // Exact Silence Drop -> Hero Eclipse Climax beat timestamp (151.071 s)
+  const silenceWin = STORYBOARD.audioMaster?.silenceDropWindowSec || [150.0, 151.071];
+  const climaxBeat = Number(silenceWin[1] || 151.071);
+
+  // Cohesive filmic grade + subtle theatrical vignette + one-sided post-cut golden eclipse bloom
+  // + symmetric Gaussian optical warp-flash bells at S20->S21 and S21->S22 midpoints!
+  const bloomExpr = `if(gte(t,${climaxBeat.toFixed(3)}),0.54*exp(-pow((t-${climaxBeat.toFixed(3)})/0.095,2)),0)`;
+  const warpBellExpr = warpPulseMids.length
+    ? warpPulseMids.map(m => `0.72*exp(-pow((t-${m.toFixed(3)})/0.165,2))`).join('+')
+    : '0';
   filterParts.push(
-    `[0:v]fps=60,scale=1920:1080:flags=lanczos,` +
-    `eq=contrast=1.04:saturation=1.06:brightness=0.004,` +
-    `geq=r='clip(r(X,Y)+255*(${flashExpr}),0,255)':g='clip(g(X,Y)+248*(${flashExpr}),0,255)':b='clip(b(X,Y)+235*(${flashExpr}),0,255)'` +
-    `:interpolation=nearest[base_unused]`
-  );
-  // Note: geq is CPU-heavy on 7,457 1080p frames; use ultra-fast lutrgb/colorchannelmixer/overlay flash instead!
-  filterParts.pop();
-
-  // Warm multiplicative highlight bloom ONLY on motivated ignition / warp / plasma / starbow / eclipse-eruption cuts.
-  // For the 110.893s eclipse totality->reveal cut, gate strictly post-cut (gte(t,110.893)) so the S28 Moon disc stays pitch black!
-  const preCutFlashes = [27.857, 45.536, 53.036, 85.179]
-    .map(t0 => `0.52*exp(-pow((t-${t0.toFixed(3)})/0.082,2))`);
-  preCutFlashes.push(`if(gte(t,110.893),0.52*exp(-pow((t-110.893)/0.085,2)),0)`);
-  const flashSum = preCutFlashes.join('+');
-  filterParts.push(
-    `[0:v]fps=60,scale=1920:1080:flags=lanczos,` +
-    `eq=contrast=1.04:saturation=1.06:gamma='1.0+(${flashSum})':gamma_r='1.0+1.16*(${flashSum})':gamma_g='1.0+1.00*(${flashSum})':gamma_b='1.0+0.78*(${flashSum})':eval=frame,format=rgba[v0]`
+    `[${accTag}]trim=start_frame=0:end_frame=${totalFrames},setpts=PTS-STARTPTS,` +
+    `eq=contrast=1.05:saturation=1.07:` +
+    `brightness='0.34*(${warpBellExpr})':` +
+    `gamma='1.0+(${bloomExpr})+0.55*(${warpBellExpr})':` +
+    `gamma_r='1.0+1.16*(${bloomExpr})+0.52*(${warpBellExpr})':` +
+    `gamma_g='1.0+1.00*(${bloomExpr})+0.56*(${warpBellExpr})':` +
+    `gamma_b='1.0+0.78*(${bloomExpr})+0.68*(${warpBellExpr})':eval=frame,` +
+    `vignette=angle=PI/5.2:mode=forward,format=rgba[vbase]`
   );
 
-  let curV = 'v0';
-  let inputIdx = 2; // 0 = concat video, 1 = master audio
+  let curV = 'vbase';
+  let inputIdx = shots.length;
 
-  // Add Super-Titles T01..T08
+  // 3. Composite prestige super-titles (T01..T06) with silky upward rise & soft alpha fades
   const superTitles = STORYBOARD.titles.filter(t => t.kind === 'super_title');
   for (const t of superTitles) {
     const pngPath = path.join(TITLES_DIR, `${t.id}.png`);
@@ -120,17 +135,16 @@ function main() {
       console.warn(`[WARN] Missing super-title PNG: ${pngPath}`);
       continue;
     }
-    inputs.push('-loop', '1', '-framerate', '60', '-t', String(vidDur.toFixed(3)), '-i', pngPath);
+    inputs.push('-loop', '1', '-framerate', '60', '-t', totalDur.toFixed(3), '-i', pngPath);
     const inTag = `${inputIdx}:v`;
     const ovTag = `ov_${t.id}`;
     const nextV = `v_${t.id}`;
-    const fadeIn = 0.28;
-    const fadeOut = 0.22;
+    const fadeIn = 0.36;
+    const fadeOut = 0.30;
     const st = t.startSec;
     const en = t.endSec;
     const outSt = Math.max(st + fadeIn, en - fadeOut);
-    // Smooth fast-out upward micro-rise (14px -> 0px over 0.34s)
-    const yExpr = `if(lt(t,${st.toFixed(3)}),14,if(lt(t,${(st + 0.34).toFixed(3)}),14*pow(1-(t-${st.toFixed(3)})/0.34,3),0))`;
+    const yExpr = `if(lt(t,${st.toFixed(3)}),16,if(lt(t,${(st + 0.42).toFixed(3)}),16*pow(1-(t-${st.toFixed(3)})/0.42,3),0))`;
     filterParts.push(
       `[${inTag}]format=rgba,` +
       `fade=t=in:st=${st.toFixed(3)}:d=${fadeIn.toFixed(2)}:alpha=1,` +
@@ -143,18 +157,18 @@ function main() {
     inputIdx++;
   }
 
-  // Add 5-Layer Staged Prestige End Slate (T09)
+  // 4. Composite 5-Layer Staged Prestige End Slate (T09)
   const endSlate = STORYBOARD.titles.find(t => t.kind === 'end_slate');
   if (endSlate) {
     const stg = endSlate.staggerSec || {};
-    const endFadeOut = stg.fadeTailStart || 123.393;
-    const endFadeDur = Math.max(0.55, vidDur - endFadeOut);
+    const endFadeOut = stg.fadeTailStart || (totalDur - 1.0);
+    const endFadeDur = Math.max(0.65, totalDur - endFadeOut);
     const layers = [
-      { file: 'T09_vignette.png', start: (stg.headlineIn || 117.857) - 0.35, fadeIn: 0.65, slidePx: 0 },
-      { file: 'T09_headline.png', start: stg.headlineIn || 117.857, fadeIn: 0.45, slidePx: 18 },
-      { file: 'T09_subtitle.png', start: stg.subtitleIn || 118.571, fadeIn: 0.38, slidePx: 12 },
-      { file: 'T09_cta.png',      start: stg.ctaPillIn || 119.286,  fadeIn: 0.38, slidePx: 12 },
-      { file: 'T09_url.png',      start: stg.urlIn || 119.643,      fadeIn: 0.35, slidePx: 8 }
+      { file: 'T09_vignette.png', start: (stg.headlineIn || 158.571) - 0.40, fadeIn: 0.70, slidePx: 0 },
+      { file: 'T09_headline.png', start: stg.headlineIn || 158.571, fadeIn: 0.48, slidePx: 18 },
+      { file: 'T09_subtitle.png', start: stg.subtitleIn || 159.286, fadeIn: 0.40, slidePx: 12 },
+      { file: 'T09_cta.png',      start: stg.ctaPillIn || 160.000,  fadeIn: 0.40, slidePx: 12 },
+      { file: 'T09_url.png',      start: stg.urlIn || 160.357,      fadeIn: 0.36, slidePx: 8 }
     ];
     for (let li = 0; li < layers.length; li++) {
       const L = layers[li];
@@ -163,12 +177,12 @@ function main() {
         console.warn(`[WARN] Missing End Slate layer: ${pngPath}`);
         continue;
       }
-      inputs.push('-loop', '1', '-framerate', '60', '-t', String(vidDur.toFixed(3)), '-i', pngPath);
+      inputs.push('-loop', '1', '-framerate', '60', '-t', totalDur.toFixed(3), '-i', pngPath);
       const inTag = `${inputIdx}:v`;
       const ovTag = `ov_end_${li}`;
       const nextV = `v_end_${li}`;
       const yExpr = L.slidePx > 0
-        ? `if(lt(t,${L.start.toFixed(3)}),${L.slidePx},if(lt(t,${(L.start + 0.42).toFixed(3)}),${L.slidePx}*pow(1-(t-${L.start.toFixed(3)})/0.42,3),0))`
+        ? `if(lt(t,${L.start.toFixed(3)}),${L.slidePx},if(lt(t,${(L.start + 0.45).toFixed(3)}),${L.slidePx}*pow(1-(t-${L.start.toFixed(3)})/0.45,3),0))`
         : '0';
       filterParts.push(
         `[${inTag}]format=rgba,` +
@@ -183,34 +197,55 @@ function main() {
     }
   }
 
-  // Final smooth fade-to-black tail over the last 0.85s + broadcast BT.709 TV-range yuv420p conversion
-  const tailStart = Math.max(0, vidDur - 0.85);
+  // Smooth fade-to-black tail over the final 0.90s + broadcast BT.709 TV-range yuv420p output
+  const tailStart = Math.max(0, totalDur - 0.90);
   filterParts.push(
-    `[${curV}]fade=t=out:st=${tailStart.toFixed(3)}:d=0.85:color=#02040a,` +
+    `[${curV}]fade=t=out:st=${tailStart.toFixed(3)}:d=0.90:color=#02040a,` +
     `scale=1920:1080:in_color_matrix=bt709:out_color_matrix=bt709:out_range=tv,format=yuv420p[vout]`
   );
 
-  const filterScriptPath = path.join(TMP_DIR, 'master_filter.txt');
-  fs.writeFileSync(filterScriptPath, filterParts.join(';\n') + '\n');
+  const filterGraph = filterParts.join(';\n');
+  const filterScriptPath = path.join(TMP_DIR, 'master_filter_v2.txt');
+  fs.writeFileSync(filterScriptPath, filterGraph + '\n');
 
-  // Force exact frame-accurate IDR keyframes on ALL 29 shot boundaries using cumulative clip frame indices (zero 1-frame rounding drift!)
-  let cumF = 0;
-  const cutFrames = [];
-  for (let i = 0; i < STORYBOARD.shots.length; i++) {
-    if (i > 0) cutFrames.push(cumF);
-    cumF += STORYBOARD.shots[i].frames60fps;
-  }
-  const keyframeExpr = 'expr:' + cutFrames.map(fn => `eq(n,${fn})`).join('+');
-  const passLog = path.join(TMP_DIR, 'x264_2pass');
+  // Step 1: Render the full 27-clip xfade + grade + titles composite ONCE into a visually lossless mezzanine
+  const compMp4 = path.join(TMP_DIR, 'master_composited.mp4');
+  runFF([
+    '-y', '-loglevel', 'warning', '-stats',
+    ...inputs,
+    '-filter_complex', filterGraph,
+    '-map', '[vout]',
+    '-c:v', 'libx264',
+    '-preset', 'ultrafast',
+    '-crf', '13',
+    '-pix_fmt', 'yuv420p',
+    '-colorspace', 'bt709',
+    '-color_primaries', 'bt709',
+    '-color_trc', 'bt709',
+    '-color_range', 'tv',
+    compMp4
+  ], 'Step 1: Compositing 27-clip continuous xfade cinema mezzanine');
+
+  const compDur = parseFloat(
+    execFileSync(FFPROBE, [
+      '-v', 'error', '-show_entries', 'format=duration',
+      '-of', 'default=noprint_wrappers=1:nokey=1', compMp4
+    ]).toString().trim()
+  );
+  console.log(`[INFO] Composited continuous cinema duration: ${compDur.toFixed(3)} s`);
+
+  // Step 2: 2-pass VBR H.264 High L4.2 BT.709 TV-range master with exact transition-aligned IDR keyframes
+  const keyframeExpr = 'expr:' + keyframeIndices.map(fn => `eq(n,${fn})`).join('+');
+  const passLog = path.join(TMP_DIR, 'x264_2pass_v2');
 
   const commonVideoFlags = [
     '-c:v', 'libx264',
     '-profile:v', 'high',
     '-level', '4.2',
     '-preset', 'medium',
-    '-b:v', '2000k',
-    '-maxrate', '3600k',
-    '-bufsize', '7200k',
+    '-b:v', '1760k',
+    '-maxrate', '3800k',
+    '-bufsize', '7600k',
     '-pix_fmt', 'yuv420p',
     '-colorspace', 'bt709',
     '-color_primaries', 'bt709',
@@ -223,24 +258,21 @@ function main() {
     '-passlogfile', passLog
   ];
 
-  // Two-pass VBR H.264 High Profile BT.709 TV-range + AAC-LC 192 kbps (+faststart, ~33.6 MB <= 35.0 MB web-ready, zero macroblocking!)
   runFF([
     '-y', '-loglevel', 'warning', '-stats',
-    ...inputs,
-    '-filter_complex', filterParts.join(';'),
-    '-map', '[vout]',
+    '-i', compMp4,
     ...commonVideoFlags,
     '-pass', '1',
     '-an',
     '-f', 'null',
     process.platform === 'win32' ? 'NUL' : '/dev/null'
-  ], 'Rendering Master 1080p 60 FPS Trailer - Pass 1 (2-pass VBR analysis)');
+  ], 'Step 2a: 2-Pass VBR Analysis (Pass 1)');
 
   runFF([
     '-y', '-loglevel', 'warning', '-stats',
-    ...inputs,
-    '-filter_complex', filterParts.join(';'),
-    '-map', '[vout]',
+    '-i', compMp4,
+    '-i', audioIn,
+    '-map', '0:v:0',
     '-map', '1:a:0',
     ...commonVideoFlags,
     '-pass', '2',
@@ -251,76 +283,79 @@ function main() {
     '-shortest',
     '-movflags', '+faststart',
     OUT_MP4
-  ], 'Rendering Master 1080p 60 FPS Trailer - Pass 2 (solar-system-odyssey-trailer.mp4)');
+  ], 'Step 2b: Final 1080p60 Master Encode (solar-system-odyssey-trailer.mp4)');
 
   const sizeBytes = fs.statSync(OUT_MP4).size;
-  const sizeMb = (sizeBytes / (1024 * 1024)).toFixed(2);
-  console.log(`[MASTER OK] ${OUT_MP4} -> ${sizeBytes.toLocaleString()} B (${sizeMb} MiB)`);
+  console.log(`[MASTER OK] ${OUT_MP4} -> ${sizeBytes.toLocaleString()} B (${(sizeBytes / (1024 * 1024)).toFixed(2)} MiB)`);
 
-  // Step 3: Build a jaw-dropping 13-second highlight loop for GitHub README (WebP + GIF fallback)
-  // Pick 11 iconic slices covering the full showcase spectrum including ISS auroras AND the Oort Cloud -> Andromeda cosmic zoom!
+  // Step 3: Smooth cross-dissolved 13-second highlight loop for GitHub README (WebP + GIF fallback)
+  // Showcases all 4 pillars: Earth & Solo Voyage (S02, S04, S05, S09), Real Science (S12, S13),
+  // Oort/Andromeda Zoom (S19, S20), Alien Skies (S22), and Total Solar Eclipse (S25, S26)
   const previewShots = [
-    { id: 'S01', ss: 0.6, dur: 1.15 },
-    { id: 'S04', ss: 3.6, dur: 1.20 },
-    { id: 'S06', ss: 0.8, dur: 1.15 },
-    { id: 'S07', ss: 0.8, dur: 1.15 },
-    { id: 'S14', ss: 1.0, dur: 1.20 },
-    { id: 'S16', ss: 0.7, dur: 1.15 },
-    { id: 'S17', ss: 1.8, dur: 1.15 },
-    { id: 'S18', ss: 2.3, dur: 1.25 },
-    { id: 'S20', ss: 0.8, dur: 1.15 },
-    { id: 'S28', ss: 0.0, dur: 1.05 },
-    { id: 'S29', ss: 2.6, dur: 1.35 }
+    { id: 'S02', ss: 1.5, dur: 1.45 },
+    { id: 'S04', ss: 2.5, dur: 1.45 },
+    { id: 'S05', ss: 3.0, dur: 1.45 },
+    { id: 'S09', ss: 2.0, dur: 1.45 },
+    { id: 'S12', ss: 1.0, dur: 1.50 },
+    { id: 'S13', ss: 3.4, dur: 1.50 },
+    { id: 'S19', ss: 2.5, dur: 1.45 },
+    { id: 'S20', ss: 3.6, dur: 1.45 },
+    { id: 'S22', ss: 1.0, dur: 1.40 },
+    { id: 'S26', ss: 2.8, dur: 1.65 }
   ];
-  const sliceFiles = [];
+  const prevInputs = [];
+  const prevFilter = [];
   for (let i = 0; i < previewShots.length; i++) {
     const { id, ss, dur } = previewShots[i];
-    const src = path.join(CLIPS_DIR, `${id}.mp4`);
-    const slice = path.join(TMP_DIR, `prev_${i}_${id}.mp4`);
-    runFF([
-      '-y', '-loglevel', 'error',
-      '-ss', String(ss), '-t', String(dur),
-      '-i', src,
-      '-vf', 'fps=15,scale=800:450:flags=lanczos,eq=contrast=1.05:saturation=1.08',
-      '-c:v', 'libx264', '-crf', '18', '-pix_fmt', 'yuv420p',
-      slice
-    ], `Slicing preview highlight ${id}`);
-    sliceFiles.push(`file '${slice.replace(/'/g, "'\\''")}'`);
+    prevInputs.push('-ss', String(ss), '-t', String(dur), '-i', path.join(CLIPS_DIR, `${id}.mp4`));
+    prevFilter.push(
+      `[${i}:v]fps=15,scale=800:450:flags=lanczos,settb=1/15,setpts=PTS-STARTPTS,eq=contrast=1.05:saturation=1.08,format=yuv420p[p${i}]`
+    );
   }
-  const prevList = path.join(TMP_DIR, 'prev_concat.txt');
-  fs.writeFileSync(prevList, sliceFiles.join('\n') + '\n');
-  const prevMp4 = path.join(TMP_DIR, 'prev_loop.mp4');
+  const pFade = 0.20;
+  let pAcc = 'p0';
+  let pOff = previewShots[0].dur - pFade;
+  for (let i = 1; i < previewShots.length; i++) {
+    const pNext = `px${i}`;
+    prevFilter.push(`[${pAcc}][p${i}]xfade=transition=fade:duration=${pFade.toFixed(2)}:offset=${pOff.toFixed(2)},settb=1/15[${pNext}]`);
+    pAcc = pNext;
+    pOff += previewShots[i].dur - pFade;
+  }
+  const prevMp4 = path.join(TMP_DIR, 'prev_loop_v2.mp4');
   runFF([
     '-y', '-loglevel', 'error',
-    '-f', 'concat', '-safe', '0', '-i', prevList,
-    '-c', 'copy', prevMp4
-  ], 'Concatenating preview highlight loop');
+    ...prevInputs,
+    '-filter_complex', prevFilter.join(';'),
+    '-map', `[${pAcc}]`,
+    '-c:v', 'libx264', '-crf', '18', '-pix_fmt', 'yuv420p',
+    prevMp4
+  ], 'Building cross-dissolved README highlight preview loop');
 
-  // Crisp 2-pass palettegen/paletteuse GIF fallback (< 4.8 MB decimal, clean gradient dithering)
-  const palPng = path.join(TMP_DIR, 'palette.png');
+  // Crisp 2-pass palettegen/paletteuse GIF fallback (< 4.8 MB decimal)
+  const palPng = path.join(TMP_DIR, 'palette_v2.png');
   runFF([
     '-y', '-loglevel', 'error',
     '-i', prevMp4,
-    '-vf', 'fps=8,scale=480:270:flags=lanczos,palettegen=max_colors=136:stats_mode=diff',
+    '-vf', 'fps=8,scale=448:252:flags=lanczos,palettegen=max_colors=116:stats_mode=diff',
     palPng
   ], 'Generating optimal GIF color palette');
   runFF([
     '-y', '-loglevel', 'error',
     '-i', prevMp4, '-i', palPng,
-    '-lavfi', 'fps=8,scale=480:270:flags=lanczos[x];[x][1:v]paletteuse=dither=sierra2_4a:diff_mode=rectangle',
+    '-lavfi', 'fps=8,scale=448:252:flags=lanczos[x];[x][1:v]paletteuse=dither=sierra2_4a:diff_mode=rectangle',
     OUT_GIF
   ], 'Encoding GitHub README preview GIF');
 
-  // Animated WebP (even crisper & smaller!)
+  // Animated WebP (< 3.0 MB)
   runFF([
     '-y', '-loglevel', 'error',
     '-i', prevMp4,
-    '-vf', 'fps=15,scale=800:450:flags=lanczos',
-    '-vcodec', 'libwebp', '-lossless', '0', '-compression_level', '5', '-q:v', '68', '-loop', '0',
+    '-vf', 'fps=14,scale=768:432:flags=lanczos',
+    '-vcodec', 'libwebp', '-lossless', '0', '-compression_level', '5', '-q:v', '58', '-loop', '0',
     OUT_WEBP
   ], 'Encoding animated WebP preview');
 
-  console.log(`[PREVIEW OK] GIF: ${(fs.statSync(OUT_GIF).size / (1024 * 1024)).toFixed(2)} MB | WebP: ${(fs.statSync(OUT_WEBP).size / (1024 * 1024)).toFixed(2)} MB`);
+  console.log(`[PREVIEW OK] GIF: ${fs.statSync(OUT_GIF).size.toLocaleString()} B | WebP: ${fs.statSync(OUT_WEBP).size.toLocaleString()} B`);
 }
 
 main();

@@ -4,10 +4,10 @@
 
 # Solar System Odyssey
 
-**A Single-File 3D Solar System, Deep-Space Flight & Cosmic Scale Adventure for Desktop and iPad**
+**A Single-File 3D Solar System, Deep-Space Flight & Interactive Astronomy Adventure for Desktop and iPad**
 
 [![Play Live Now](https://img.shields.io/badge/PLAY_LIVE_NOW-adityavkk.github.io%2Fsolar--system--odyssey-0ea5e9?style=for-the-badge&logoColor=white)](https://adityavkk.github.io/solar-system-odyssey/)
-[![Watch 1080p 60fps Trailer](https://img.shields.io/badge/WATCH_2--MIN_TRAILER-1080p_60_FPS-f59e0b?style=for-the-badge)](https://adityavkk.github.io/solar-system-odyssey/trailer/solar-system-odyssey-trailer.mp4)
+[![Watch Official 1080p 60fps Trailer](https://img.shields.io/badge/WATCH_OFFICIAL_TRAILER-1080p_60_FPS-f59e0b?style=for-the-badge)](https://adityavkk.github.io/solar-system-odyssey/trailer/solar-system-odyssey-trailer.mp4)
 
 ![Zero Install](https://img.shields.io/badge/Zero_Install-Browser_%26_iPad_PWA-10b981?style=flat-square)
 ![60 FPS WebGL](https://img.shields.io/badge/Engine-Three.js_r170_WebGL-38bdf8?style=flat-square)
@@ -17,21 +17,21 @@
 
 <br />
 
-*Linger in the orbits of Jupiter, Saturn, and their dancing moons. Witness real-time total solar eclipses and solar flares igniting polar auroras. Zoom seamlessly past the 3D Oort Cloud into the Milky Way, Andromeda, and neighboring stars, then plunge onto 40+ walkable worlds. Instant play, zero install, works offline.*
+*Take the helm and drift freely across Jupiter, Saturn's golden ice rings, sideways-ringed Uranus, and active comets. Discover real astronomy built on J2000 elliptical orbits, genuine NASA/JWST night-sky photography, an interactive 3D Universe Scale Lab (from DNA to 93 billion light-years), and live side-by-side 3D gravity drops, then pull back past the Oort Cloud into the Milky Way and Andromeda. Instant play, zero install, works offline.*
 
 </div>
 
 ---
 
-## Official 2-Minute Gameplay Teaser Trailer
+## Official Gameplay Trailer (2m 45s · 1080p 60 FPS)
 
 <div align="center">
 
-<a href="https://adityavkk.github.io/solar-system-odyssey/trailer/solar-system-odyssey-trailer.mp4" title="Watch the Official 2-Minute 1080p 60 FPS Teaser Trailer (with Score & Voiceover)">
-  <img src="trailer/trailer-poster.jpg" alt="Solar System Odyssey Official 2-Minute Gameplay Teaser Trailer (Click to Watch 1080p 60 FPS MP4)" width="100%" />
+<a href="https://adityavkk.github.io/solar-system-odyssey/trailer/solar-system-odyssey-trailer.mp4" title="Watch the Official 2m 45s 1080p 60 FPS Gameplay Trailer (with Score & Voiceover)">
+  <img src="trailer/trailer-poster.jpg" alt="Solar System Odyssey Official Gameplay Trailer (Click to Watch 1080p 60 FPS MP4)" width="100%" />
 </a>
 
-**[Watch Full 1080p 60 FPS Trailer with Score & Voiceover (2:04 MP4)](https://adityavkk.github.io/solar-system-odyssey/trailer/solar-system-odyssey-trailer.mp4)** &nbsp;&middot;&nbsp; **[Launch Game in Your Browser](https://adityavkk.github.io/solar-system-odyssey/)**
+**[Watch Full 1080p 60 FPS Trailer with Score & Voiceover (2:45 MP4)](https://adityavkk.github.io/solar-system-odyssey/trailer/solar-system-odyssey-trailer.mp4)** &nbsp;&middot;&nbsp; **[Launch Game in Your Browser](https://adityavkk.github.io/solar-system-odyssey/)**
 
 <br />
 
@@ -40,7 +40,7 @@
   <img src="trailer/trailer-preview.gif" alt="Solar System Odyssey Live Gameplay Highlight Reel" width="88%" />
 </picture>
 
-<sub><i>13-second live gameplay highlight reel captured directly from the v12.2 WebGL engine at 1080p 60 FPS. Click the poster above for the full 2-minute trailer with original score, diegetic SFX, and neural narration.</i></sub>
+<sub><i>13-second live gameplay highlight reel captured directly from the v12.2 WebGL engine at 1080p 60 FPS. Click the poster above for the full 2m 45s trailer with original 4-act orchestral score, bespoke SFX, and narration.</i></sub>
 
 </div>
 
@@ -51,38 +51,38 @@
 <table>
   <tr>
     <td width="50%" align="center">
-      <img src="trailer/gallery/jupiter-io-eclipse.jpg" alt="Jupiter, Volcanic Io, and Real-Time Moon Eclipse Shadow Transit" width="100%" />
-      <sub><b>Jovian Orbits &amp; Moon Transits:</b> Fly past banded Jupiter, volcanic Io, and real-time moon eclipse shadows</sub>
+      <img src="trailer/gallery/jupiter-io-orbit.jpg" alt="Solo Starship Flight Past Colossal Jupiter and Volcanic Io" width="100%" />
+      <sub><b>Solo Solar System Voyage:</b> Drift unhurried past banded Jupiter, volcanic Io, and real-time moon orbits</sub>
     </td>
     <td width="50%" align="center">
-      <img src="trailer/gallery/bridge-cockpit.jpg" alt="3D Armored Bridge Cockpit Over NASA 2K Earth" width="100%" />
-      <sub><b>3D Armored Bridge Cockpit:</b> 114-mesh interior with live Nav Radar, Flight Telemetry, and Destination MFDs over NASA 2K Earth</sub>
+      <img src="trailer/gallery/saturn-rings.jpg" alt="Starship Banking Over Saturn's Golden Rings and 3D Ice Boulders" width="100%" />
+      <sub><b>Threading Saturn's Golden Rings:</b> Bank your starship across sunlit ring arcs and 960 dynamic 3D ice boulders</sub>
     </td>
   </tr>
   <tr>
     <td width="50%" align="center">
-      <img src="trailer/gallery/saturn-rings.jpg" alt="Saturn Rings and 960 Dynamic Ice Boulders" width="100%" />
-      <sub><b>Saturn's Rings &amp; 960 Ice Boulders:</b> Hold-Shift Overdrive skimming sunlit Cassini ring boulders at 60 FPS</sub>
+      <img src="trailer/gallery/earth-polar-auroras.jpg" alt="Earth Polar Auroras Shimmering Along the Twilight Limb" width="100%" />
+      <sub><b>Living Cosmic Events:</b> Witness erupting solar prominences and 3D emerald-violet polar auroras above NASA 2K Earth</sub>
     </td>
     <td width="50%" align="center">
-      <img src="trailer/gallery/enceladus-geysers.jpg" alt="Enceladus Cryovolcanic Geysers Under Ringed Saturn" width="100%" />
-      <sub><b>Enceladus &amp; Cassini Flyby:</b> Walk icy Tiger-Stripe cryovolcanoes erupting beneath massive ringed Saturn</sub>
+      <img src="trailer/gallery/j2000-orbits.jpg" alt="Live NASA JPL J2000 Elliptical Solar System Orbits" width="100%" />
+      <sub><b>Real J2000 Orbital Mechanics:</b> True off-center Keplerian ellipses aligned to today's live date or any epoch</sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" align="center">
+      <img src="trailer/gallery/nasa-observatory.jpg" alt="Earth Observatory Real NASA and JWST Sky Photos with Constellations" width="100%" />
+      <sub><b>Earth Observatory &amp; NASA Imagery:</b> Trace glowing constellations and inspect real Hubble &amp; JWST photographs in the night sky</sub>
+    </td>
+    <td width="50%" align="center">
+      <img src="trailer/gallery/gravity-drop-lab.jpg" alt="Interactive 3D Scale Lab and Live 100m Side-by-Side Gravity Drop" width="100%" />
+      <sub><b>3D Scale Lab &amp; Live Gravity Drop:</b> Compare DNA to the 93 Gly universe and race live 100 m free-fall drops across worlds</sub>
     </td>
   </tr>
   <tr>
     <td width="50%" align="center">
       <img src="trailer/gallery/oort-cloud-zoom.jpg" alt="Seamless Cosmic Zoom Out Past the 3D Oort Cloud" width="100%" />
-      <sub><b>Seamless Cosmic Zoom:</b> Pull smoothly past the Kuiper Belt and 3D Spherical Oort Cloud into the 16,000-star Milky Way</sub>
-    </td>
-    <td width="50%" align="center">
-      <img src="trailer/gallery/trappist-1e.jpg" alt="TRAPPIST-1e Alien Crimson Dwarf and Giant Sibling Worlds" width="100%" />
-      <sub><b>Interstellar Exoplanets:</b> Hyper-warp 40.7 light-years to TRAPPIST-1e beneath a red dwarf and giant sibling worlds</sub>
-    </td>
-  </tr>
-  <tr>
-    <td width="50%" align="center">
-      <img src="trailer/gallery/orbital-station.jpg" alt="Living 6-Module LEO Orbital Station Above Sunlit NASA 2K Blue Marble Earth" width="100%" />
-      <sub><b>Living LEO Orbital Station:</b> Assemble 6 modular ISS/Gateway sections orbiting above sunlit NASA 2K Blue Marble Earth</sub>
+      <sub><b>Seamless Cosmic Zoom:</b> Pull smoothly past the 3D Spherical Oort Cloud into the 16,000-star Milky Way and Andromeda</sub>
     </td>
     <td width="50%" align="center">
       <img src="trailer/gallery/solar-eclipse.jpg" alt="Real-Time Total Solar Eclipse Umbral Cone Over NASA 2K Blue Marble Earth" width="100%" />
@@ -97,8 +97,13 @@
 
 ### Free-Roam Solar System & Living Cosmic Events
 - **Real J2000 Elliptical Orbits & Living Cosmos:** Explore **56 Solar System bodies** (the Sun, 8 planets, 14 dwarf planets & outer worlds, 31 moons, Comet 67P, and Planet Nine) plus **32 discoverable deep-space spacecraft & cosmic anomalies** (*Voyager 1, JWST, Cassini, Rosetta, Hubble,* and *Parker Solar Probe*) aligned to today's real date or any date you dial in.
-- **Dynamic Cosmic Events:** Jump straight to the **Total Solar Eclipse** to watch totality, the solar corona, and the Moon's volumetric shadow cone sweep across NASA 2K Earth; trigger erupting **Solar Flares / CME shockwaves** that ignite 3D emerald-violet polar auroras on Earth, Jupiter, and Saturn; or intercept active bilobed **Comet 67P** with sun-facing cryo-jets and twin anti-solar tails.
+- **Dynamic Cosmic Events:** Jump straight to the **Total Solar Eclipse** to watch totality, the diamond-ring corona, and the Moon's volumetric shadow cone sweep across NASA 2K Earth; trigger erupting **Solar Flares / CME shockwaves** that ignite 3D emerald-violet polar auroras on Earth, Jupiter, and Saturn; or intercept active bilobed **Comet 67P** with sun-facing cryo-jets and twin anti-solar tails.
 - **Visceral 60 FPS Spaceflight:** Seamless 6-axis flight with **Hold-Shift Overdrive**, curved hyperspace **Warp Tunnels**, Oberth gravity-assist slingshots, Newtonian drift (`H`), and **4 camera modes (`V`)** including a full **114-mesh 3D Armored Bridge Cockpit** and a **45-Stop Guided Grand Tour Ride Mode (`Y`)**.
+
+### Real Science, 3D Universe Scale Lab & Interactive Astronomy
+- **3D Universe Size Comparison & Live Gravity Drop:** Compare 48 cosmic objects side-by-side in interactive 3D, from a **Proton (`1.68 fm`) & DNA Double Helix (`2.5 nm`)** through **Human**, **Earth**, **Saturn**, **Sun**, and **Milky Way** to the **Observable Universe (`93 Gly`)**, and drop objects side-by-side in real time to see true surface gravity across worlds.
+- **Earth Night-Sky Observatory (`U`) & NASA Media:** Step onto a dark-sky observatory meadow, dial Bortle light-pollution levels, trace **3D Hipparcos Constellations**, and inspect genuine public-domain NASA, ESA, Hubble, and JWST photographs and mission videos right where they sit in the sky.
+- **Educational Depth for Every Age:** **1,647 pre-generated Kokoro-82M neural narration lines** performed by a **6-voice character cast**, 4 explorer ranks (*Space Cadet* through *Deep Dive*), Descent Clearance radio quizzes, Field Analysis Visor, and **Historical Rocket Launch Simulator (`N`)** with 6 global spaceports and live 2D Keplerian orbital arcs.
 
 ### Seamless Zoom Past the Oort Cloud to Interstellar Space
 - **Unbroken Cosmic Zoom:** Pull continuously outward from your starship past planetary orbits, the Main Asteroid Belt (`3,600` tumbling rocks), the Kuiper Belt (`3,800` KBOs), and the translucent **3D Spherical Oort Cloud** (`4,500` comets) into neighboring star systems (*Alpha Centauri, Sirius, TRAPPIST-1, Tau Ceti*), the **16,000-star GPU barred-spiral Milky Way**, and **Andromeda (M31)**, then dive right back home.
@@ -110,11 +115,6 @@
   - **Io:** Churning molten silicate *Loki Patera* lava lake and towering *Prometheus* and *Tvashtar* sulfur plumes beneath colossal Jupiter.
   - **Enceladus:** Supersonic icy *Tiger-Stripe* cryovolcanic geysers shooting toward *Cassini* and towering ringed Saturn.
   - **Mars, Moon, Comet 67P & More:** Carve Martian dunes in the **Hover-Rover** with cyan-to-gold **Supernova Drift-Surge**, soar on **Low-G Jet-Glider** wings over Martian dusk skies, fly your aerial **Scout Drone**, drill rock cores, and build persistent **Surface Outposts**.
-
-### Real Science, 3D Universe Scale Lab & Historical Rockets
-- **3D Universe Size Comparison & Live Gravity Drop:** Compare 48 cosmic objects side-by-side in interactive 3D, from a **Proton (`1.68 fm`) & DNA Double Helix** through **Human**, **Earth**, **Saturn**, **Sun**, and **Milky Way** to the **Observable Universe (`93 Gly`)**, and run a live 3D **Side-by-Side Gravity Drop** race across worlds.
-- **Historical Rocket Launch Simulator (`N`):** Lift off from **6 global spaceports** (Kennedy LC-39A, Baikonur, Kourou, Sriharikota, Tanegashima, Cape Canaveral) in **8 historical rockets** (Saturn V, Falcon 9 with playable drone-ship booster landing, Ariane 5/JWST, LVM3, Titan IIIE) with live 2D Keplerian orbital arcs and Moon/Mars Hohmann transfer burns.
-- **Educational Depth for Every Age:** **1,647 pre-generated Kokoro-82M neural narration lines** performed by a **6-voice character cast**, 4 explorer ranks (*Space Cadet* through *Deep Dive*), **Earth Night-Sky Observatory (`U`)** with real NASA/ESA/Hubble/JWST photographs and videos, Descent Clearance radio quizzes, Field Analysis Visor, and **3D Hipparcos Constellations**.
 
 ### Aerospace Hangar RPG Progression & Offline iPad PWA
 - **Upgrade Your Fleet & Living Station:** Earn XP and Star Crystals to evolve your **Starship, Hover-Rover, and Explorer Suit** visually and physically across **Mk.I to Mk.IV**, unlock field gadgets (*Jet-Glider, Core Drill, Scout Drone*), and physically assemble all **6 modules** of your **Odyssey Orbital Station** and **Trophy & Mineral Core Museum**.
@@ -158,7 +158,7 @@ node src-v5/build.js --embed-audio=16
 - `src-v5/`: Modular game engine source (`01-data.js` through `36-v12-profiles-tour.js`, `planets/`, `build.js`)
 - `narration-audio/`: 1,647 pre-generated multi-cast Kokoro-82M neural narration clips (`.m4a`)
 - `sky-media/`: Public-domain NASA/ESA/Hubble/JWST photographs and mission videos
-- `trailer/`: Official 2-minute 1080p 60 FPS teaser trailer, poster thumbnail, animated preview, gallery stills, and production scripts
+- `trailer/`: Official 2m 45s 1080p 60 FPS gameplay trailer, poster thumbnail, animated preview, gallery stills, and production scripts
 - `manifest.json` & `sw.js`: Offline-capable Progressive Web App manifest and service worker
 
 ---
