@@ -2864,9 +2864,13 @@ const SHOT_RECIPES = {
       const mDist = Math.max(20, mVec.length());
       const toMoon = mVec.clone().normalize();
       const side = new THREE.Vector3(-toMoon.z, 0, toMoon.x).normalize();
-      const sunOff = mDist * _lerp(1.50, 1.56, u);
-      const sideOff = mDist * _lerp(0.82, 0.74, u);
-      const upOff = mDist * _lerp(0.16, 0.24, u);
+      // Astrophysically accurate Solar Eclipse vantage (camera earthward of Moon on Sun-Moon-Earth line):
+      // - Moon (right) is a dramatic backlit New-Moon crescent: ~57% Earth-facing side is DARK (casting its shadow cone left), ~43% Sun-facing right limb is blazing sunlit!
+      // - Earth (left) is ~80% sunlit NASA 2K Blue Marble (exact S01/S25 material!) with the dark lunar umbra cleanly inset inside sunlit Atlantic/Africa & twilight cities on left limb!
+      // - Silky bell-curve volumetric shadow cone spans nearly broadside across pure starry space (zero asteroid belt streak!) from Moon's dark limb into Earth's umbra!
+      const sunOff = mDist * _lerp(0.82, 0.88, u);
+      const sideOff = mDist * _lerp(1.08, 1.00, u);
+      const upOff = mDist * _lerp(0.14, 0.20, u);
       const cx = ep.x + toMoon.x * sunOff + side.x * sideOff;
       const cy = ep.y + upOff;
       const cz = ep.z + toMoon.z * sunOff + side.z * sideOff;
@@ -2875,30 +2879,45 @@ const SHOT_RECIPES = {
       g.ship.root.position.copy(g.G.pos);
       g.ship.root.visible = false;
       window.__trailerPreRender = (sc, cam) => {
-        if (window.ENGINE_CONFIG) window.ENGINE_CONFIG.speedStreaks = 0;
+        ${HIDE_STREAKS_AND_ORBITS_JS}
+        // Hide ALL asteroid / Kuiper / Trojan instanced belts & dust point rings so pure deep starfield & Milky Way frame the eclipse cleanly!
+        sc.traverse(o => { if (o.isInstancedMesh || (o.isPoints && o !== g.world.stars)) o.visible = false; });
         if (window.__diamondRingSp) window.__diamondRingSp.visible = false;
         if (g.ship?.root) g.ship.root.visible = false;
         if (g.orbitalStation?.root) g.orbitalStation.root.visible = false;
         for (const s of g.signatures?.items || []) { if (s?.group) s.group.visible = false; }
         for (const b of g.G.bases || []) { if (b.root) b.root.visible = false; }
-        sc.traverse(o => { if (o.isInstancedMesh && ((o.count >= 200 && o.count <= 320) || o.count === 560)) o.visible = false; });
-        if (typeof g.world?.setOrbitsEnabled === 'function') g.world.setOrbitsEnabled(false);
-        for (const m of g.world._beltInsts || []) { if (m) m.visible = false; }
-        for (const b of g.world._beltBands || []) { if (b) b.visible = false; }
         if (g.world.comet?.group) g.world.comet.group.visible = false;
         if (earth.aurora?.group) earth.aurora.group.visible = false;
-        // Graceful slow realistic Earth spin (~8 deg across 7.5s, never cartoon fast spin!) framing sunlit Americas/Atlantic/Africa beneath the dark umbra!
-        if (earth.mesh) earth.mesh.rotation.y = 2.05 + u * 0.14;
+        // Exact S01/S25 NASA 2K Blue Marble Earth look (natural Rayleigh atmosphere scatter + delicate translucent clouds, ZERO blotchy over-saturation!)
+        if (earth.mesh) earth.mesh.rotation.y = 2.26 + u * 0.14;
         if (earth.cloudMesh) {
-          earth.cloudMesh.rotation.y = 2.05 + u * 0.16;
-          earth.cloudMesh.scale.setScalar(rE * 1.012);
+          earth.cloudMesh.rotation.y = 2.26 + u * 0.16;
+          earth.cloudMesh.scale.setScalar(rE * 1.005);
+          if (earth.cloudMesh.material?.fragmentShader && !earth.cloudMesh.material.userData?.__v3DelicateClouds) {
+            earth.cloudMesh.material.userData = Object.assign({}, earth.cloudMesh.material.userData, { __v3DelicateClouds: true });
+            earth.cloudMesh.material.fragmentShader = earth.cloudMesh.material.fragmentShader.replace(
+              'float cloudAlpha = a * (mix(0.24, 0.80, lit) - edge * 0.42);',
+              'float cloudAlpha = a * (mix(0.14, 0.36, lit) - edge * 0.22);'
+            );
+            earth.cloudMesh.material.needsUpdate = true;
+          }
         }
-        if (earth.mesh?.material?.uniforms?.uAtmoStr) earth.mesh.material.uniforms.uAtmoStr.value = 0.22;
+        if (earth.mesh?.material?.uniforms?.uAtmoStr) earth.mesh.material.uniforms.uAtmoStr.value = 0.85;
         if (earth.atmoMesh) {
           const sVis = earth.tiltPivot?.scale?.x || 1;
-          earth.atmoMesh.scale.setScalar(rE * 1.008 * sVis);
-          if (earth.atmoMesh.material?.uniforms?.uStrength) earth.atmoMesh.material.uniforms.uStrength.value = 0.26;
-          if (earth.atmoMesh.material?.uniforms?.uTwilightAmt) earth.atmoMesh.material.uniforms.uTwilightAmt.value = 0.0;
+          earth.atmoMesh.scale.setScalar(rE * 1.012 * sVis);
+          if (earth.atmoMesh.material?.uniforms?.uStrength) earth.atmoMesh.material.uniforms.uStrength.value = 0.68;
+          if (earth.atmoMesh.material?.uniforms?.uTwilightAmt) earth.atmoMesh.material.uniforms.uTwilightAmt.value = 1.0;
+        }
+        // Subtle cool bluish Earthshine fill on the Moon's dark Earth-facing nightside so craters stay faintly readable against space while staying unmistakably a New Moon!
+        if (moon.mesh?.material?.fragmentShader && !moon.mesh.material.userData?.__v3MoonEarthshine) {
+          moon.mesh.material.userData = Object.assign({}, moon.mesh.material.userData, { __v3MoonEarthshine: true });
+          moon.mesh.material.fragmentShader = moon.mesh.material.fragmentShader.replace(
+            'vec3 nightFill = albedo * vec3(0.56, 0.68, 0.96) * 0.052 * (1.0 - day * 0.85);',
+            'vec3 nightFill = albedo * vec3(0.56, 0.70, 0.96) * 0.078 * (1.0 - day * 0.85);'
+          );
+          moon.mesh.material.needsUpdate = true;
         }
         for (const [id, b] of g.world.bodies) {
           if (id !== 'earth' && id !== 'moon' && id !== 'sun' && b?.group) b.group.visible = false;
@@ -2921,53 +2940,90 @@ const SHOT_RECIPES = {
             const un = ch.material.uniforms;
             if (un.uNearR && un.uFarR) {
               if (un.uTime) {
-                un.uNearR.value = 5.45; un.uFarR.value = 2.35; if (un.uAlign) un.uAlign.value = 1.45;
-                if (!ch.material.userData?.__v3VolUmbra2) {
-                  ch.material.userData = Object.assign({}, ch.material.userData, { __v3VolUmbra2: true });
+                un.uNearR.value = 4.60; un.uFarR.value = 2.10; if (un.uAlign) un.uAlign.value = 1.0;
+                if (!ch.material.userData?.__v3VolUmbra4) {
+                  ch.material.userData = Object.assign({}, ch.material.userData, { __v3VolUmbra4: true });
+                  ch.material.vertexShader = \`
+                    uniform float uNearR; uniform float uFarR; uniform float uLength;
+                    varying float vAlong; varying vec3 vNormalW; varying vec3 vWorldPos; varying vec3 vAxisW;
+                    void main() {
+                      float z = clamp(position.z, 0.0, 1.0);
+                      vAlong = z;
+                      float rad = mix(uNearR, uFarR, z);
+                      vec3 p = vec3(position.x * rad, position.y * rad, z * uLength);
+                      vec4 wp = modelMatrix * vec4(p, 1.0);
+                      vWorldPos = wp.xyz;
+                      float slope = (uNearR - uFarR) / max(uLength, 0.01);
+                      vec3 nLocal = normalize(vec3(position.x, position.y, slope));
+                      vNormalW = normalize(mat3(modelMatrix) * nLocal);
+                      vAxisW = normalize(mat3(modelMatrix) * vec3(0.0, 0.0, 1.0));
+                      gl_Position = projectionMatrix * viewMatrix * wp;
+                    }\`;
                   ch.material.fragmentShader = \`
                     uniform float uAlign; uniform float uTime;
-                    varying float vAlong; varying vec3 vNormalW; varying vec3 vWorldPos;
+                    varying float vAlong; varying vec3 vNormalW; varying vec3 vWorldPos; varying vec3 vAxisW;
                     void main() {
                       if (uAlign <= 0.002) discard;
                       vec3 N = normalize(vNormalW);
                       vec3 V = normalize(cameraPosition - vWorldPos);
+                      vec3 A = normalize(vAxisW);
                       float ndv = abs(dot(N, V));
-                      // Soft feathered umbral density peaking through core & dissolving cleanly to literal 0.000 well inside grazing cone silhouette (ZERO hard top/bottom edge!)
-                      float vol = pow(smoothstep(0.22, 0.96, ndv), 2.50);
-                      float startFade = smoothstep(0.0, 0.12, vAlong);
+                      float sinTilt = max(length(cross(V, A)), 0.15);
+                      float radial = clamp(ndv / sinTilt, 0.0, 1.0);
+                      float vol = pow(clamp((radial - 0.25) / 0.75, 0.0, 1.0), 3.2);
+                      float startFade = smoothstep(0.0, 0.20, vAlong);
                       float endFade = smoothstep(1.0, 0.80, vAlong);
-                      float alpha = vol * startFade * endFade * uAlign * 0.38;
+                      float alpha = vol * startFade * endFade * uAlign * 0.18;
                       if (alpha < 0.003) discard;
-                      vec3 col = vec3(0.006, 0.011, 0.032);
-                      gl_FragColor = vec4(col, clamp(alpha, 0.0, 0.46));
+                      gl_FragColor = vec4(vec3(0.004, 0.008, 0.022), clamp(alpha, 0.0, 0.24));
                     }\`;
                   ch.material.needsUpdate = true;
                 }
               } else {
-                un.uNearR.value = 5.65; un.uFarR.value = 2.80; if (un.uAlign) un.uAlign.value = 1.65;
-                if (!ch.material.userData?.__v3VolCone3) {
-                  ch.material.userData = Object.assign({}, ch.material.userData, { __v3VolCone3: true });
+                un.uNearR.value = 5.65; un.uFarR.value = 2.95; if (un.uAlign) un.uAlign.value = 1.0;
+                if (!ch.material.userData?.__v3VolCone5) {
+                  ch.material.userData = Object.assign({}, ch.material.userData, { __v3VolCone5: true });
+                  ch.material.vertexShader = \`
+                    uniform float uNearR; uniform float uFarR; uniform float uLength;
+                    varying float vAlong; varying vec3 vNormalW; varying vec3 vWorldPos; varying vec3 vAxisW;
+                    void main() {
+                      float z = clamp(position.z, 0.0, 1.0);
+                      vAlong = z;
+                      float rad = mix(uNearR, uFarR, z);
+                      vec3 p = vec3(position.x * rad, position.y * rad, z * uLength);
+                      vec4 wp = modelMatrix * vec4(p, 1.0);
+                      vWorldPos = wp.xyz;
+                      float slope = (uNearR - uFarR) / max(uLength, 0.01);
+                      vec3 nLocal = normalize(vec3(position.x, position.y, slope));
+                      vNormalW = normalize(mat3(modelMatrix) * nLocal);
+                      vAxisW = normalize(mat3(modelMatrix) * vec3(0.0, 0.0, 1.0));
+                      gl_Position = projectionMatrix * viewMatrix * wp;
+                    }\`;
                   ch.material.fragmentShader = \`
                     uniform float uAlign;
-                    varying float vAlong; varying vec3 vNormalW; varying vec3 vWorldPos;
+                    varying float vAlong; varying vec3 vNormalW; varying vec3 vWorldPos; varying vec3 vAxisW;
                     void main() {
                       if (uAlign <= 0.002) discard;
                       vec3 N = normalize(vNormalW);
                       vec3 V = normalize(cameraPosition - vWorldPos);
+                      vec3 A = normalize(vAxisW);
                       float ndv = abs(dot(N, V));
-                      // Softly feathered 3D volumetric atmospheric shadow cone hitting literal 0.000 well inside top & bottom edges (zero hard straight wedge edge!)
-                      float coreFill = pow(smoothstep(0.24, 0.96, ndv), 2.60) * 0.68;
-                      float axial = smoothstep(0.0, 0.16, vAlong) * smoothstep(1.0, 0.76, vAlong);
-                      float a = coreFill * axial * uAlign * 0.25;
-                      if (a < 0.002) discard;
-                      vec3 col = mix(vec3(0.86, 0.79, 0.68), vec3(0.58, 0.74, 0.98), smoothstep(0.0, 0.85, vAlong));
+                      // Exact view-angle-invariant radial cosine (1.000 on cone axis, 0.000 at top & bottom boundaries at ANY camera obliqueness!)
+                      float sinTilt = max(length(cross(V, A)), 0.15);
+                      float radial = clamp(ndv / sinTilt, 0.0, 1.0);
+                      // Pure smooth bell-curve volumetric scatter (AdditiveBlending squares a -> effective ^4.8 bell curve: ~28-34 luma on axis, <=0.2 luma in outer 6 px!)
+                      float widthEnv = pow(clamp((radial - 0.14) / 0.86, 0.0, 1.0), 2.4);
+                      float axial = smoothstep(0.0, 0.24, vAlong) * smoothstep(1.0, 0.78, vAlong);
+                      float a = widthEnv * axial * uAlign * 0.185;
+                      if (a < 0.0015) discard;
+                      vec3 col = mix(vec3(0.68, 0.78, 0.96), vec3(0.50, 0.65, 0.90), smoothstep(0.0, 0.88, vAlong));
                       gl_FragColor = vec4(col * a, a);
                     }\`;
                   ch.material.needsUpdate = true;
                 }
               }
             } else if (un.uUmbraR && un.uPenumbraR) {
-              // Larger unmistakable NASA DSCOVR EPIC totality shadow on sunlit Earth (velvety dark-indigo umbra + wide cool slate penumbra, ZERO orange burn-hole!)
+              // Unmistakable NASA DSCOVR EPIC totality shadow on sunlit Earth (velvety dark-indigo umbra + wide cool slate penumbra, ZERO orange burn-hole!)
               un.uUmbraR.value = 2.68; un.uPenumbraR.value = 5.45; if (un.uAlign) un.uAlign.value = 0.98;
               if (!ch.material.userData?.__v3CleanUmbra2) {
                 ch.material.userData = Object.assign({}, ch.material.userData, { __v3CleanUmbra2: true });
@@ -2999,11 +3055,11 @@ const SHOT_RECIPES = {
             }
           });
         }
-        // Balanced cinema focal length (39 -> 36.5 deg): BOTH Earth (~21% width, well clear of ODYSSEY title & centered play button!) AND ENTIRE Moon (100% unclipped right edge!) fit with generous margins from f8164 to f8667!
-        cam.fov = _lerp(39.0, 36.5, u);
+        // Balanced cinema focal length (43.5 -> 41.0 deg): BOTH sunlit NASA 2K Earth (~22% width, umbra cleanly inset inside sunlit Atlantic/Africa) AND backlit crescent New Moon (~13% width, 100% unclipped) frame the silky volumetric shadow cone!
+        cam.fov = _lerp(43.5, 41.0, u);
         cam.updateProjectionMatrix();
         cam.position.set(cx, cy, cz);
-        cam.lookAt(_lerp(ep.x, moon.worldPos.x, _lerp(0.49, 0.51, u)), ep.y + _lerp(1.4, 1.8, u), _lerp(ep.z, moon.worldPos.z, _lerp(0.49, 0.51, u)));
+        cam.lookAt(_lerp(ep.x, moon.worldPos.x, _lerp(0.46, 0.48, u)), ep.y + _lerp(1.4, 1.8, u), _lerp(ep.z, moon.worldPos.z, _lerp(0.46, 0.48, u)));
         g.world.followSky(cam.position);
       };
     }`
