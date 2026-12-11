@@ -110,20 +110,22 @@ function main() {
   const climaxBeat = climaxCutFrame !== null ? (climaxCutFrame / 60) : Number(silenceWin[1] || 136.0667);
   const climaxGate = climaxBeat - 0.002;
 
-  // Cohesive filmic grade + subtle theatrical vignette + frame-exact post-cut golden eclipse bloom
-  // + symmetric Gaussian optical warp-flash bells at S20->S21 and S21->S22 midpoints!
-  const bloomExpr = `if(gte(t,${climaxGate.toFixed(4)}),0.54*exp(-pow((t-${climaxBeat.toFixed(4)})/0.095,2)),0)`;
+  // Cohesive filmic grade + subtle theatrical vignette + frame-exact highlight-anchored golden eclipse bloom
+  // + symmetric Gaussian optical warp-flash bells at S19->S20 and S20->S21 midpoints!
+  // Keeps gamma near 1.0 so deep-space 8-bit shadows remain velvet-black with zero nebula banding on frame 8164.
+  const bloomExpr = `if(gte(t,${climaxGate.toFixed(4)}),0.24*exp(-pow((t-${climaxBeat.toFixed(4)})/0.095,2)),0)`;
   const warpBellExpr = warpPulseMids.length
-    ? warpPulseMids.map(m => `0.72*exp(-pow((t-${m.toFixed(3)})/0.165,2))`).join('+')
+    ? warpPulseMids.map(m => `0.58*exp(-pow((t-${m.toFixed(3)})/0.185,2))`).join('+')
     : '0';
   filterParts.push(
     `[${accTag}]trim=start_frame=0:end_frame=${totalFrames},setpts=PTS-STARTPTS,` +
-    `eq=contrast=1.05:saturation=1.07:` +
-    `brightness='0.34*(${warpBellExpr})':` +
-    `gamma='1.0+(${bloomExpr})+0.55*(${warpBellExpr})':` +
-    `gamma_r='1.0+1.16*(${bloomExpr})+0.52*(${warpBellExpr})':` +
-    `gamma_g='1.0+1.00*(${bloomExpr})+0.56*(${warpBellExpr})':` +
-    `gamma_b='1.0+0.78*(${bloomExpr})+0.68*(${warpBellExpr})':eval=frame,` +
+    `eq=contrast='1.05+0.42*(${bloomExpr})+0.18*(${warpBellExpr})':` +
+    `saturation='1.07+0.25*(${bloomExpr})':` +
+    `brightness='0.05*(${bloomExpr})+0.34*(${warpBellExpr})':` +
+    `gamma='1.0+0.12*(${bloomExpr})+0.18*(${warpBellExpr})':` +
+    `gamma_r='1.0+0.24*(${bloomExpr})+0.18*(${warpBellExpr})':` +
+    `gamma_g='1.0+0.15*(${bloomExpr})+0.20*(${warpBellExpr})':` +
+    `gamma_b='1.0+0.04*(${bloomExpr})+0.28*(${warpBellExpr})':eval=frame,` +
     `vignette=angle=PI/5.2:mode=forward,format=rgba[vbase]`
   );
 
@@ -293,18 +295,18 @@ function main() {
 
   // Step 3: Smooth cross-dissolved 13-second highlight loop for GitHub README (WebP + GIF fallback)
   // Showcases Odyssey v13.1 pillars: Earth Aurora (S01), Saturn V (S02), Jupiter Aurora (S05), Saturn Rings (S06),
-  // Bespoke Ceres (S08), Bespoke Triton & Neptune (S10), Gravity Drop (S13), 93 Gly Universe (S14), Andromeda (S19), Eclipse (S24)
+  // Bespoke Ceres (S08), Neptune Aurora (S09), Bespoke Triton & Neptune (S10), Gravity Drop (S13), 93 Gly Universe (S14), Eclipse (S24)
   const previewShots = [
     { id: 'S01', ss: 2.2, dur: 1.45 },
     { id: 'S02', ss: 2.8, dur: 1.40 },
     { id: 'S05', ss: 2.6, dur: 1.45 },
     { id: 'S06', ss: 3.0, dur: 1.45 },
     { id: 'S08', ss: 2.2, dur: 1.45 },
-    { id: 'S10', ss: 2.8, dur: 1.50 },
-    { id: 'S13', ss: 3.8, dur: 1.50 },
-    { id: 'S14', ss: 7.4, dur: 1.45 },
-    { id: 'S19', ss: 3.2, dur: 1.45 },
-    { id: 'S24', ss: 2.8, dur: 1.65 }
+    { id: 'S09', ss: 2.4, dur: 1.40 },
+    { id: 'S10', ss: 2.8, dur: 1.45 },
+    { id: 'S13', ss: 3.4, dur: 1.45 },
+    { id: 'S14', ss: 8.1, dur: 1.40 },
+    { id: 'S24', ss: 2.4, dur: 1.65 }
   ];
   const prevInputs = [];
   const prevFilter = [];

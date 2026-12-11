@@ -177,15 +177,14 @@
           "#lh-orb-box"
         ],
         "hideSelectors": [
+          "#hud",
           ".lh-top",
           ".lh-bot",
           ".lh-acts",
           ".lh-ctrl",
           ".lh-center",
           "#lh-maxq",
-          "#lh-hint",
-          ".lh-left",
-          ".lh-right-meta"
+          "#lh-hint"
         ]
       }
     },
@@ -303,7 +302,7 @@
     {
       "id": "S09",
       "act": 2,
-      "title": "Solo Voyage V - Incandescent Atmospheric Entry Plasma Bow-Shock Over Twilight Limb",
+      "title": "Solo Voyage V - Neptune Cobalt Bands & Volumetric Ice-Cyan Polar Aurora",
       "startBeat": 99,
       "endBeat": 111,
       "beats": 12,
@@ -316,8 +315,8 @@
       "xfadeOutSec": 0.8,
       "frames60fps": 434,
       "recordDurSec": 7.233,
-      "gameMode": "atmospheric_entry_plasma",
-      "worldId": "earth_reentry",
+      "gameMode": "solo_voyage_neptune",
+      "worldId": "neptune",
       "hud": {
         "pureCinema": true
       }
@@ -482,7 +481,7 @@
     {
       "id": "S15",
       "act": 3,
-      "title": "Real Science V - 2.39:1 Cinema Photo Studio (ODYSSEY MISSION ARCHIVE)",
+      "title": "Real Science V - 2.39:1 Cinema Photo Studio (Earth Aurora & ODYSSEY MISSION ARCHIVE)",
       "startBeat": 178,
       "endBeat": 188,
       "beats": 10,
@@ -496,7 +495,7 @@
       "frames60fps": 362,
       "recordDurSec": 6.033,
       "gameMode": "photo_studio_cinema",
-      "worldId": "saturn_photo_studio",
+      "worldId": "earth_photo_studio",
       "hud": {
         "pureCinema": false,
         "keepSelectors": [
@@ -504,6 +503,7 @@
           "#v6-studio-toast"
         ],
         "hideSelectors": [
+          "#hud",
           "#v6-studio-bar",
           "#v6-studio-vf"
         ]
@@ -512,7 +512,7 @@
     {
       "id": "S16",
       "act": 4,
-      "title": "Beyond I - Enceladus Supersonic Cryovolcanic Plumes & Towering Saturn",
+      "title": "Beyond I - Atmospheric Re-Entry Plasma Bow-Shock Into Titan's Golden Atmosphere",
       "startBeat": 188,
       "endBeat": 196,
       "beats": 8,
@@ -525,17 +525,16 @@
       "xfadeOutSec": 0.75,
       "frames60fps": 302,
       "recordDurSec": 5.033,
-      "gameMode": "surface_enceladus",
-      "worldId": "enceladus",
+      "gameMode": "atmospheric_entry_plasma",
+      "worldId": "titan_reentry",
       "hud": {
-        "pureCinema": true,
-        "hideSurfaceTags": true
+        "pureCinema": true
       }
     },
     {
       "id": "S17",
       "act": 4,
-      "title": "Beyond II - Mars Dusk Low-G Jet-Glider Soaring",
+      "title": "Beyond II - Titan Kraken Mare Golden Methane Sea & NASA Dragonfly",
       "startBeat": 196,
       "endBeat": 204,
       "beats": 8,
@@ -548,8 +547,8 @@
       "xfadeOutSec": 0.75,
       "frames60fps": 302,
       "recordDurSec": 5.033,
-      "gameMode": "surface_jet_glider",
-      "worldId": "mars",
+      "gameMode": "surface_titan",
+      "worldId": "titan",
       "hud": {
         "pureCinema": true,
         "hideSurfaceTags": true
@@ -672,7 +671,7 @@
     {
       "id": "S23",
       "act": 4,
-      "title": "Climax I - Total Solar Eclipse Totality & Diamond-Ring Silence Drop",
+      "title": "Climax I - Total Solar Eclipse Pearly Totality & Diamond-Ring Silence Drop",
       "startBeat": 244,
       "endBeat": 254,
       "beats": 10,
@@ -694,7 +693,7 @@
     {
       "id": "S24",
       "act": 4,
-      "title": "Climax II - Hero Volumetric Umbral Cone Sweeping NASA 2K Earth",
+      "title": "Climax II - Hero Volumetric Umbral Cone Sweeping Sunlit NASA 2K Earth",
       "startBeat": 254,
       "endBeat": 268,
       "beats": 14,
@@ -828,11 +827,11 @@
       "voice": "blend:bm_george:0.60,bm_lewis:0.40",
       "lang": "en-gb",
       "speed": 0.89,
-      "startSec": 2.3,
-      "maxDurSec": 4.9,
+      "startSec": 2.0,
+      "maxDurSec": 5.2,
       "radioFilter": false,
-      "pauseSec": 0.42,
-      "text": "Look again at that quiet blue horizon... Before we ever crossed an ocean, we looked up at the night."
+      "pauseSec": 0.36,
+      "text": "Long before we crossed an ocean, our eyes were fixed upon the night."
     },
     {
       "id": "V02",
@@ -840,10 +839,10 @@
       "voice": "blend:bm_george:0.60,bm_lewis:0.40",
       "lang": "en-gb",
       "speed": 0.88,
-      "startSec": 10.2,
-      "maxDurSec": 3.4,
+      "startSec": 9.6,
+      "maxDurSec": 3.8,
       "radioFilter": false,
-      "pauseSec": 0.48,
+      "pauseSec": 0.44,
       "text": "One spark... and gravity lets go."
     },
     {
@@ -852,11 +851,11 @@
       "voice": "blend:bm_george:0.60,bm_lewis:0.40",
       "lang": "en-gb",
       "speed": 0.89,
-      "startSec": 16.5,
-      "maxDurSec": 3.0,
+      "startSec": 15.2,
+      "maxDurSec": 4.2,
       "radioFilter": false,
-      "pauseSec": 0.36,
-      "text": "No walls... no loading screens."
+      "pauseSec": 0.38,
+      "text": "No shore, no edge. Only the next horizon."
     },
     {
       "id": "V04",
@@ -864,23 +863,23 @@
       "voice": "blend:bm_george:0.60,bm_lewis:0.40",
       "lang": "en-gb",
       "speed": 0.89,
-      "startSec": 20.5,
-      "maxDurSec": 4.5,
+      "startSec": 20.6,
+      "maxDurSec": 4.4,
       "radioFilter": false,
-      "pauseSec": 0.44,
-      "text": "Just the helm... and a living cosmos waiting to be wandered."
+      "pauseSec": 0.36,
+      "text": "The helm is yours, beneath a living sky."
     },
     {
       "id": "V05",
       "role": "narrator",
       "voice": "blend:bm_george:0.60,bm_lewis:0.40",
       "lang": "en-gb",
-      "speed": 0.89,
-      "startSec": 27.4,
+      "speed": 0.88,
+      "startSec": 27.2,
       "maxDurSec": 4.6,
       "radioFilter": false,
-      "pauseSec": 0.44,
-      "text": "Drift in silence beside the giants... where storms outlive empires."
+      "pauseSec": 0.38,
+      "text": "Where ancient storms outlive empires."
     },
     {
       "id": "V06",
@@ -889,10 +888,10 @@
       "lang": "en-gb",
       "speed": 0.89,
       "startSec": 41.2,
-      "maxDurSec": 4.8,
+      "maxDurSec": 5.0,
       "radioFilter": false,
-      "pauseSec": 0.42,
-      "text": "Follow ancient comets... as the sun wakes their slumbering ice."
+      "pauseSec": 0.36,
+      "text": "Frozen comets wake in the quiet warmth of the sun."
     },
     {
       "id": "V07",
@@ -900,11 +899,11 @@
       "voice": "blend:bm_george:0.60,bm_lewis:0.40",
       "lang": "en-gb",
       "speed": 0.89,
-      "startSec": 48.0,
-      "maxDurSec": 4.8,
+      "startSec": 47.6,
+      "maxDurSec": 5.0,
       "radioFilter": false,
-      "pauseSec": 0.42,
-      "text": "Touch down on forgotten worlds... where real spacecraft still chart the dark."
+      "pauseSec": 0.36,
+      "text": "Distant worlds keep the memory of every craft that passed."
     },
     {
       "id": "V08",
@@ -912,11 +911,11 @@
       "voice": "blend:bm_george:0.60,bm_lewis:0.40",
       "lang": "en-gb",
       "speed": 0.88,
-      "startSec": 60.4,
-      "maxDurSec": 5.0,
+      "startSec": 55.0,
+      "maxDurSec": 4.2,
       "radioFilter": false,
-      "pauseSec": 0.46,
-      "text": "Leave your footprints on nitrogen frost... beneath a giant azure sky."
+      "pauseSec": 0.36,
+      "text": "Far out, where sunlight turns to cobalt."
     },
     {
       "id": "V09",
@@ -924,11 +923,11 @@
       "voice": "blend:bm_george:0.60,bm_lewis:0.40",
       "lang": "en-gb",
       "speed": 0.89,
-      "startSec": 67.8,
-      "maxDurSec": 4.2,
+      "startSec": 60.4,
+      "maxDurSec": 5.2,
       "radioFilter": false,
-      "pauseSec": 0.40,
-      "text": "Every orbit, every shadow... shaped by the real laws of nature."
+      "pauseSec": 0.36,
+      "text": "Soft footprints mark the nitrogen frost beneath a towering blue world."
     },
     {
       "id": "V10",
@@ -936,58 +935,94 @@
       "voice": "blend:bm_george:0.60,bm_lewis:0.40",
       "lang": "en-gb",
       "speed": 0.89,
-      "startSec": 73.8,
+      "startSec": 67.4,
       "maxDurSec": 4.2,
       "radioFilter": false,
-      "pauseSec": 0.40,
-      "text": "Look back from Earth's meadow... at the light of Hubble and Webb."
+      "pauseSec": 0.36,
+      "text": "Every path traced in silent clockwork."
     },
     {
       "id": "V11",
       "role": "narrator",
       "voice": "blend:bm_george:0.60,bm_lewis:0.40",
       "lang": "en-gb",
-      "speed": 0.88,
-      "startSec": 86.8,
-      "maxDurSec": 6.4,
+      "speed": 0.89,
+      "startSec": 73.2,
+      "maxDurSec": 4.5,
       "radioFilter": false,
-      "pauseSec": 0.44,
-      "text": "Measure yourself against creation... from a strand of DNA... to ninety-three billion light-years."
+      "pauseSec": 0.36,
+      "text": "Through the dark, the gathered light of Hubble and Webb."
     },
     {
-      "id": "V12",
+      "id": "V12a",
       "role": "narrator",
       "voice": "blend:bm_george:0.60,bm_lewis:0.40",
       "lang": "en-gb",
       "speed": 0.88,
-      "startSec": 109.9,
-      "maxDurSec": 4.2,
+      "startSec": 86.35,
+      "maxDurSec": 3.2,
       "radioFilter": false,
-      "pauseSec": 0.48,
-      "text": "And when you are ready... leave the sun behind."
+      "pauseSec": 0.32,
+      "text": "From a single strand of DNA."
+    },
+    {
+      "id": "V12b",
+      "role": "narrator",
+      "voice": "blend:bm_george:0.60,bm_lewis:0.40",
+      "lang": "en-gb",
+      "speed": 0.87,
+      "startSec": 93.0,
+      "maxDurSec": 3.0,
+      "radioFilter": false,
+      "pauseSec": 0.32,
+      "text": "To ninety-three billion light-years."
     },
     {
       "id": "V13",
       "role": "narrator",
       "voice": "blend:bm_george:0.60,bm_lewis:0.40",
       "lang": "en-gb",
-      "speed": 0.88,
-      "startSec": 123.7,
-      "maxDurSec": 3.5,
+      "speed": 0.89,
+      "startSec": 101.4,
+      "maxDurSec": 4.6,
       "radioFilter": false,
-      "pauseSec": 0.40,
-      "text": "Stand beneath the light of distant suns."
+      "pauseSec": 0.36,
+      "text": "Fall through fire into skies no human has breathed."
     },
     {
       "id": "V14",
       "role": "narrator",
       "voice": "blend:bm_george:0.60,bm_lewis:0.40",
       "lang": "en-gb",
-      "speed": 0.87,
-      "startSec": 144.6,
+      "speed": 0.88,
+      "startSec": 110.0,
       "maxDurSec": 4.4,
       "radioFilter": false,
-      "pauseSec": 0.62,
+      "pauseSec": 0.40,
+      "text": "And when you are ready, leave the sun behind."
+    },
+    {
+      "id": "V15",
+      "role": "narrator",
+      "voice": "blend:bm_george:0.60,bm_lewis:0.40",
+      "lang": "en-gb",
+      "speed": 0.88,
+      "startSec": 123.7,
+      "maxDurSec": 3.8,
+      "radioFilter": false,
+      "pauseSec": 0.36,
+      "text": "Stand beneath the glow of unfamiliar suns."
+    },
+    {
+      "id": "V16",
+      "role": "narrator",
+      "voice": "blend:bm_george:0.60,bm_lewis:0.40",
+      "lang": "en-gb",
+      "speed": 0.87,
+      "startSec": 144.6,
+      "maxDurSec": 4.8,
+      "radioFilter": false,
+      "pauseSec": 0.60,
       "text": "The cosmos is yours to wander... Odyssey."
     }
   ],
@@ -1066,12 +1101,12 @@
     },
     {
       "id": "SFX09",
-      "kind": "io_volcano_rumble",
+      "kind": "aurora_veil_chime",
       "startSec": 53.2,
       "durSec": 6.3,
-      "gainDb": -12,
-      "lane": "low_mid",
-      "desc": "Atmospheric re-entry incandescent plasma bow-shock roar"
+      "gainDb": -16,
+      "lane": "air",
+      "desc": "Neptune deep-azure cobalt sweep and ice-cyan polar aurora shimmer"
     },
     {
       "id": "SFX10",
@@ -1080,7 +1115,7 @@
       "durSec": 6.8,
       "gainDb": -15,
       "lane": "air",
-      "desc": "Triton nitrogen cryogeyser plume and icy rover wake shimmer"
+      "desc": "Triton nitrogen cryogeyser mist and icy rover wake shimmer"
     },
     {
       "id": "SFX11",
@@ -1129,21 +1164,21 @@
     },
     {
       "id": "SFX16",
-      "kind": "enceladus_geyser",
+      "kind": "io_volcano_rumble",
       "startSec": 100.7,
-      "durSec": 4.2,
-      "gainDb": -15,
-      "lane": "air",
-      "desc": "Enceladus supersonic icy cryovolcanic plume hiss"
+      "durSec": 4.3,
+      "gainDb": -12,
+      "lane": "low_mid",
+      "desc": "Atmospheric re-entry incandescent plasma bow-shock roar into Titan"
     },
     {
       "id": "SFX17",
-      "kind": "glider_wind_rush",
+      "kind": "titan_methane_wind",
       "startSec": 105.0,
       "durSec": 4.2,
       "gainDb": -15,
       "lane": "air",
-      "desc": "Mars dusk Jet-Glider aerodynamic flight rush"
+      "desc": "Titan Kraken Mare golden breeze and NASA Dragonfly rotor hum"
     },
     {
       "id": "SFX18",

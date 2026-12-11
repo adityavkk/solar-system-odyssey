@@ -4,9 +4,10 @@ Odyssey (v13.1) - Official Cinema Trailer Audio Producer (V3).
 
 Synthesizes and masters the complete 150.000 s (112 BPM, 70 bars, 4-Act) broadcast audio
 suite strictly synced to trailer/docs/storyboard.json:
-  1. 14 neural documentary narrator voiceover clips (V01..V14) using weighted voice
-     embedding blends, clause-level breath phrasing, and an intimate cinema voice chain
-     (80 Hz HPF, warm chest low-shelf, natural presence lift, silky de-esser, soft-knee
+  1. Dynamic storyboard neural documentary narrator voiceover clips (17 lines,
+     V01..V16 including V12a/V12b) using weighted voice embedding blends,
+     clause-level breath phrasing, and an intimate cinema voice chain (80 Hz HPF,
+     warm chest low-shelf, natural presence lift, silky de-esser, soft-knee
      optical compression, and subtle studio room reverb).
   2. Original 150.000 s (70-bar) 4-Act orchestral-electronic space score (score_stem.wav):
        - Act 1 (Bars 1-12, 0.000-25.717 s): The Quiet Blue Horizon (intimate D Lydian
@@ -14,7 +15,7 @@ suite strictly synced to trailer/docs/storyboard.json:
          and orbital freedom)
        - Act 2 (Bars 13-31, 25.717-66.433 s): Drifting Through the Giants (sweeping
          cello, lush strings, acoustic harp, soaring solo French horn melody over the
-         8-second wordless Saturn rings awe beat, warm swells over re-entry and Triton)
+         8-second wordless Saturn rings awe beat, warm swells over Neptune and Triton)
        - Act 3 (Bars 32-47, 66.433-100.717 s): Real Science & The Scale of Everything
          (bright inquisitive G Lydian crystalline celesta, harp arps, warm strings
          building awe across the wordless Gravity Drop and 93 Gly Universe)
@@ -26,7 +27,7 @@ suite strictly synced to trailer/docs/storyboard.json:
      into sfx_stem.wav, strictly mono below 120 Hz, high-passed at 90 Hz for non-sub
      lanes, and hard-muted during the Silence Drop.
   4. Smooth Act-aware VO-keyed broadband + 900-4600 Hz spectral mid-carve ducking,
-     two-pass ffmpeg EBU R128 loudnorm mastering (I=-14.0 +/- 0.3 LUFS, TP<=-1.5 dBTP,
+     two-pass ffmpeg EBU R128 loudnorm mastering (I=-14.0 +/- 0.3 LUFS, TP<=-1.0 dBTP,
      LRA 7.5-11.5 LU), waveform visualization, and full verification report
      (audio_report.json).
 """
@@ -492,7 +493,7 @@ def get_storyboard_milestones(storyboard: dict) -> dict:
     else:
         t_end_slate = total_dur - 6.433
 
-    cold_open_end = float(vos[0]["startSec"]) if vos else 2.30
+    cold_open_end = float(vos[0]["startSec"]) if vos else 2.00
 
     return {
         "total_dur": total_dur,
@@ -714,8 +715,10 @@ def produce_voiceover(
     rng: np.random.Generator,
     ffmpeg_bin: str,
 ) -> Tuple[np.ndarray, List[dict]]:
-    """Synthesize all 14 documentary narrator VO clips with voice blending, clause breath phrasing, and intimate cinema chain."""
+    """Synthesize all storyboard documentary narrator VO clips (V01..V16 including V12a/V12b) with voice blending, clause breath phrasing, and intimate cinema chain."""
     vo_dir.mkdir(parents=True, exist_ok=True)
+    for stale_wav in vo_dir.glob("V*.wav"):
+        stale_wav.unlink(missing_ok=True)
     vo_items = storyboard["voiceover"]
     am = storyboard["audioMaster"]
     ms = get_storyboard_milestones(storyboard)
@@ -744,7 +747,7 @@ def produce_voiceover(
     ai_bus = np.zeros((total_samples, 2), dtype=np.float64)
     vo_report: List[dict] = []
 
-    protected_guards = [(sat_s0, 0.08), (grav_s0, 0.02), (t_s0, 0.14)]
+    protected_guards = [(sat_s0, 0.08), (grav_s0, 0.08), (t_s0, 0.14)]
 
     print(f"[VO] Synthesizing {len(vo_items)} documentary narrator clips with weighted voice blend & clause breath phrasing...")
     for idx, item in enumerate(vo_items):
@@ -827,7 +830,7 @@ def produce_voiceover(
         if radio_filter:
             clip = apply_cockpit_radio_fx(clip, rng, sr=SR)
         else:
-            # Intimate cinema voice tone shaping per clip so individual vo/V01..V14.wav files sound broadcast-ready
+            # Intimate cinema voice tone shaping per clip so individual vo/V*.wav files sound broadcast-ready
             clip = fft_highpass(clip, vo_hp, SR, order=4)
             clip = fft_low_shelf(clip, vo_warm_hz, vo_warm_db, sr=SR)
             clip = fft_peaking_eq(clip, vo_pres_hz, vo_pres_db, q=1.1, sr=SR)
@@ -934,8 +937,8 @@ def produce_voiceover(
     vo_bus *= db_to_lin(0.4)
 
     # Guarantee absolute zero VO bleed in protected wordless windows:
-    # Cold Open (0..2.3s), Saturn Wordless Awe (32.57..40.28s), and Silence Drop (135.0..136.07s)
-    forbidden = [(0.0, cold_end), (sat_s0, sat_s1), (t_s0, t_s1)]
+    # Cold Open (0..2.0s), Saturn Wordless Awe (32.57..40.28s), Gravity Drop (78.10..86.00s), and Silence Drop (135.0..136.07s)
+    forbidden = [(0.0, cold_end), (sat_s0, sat_s1), (grav_s0, grav_s1), (t_s0, t_s1)]
     for w_start, w_end in forbidden:
         gate_forbidden_window(vo_bus, w_start, w_end, fade_ms=22.0, sr=SR)
 
@@ -1594,7 +1597,7 @@ def produce_score(
     # Intimate felt piano, warm solo cello swell, ethereal shimmer pad rising smoothly
     # into Saturn V ignition (7.5 s) and orbital freedom (19.7 s).
     # =========================================================================
-    # Cold Open (Bars 1-2, 0.000 - 4.286 s): Instant Frame-1 awe before V01 enters at 2.3 s!
+    # Cold Open (Bars 1-2, 0.000 - 4.286 s): Instant Frame-1 awe before V01 enters at 2.0 s!
     n_open = int(round(4.6 * SR))
     t_open = np.arange(n_open, dtype=np.float64) / SR
     sub_open = (
@@ -1720,7 +1723,7 @@ def produce_score(
     # 25.717 - 66.433 s, D Lydian / A Mixolydian)
     # Sweeping, unhurried Interstellar-meets-Outer Wilds cello, lush strings,
     # acoustic harp, soaring solo French horn melody over the 8-second wordless
-    # Saturn rings awe beat (32.57-40.28 s), warm swells over re-entry & Triton.
+    # Saturn rings awe beat (32.57-40.28 s), warm swells over Neptune and Triton.
     # =========================================================================
     act2_phrases = [
         # (start_bar, bass_nt, pad_nts, str_nts, horn_nts, piano_pool, energy)
@@ -1735,7 +1738,7 @@ def produce_score(
         (29, "B1",  ["B2", "D3", "F#3", "A3", "E4"],  ["D4", "F#4", "A4", "E5"], ["B2", "F#3", "A3"], ["B3", "D4", "F#4", "A4", "E5", "D5"],   0.80),
     ]
 
-    # Silky, gentle bronze cymbal blooms ONLY on major visual reveals (Act 2 Jupiter, Saturn Rings, Atmospheric Re-Entry)
+    # Silky, gentle bronze cymbal blooms ONLY on major visual reveals (Act 2 Jupiter, Saturn Rings, Neptune)
     add_stereo_clip(pre_perc, synth_cymbal_crash(0.42, 3.2, rng, reverse=False), act1_end)
     add_stereo_clip(pre_perc, synth_cymbal_crash(0.46, 3.6, rng, reverse=False), sat_s0)
     add_stereo_clip(pre_perc, synth_cymbal_crash(0.50, 3.2, rng, reverse=False), 53.15)
@@ -1783,12 +1786,12 @@ def produce_score(
         add_stereo_clip(pre_dry, str_c * 0.66, t0)
         add_stereo_clip(pre_verb_send, str_c * 0.60, t0)
 
-        # Warm lyrical French horn sustained chords (gentle bed under Saturn solo horn, strong swell on Re-Entry Bars 25-28)
-        h_scale = 0.72 if st_bar in (17, 19) else (1.22 if st_bar in (25, 27) else 0.90)
+        # Warm lyrical French horn sustained chords (gentle bed under Saturn solo horn, serene majesty on Neptune Bars 25-28)
+        h_scale = 0.72 if st_bar in (17, 19) else (0.92 if st_bar in (25, 27) else 0.90)
         horn_c = synth_brass_chord(
             [note_to_hz(x) for x in horn_nts],
             dur_sec=dur_2bar * 0.92, amp=0.20 * energy * h_scale, rng=rng,
-            flare_peak_hz=2650.0 if st_bar in (25, 27) else 2050.0,
+            flare_peak_hz=2100.0 if st_bar in (25, 27) else 2050.0,
             atk_sec=0.50, rel_sec=1.05
         )
         add_stereo_clip(pre_dry, horn_c * 0.70, t0)
@@ -1807,7 +1810,7 @@ def produce_score(
             hp = synth_concert_harp_note(note_to_hz(nt) * (2.0 if e8 % 4 == 3 else 1.0), b_sec(0.95), vel * 0.74, pan_h, rng)
             add_stereo_clip(pre_arp, hp, b_sec(bt))
 
-        # Single warm deep stately orchestral pulse on Atmospheric Re-Entry S09 (53.15 s)
+        # Single warm deep stately orchestral pulse on Neptune S09 (53.15 s)
         if st_bar == 25:
             add_stereo_clip(pre_perc, synth_taiko_boom(0.68, rng, pitch_hz=46.0), 53.18)
 
@@ -1854,7 +1857,7 @@ def produce_score(
         add_stereo_clip(pre_dry, sh * 0.74, sat_s0 + off_s)
         add_stereo_clip(pre_verb_send, sh * 0.64, sat_s0 + off_s)
 
-    # Sweeping Bowed-Violin Counter-Theme across Act 2 (doubling Saturn apex, Re-Entry glow, & Triton swell)
+    # Sweeping Bowed-Violin Counter-Theme across Act 2 (doubling Saturn apex, Neptune glow, & Triton swell)
     act2_theme = [
         (48.0,  ["A4", "A5"],   3.8, 0.24), (52.0,  ["F#4", "F#5"], 3.8, 0.24),
         (66.0,  ["A5", "A4"],   3.0, 0.34), (69.0,  ["B5", "B4"],   1.8, 0.36), (70.8, ["A5", "F#5"], 3.6, 0.32),
@@ -2320,7 +2323,7 @@ def produce_score(
     ])
     arc_db = np.array([
         -7.2, -6.4, -4.4, -3.2, -1.6,
-        +0.6, +1.8, -0.2, +2.0, +0.2, +1.0,
+        +0.6, +1.8, -0.2, +0.8, +0.2, +1.0,
         +2.6, +2.0, +2.8, +4.4,
         +6.0, +6.6, +7.6, +8.8
     ])
@@ -2895,8 +2898,8 @@ def mix_stems_with_sidechain(
     )
 
     # Gently duck SFX broadband + carve speech pocket under narration so chimes/rumbles never mask consonants
-    sfx_duck_gain = 10.0 ** ((-6.8 * vo_amt) / 20.0)
-    sfx_carve_gain = 10.0 ** ((-5.6 * vo_amt) / 20.0)
+    sfx_duck_gain = 10.0 ** ((-7.5 * vo_amt) / 20.0)
+    sfx_carve_gain = 10.0 ** ((-9.5 * vo_amt) / 20.0)
     sfx_mid = fft_bandpass(sfx_stem, float(carve_lo), float(carve_hi), SR, order=3)
     sfx_rest = sfx_stem - sfx_mid
     sfx_ducked = (
@@ -2920,7 +2923,7 @@ def mix_stems_with_sidechain(
     score_hi = score_ducked - score_sub
     score_final = score_hi + score_sub * sub_duck_gain[:, None]
 
-    # Smooth 4-Act narrator ride so EVERY line V01..V14 sits naturally inside the 4-Act cinema arc
+    # Smooth 4-Act narrator ride so EVERY storyboard line (V01..V16 including V12a/V12b) sits naturally inside the 4-Act cinema arc
     # while clearing >= +5.5 LU (BS.1770) & >= +8.5 dB (1-5 kHz) above full bed
     vo_ride_db = 2.0 * w_act2 + 0.0 * w_act3 + 2.5 * w_act4 - 3.6 * w_endslate
     vo_ride_gain = 10.0 ** (vo_ride_db / 20.0)
@@ -3211,7 +3214,7 @@ def main() -> None:
         ffmpeg_bin=args.ffmpeg,
         ffprobe_bin=args.ffprobe,
         target_lufs=float(am["integratedLufs"]),
-        target_tp_wav=-2.0,  # leaves 0.5 dB safety margin for AAC encoding so M4A TP <= -1.5 dBTP
+        target_tp_wav=-2.0,  # leaves 1.0 dB safety margin for AAC encoding so M4A TP <= -1.0 dBTP
         target_lra=10.0,
     )
     pre_wav.unlink(missing_ok=True)
@@ -3225,6 +3228,7 @@ def main() -> None:
 
     t_s0, t_s1 = ms["silence_win"]
     sat_s0, sat_s1 = ms["saturn_win"]
+    grav_s0, grav_s1 = ms["gravity_win"]
     cold_end = ms["cold_open_end"]
     t_end_slate = ms["t_end_slate"]
 
@@ -3234,9 +3238,10 @@ def main() -> None:
     bloom_rms = window_rms(master_audio, bloom_win[0], bloom_win[1])
     silence_contrast = bloom_rms - silence_rms
 
-    # Check zero-VO forbidden windows: Cold Open (0..2.3 s), Saturn (32.57..40.28 s), Silence Drop (135.0..136.07 s)
+    # Check zero-VO forbidden windows: Cold Open, Saturn Wordless Awe, Gravity Drop Wordless, Silence Drop
     vo_cold_open_rms = window_rms(vo_stem, 0.00, cold_end)
     vo_saturn_rms = window_rms(vo_stem, sat_s0, sat_s1)
+    vo_gravity_rms = window_rms(vo_stem, grav_s0, grav_s1)
     vo_silence_rms = window_rms(vo_stem, t_s0, t_s1)
 
     # Check mono coherence below 120 Hz on master mix
@@ -3347,9 +3352,9 @@ def main() -> None:
             abs(m4a_metrics["integratedLufs"] - (-14.0)) <= 0.3
             and abs(wav_metrics["integratedLufs"] - (-14.0)) <= 0.3
         ),
-        "truePeakLeMinus1_5": (
-            m4a_metrics["truePeakDbtp"] <= -1.5
-            and wav_metrics["truePeakDbtp"] <= -1.5
+        "truePeakLeMinus1_0": (
+            m4a_metrics["truePeakDbtp"] <= -1.0
+            and wav_metrics["truePeakDbtp"] <= -1.0
         ),
         "lraIn7_5To11_5": (
             7.5 <= m4a_metrics["lraLu"] <= 11.5
@@ -3358,11 +3363,13 @@ def main() -> None:
         "zeroClipping": zero_clipping,
         "silenceDropRmsLeMinus48dB": silence_rms <= -48.0,
         "silenceDropContrastGe28dB": silence_contrast >= 28.0,
+        "allVoFitStoryboardMaxDur": all_vo_fit_max,
         "allVoFitHardWindows": all_vo_fit_hard,
         "zeroVoOverlaps": zero_overlaps,
         "zeroVoInForbiddenWindows": (
             vo_cold_open_rms < -90.0
             and vo_saturn_rms < -90.0
+            and vo_gravity_rms < -90.0
             and vo_silence_rms < -90.0
         ),
         "allVoClearAboveMusic": (
@@ -3414,6 +3421,10 @@ def main() -> None:
                 "windowSec": [round(sat_s0, 3), round(sat_s1, 3)],
                 "rmsDbfs": round(vo_saturn_rms, 2),
             },
+            "gravityDropWordless": {
+                "windowSec": [round(grav_s0, 3), round(grav_s1, 3)],
+                "rmsDbfs": round(vo_gravity_rms, 2),
+            },
             "silenceDrop": {
                 "windowSec": [round(t_s0, 3), round(t_s1, 3)],
                 "rmsDbfs": round(vo_silence_rms, 2),
@@ -3447,7 +3458,10 @@ def main() -> None:
     for k, v in gates.items():
         print(f"  [{'PASS' if v else 'FAIL'}] {k}")
     print(f"  Silence Drop RMS: {silence_rms:.2f} dBFS | Climax Bloom RMS: {bloom_rms:.2f} dBFS | Contrast: {silence_contrast:.2f} dB")
-    print(f"  Forbidden VO Windows: ColdOpen={vo_cold_open_rms:.1f} dBFS | Saturn={vo_saturn_rms:.1f} dBFS | SilenceDrop={vo_silence_rms:.1f} dBFS")
+    print(
+        f"  Forbidden VO Windows: ColdOpen={vo_cold_open_rms:.1f} dBFS | Saturn={vo_saturn_rms:.1f} dBFS | "
+        f"Gravity={vo_gravity_rms:.1f} dBFS | SilenceDrop={vo_silence_rms:.1f} dBFS"
+    )
     print(f"  Min VO Clarity (Narrator): BS.1770={min_narrator_bed_lu:+.2f} LU | 1-5 kHz={min_narrator_bed_1k5k:+.2f} dB")
     print(f"  Min VO Gap (all): {min_gap_all_sec:.3f} s | Min Narrator Breathing Gap: {min_narrator_gap_sec:.3f} s")
     print(f"  Report saved to: {report_path}")

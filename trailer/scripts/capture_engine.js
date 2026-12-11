@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Deterministic 60 FPS Metal-GPU 1080p Gameplay Capture Engine for Solar System Odyssey.
+ * Deterministic 60 FPS Metal-GPU 1080p Gameplay Capture Engine for Odyssey.
  *
  * Launches Chrome for Testing with Metal GPU acceleration, serves the game over
  * an ephemeral localhost HTTP server, locks requestAnimationFrame + performance.now()

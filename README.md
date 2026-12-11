@@ -17,7 +17,7 @@
 
 <br />
 
-*Take the helm and wander a living 3D cosmos. Glide beneath Earth's volumetric emerald-violet polar auroras, launch a Saturn V into a live Keplerian orbit, drift past Jupiter's UV-cyan aurora crown, Saturn's golden ice rings, active Comet 67P, bespoke Ceres, and Neptune's frozen moon Triton, explore real J2000 astronomy, genuine NASA/JWST night-sky photography, and an interactive 3D Universe Scale Lab (from DNA to 93 billion light-years), then leave the Sun behind for Andromeda and TRAPPIST-1e. Instant play, zero install, works offline.*
+*Take the helm and wander a living 3D cosmos. Glide beneath Earth's volumetric emerald-violet polar auroras, launch a Saturn V into a live Keplerian orbit, drift past Jupiter's UV-cyan aurora crown, Saturn's golden ice rings, active Comet 67P, bespoke Ceres, Neptune's ice-cyan aurora, Triton, and Titan's golden methane sea, explore real J2000 astronomy, genuine NASA/JWST night-sky photography, and an interactive 3D Universe Scale Lab (from DNA to 93 billion light-years), then leave the Sun behind for Andromeda and TRAPPIST-1e. Instant play, zero install, works offline.*
 
 </div>
 
@@ -112,7 +112,7 @@
 
 ### Walkable Bespoke Moons, Planets & Tactile Surface Polish
 - **40+ Landable Worlds & 120+ 3D Landmarks:** Plunge through incandescent **Atmospheric Re-Entry Plasma Bow-Shocks** onto handcrafted worlds with authentic per-world gravity, stamped **astronaut bootprints**, and dynamic **Hover-Rover dust and ice wakes**:
-  - **Triton:** Pink-cream nitrogen-ice cantaloupe ridges, erupting dark-streaked *Mahilani* nitrogen cryogeysers, astronaut bootprints, Hover-Rover ice wake, and colossal deep-azure banded **Neptune + Adams ring arc** towering overhead.
+  - **Triton:** Pink-cream nitrogen-ice cantaloupe ridges, erupting *Mahilani* nitrogen cryogeysers, astronaut bootprints, Hover-Rover ice wake, and colossal deep-azure banded **Neptune + Adams ring arc** towering overhead.
   - **Ceres:** Dark cratered *Occator Basin* with gleaming white **Cerealia Facula** sodium-carbonate domes, steep salt-streaked **Ahuna Mons** cryovolcano, tumbling Asteroid Belt sky boulders, and the **NASA Dawn xenon-ion orbiter** cruising overhead.
   - **Titan, Io & Enceladus:** Mirror-like *Kraken Mare* methane sea with the orbiting **NASA Dragonfly Octocopter**, molten *Loki Patera* lava lake beneath Jupiter, and supersonic *Tiger-Stripe* ice plumes beneath ringed Saturn.
   - **Mars, Moon, Comet 67P & More:** Carve Martian dunes in the **Hover-Rover** with cyan-to-gold **Supernova Drift-Surge**, soar on **Low-G Jet-Glider** wings over Martian dusk skies, fly your aerial **Scout Drone**, drill rock cores, and build persistent **Surface Outposts**.
