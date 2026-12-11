@@ -85,6 +85,7 @@ const SCALE_MODAL_SETUP_JS = `
 const CLEAN_RESET_JS = `
   const g = window.__cosmicGame;
   window.__trailerPreRender = null;
+  window.__s12HookActive = false;
   try { window.PhotoStudio?.close?.(); } catch {}
   try { g.constellationSky?.setVisible?.(false); } catch {}
   try { g.constellationSky?.highlight?.(null); } catch {}
@@ -482,12 +483,8 @@ const SHOT_RECIPES = {
         for (const mid of ['europa', 'ganymede', 'callisto']) { const mb = g.world.bodies.get(mid); if (mb?.group) mb.group.visible = false; }
         for (const s of g.signatures?.items || []) { if (s?.group) s.group.visible = false; }
         const jLc = g.LivingCosmos?.auroras?.get?.('jupiter');
-        if (jLc) { jLc.boost = 0.25; if (jLc.north) jLc.north.visible = false; if (jLc.south) jLc.south.visible = false; }
-        if (jup.aurora) {
-          jup.aurora.group.visible = true;
-          jup.aurora.mat.uniforms.uOpacity.value = jup.aurora.baseOpacity * 0.48;
-          jup.aurora.mat.uniforms.uBoost.value = 0.24;
-        }
+        if (jLc) { jLc.boost = 0.0; if (jLc.north) jLc.north.visible = false; if (jLc.south) jLc.south.visible = false; }
+        if (jup.aurora) jup.aurora.group.visible = false;
         if (jup.atmoMesh) {
           const sVis = jup.tiltPivot?.scale?.x || 1;
           jup.atmoMesh.scale.setScalar((jup.radius || 48) * 1.022 * sVis);
@@ -570,12 +567,8 @@ const SHOT_RECIPES = {
         for (const b of g.world._beltBands || []) { if (b) b.visible = false; }
         for (const s of g.signatures?.items || []) { if (s?.group) s.group.visible = false; }
         const sLc = g.LivingCosmos?.auroras?.get?.('saturn');
-        if (sLc) { sLc.boost = 0.22; if (sLc.north) sLc.north.visible = false; if (sLc.south) sLc.south.visible = false; }
-        if (sat.aurora) {
-          sat.aurora.group.visible = true;
-          sat.aurora.mat.uniforms.uOpacity.value = sat.aurora.baseOpacity * 0.42;
-          sat.aurora.mat.uniforms.uBoost.value = 0.22;
-        }
+        if (sLc) { sLc.boost = 0.0; if (sLc.north) sLc.north.visible = false; if (sLc.south) sLc.south.visible = false; }
+        if (sat.aurora) sat.aurora.group.visible = false;
         if (sat.atmoMesh) {
           const sVis = sat.tiltPivot?.scale?.x || 1;
           sat.atmoMesh.scale.setScalar((sat.radius || 40) * 1.022 * sVis);
@@ -771,13 +764,52 @@ const SHOT_RECIPES = {
         sc.traverse(o => { if (o.isInstancedMesh && ((o.count >= 200 && o.count <= 320) || o.count === 560)) o.visible = false; });
         g.G.trailT = 999;
         const nLc = g.LivingCosmos?.auroras?.get?.('neptune');
-        if (nLc) { nLc.boost = 0.42; if (nLc.north) nLc.north.visible = false; if (nLc.south) nLc.south.visible = false; }
+        if (nLc) { nLc.boost = 0.34; if (nLc.north) nLc.north.visible = false; if (nLc.south) nLc.south.visible = false; }
         if (nep.aurora) {
           nep.aurora.group.visible = true;
-          nep.aurora.mat.uniforms.uOpacity.value = nep.aurora.baseOpacity * 0.68;
-          nep.aurora.mat.uniforms.uBoost.value = 0.42;
+          nep.aurora.mat.uniforms.uOpacity.value = nep.aurora.baseOpacity * 0.56;
+          nep.aurora.mat.uniforms.uBoost.value = 0.34;
         }
-        if (nep.mesh?.material?.uniforms?.uSpot) nep.mesh.material.uniforms.uSpot.value = 0.22;
+        // Upgrade space Neptune to silky NASA Voyager-2 royal-cobalt atmospheric shader (eliminates cartoon high-contrast stripes!)
+        if (nep.mesh?.material?.uniforms?.uSun && !nep.mesh.material.userData?.__v3SpaceVoyagerNep) {
+          nep.mesh.material.userData = Object.assign({}, nep.mesh.material.userData, { __v3SpaceVoyagerNep: true });
+          nep.mesh.material.fragmentShader = \`
+            uniform vec4 uSun; uniform float uTime;
+            varying vec3 vObj; varying vec3 vNormalW; varying vec3 vWorldPos;
+            float snh(vec3 p){ return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
+            float snn(vec3 p){
+              vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+              return mix(
+                mix(mix(snh(i), snh(i+vec3(1,0,0)), f.x), mix(snh(i+vec3(0,1,0)), snh(i+vec3(1,1,0)), f.x), f.y),
+                mix(mix(snh(i+vec3(0,0,1)), snh(i+vec3(1,0,1)), f.x), mix(snh(i+vec3(0,1,1)), snh(i+vec3(1,1,1)), f.x), f.y), f.z);
+            }
+            float snfbm(vec3 p){ float v = 0.0, a = 0.5; for(int k = 0; k < 4; k++){ v += a * snn(p); p = p * 2.04 + vec3(1.7, -1.3, 0.9); a *= 0.5; } return v; }
+            void main() {
+              vec3 N = normalize(vNormalW);
+              vec3 V = normalize(cameraPosition - vWorldPos);
+              vec3 L = uSun.w > 0.5 ? normalize(uSun.xyz - vWorldPos) : normalize(uSun.xyz);
+              vec3 sp = normalize(vObj);
+              float turb = (snfbm(vec3(sp.x * 2.4, sp.y * 7.5, sp.z * 2.4)) - 0.5) * 0.09;
+              float fine = snfbm(vec3(sp.x * 6.5, sp.y * 18.0, sp.z * 6.5));
+              float lat = sp.y + turb;
+              float b1 = 0.5 + 0.5 * sin(lat * 9.5 + fine * 0.9);
+              float b2 = 0.5 + 0.5 * cos(lat * 19.0 - fine * 1.1);
+              vec3 deepRoyal = vec3(0.09, 0.22, 0.62);
+              vec3 voyagerCobalt = vec3(0.15, 0.35, 0.78);
+              vec3 paleAzure = vec3(0.24, 0.49, 0.89);
+              vec3 albedo = mix(deepRoyal, voyagerCobalt, smoothstep(0.22, 0.78, b1) * 0.62);
+              albedo = mix(albedo, paleAzure, smoothstep(0.56, 0.92, b2) * 0.26);
+              float wispMask = smoothstep(0.72, 0.94, snfbm(vec3(sp.x * 3.4, sp.y * 22.0, sp.z * 3.4))) * smoothstep(0.06, 0.36, abs(sp.y)) * smoothstep(0.82, 0.44, abs(sp.y));
+              albedo = mix(albedo, vec3(0.68, 0.86, 0.99), wispMask * 0.26);
+              float ndl = dot(N, L);
+              float lit = smoothstep(-0.18, 0.68, ndl);
+              float limb = pow(max(dot(N, V), 0.0), 0.32);
+              float fres = pow(1.0 - max(dot(N, V), 0.0), 3.2) * smoothstep(-0.20, 0.48, ndl);
+              vec3 col = albedo * (0.04 + 0.96 * lit) * (0.74 + 0.26 * limb) + vec3(0.42, 0.74, 1.0) * fres * 0.50;
+              gl_FragColor = vec4(col, 1.0);
+            }\`;
+          nep.mesh.material.needsUpdate = true;
+        }
         if (nep.atmoMesh) {
           const sVis = nep.tiltPivot?.scale?.x || 1;
           nep.atmoMesh.scale.setScalar(rN * 1.022 * sVis);
@@ -1068,12 +1100,60 @@ const SHOT_RECIPES = {
           if (sc0 > bestScore) { bestScore = sc0; bestAz = a.liveAz; bestEl = a.liveEl; }
         }
       }
-      window.__s12AzStart = bestAz - 9;
+      window.__s12AzStart = bestAz - 3;
       window.__s12AzEnd = bestAz + 9;
       window.__s12ElStart = 17.5;
-      window.__s12ElEnd = 22.0;
+      window.__s12ElEnd = 21.5;
       g.StargazeMode.az = window.__s12AzStart;
       g.StargazeMode.el = window.__s12ElStart;
+      window.__s12HookActive = true;
+      if (!g.StargazeMode.__v3RenderWrapped) {
+        const _origSgRender = g.StargazeMode.render.bind(g.StargazeMode);
+        g.StargazeMode.render = (renderer) => {
+          if (window.__s12HookActive) {
+            const sg = g.StargazeMode;
+            if (sg.camera) sg.camera.updateMatrixWorld(true);
+            for (const n of sg._targetNodes || []) {
+              const id = String(n.data?.id || '');
+              const skipNonDso = /mars|jupiter|saturn|venus|mercury|moon|eclipse|sun|iss|aurora/i.test(id);
+              let inCore = false;
+              if (!skipNonDso && n.aboveHorizon && sg.camera && n.worldPos) {
+                const proj = n.worldPos.clone().project(sg.camera);
+                inCore = proj.z < 1 && Math.abs(proj.x) <= 0.74 && proj.y >= -0.02 && proj.y <= 0.78;
+              }
+              if (n.group) n.group.visible = inCore;
+              if (!inCore) continue;
+              if (n.cardMesh) {
+                n.cardMesh.visible = true;
+                n.cardMesh.scale.setScalar(Math.max(n.curScale || 1.0, 1.36));
+              }
+              if (n.cardMat?.uniforms?.uOpacity) n.cardMat.uniforms.uOpacity.value = 0.96;
+              if (n.cardMat?.uniforms?.uRimGlow) n.cardMat.uniforms.uRimGlow.value = 0.14;
+              if (n.haloMesh) n.haloMesh.visible = true;
+              if (n.haloMat?.uniforms?.uAlpha) n.haloMat.uniforms.uAlpha.value = Math.min(n.haloMat.uniforms.uAlpha.value, 0.30);
+            }
+            for (const cn of sg._constNodes || []) {
+              if (!cn.aboveHorizon) continue;
+              for (const em of cn.edgeMeshes || []) {
+                if (em.aboveHorizon && em.mat?.uniforms?.uOpacity) {
+                  em.mat.uniforms.uOpacity.value = 0.94;
+                  em.mesh.scale.x = 1.9;
+                  em.mesh.scale.z = 1.9;
+                  em.mesh.visible = true;
+                }
+              }
+              for (const sm of cn.starMeshes || []) {
+                if (sm.aboveHorizon && sm.mat?.uniforms?.uBoost) sm.mat.uniforms.uBoost.value = 1.75;
+              }
+            }
+            if (sg._starMat?.uniforms?.uZoomBoost) sg._starMat.uniforms.uZoomBoost.value = 1.65;
+          }
+          return _origSgRender(renderer);
+        };
+        g.StargazeMode.__v3RenderWrapped = true;
+      }
+      try { window.EngineConfig?.set?.('starBrightness', 1.48); } catch {}
+      try { window.EngineConfig?.set?.('nebulaRichness', 1.45); } catch {}
     `,
     onFrameJs: `(f, t, total, dt) => {
       ${HERMITE_JS}
@@ -1084,37 +1164,9 @@ const SHOT_RECIPES = {
       sg.skyPhotosOn = true;
       sg.constLinesOn = true;
       sg.zoomIdx = 0;
-      sg.az = _lerp(window.__s12AzStart ?? 186, window.__s12AzEnd ?? 204, u);
-      sg.el = _lerp(window.__s12ElStart ?? 17.5, window.__s12ElEnd ?? 22.0, u);
-      if (g.composer) g.composer.bloomStrength = 0.78;
-      window.__trailerPreRender = () => {
-        for (const n of sg._targetNodes || []) {
-          if (!n.aboveHorizon) continue;
-          if (n.group) n.group.visible = true;
-          if (n.cardMesh) {
-            n.cardMesh.visible = true;
-            n.cardMesh.scale.setScalar(Math.max(n.curScale || 1.0, 2.35));
-          }
-          if (n.cardMat?.uniforms?.uOpacity) n.cardMat.uniforms.uOpacity.value = 0.96;
-          if (n.cardMat?.uniforms?.uRimGlow) n.cardMat.uniforms.uRimGlow.value = 0.14;
-          if (n.haloMesh) n.haloMesh.visible = true;
-          if (n.haloMat?.uniforms?.uAlpha) n.haloMat.uniforms.uAlpha.value = Math.min(n.haloMat.uniforms.uAlpha.value, 0.34);
-        }
-        for (const cn of sg._constNodes || []) {
-          if (!cn.aboveHorizon) continue;
-          for (const em of cn.edgeMeshes || []) {
-            if (em.aboveHorizon && em.mat?.uniforms?.uOpacity) {
-              em.mat.uniforms.uOpacity.value = 0.96;
-              em.mesh.scale.x = 2.4;
-              em.mesh.scale.z = 2.4;
-              em.mesh.visible = true;
-            }
-          }
-          for (const sm of cn.starMeshes || []) {
-            if (sm.aboveHorizon && sm.mat?.uniforms?.uBoost) sm.mat.uniforms.uBoost.value = 1.65;
-          }
-        }
-      };
+      sg.az = _lerp(window.__s12AzStart ?? 192, window.__s12AzEnd ?? 204, u);
+      sg.el = _lerp(window.__s12ElStart ?? 17.5, window.__s12ElEnd ?? 21.5, u);
+      window.__s12HookActive = true;
     }`
   },
 
@@ -1262,7 +1314,7 @@ const SHOT_RECIPES = {
       s.targetYaw = _lerp(-0.26, 0.36, u);
       s.targetPitch = _lerp(0.18, 0.28, u);
       modal.querySelectorAll('.s3d-top-bar,.s3d-tray-wrap,.s3d-catalog-wrap,.s3d-grav-details,.s3d-hud-tl,.s3d-hud-tr,.s3d-hud-br').forEach(el => { el.style.display = 'none'; });
-      const lbl = modal.querySelector('.chl-s3d-labels, .s3d-labels');
+      const lbl = modal.querySelector('#s3d-labels-layer, .s3d-labels-layer');
       const sb = modal.querySelector('.chl-s3d-scalebar, .s3d-hud-bl');
       const fadeO = String(f >= total - 30 ? 0 : (f > total - 44 ? Math.max(0, (total - 30 - f) / 14) : 1));
       if (lbl) lbl.style.opacity = fadeO;
@@ -1365,7 +1417,7 @@ const SHOT_RECIPES = {
       s.targetYaw = _lerp(-0.14, 0.22, u);
       s.targetPitch = _lerp(0.20, 0.28, u);
       modal.querySelectorAll('.s3d-top-bar,.s3d-tray-wrap,.s3d-catalog-wrap,.s3d-grav-details,.s3d-hud-tl,.s3d-hud-tr,.s3d-hud-br').forEach(el => { el.style.display = 'none'; });
-      const lbl = modal.querySelector('.chl-s3d-labels, .s3d-labels');
+      const lbl = modal.querySelector('#s3d-labels-layer, .s3d-labels-layer');
       const sb = modal.querySelector('.chl-s3d-scalebar, .s3d-hud-bl');
       const fadeO = String(f < 30 ? 0 : (f < 44 ? (f - 30) / 14 : (f >= total - 30 ? 0 : (f > total - 44 ? Math.max(0, (total - 30 - f) / 14) : 1))));
       if (lbl) lbl.style.opacity = fadeO;
@@ -1409,7 +1461,7 @@ const SHOT_RECIPES = {
       s.targetYaw = _lerp(-0.24, 0.34, u);
       s.targetPitch = _lerp(0.24, 0.36, u);
       modal.querySelectorAll('.s3d-top-bar,.s3d-tray-wrap,.s3d-catalog-wrap,.s3d-grav-details,.s3d-hud-tl,.s3d-hud-tr,.s3d-hud-br').forEach(el => { el.style.display = 'none'; });
-      const lbl = modal.querySelector('.chl-s3d-labels, .s3d-labels');
+      const lbl = modal.querySelector('#s3d-labels-layer, .s3d-labels-layer');
       const sb = modal.querySelector('.chl-s3d-scalebar, .s3d-hud-bl');
       const fadeO = String(f < 30 ? 0 : (f < 44 ? (f - 30) / 14 : (f >= total - 30 ? 0 : (f > total - 44 ? Math.max(0, (total - 30 - f) / 14) : 1))));
       if (lbl) lbl.style.opacity = fadeO;
@@ -1452,7 +1504,7 @@ const SHOT_RECIPES = {
       s.targetYaw = _lerp(-0.22, 0.36, u);
       s.targetPitch = _lerp(0.18, 0.28, u);
       modal.querySelectorAll('.s3d-top-bar,.s3d-tray-wrap,.s3d-catalog-wrap,.s3d-grav-details,.s3d-hud-tl,.s3d-hud-tr,.s3d-hud-br').forEach(el => { el.style.display = 'none'; });
-      const lbl = modal.querySelector('.chl-s3d-labels, .s3d-labels');
+      const lbl = modal.querySelector('#s3d-labels-layer, .s3d-labels-layer');
       const sb = modal.querySelector('.chl-s3d-scalebar, .s3d-hud-bl');
       const fadeO = String(f < 30 ? 0 : (f < 44 ? (f - 30) / 14 : 1));
       if (lbl) lbl.style.opacity = fadeO;
@@ -1590,7 +1642,7 @@ const SHOT_RECIPES = {
   // ACT 4 - BEYOND THE SUN & TOTALITY CLIMAX (S16-S25)
   // =========================================================================
   S16: {
-    stillAt: 0.52,
+    stillAt: 0.56,
     warmupFrames: 16,
     setupJs: `
       ${CLEAN_RESET_JS}
@@ -1603,12 +1655,13 @@ const SHOT_RECIPES = {
       const titan = g.world.bodies.get('titan');
       if (!titan) return;
       const u = _cruise(f / Math.max(1, total - 1));
-      g.composer.bloomStrength = _lerp(0.92, 1.18, Math.sin(u * Math.PI));
+      g.composer.bloomStrength = _lerp(0.84, 1.24, u);
+      g.composer.warpIntensity = _lerp(0.06, 0.34, u);
       window.__trailerPreRender = (sc, cam) => {
-        if (window.ENGINE_CONFIG) window.ENGINE_CONFIG.speedStreaks = 0;
+        if (window.ENGINE_CONFIG) window.ENGINE_CONFIG.speedStreaks = 1;
         if (typeof g.world?.setOrbitsEnabled === 'function') g.world.setOrbitsEnabled(false);
         if (g.orbitalStation?.root) g.orbitalStation.root.visible = false;
-        // Keep saturn.group visible ONLY as parent container of Titan, while hiding Saturn itself (no Saturn repetition!)
+        // Keep saturn.group visible ONLY as parent container of Titan, while hiding Saturn itself
         for (const [id, b] of g.world.bodies) {
           if (id === 'saturn') {
             if (b?.group) b.group.visible = true;
@@ -1632,57 +1685,71 @@ const SHOT_RECIPES = {
         titan.mesh.getWorldPosition(tp);
         const sVis = titan.tiltPivot?.scale?.x || 1;
         const rT = (titan.radius || 7.09) * sVis;
-        if (titan.atmoMesh) titan.atmoMesh.scale.setScalar((titan.radius || 7.09) * 1.055 * sVis);
+        // Rich luminous golden-amber photochemical Rayleigh haze halo hugging Titan's curved horizon!
+        if (titan.atmoMesh) {
+          titan.atmoMesh.visible = true;
+          titan.atmoMesh.scale.setScalar((titan.radius || 7.09) * 1.115 * sVis);
+          if (titan.atmoMesh.material?.uniforms?.uStrength) titan.atmoMesh.material.uniforms.uStrength.value = 1.28;
+          if (titan.atmoMesh.material?.uniforms?.uTwilightAmt) titan.atmoMesh.material.uniforms.uTwilightAmt.value = 1.0;
+        }
         const sunAng = Math.atan2(-tp.z, -tp.x);
-        // Dynamic 3/4 side-profile plunge into Titan's upper golden atmosphere wrapped in blazing gold-orange-crimson re-entry fire & trailing fiery sparks!
-        const az = sunAng + _lerp(0.45, 1.05, u);
-        const el = _lerp(0.26, 0.14, u);
-        const shipAlt = rT * _lerp(1.44, 1.24, u);
+        // Steep accelerating atmospheric dive from high approach (2.45 rT) STRAIGHT INTO Titan's glowing golden haze limb (1.08 rT)!
+        const az = sunAng + _lerp(0.18, 1.18, u);
+        const el = _lerp(0.42, 0.04, u);
+        const shipAlt = rT * _lerp(2.45, 1.08, Math.pow(u, 0.92));
         const shipP = new THREE.Vector3(
           tp.x + Math.cos(az) * Math.cos(el) * shipAlt,
           tp.y + Math.sin(el) * shipAlt,
           tp.z + Math.sin(az) * Math.cos(el) * shipAlt
         );
-        const nextAz = az + 0.14;
+        const uNext = Math.min(1.06, u + 0.06);
+        const nextAz = sunAng + _lerp(0.18, 1.18, uNext);
+        const nextEl = _lerp(0.42, 0.04, uNext);
+        const nextAlt = rT * _lerp(2.45, 1.08, Math.pow(uNext, 0.92));
         const diveTgt = new THREE.Vector3(
-          tp.x + Math.cos(nextAz) * Math.cos(el - 0.05) * (shipAlt * 0.92),
-          tp.y + Math.sin(el - 0.05) * (shipAlt * 0.92),
-          tp.z + Math.sin(nextAz) * Math.cos(el - 0.05) * (shipAlt * 0.92)
+          tp.x + Math.cos(nextAz) * Math.cos(nextEl) * nextAlt,
+          tp.y + Math.sin(nextEl) * nextAlt,
+          tp.z + Math.sin(nextAz) * Math.cos(nextEl) * nextAlt
         );
         const fwd = diveTgt.clone().sub(shipP).normalize();
         const up = shipP.clone().sub(tp).normalize();
         const right = new THREE.Vector3().crossVectors(fwd, up).normalize();
         g.G.pos.copy(shipP);
-        g.G.speed = 74;
+        g.G.speed = _lerp(52, 118, u);
         g.ship.root.position.copy(shipP);
         g.ship.root.lookAt(diveTgt);
-        g.ship.root.rotateZ(-0.24);
+        g.ship.root.rotateZ(_lerp(-0.42, 0.14, u));
         g.ship.root.visible = true;
         ${HIDE_SHIP_RINGS_JS}
-        // Use pure fiery incandescent gold -> orange -> crimson re-entry palette ('venus': zero teal bubble!) + elongated aerodynamic Mach flame cone!
-        window.CosmicEvents.triggerEntryFX('venus', _lerp(0.28, 0.50, u));
+        // Intensifying gold-orange-crimson re-entry flame envelope & streaming ionization sparks as ship plunges into Titan's thickening atmosphere!
+        window.CosmicEvents.triggerEntryFX('venus', _lerp(0.14, 0.52, u));
         g.ship.root.traverse(ch => {
           if (ch.isMesh && ch.material?.uniforms?.uHotCol && ch.material?.uniforms?.uMidCol) {
-            // Elongate leading plasma dome aft into an aerodynamic sweeping re-entry flame envelope wrapping the nose & wings!
-            ch.scale.set(0.76, 1.95, 0.68);
-            ch.position.set(0, 0.42, 0.35);
+            ch.scale.set(0.68, 2.35, 0.58);
+            ch.position.set(0, 0.36, 0.22);
           } else if (ch.isMesh && ch.material?.uniforms?.uRimCol && ch.material?.uniforms?.uMidCol && !ch.material?.uniforms?.uHotCol) {
-            ch.scale.set(0.84, 2.25, 0.76);
-            ch.position.set(0, 0.42, 0.18);
+            ch.scale.set(0.76, 2.75, 0.66);
+            ch.position.set(0, 0.36, 0.04);
           } else if (ch.isPoints && ch.material?.uniforms?.uColA && ch.material?.uniforms?.uScale) {
-            ch.material.uniforms.uScale.value = 920;
+            ch.material.uniforms.uScale.value = 1180;
           }
         });
-        cam.fov = _lerp(46, 52, u);
+        // Independent sweeping chase-flyby camera: begins wider above-side as ship streaks in, then plunges in tight with atmospheric rumble as Titan's golden limb fills the frame!
+        const camAz = sunAng + _lerp(0.46, 0.96, u);
+        const camEl = _lerp(0.32, 0.18, u);
+        const camAlt = rT * _lerp(2.75, 1.48, u);
+        const shakeX = Math.sin(t * 29.0) * 0.065 * u;
+        const shakeY = Math.cos(t * 37.0) * 0.055 * u;
+        const camP = new THREE.Vector3(
+          tp.x + Math.cos(camAz) * Math.cos(camEl) * camAlt,
+          tp.y + Math.sin(camEl) * camAlt,
+          tp.z + Math.sin(camAz) * Math.cos(camEl) * camAlt
+        ).addScaledVector(right, _lerp(3.2, 2.2, u) + shakeX).addScaledVector(up, _lerp(0.9, 0.4, u) + shakeY);
+        cam.fov = _lerp(44, 60, u);
         cam.updateProjectionMatrix();
-        // Sweeping 3/4 side-aft-above profile framing the blazing fiery shock cone + trailing plasma sparks plunging diagonally into Titan's sunlit golden curve!
-        const camP = shipP.clone()
-          .addScaledVector(fwd, _lerp(-2.6, -1.6, u))
-          .addScaledVector(right, _lerp(5.8, 4.9, u))
-          .addScaledVector(up, _lerp(2.6, 1.9, u));
         cam.position.copy(camP);
-        cam.lookAt(shipP.clone().addScaledVector(fwd, 0.6).lerp(tp, 0.20));
-        cam.rotateZ(-0.08);
+        cam.lookAt(shipP.clone().lerp(tp, _lerp(0.18, 0.34, u)));
+        cam.rotateZ(_lerp(-0.14, 0.08, u));
         g.world.followSky(cam.position);
       };
     }`
@@ -2274,12 +2341,12 @@ const SHOT_RECIPES = {
       const toSun = ep.clone().negate().normalize();
       const side = new THREE.Vector3(-toSun.z, 0, toSun.x);
       const mDist = moon.dist || 63;
-      // Sunlit ~88% full Blue Marble perspective from Frame 0 (exact frame 8164 hard beat cut!):
-      // umbral totality spot sits cleanly 30%+ INSIDE Earth's round sunlit oceans (never biting the right edge!),
-      // with ZERO straight brown terminator band and ZERO dark-side shell offset!
-      const sunOff = _lerp(mDist * 0.88, mDist * 0.96, u);
-      const sideOff = _lerp(66, 60, u);
-      const upOff = _lerp(12.0, 22.0, u);
+      // Sunlit ~91% full Blue Marble perspective from Frame 0 (exact frame 8164 hard beat cut!):
+      // umbral totality spot sits cleanly 35%+ INSIDE Earth's round sunlit oceans (never touching the right limb!),
+      // with ZERO straight brown terminator band, ZERO dark-side shell offset, and full Earth+Moon framing!
+      const sunOff = _lerp(mDist * 1.06, mDist * 1.14, u);
+      const sideOff = _lerp(58, 53, u);
+      const upOff = _lerp(12.0, 20.0, u);
       const cx = ep.x + toSun.x * sunOff + side.x * sideOff;
       const cy = ep.y + upOff;
       const cz = ep.z + toSun.z * sunOff + side.z * sideOff;
@@ -2300,12 +2367,11 @@ const SHOT_RECIPES = {
         for (const b of g.world._beltBands || []) { if (b) b.visible = false; }
         if (g.world.comet?.group) g.world.comet.group.visible = false;
         if (earth.aurora?.group) earth.aurora.group.visible = false;
-        // Eliminate straight salmon-brown earthTw stripe & dark-side rim artifact while preserving crisp round sunlit Blue Marble!
-        if (earth.mesh?.material?.uniforms?.uAtmoStr) earth.mesh.material.uniforms.uAtmoStr.value = 0.14;
+        if (earth.mesh?.material?.uniforms?.uAtmoStr) earth.mesh.material.uniforms.uAtmoStr.value = 0.22;
         if (earth.atmoMesh) {
           const sVis = earth.tiltPivot?.scale?.x || 1;
           earth.atmoMesh.scale.setScalar(rE * 1.006 * sVis);
-          if (earth.atmoMesh.material?.uniforms?.uStrength) earth.atmoMesh.material.uniforms.uStrength.value = 0.22;
+          if (earth.atmoMesh.material?.uniforms?.uStrength) earth.atmoMesh.material.uniforms.uStrength.value = 0.24;
           if (earth.atmoMesh.material?.uniforms?.uTwilightAmt) earth.atmoMesh.material.uniforms.uTwilightAmt.value = 0.0;
         }
         if (earth.cloudMesh) {
@@ -2331,17 +2397,17 @@ const SHOT_RECIPES = {
             if (!ch.isMesh || !ch.material?.uniforms) return;
             const un = ch.material.uniforms;
             if (un.uNearR && un.uFarR) {
-              if (un.uTime) { un.uNearR.value = 5.55; un.uFarR.value = 1.75; if (un.uAlign) un.uAlign.value = 1.75; }
-              else { un.uNearR.value = 5.75; un.uFarR.value = 1.95; if (un.uAlign) un.uAlign.value = 2.25; }
+              if (un.uTime) { un.uNearR.value = 5.45; un.uFarR.value = 1.68; if (un.uAlign) un.uAlign.value = 1.65; }
+              else { un.uNearR.value = 5.65; un.uFarR.value = 1.88; if (un.uAlign) un.uAlign.value = 2.05; }
             } else if (un.uUmbraR && un.uPenumbraR) {
-              un.uUmbraR.value = 2.4; un.uPenumbraR.value = 4.6; if (un.uAlign) un.uAlign.value = 1.25;
+              un.uUmbraR.value = 2.1; un.uPenumbraR.value = 3.7; if (un.uAlign) un.uAlign.value = 0.92;
             }
           });
         }
         cam.fov = _lerp(50, 48, u);
         cam.updateProjectionMatrix();
         cam.position.set(cx, cy, cz);
-        cam.lookAt(_lerp(ep.x, moon.worldPos.x, _lerp(0.47, 0.49, u)), ep.y + _lerp(-0.4, 1.0, u), _lerp(ep.z, moon.worldPos.z, _lerp(0.47, 0.49, u)));
+        cam.lookAt(_lerp(ep.x, moon.worldPos.x, _lerp(0.46, 0.48, u)), ep.y + _lerp(-0.4, 1.0, u), _lerp(ep.z, moon.worldPos.z, _lerp(0.46, 0.48, u)));
         g.world.followSky(cam.position);
       };
     }`

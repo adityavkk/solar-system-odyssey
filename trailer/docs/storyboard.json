@@ -213,7 +213,7 @@
     {
       "id": "S05",
       "act": 2,
-      "title": "Solo Voyage I - Jupiter UV-Cyan Polar Aurora Crown & Volcanic Io",
+      "title": "Solo Voyage I - Colossal Banded Jupiter Swirling Storms & Volcanic Io",
       "startBeat": 48,
       "endBeat": 61,
       "beats": 13,
@@ -235,7 +235,7 @@
     {
       "id": "S06",
       "act": 2,
-      "title": "Solo Voyage II - Saturn Golden Ice Rings & Turquoise Polar Aurora (Wordless Awe)",
+      "title": "Solo Voyage II - Saturn Golden Ice Rings & 3D Ring Boulders (Wordless Awe)",
       "startBeat": 61,
       "endBeat": 75,
       "beats": 14,
@@ -302,7 +302,7 @@
     {
       "id": "S09",
       "act": 2,
-      "title": "Solo Voyage V - Neptune Cobalt Bands & Volumetric Ice-Cyan Polar Aurora",
+      "title": "Solo Voyage V - Neptune Voyager-2 Cobalt Bands & Translucent Ice-Cyan Polar Aurora",
       "startBeat": 99,
       "endBeat": 111,
       "beats": 12,
@@ -324,7 +324,7 @@
     {
       "id": "S10",
       "act": 2,
-      "title": "Solo Voyage VI - Bespoke Triton Cryogeysers, Bootprints, Rover Wake & Colossal Neptune",
+      "title": "Solo Voyage VI - Bespoke Triton Pink Nitrogen Frost, Hover-Rover Wake & Colossal Neptune",
       "startBeat": 111,
       "endBeat": 124,
       "beats": 13,
@@ -369,7 +369,7 @@
     {
       "id": "S12",
       "act": 3,
-      "title": "Real Science II - Earth Night-Sky Observatory with Bold NASA & JWST Imagery",
+      "title": "Real Science II - Earth Night-Sky Observatory Silhouette, Milky Way & NASA/JWST Nebulae",
       "startBeat": 135,
       "endBeat": 146,
       "beats": 11,
@@ -927,7 +927,7 @@
       "maxDurSec": 5.2,
       "radioFilter": false,
       "pauseSec": 0.36,
-      "text": "Soft footprints mark the nitrogen frost beneath a towering blue world."
+      "text": "A quiet path across the nitrogen frost, beneath a towering blue world."
     },
     {
       "id": "V10",
@@ -982,11 +982,11 @@
       "role": "narrator",
       "voice": "blend:bm_george:0.60,bm_lewis:0.40",
       "lang": "en-gb",
-      "speed": 0.89,
-      "startSec": 101.4,
-      "maxDurSec": 4.6,
+      "speed": 0.90,
+      "startSec": 101.05,
+      "maxDurSec": 3.9,
       "radioFilter": false,
-      "pauseSec": 0.36,
+      "pauseSec": 0.32,
       "text": "Fall through fire into skies no human has breathed."
     },
     {

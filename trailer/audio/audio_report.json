@@ -39,9 +39,9 @@
     "passedContrastGe28dB": true
   },
   "monoSubVerification": {
-    "midBelow115HzRmsDbfs": -20.58,
+    "midBelow115HzRmsDbfs": -20.57,
     "sideBelow115HzRmsDbfs": -49.58,
-    "monoRejectionDb": 29.0
+    "monoRejectionDb": 29.01
   },
   "voForbiddenWindowRmsDbfs": {
     "coldOpen": {
@@ -164,11 +164,11 @@
         "id": "V09",
         "role": "narrator",
         "startSec": 60.4,
-        "endSec": 65.231,
-        "voOverDuckedScoreBs1770Lu": 9.41,
-        "voOverFullBedBs1770Lu": 8.82,
-        "voOverDuckedScore1k5kDb": 13.97,
-        "voOverFullBed1k5kDb": 12.13
+        "endSec": 65.457,
+        "voOverDuckedScoreBs1770Lu": 9.59,
+        "voOverFullBedBs1770Lu": 9.03,
+        "voOverDuckedScore1k5kDb": 14.24,
+        "voOverFullBed1k5kDb": 12.58
       },
       {
         "id": "V10",
@@ -177,8 +177,8 @@
         "endSec": 70.234,
         "voOverDuckedScoreBs1770Lu": 15.65,
         "voOverFullBedBs1770Lu": 15.26,
-        "voOverDuckedScore1k5kDb": 20.19,
-        "voOverFullBed1k5kDb": 16.44
+        "voOverDuckedScore1k5kDb": 20.2,
+        "voOverFullBed1k5kDb": 16.45
       },
       {
         "id": "V11",
@@ -213,12 +213,12 @@
       {
         "id": "V13",
         "role": "narrator",
-        "startSec": 101.4,
-        "endSec": 105.26,
-        "voOverDuckedScoreBs1770Lu": 11.9,
-        "voOverFullBedBs1770Lu": 11.2,
-        "voOverDuckedScore1k5kDb": 14.88,
-        "voOverFullBed1k5kDb": 14.78
+        "startSec": 101.05,
+        "endSec": 104.86,
+        "voOverDuckedScoreBs1770Lu": 12.02,
+        "voOverFullBedBs1770Lu": 11.28,
+        "voOverDuckedScore1k5kDb": 14.75,
+        "voOverFullBed1k5kDb": 14.67
       },
       {
         "id": "V14",
@@ -254,8 +254,8 @@
   },
   "voSummary": {
     "count": 17,
-    "minGapAllClipsSec": 1.944,
-    "minNarratorBreathingGapSec": 1.944,
+    "minGapAllClipsSec": 1.943,
+    "minNarratorBreathingGapSec": 1.943,
     "allFitStoryboardMaxDur": true,
     "allFitHardWindows": true,
     "clips": [
@@ -440,11 +440,11 @@
         "role": "narrator",
         "voice": "blend:bm_george:0.60,bm_lewis:0.40",
         "lang": "en-gb",
-        "text": "Soft footprints mark the nitrogen frost beneath a towering blue world.",
+        "text": "A quiet path across the nitrogen frost, beneath a towering blue world.",
         "clauses": 1,
         "startSec": 60.4,
-        "endSec": 65.231,
-        "actualDurSec": 4.831,
+        "endSec": 65.457,
+        "actualDurSec": 5.057,
         "maxDurSec": 5.2,
         "hardWindowMaxSec": 6.15,
         "speedUsed": 0.89,
@@ -477,7 +477,7 @@
         "fitsHardWindow": true,
         "radioFilter": false,
         "file": "trailer/audio/vo/V10.wav",
-        "gapFromPrevSec": 2.169
+        "gapFromPrevSec": 1.943
       },
       {
         "id": "V11",
@@ -534,7 +534,7 @@
         "endSec": 95.399,
         "actualDurSec": 2.449,
         "maxDurSec": 2.46,
-        "hardWindowMaxSec": 7.6,
+        "hardWindowMaxSec": 7.25,
         "speedUsed": 0.93,
         "pauseSecUsed": 0.225,
         "pausesTightened": true,
@@ -552,20 +552,20 @@
         "lang": "en-gb",
         "text": "Fall through fire into skies no human has breathed.",
         "clauses": 1,
-        "startSec": 101.4,
-        "endSec": 105.26,
-        "actualDurSec": 3.86,
-        "maxDurSec": 4.6,
-        "hardWindowMaxSec": 7.75,
-        "speedUsed": 0.89,
-        "pauseSecUsed": 0.36,
+        "startSec": 101.05,
+        "endSec": 104.86,
+        "actualDurSec": 3.81,
+        "maxDurSec": 3.9,
+        "hardWindowMaxSec": 8.1,
+        "speedUsed": 0.9,
+        "pauseSecUsed": 0.32,
         "pausesTightened": false,
         "atempoUsed": 1.0,
         "fitsMaxDur": true,
         "fitsHardWindow": true,
         "radioFilter": false,
         "file": "trailer/audio/vo/V13.wav",
-        "gapFromPrevSec": 6.001
+        "gapFromPrevSec": 5.651
       },
       {
         "id": "V14",
@@ -587,7 +587,7 @@
         "fitsHardWindow": true,
         "radioFilter": false,
         "file": "trailer/audio/vo/V14.wav",
-        "gapFromPrevSec": 4.74
+        "gapFromPrevSec": 5.14
       },
       {
         "id": "V15",

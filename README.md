@@ -17,7 +17,7 @@
 
 <br />
 
-*Take the helm and wander a living 3D cosmos. Glide beneath Earth's volumetric emerald-violet polar auroras, launch a Saturn V into a live Keplerian orbit, drift past Jupiter's UV-cyan aurora crown, Saturn's golden ice rings, active Comet 67P, bespoke Ceres, Neptune's ice-cyan aurora, Triton, and Titan's golden methane sea, explore real J2000 astronomy, genuine NASA/JWST night-sky photography, and an interactive 3D Universe Scale Lab (from DNA to 93 billion light-years), then leave the Sun behind for Andromeda and TRAPPIST-1e. Instant play, zero install, works offline.*
+*Take the helm and wander a living 3D cosmos. Glide beneath Earth's volumetric emerald-violet polar auroras, launch a Saturn V into a live Keplerian orbit, drift past Jupiter's swirling storms and volcanic Io, Saturn's golden ice rings, active Comet 67P, bespoke Ceres, Neptune's cobalt polar aurora, Triton's pink nitrogen frost, and Titan's golden methane sea, explore real J2000 astronomy, genuine NASA/JWST night-sky photography, and an interactive 3D Universe Scale Lab (from DNA to 93 billion light-years), then leave the Sun behind for Andromeda and TRAPPIST-1e. Instant play, zero install, works offline.*
 
 </div>
 
@@ -55,18 +55,18 @@
       <sub><b>Volumetric Polar Auroras &amp; Twilight:</b> Emerald-to-violet aurora curtains over Earth's dark pole, Black Marble city lights, and Rayleigh twilight limb</sub>
     </td>
     <td width="50%" align="center">
-      <img src="trailer/gallery/saturn-rings.jpg" alt="Starship Banking Over Saturn's Golden Rings, 3D Ice Boulders, and Turquoise Polar Aurora" width="100%" />
-      <sub><b>Threading Saturn's Golden Rings:</b> Bank your starship across sunlit ring arcs, 3D ice boulders, and Saturn's turquoise polar aurora</sub>
+      <img src="trailer/gallery/saturn-rings.jpg" alt="Starship Banking Over Saturn's Sunlit Golden Rings and 3D Ice Boulders" width="100%" />
+      <sub><b>Threading Saturn's Golden Rings:</b> Bank your starship across sunlit ring arcs, the Cassini Division, and tumbling 3D ice boulders</sub>
     </td>
   </tr>
   <tr>
     <td width="50%" align="center">
-      <img src="trailer/gallery/jupiter-io-orbit.jpg" alt="Colossal Banded Jupiter with UV-Cyan Polar Aurora Crown and Volcanic Io" width="100%" />
-      <sub><b>Jupiter Aurora Crown &amp; Volcanic Io:</b> Drift past swirling jovian storms, UV-cyan polar auroras, and orbiting volcanic Io</sub>
+      <img src="trailer/gallery/jupiter-io-orbit.jpg" alt="Colossal Banded Jupiter Swirling Storms and Volcanic Sulfur Io" width="100%" />
+      <sub><b>Jupiter Storms &amp; Volcanic Io:</b> Drift past swirling jovian cloud belts, ancient storm bands, and orbiting volcanic Io</sub>
     </td>
     <td width="50%" align="center">
-      <img src="trailer/gallery/triton-neptune.jpg" alt="Bespoke Triton Cryovolcanic Moon with Hover-Rover, Nitrogen Geyser, and Colossal Azure Neptune" width="100%" />
-      <sub><b>Bespoke Triton &amp; Colossal Neptune:</b> Cantaloupe nitrogen-ice ridges, bootprints, Hover-Rover ice wake, Mahilani cryogeysers, and azure Neptune</sub>
+      <img src="trailer/gallery/triton-neptune.jpg" alt="Bespoke Triton Pink Nitrogen-Ice Frost, Hover-Rover, and Colossal Cobalt Neptune" width="100%" />
+      <sub><b>Bespoke Triton &amp; Colossal Neptune:</b> Cantaloupe nitrogen-ice ridges, Hover-Rover ice wake, and colossal Voyager-style cobalt Neptune</sub>
     </td>
   </tr>
   <tr>
@@ -75,8 +75,8 @@
       <sub><b>Bespoke Ceres &amp; NASA Dawn:</b> Gleaming white Cerealia Facula domes in Occator Crater, Ahuna Mons cryovolcano, and Dawn's xenon-ion orbiter</sub>
     </td>
     <td width="50%" align="center">
-      <img src="trailer/gallery/nasa-observatory.jpg" alt="Earth Observatory Real Hubble and JWST Sky Photos with Constellations" width="100%" />
-      <sub><b>Earth Observatory &amp; NASA Imagery:</b> Trace glowing constellations and inspect real Hubble &amp; JWST photographs right in the night sky</sub>
+      <img src="trailer/gallery/nasa-observatory.jpg" alt="Earth Night-Sky Observatory Pine Silhouette, Milky Way, Orion Constellation, and NASA/JWST Nebulae" width="100%" />
+      <sub><b>Earth Observatory &amp; NASA Imagery:</b> Gaze past silhouetted pines at glowing constellations, the Milky Way, and real Hubble &amp; JWST nebulae</sub>
     </td>
   </tr>
   <tr>
