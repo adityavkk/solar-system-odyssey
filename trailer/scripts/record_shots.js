@@ -1002,18 +1002,25 @@ const SHOT_RECIPES = {
           if (n.group) n.group.visible = true;
           if (n.cardMesh) {
             n.cardMesh.visible = true;
-            n.cardMesh.scale.setScalar(Math.max(n.curScale || 1.0, 1.32));
+            n.cardMesh.scale.setScalar(Math.max(n.curScale || 1.0, 1.85));
           }
-          if (n.cardMat?.uniforms?.uOpacity) n.cardMat.uniforms.uOpacity.value = Math.max(n.cardMat.uniforms.uOpacity.value, 0.94);
+          if (n.cardMat?.uniforms?.uOpacity) n.cardMat.uniforms.uOpacity.value = Math.max(n.cardMat.uniforms.uOpacity.value, 0.96);
           if (n.haloMesh) n.haloMesh.visible = true;
-          if (n.haloMat?.uniforms?.uAlpha) n.haloMat.uniforms.uAlpha.value = Math.min(n.haloMat.uniforms.uAlpha.value, 0.44);
+          if (n.haloMat?.uniforms?.uAlpha) n.haloMat.uniforms.uAlpha.value = Math.min(n.haloMat.uniforms.uAlpha.value, 0.48);
         }
         for (const cn of sg._constNodes || []) {
           if (!cn.aboveHorizon) continue;
           for (const em of cn.edgeMeshes || []) {
             if (em.aboveHorizon && em.mat?.uniforms?.uOpacity) {
-              em.mat.uniforms.uOpacity.value = 0.72;
+              em.mat.uniforms.uOpacity.value = 0.96;
+              em.mesh.scale.x = 2.4;
+              em.mesh.scale.z = 2.4;
               em.mesh.visible = true;
+            }
+          }
+          for (const sm of cn.starMeshes || []) {
+            if (sm.aboveHorizon && sm.mat?.uniforms?.uBoost) {
+              sm.mat.uniforms.uBoost.value = 1.65;
             }
           }
         }
@@ -1138,10 +1145,17 @@ const SHOT_RECIPES = {
         s.curLogScale = s.targetLogScale = 4.92;
         s.yaw = -0.14; s.pitch = 0.20;
       }
-      // Studio front-3/4 sun lighting so Earth's bright blue oceans & sunlit continents shine vividly!
+      // Studio frontal sun lighting + radiant Blue Marble luminance lift so Earth gleams brightly beside ringed Saturn & Jupiter!
       for (const [id, ent] of s.entries || []) {
-        if (ent?.mainMat?.uniforms?.uSunDir) ent.mainMat.uniforms.uSunDir.value.set(0.18, 0.44, 0.88).normalize();
-        if (id === 'earth' && f <= 2 && ent?.bodyHolder) ent.bodyHolder.rotation.y = 2.05;
+        if (ent?.mainMat?.uniforms?.uSunDir) ent.mainMat.uniforms.uSunDir.value.set(0.08, 0.28, 0.96).normalize();
+        if (id === 'earth' && ent?.mainMat && !ent.mainMat.userData?.__v2BrightEarthS12) {
+          ent.mainMat.userData = Object.assign({}, ent.mainMat.userData, { __v2BrightEarthS12: true });
+          ent.mainMat.fragmentShader = ent.mainMat.fragmentShader
+            .replace('vec3 texCol = texture2D(uMap, vUv).rgb;', 'vec3 texCol = pow(max(texture2D(uMap, vUv).rgb, vec3(0.002)), vec3(0.56)) * 1.68 + vec3(0.04, 0.11, 0.22);')
+            .replace('float wrap = 0.24 + 0.86 * pow(ndl, 0.85);', 'float wrap = 0.52 + 0.76 * pow(ndl, 0.65);');
+          ent.mainMat.needsUpdate = true;
+        }
+        if (id === 'earth' && f <= 2 && ent?.bodyHolder) ent.bodyHolder.rotation.y = 2.65;
       }
       s.flight = null;
       s.curLogScale = s.targetLogScale = _lerp(4.92, 4.78, u);
@@ -1260,8 +1274,9 @@ const SHOT_RECIPES = {
       const u = _cruise(f / Math.max(1, total - 1));
       // Start drop at tSim=0.72s on frame 0 (balls at 97% height) so Earth lands at 3.80s AND Mars lands at 6.61s (0.89s cleanly BEFORE the S13->S14 dissolve)!
       if (s.dropState && f <= 2) s.dropState.tSim = 0.72;
-      // Rotate Scale Lab sun key light squarely onto camera-facing day side AND lift Earth's low-albedo ocean luminance
-      // so Earth gleams as a radiant sunlit Blue Marble right beside crimson Mars!
+      // Consistent frontal studio lighting on BOTH Earth and Mars:
+      // - Radiant Blue Marble Earth (Africa, Arabia, India, Asia, Australia, luminous oceans)
+      // - High-detail procedural NASA-grade Mars (rust plateaus, basalt basins, Valles Marineris canyon, impact craters & crisp white polar ice caps!)
       for (const [id, ent] of s.entries || []) {
         if (ent?.mainMat?.uniforms?.uSunDir) ent.mainMat.uniforms.uSunDir.value.set(0.08, 0.28, 0.96).normalize();
         if (id === 'earth' && ent?.mainMat && !ent.mainMat.userData?.__v2BrightEarth) {
@@ -1269,6 +1284,57 @@ const SHOT_RECIPES = {
           ent.mainMat.fragmentShader = ent.mainMat.fragmentShader
             .replace('vec3 texCol = texture2D(uMap, vUv).rgb;', 'vec3 texCol = pow(max(texture2D(uMap, vUv).rgb, vec3(0.002)), vec3(0.60)) * 1.55 + vec3(0.02, 0.06, 0.13);')
             .replace('float wrap = 0.24 + 0.86 * pow(ndl, 0.85);', 'float wrap = 0.44 + 0.78 * pow(ndl, 0.68);');
+          ent.mainMat.needsUpdate = true;
+        }
+        if (id === 'mars' && ent?.mainMat && !ent.mainMat.userData?.__v2TexturedMars) {
+          ent.mainMat.userData = Object.assign({}, ent.mainMat.userData, { __v2TexturedMars: true });
+          ent.mainMat.fragmentShader = \`
+            uniform vec3 uSunDir; uniform vec3 uRimColor; uniform float uOpacity; uniform float uHolo; uniform float uSelected;
+            varying vec2 vUv; varying vec3 vNormal; varying vec3 vWorldPos;
+            float mh3(vec3 p){ return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453123); }
+            float mn3(vec3 p){
+              vec3 i = floor(p), f = fract(p);
+              f = f * f * (3.0 - 2.0 * f);
+              return mix(
+                mix(mix(mh3(i), mh3(i + vec3(1,0,0)), f.x), mix(mh3(i + vec3(0,1,0)), mh3(i + vec3(1,1,0)), f.x), f.y),
+                mix(mix(mh3(i + vec3(0,0,1)), mh3(i + vec3(1,0,1)), f.x), mix(mh3(i + vec3(0,1,1)), mh3(i + vec3(1,1,1)), f.x), f.y),
+                f.z);
+            }
+            float mfbm3(vec3 p){
+              float v = 0.0, a = 0.5;
+              for (int k = 0; k < 5; k++) { v += a * mn3(p); p = p * 2.03 + vec3(1.7, -2.3, 1.1); a *= 0.5; }
+              return v;
+            }
+            void main() {
+              vec3 N = normalize(vNormal);
+              vec3 V = normalize(cameraPosition - vWorldPos);
+              // True isotropic 3D unit-sphere coordinates (zero seam, zero pole pinch, zero shear!)
+              float lon = vUv.x * 6.2831853;
+              float lat = (vUv.y - 0.5) * 3.14159265;
+              vec3 sp = vec3(cos(lat) * cos(lon), sin(lat), cos(lat) * sin(lon));
+              float nBig = mfbm3(sp * 2.4 + vec3(0.4, 0.2, 0.9));
+              float nMid = mfbm3(sp * 6.2 + vec3(-1.4, 2.1, 0.7));
+              float nFine = mfbm3(sp * 17.0 + vec3(3.1, -1.8, 2.4));
+              // Dark basaltic maria (Syrtis Major / Acidalia), rust-ochre plains, dusty highlands
+              vec3 darkBasalt = vec3(0.38, 0.16, 0.09);
+              vec3 rustMid = vec3(0.76, 0.34, 0.16);
+              vec3 ochreHigh = vec3(0.93, 0.56, 0.31);
+              vec3 albedo = mix(darkBasalt, rustMid, smoothstep(0.34, 0.60, nBig));
+              albedo = mix(albedo, ochreHigh, smoothstep(0.46, 0.76, nMid * 0.62 + nBig * 0.38));
+              // Valles Marineris equatorial rift canyon scar + volcanic caldera relief
+              float rift = exp(-pow((lat + 0.12 - 0.05 * sin(lon * 3.0)) * 16.0, 2.0)) * smoothstep(0.15, 0.72, cos(lon - 1.15));
+              albedo = mix(albedo, vec3(0.24, 0.09, 0.05), rift * 0.64);
+              albedo *= (0.84 + 0.32 * nFine);
+              // Crisp white north & south CO2 polar ice caps with ragged organic edge
+              float polar = smoothstep(0.84, 0.93, abs(sp.y) + (nMid - 0.5) * 0.11);
+              albedo = mix(albedo, vec3(0.95, 0.93, 0.90), polar * 0.90);
+              // Exact same frontal lighting model as Earth so both worlds share 100% consistent illumination!
+              float ndl = max(dot(N, uSunDir), 0.0);
+              float wrap = 0.44 + 0.78 * pow(ndl, 0.68);
+              float fres = pow(1.0 - max(dot(N, V), 0.0), 2.8);
+              vec3 col = albedo * wrap + vec3(0.98, 0.62, 0.38) * fres * 0.34;
+              gl_FragColor = vec4(col, uOpacity);
+            }\`;
           ent.mainMat.needsUpdate = true;
         }
         if (id === 'earth' && f <= 2 && ent?.bodyHolder) ent.bodyHolder.rotation.y = 2.65;
@@ -1690,8 +1756,11 @@ const SHOT_RECIPES = {
     }`
   },
 
-  S20: {
-    stillAt: 0.72,
+  // S20a + S20b: Seamless optical cross-dissolve from Barred-Spiral Milky Way -> Tilted Hubble Andromeda M31!
+  // Zero mid-shot flash sprite (no luminance spike); stitched with 0.65s (39f) xfade=fade -> exact 413 frames (6.883 s)!
+  S20a: {
+    stillAt: 0.55,
+    framesOverride: 204,
     warmupFrames: 24,
     settleFirstFrame: true,
     setupJs: `
@@ -1700,196 +1769,33 @@ const SHOT_RECIPES = {
       window.SeamlessCosmicZoom.enter(0.75);
       window.SeamlessCosmicZoom.scale = 0.75;
       window.SeamlessCosmicZoom.targetScale = 0.75;
-      window.__s20SwitchedM31 = false;
+      if (window.__s18GoldFlash) window.__s18GoldFlash.visible = false;
+      if (window.__s18M31Flash) window.__s18M31Flash.visible = false;
     `,
     onFrameJs: `(f, t, total, dt) => {
       ${HERMITE_JS}
       const g = window.__cosmicGame;
       const scz = window.SeamlessCosmicZoom;
-      const cutT = 3.05;
-      const flashWin = 0.16;
-      if (t < cutT) {
-        const lu = _cruise(t / cutT);
-        if (scz) {
-          const s = _lerp(0.75, 0.90, lu);
-          scz.scale = s;
-          scz.targetScale = s;
-        }
-        const fIn = Math.max(0, (t - (cutT - flashWin)) / flashWin);
-        g.composer.bloomStrength = _lerp(0.62, 1.95, fIn * fIn);
-        g.composer.flash = 0;
-        g.G.camAz = _lerp(0.78, 1.42, lu);
-        g.G.camEl = _lerp(0.50, 0.64, lu);
-        window.__trailerPreRender = (sc, cam) => {
-          if (fIn > 0.005 && g.world.sunCorona) {
-            if (!window.__s18GoldFlash) {
-              const fm = g.world.sunCorona.material.clone();
-              fm.uniforms = { uAmp: { value: 0 } };
-              fm.blending = 2;
-              fm.transparent = true;
-              fm.depthTest = false;
-              fm.depthWrite = false;
-              fm.fragmentShader = \`
-                uniform float uAmp;
-                varying vec2 vUv;
-                void main() {
-                  vec2 p = vUv * 2.0;
-                  float r = length(p);
-                  float core = exp(-r * r * 3.8);
-                  float halo = exp(-r * r * 1.15) * 0.62;
-                  vec3 col = mix(vec3(1.0, 0.64, 0.14), vec3(1.0, 0.95, 0.72), clamp(core * 1.2, 0.0, 1.0));
-                  float a = clamp((core + halo) * uAmp, 0.0, 1.0) * smoothstep(1.0, 0.12, r);
-                  gl_FragColor = vec4(col * a * 1.45, a);
-                }\`;
-              fm.needsUpdate = true;
-              const fsp = new g.world.sunCorona.constructor(g.world.sunCorona.geometry, fm);
-              fsp.renderOrder = 99;
-              sc.add(fsp);
-              window.__s18GoldFlash = fsp;
-            }
-            const fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(cam.quaternion);
-            window.__s18GoldFlash.visible = true;
-            window.__s18GoldFlash.position.copy(cam.position).addScaledVector(fwd, 120);
-            window.__s18GoldFlash.scale.set(220, 220, 1);
-            window.__s18GoldFlash.material.uniforms.uAmp.value = fIn * fIn * 1.25;
-          } else if (window.__s18GoldFlash) {
-            window.__s18GoldFlash.visible = false;
-          }
-          if (scz?._layers) {
-            if (scz._layers.ringMat1) scz._layers.ringMat1.opacity = 0;
-            if (scz._layers.ringMat2) scz._layers.ringMat2.opacity = 0;
-            if (scz._layers.solRingMat) scz._layers.solRingMat.opacity = 0;
-            if (scz._layers.mwCoreMat) scz._layers.mwCoreMat.opacity = 0.25;
-            if (scz._layers.mwMat?.uniforms?.uOpacity) scz._layers.mwMat.uniforms.uOpacity.value = 1.0;
-            if (!window.__mwSpiralDisc && scz._layers.mwDisc && g.world.sunCorona) {
-              const mat = g.world.sunCorona.material.clone();
-              mat.uniforms = { uTime: { value: 0 } };
-              mat.blending = 1;
-              mat.transparent = true;
-              mat.depthWrite = false;
-              mat.depthTest = true;
-              mat.side = 2;
-              mat.vertexShader = \`
-                varying vec2 vUv;
-                void main() {
-                  vUv = uv - 0.5;
-                  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-                }\`;
-              mat.fragmentShader = \`
-                varying vec2 vUv;
-                float h2(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-                float n2(vec2 p){
-                  vec2 i = floor(p), f = fract(p);
-                  f = f * f * (3.0 - 2.0 * f);
-                  return mix(mix(h2(i), h2(i + vec2(1.0, 0.0)), f.x),
-                             mix(h2(i + vec2(0.0, 1.0)), h2(i + vec2(1.0, 1.0)), f.x), f.y);
-                }
-                float fbm(vec2 p){
-                  float v = 0.0, a = 0.5;
-                  for (int i = 0; i < 4; i++) { v += a * n2(p); p = p * 2.05 + vec2(1.7, -1.1); a *= 0.5; }
-                  return v;
-                }
-                void main() {
-                  vec2 p = vUv * 2.0;
-                  float r = length(p);
-                  if (r > 0.99) discard;
-                  float ang = atan(p.y, p.x);
-                  vec2 av = vec2(cos(ang), sin(ang));
-                  vec2 pb = vec2(p.x * 0.68 + p.y * 0.36, -p.x * 0.36 + p.y * 0.68);
-                  float bar = exp(-(pb.x * pb.x * 9.0 + pb.y * pb.y * 42.0)) * 0.85;
-                  float twist = log(max(r, 0.025)) * 4.4;
-                  float a2 = 0.5 + 0.5 * cos(2.0 * ang - twist);
-                  float a4 = 0.5 + 0.5 * cos(4.0 * ang - twist * 1.08 + 0.8);
-                  float clouds = fbm(p * 8.5 + av * 1.4);
-                  float dust = clamp(pow(0.5 + 0.5 * cos(2.0 * ang - twist + 1.05), 2.0) * smoothstep(0.08, 0.24, r) * (0.4 + 0.8 * fbm(p * 11.0 + av)), 0.0, 0.80);
-                  float arms = (pow(a2, 2.0) * 0.85 + pow(a4, 2.4) * 0.62 + 0.14) * smoothstep(0.06, 0.22, r) * exp(-r * 1.35);
-                  float h2k = pow(fbm(p * 18.0 + 2.1), 4.0) * arms * 2.4;
-                  vec3 armCol = mix(vec3(0.95, 0.78, 0.52), vec3(0.46, 0.76, 1.0), smoothstep(0.18, 0.62, r));
-                  vec3 col = vec3(1.0, 0.90, 0.64) * bar
-                           + armCol * arms * (0.48 + 0.85 * clouds)
-                           + vec3(0.98, 0.42, 0.68) * h2k;
-                  col = mix(col, vec3(0.07, 0.04, 0.03), dust * 0.74);
-                  col = col / (vec3(1.0) + col * 0.32);
-                  float alpha = clamp((bar + arms * 1.25 + h2k) * smoothstep(0.98, 0.44, r), 0.0, 0.92);
-                  gl_FragColor = vec4(col, alpha);
-                }\`;
-              mat.needsUpdate = true;
-              const md = new g.world.sunCorona.constructor(g.world.sunCorona.geometry, mat);
-              md.rotation.x = -Math.PI * 0.5;
-              md.scale.set(27000, 27000, 1);
-              md.renderOrder = 3;
-              scz._layers.mwDisc.add(md);
-              window.__mwSpiralDisc = md;
-            }
-            if (window.__mwSpiralDisc) window.__mwSpiralDisc.visible = true;
-          }
-          scz?._cosmicGroup?.traverse?.(o => {
-            if (o.isMesh && (o.geometry?.type === 'RingGeometry' || o.geometry?.type === 'TorusGeometry')) o.visible = false;
-          });
-        };
-      } else {
-        if (!window.__s20SwitchedM31) {
-          window.__s20SwitchedM31 = true;
-          window.__trailerPreRender = null;
-          if (window.__mwSpiralDisc) window.__mwSpiralDisc.visible = false;
-          if (window.__s18GoldFlash) window.__s18GoldFlash.visible = false;
-          try { scz?.exitToExternal?.(); } catch {}
-          g.galaxyExplorer.open('wonders', 'andromeda');
-          g.galaxyExplorer.camAz = 0.20;
-          g.galaxyExplorer.camEl = 0.48;
-          g.galaxyExplorer.camDist = 25.0;
-          window.__m31SpiralDisc = null;
-          window.__s18M31Flash = null;
-        }
-        const lu = _cruise((t - cutT) / Math.max(0.5, total / 60 - cutT));
-        const flashOut = Math.max(0, 1.0 - (t - cutT) / 0.22);
-        g.composer.flash = 0;
-        g.galaxyExplorer.camAz = _lerp(0.20, 0.80, lu);
-        g.galaxyExplorer.camEl = _lerp(0.48, 0.32, lu);
-        g.galaxyExplorer.camDist = _lerp(25.0, 17.5, lu);
-        g.composer.bloomStrength = _lerp(0.38, 1.65, flashOut * flashOut);
-        if (g.galaxyExplorer.scene) {
-          if (flashOut > 0.005 && g.world.sunCorona) {
-            if (!window.__s18M31Flash) {
-              const fm = g.world.sunCorona.material.clone();
-              fm.uniforms = { uAmp: { value: 0 } };
-              fm.blending = 2;
-              fm.transparent = true;
-              fm.depthTest = false;
-              fm.depthWrite = false;
-              fm.fragmentShader = \`
-                uniform float uAmp;
-                varying vec2 vUv;
-                void main() {
-                  vec2 p = vUv * 2.0;
-                  float r = length(p);
-                  float core = exp(-r * r * 3.4);
-                  float halo = exp(-r * r * 1.1) * 0.58;
-                  vec3 col = mix(vec3(1.0, 0.64, 0.14), vec3(1.0, 0.95, 0.72), clamp(core * 1.2, 0.0, 1.0));
-                  float a = clamp((core + halo) * uAmp, 0.0, 1.0) * smoothstep(1.0, 0.10, r);
-                  gl_FragColor = vec4(col * a * 1.45, a);
-                }\`;
-              fm.needsUpdate = true;
-              const fsp = new g.world.sunCorona.constructor(g.world.sunCorona.geometry, fm);
-              fsp.renderOrder = 99;
-              g.galaxyExplorer.root.add(fsp);
-              window.__s18M31Flash = fsp;
-            }
-            window.__s18M31Flash.visible = true;
-            window.__s18M31Flash.position.set(0, 0, 0);
-            window.__s18M31Flash.scale.set(42, 42, 1);
-            window.__s18M31Flash.material.uniforms.uAmp.value = flashOut * flashOut * 1.25;
-          } else if (window.__s18M31Flash) {
-            window.__s18M31Flash.visible = false;
-          }
-          g.galaxyExplorer.scene.traverse(obj => {
-            if (obj.isSprite) obj.visible = false;
-            if (obj.isPoints && obj.material) {
-              if (typeof obj.material.size === 'number') obj.material.size = Math.min(obj.material.size, 0.24);
-              obj.material.opacity = 0.65;
-            }
-          });
-          if (!window.__m31SpiralDisc && g.world.sunCorona) {
+      const lu = _cruise(f / Math.max(1, total - 1));
+      if (scz) {
+        const s = _lerp(0.75, 0.89, lu);
+        scz.scale = s;
+        scz.targetScale = s;
+      }
+      g.composer.bloomStrength = 0.62;
+      g.composer.flash = 0;
+      g.G.camAz = _lerp(0.78, 1.44, lu);
+      g.G.camEl = _lerp(0.50, 0.64, lu);
+      window.__trailerPreRender = (sc, cam) => {
+        if (window.__s18GoldFlash) window.__s18GoldFlash.visible = false;
+        if (window.__s18M31Flash) window.__s18M31Flash.visible = false;
+        if (scz?._layers) {
+          if (scz._layers.ringMat1) scz._layers.ringMat1.opacity = 0;
+          if (scz._layers.ringMat2) scz._layers.ringMat2.opacity = 0;
+          if (scz._layers.solRingMat) scz._layers.solRingMat.opacity = 0;
+          if (scz._layers.mwCoreMat) scz._layers.mwCoreMat.opacity = 0.25;
+          if (scz._layers.mwMat?.uniforms?.uOpacity) scz._layers.mwMat.uniforms.uOpacity.value = 1.0;
+          if (!window.__mwSpiralDisc && scz._layers.mwDisc && g.world.sunCorona) {
             const mat = g.world.sunCorona.material.clone();
             mat.uniforms = { uTime: { value: 0 } };
             mat.blending = 1;
@@ -1904,7 +1810,6 @@ const SHOT_RECIPES = {
                 gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
               }\`;
             mat.fragmentShader = \`
-              uniform float uTime;
               varying vec2 vUv;
               float h2(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
               float n2(vec2 p){
@@ -1915,65 +1820,168 @@ const SHOT_RECIPES = {
               }
               float fbm(vec2 p){
                 float v = 0.0, a = 0.5;
-                for (int i = 0; i < 5; i++) { v += a * n2(p); p = p * 2.06 + vec2(1.3, -0.9); a *= 0.5; }
+                for (int i = 0; i < 4; i++) { v += a * n2(p); p = p * 2.05 + vec2(1.7, -1.1); a *= 0.5; }
                 return v;
               }
               void main() {
-                vec2 raw = vUv * 2.0;
-                float cR = 0.914, sR = -0.406;
-                vec2 pr = vec2(raw.x * cR - raw.y * sR, raw.x * sR + raw.y * cR);
-                vec2 p = vec2(pr.x * 1.12, pr.y * 2.20);
+                vec2 p = vUv * 2.0;
                 float r = length(p);
+                if (r > 0.99) discard;
                 float ang = atan(p.y, p.x);
-                vec2 dM32 = (pr - vec2(0.18, -0.25)) * vec2(2.6, 3.2);
-                float m32 = exp(-dot(dM32, dM32) * 85.0) * 0.42 + exp(-dot(dM32, dM32) * 18.0) * 0.12;
-                vec2 dM110 = (pr - vec2(-0.28, 0.34)) * vec2(1.6, 2.5);
-                float m110 = exp(-dot(dM110, dM110) * 55.0) * 0.30 + exp(-dot(dM110, dM110) * 12.0) * 0.10;
-                float satAlpha = clamp(m32 + m110, 0.0, 0.62);
-                vec3 satCol = vec3(0.96, 0.90, 0.80) * m32 + vec3(0.80, 0.86, 0.98) * m110;
-                if (r > 0.99) {
-                  if (satAlpha < 0.008) discard;
-                  gl_FragColor = vec4(satCol, satAlpha);
-                  return;
-                }
-                vec2 angVec = vec2(cos(ang), sin(ang));
-                float warp = (fbm(p * 4.8 + angVec * 0.9) - 0.5) * 1.25;
-                float twist = log(max(r, 0.02)) * 5.6 + warp;
-                float arm2 = 0.5 + 0.5 * cos(2.0 * ang - twist);
-                float arm3 = 0.5 + 0.5 * cos(3.0 * ang - twist * 1.15 + 1.4);
-                float arm5 = 0.5 + 0.5 * cos(5.0 * ang - twist * 0.95 - 0.8);
-                float dustTex = fbm(p * 13.5 + angVec * 1.6 + vec2(r * 4.2, -r * 3.1));
-                float dustWave = 0.5 + 0.5 * cos(2.0 * ang - twist + 1.20);
-                float dustFil = pow(fbm(p * 18.0 - angVec * 1.1), 1.5);
-                float dustAbsorb = clamp((pow(dustWave, 1.8) * 0.72 + dustFil * 0.45) * smoothstep(0.05, 0.18, r) * smoothstep(0.92, 0.25, r) * (0.45 + 0.85 * dustTex), 0.0, 0.88);
-                float starCloud = fbm(p * 11.0 + vec2(cos(ang - twist * 0.22), sin(ang - twist * 0.22)) * 1.8);
-                float fineStars = pow(fbm(p * 32.0 + 3.7), 3.1);
-                float armMask = (pow(arm2, 1.9) * 0.65 + pow(arm3, 2.2) * 0.42 + pow(arm5, 2.6) * 0.28 + 0.16) * smoothstep(0.04, 0.18, r) * exp(-r * 1.38);
-                float h2Knots = pow(fbm(p * 24.0 + 1.9), 4.2) * armMask * smoothstep(0.14, 0.34, r) * 3.4;
-                float nucleus = exp(-r * r * 140.0) * 0.92;
-                float bulge = exp(-(p.x * p.x * 13.0 + p.y * p.y * 20.0)) * 0.68 * (1.0 - dustAbsorb * 0.44);
-                float diskHalo = exp(-r * 1.85) * 0.22;
-                vec3 armCol = mix(vec3(0.76, 0.82, 0.98), vec3(0.30, 0.52, 0.98), smoothstep(0.16, 0.58, r));
-                vec3 col = vec3(1.0, 0.96, 0.88) * nucleus
-                         + vec3(0.96, 0.82, 0.64) * bulge
-                         + armCol * (diskHalo + armMask * (0.38 + 0.98 * starCloud) + fineStars * armMask * 2.2)
-                         + vec3(0.98, 0.36, 0.72) * h2Knots;
-                col = mix(col, vec3(0.055, 0.030, 0.038), dustAbsorb * 0.85);
-                col = col / (vec3(1.0) + col * 0.28) + satCol;
-                float edgeFade = smoothstep(0.98, 0.44, r);
-                float a = clamp(max((nucleus + bulge + diskHalo * 1.35 + armMask * 1.35 + h2Knots) * edgeFade, satAlpha), 0.0, 0.96);
-                gl_FragColor = vec4(col, a);
+                vec2 av = vec2(cos(ang), sin(ang));
+                vec2 pb = vec2(p.x * 0.68 + p.y * 0.36, -p.x * 0.36 + p.y * 0.68);
+                float bar = exp(-(pb.x * pb.x * 9.0 + pb.y * pb.y * 42.0)) * 0.85;
+                float twist = log(max(r, 0.025)) * 4.4;
+                float a2 = 0.5 + 0.5 * cos(2.0 * ang - twist);
+                float a4 = 0.5 + 0.5 * cos(4.0 * ang - twist * 1.08 + 0.8);
+                float clouds = fbm(p * 8.5 + av * 1.4);
+                float dust = clamp(pow(0.5 + 0.5 * cos(2.0 * ang - twist + 1.05), 2.0) * smoothstep(0.08, 0.24, r) * (0.4 + 0.8 * fbm(p * 11.0 + av)), 0.0, 0.80);
+                float arms = (pow(a2, 2.0) * 0.85 + pow(a4, 2.4) * 0.62 + 0.14) * smoothstep(0.06, 0.22, r) * exp(-r * 1.35);
+                float h2k = pow(fbm(p * 18.0 + 2.1), 4.0) * arms * 2.4;
+                vec3 armCol = mix(vec3(0.95, 0.78, 0.52), vec3(0.46, 0.76, 1.0), smoothstep(0.18, 0.62, r));
+                vec3 col = vec3(1.0, 0.90, 0.64) * bar
+                         + armCol * arms * (0.48 + 0.85 * clouds)
+                         + vec3(0.98, 0.42, 0.68) * h2k;
+                col = mix(col, vec3(0.07, 0.04, 0.03), dust * 0.74);
+                col = col / (vec3(1.0) + col * 0.32);
+                float alpha = clamp((bar + arms * 1.25 + h2k) * smoothstep(0.98, 0.44, r), 0.0, 0.92);
+                gl_FragColor = vec4(col, alpha);
               }\`;
             mat.needsUpdate = true;
-            const disc = new g.world.sunCorona.constructor(g.world.sunCorona.geometry, mat);
-            disc.rotation.set(-Math.PI * 0.5 + 0.38, 0.08, 0.12);
-            disc.scale.set(66, 66, 1);
-            disc.renderOrder = 2;
-            g.galaxyExplorer.root.add(disc);
-            window.__m31SpiralDisc = disc;
+            const md = new g.world.sunCorona.constructor(g.world.sunCorona.geometry, mat);
+            md.rotation.x = -Math.PI * 0.5;
+            md.scale.set(27000, 27000, 1);
+            md.renderOrder = 3;
+            scz._layers.mwDisc.add(md);
+            window.__mwSpiralDisc = md;
           }
-          if (window.__m31SpiralDisc) window.__m31SpiralDisc.rotation.z = 0.08 + lu * 0.26;
+          if (window.__mwSpiralDisc) window.__mwSpiralDisc.visible = true;
         }
+        scz?._cosmicGroup?.traverse?.(o => {
+          if (o.isMesh && (o.geometry?.type === 'RingGeometry' || o.geometry?.type === 'TorusGeometry')) o.visible = false;
+        });
+      };
+    }`
+  },
+
+  S20b: {
+    stillAt: 0.58,
+    framesOverride: 248,
+    warmupFrames: 24,
+    settleFirstFrame: true,
+    setupJs: `
+      ${CLEAN_RESET_JS}
+      if (window.__mwSpiralDisc) window.__mwSpiralDisc.visible = false;
+      if (window.__s18GoldFlash) window.__s18GoldFlash.visible = false;
+      if (window.__s18M31Flash) window.__s18M31Flash.visible = false;
+      g.galaxyExplorer.open('wonders', 'andromeda');
+      g.galaxyExplorer.camAz = 0.20;
+      g.galaxyExplorer.camEl = 0.48;
+      g.galaxyExplorer.camDist = 25.0;
+      window.__m31SpiralDisc = null;
+    `,
+    onFrameJs: `(f, t, total, dt) => {
+      ${HERMITE_JS}
+      const g = window.__cosmicGame;
+      const lu = _cruise(f / Math.max(1, total - 1));
+      g.composer.flash = 0;
+      g.composer.bloomStrength = 0.42;
+      g.galaxyExplorer.camAz = _lerp(0.20, 0.82, lu);
+      g.galaxyExplorer.camEl = _lerp(0.48, 0.32, lu);
+      g.galaxyExplorer.camDist = _lerp(25.0, 17.5, lu);
+      if (g.galaxyExplorer.scene) {
+        if (window.__s18M31Flash) window.__s18M31Flash.visible = false;
+        g.galaxyExplorer.scene.traverse(obj => {
+          if (obj.isSprite) obj.visible = false;
+          if (obj.isPoints && obj.material) {
+            if (typeof obj.material.size === 'number') obj.material.size = Math.min(obj.material.size, 0.24);
+            obj.material.opacity = 0.65;
+          }
+        });
+        if (!window.__m31SpiralDisc && g.world.sunCorona) {
+          const mat = g.world.sunCorona.material.clone();
+          mat.uniforms = { uTime: { value: 0 } };
+          mat.blending = 1;
+          mat.transparent = true;
+          mat.depthWrite = false;
+          mat.depthTest = true;
+          mat.side = 2;
+          mat.vertexShader = \`
+            varying vec2 vUv;
+            void main() {
+              vUv = uv - 0.5;
+              gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+            }\`;
+          mat.fragmentShader = \`
+            uniform float uTime;
+            varying vec2 vUv;
+            float h2(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+            float n2(vec2 p){
+              vec2 i = floor(p), f = fract(p);
+              f = f * f * (3.0 - 2.0 * f);
+              return mix(mix(h2(i), h2(i + vec2(1.0, 0.0)), f.x),
+                         mix(h2(i + vec2(0.0, 1.0)), h2(i + vec2(1.0, 1.0)), f.x), f.y);
+            }
+            float fbm(vec2 p){
+              float v = 0.0, a = 0.5;
+              for (int i = 0; i < 5; i++) { v += a * n2(p); p = p * 2.06 + vec2(1.3, -0.9); a *= 0.5; }
+              return v;
+            }
+            void main() {
+              vec2 raw = vUv * 2.0;
+              float cR = 0.914, sR = -0.406;
+              vec2 pr = vec2(raw.x * cR - raw.y * sR, raw.x * sR + raw.y * cR);
+              vec2 p = vec2(pr.x * 1.12, pr.y * 2.20);
+              float r = length(p);
+              float ang = atan(p.y, p.x);
+              vec2 dM32 = (pr - vec2(0.18, -0.25)) * vec2(2.6, 3.2);
+              float m32 = exp(-dot(dM32, dM32) * 85.0) * 0.42 + exp(-dot(dM32, dM32) * 18.0) * 0.12;
+              vec2 dM110 = (pr - vec2(-0.28, 0.34)) * vec2(1.6, 2.5);
+              float m110 = exp(-dot(dM110, dM110) * 55.0) * 0.30 + exp(-dot(dM110, dM110) * 12.0) * 0.10;
+              float satAlpha = clamp(m32 + m110, 0.0, 0.62);
+              vec3 satCol = vec3(0.96, 0.90, 0.80) * m32 + vec3(0.80, 0.86, 0.98) * m110;
+              if (r > 0.99) {
+                if (satAlpha < 0.008) discard;
+                gl_FragColor = vec4(satCol, satAlpha);
+                return;
+              }
+              vec2 angVec = vec2(cos(ang), sin(ang));
+              float warp = (fbm(p * 4.8 + angVec * 0.9) - 0.5) * 1.25;
+              float twist = log(max(r, 0.02)) * 5.6 + warp;
+              float arm2 = 0.5 + 0.5 * cos(2.0 * ang - twist);
+              float arm3 = 0.5 + 0.5 * cos(3.0 * ang - twist * 1.15 + 1.4);
+              float arm5 = 0.5 + 0.5 * cos(5.0 * ang - twist * 0.95 - 0.8);
+              float dustTex = fbm(p * 13.5 + angVec * 1.6 + vec2(r * 4.2, -r * 3.1));
+              float dustWave = 0.5 + 0.5 * cos(2.0 * ang - twist + 1.20);
+              float dustFil = pow(fbm(p * 18.0 - angVec * 1.1), 1.5);
+              float dustAbsorb = clamp((pow(dustWave, 1.8) * 0.72 + dustFil * 0.45) * smoothstep(0.05, 0.18, r) * smoothstep(0.92, 0.25, r) * (0.45 + 0.85 * dustTex), 0.0, 0.88);
+              float starCloud = fbm(p * 11.0 + vec2(cos(ang - twist * 0.22), sin(ang - twist * 0.22)) * 1.8);
+              float fineStars = pow(fbm(p * 32.0 + 3.7), 3.1);
+              float armMask = (pow(arm2, 1.9) * 0.65 + pow(arm3, 2.2) * 0.42 + pow(arm5, 2.6) * 0.28 + 0.16) * smoothstep(0.04, 0.18, r) * exp(-r * 1.38);
+              float h2Knots = pow(fbm(p * 24.0 + 1.9), 4.2) * armMask * smoothstep(0.14, 0.34, r) * 3.4;
+              float nucleus = exp(-r * r * 140.0) * 0.92;
+              float bulge = exp(-(p.x * p.x * 13.0 + p.y * p.y * 20.0)) * 0.68 * (1.0 - dustAbsorb * 0.44);
+              float diskHalo = exp(-r * 1.85) * 0.22;
+              vec3 armCol = mix(vec3(0.76, 0.82, 0.98), vec3(0.30, 0.52, 0.98), smoothstep(0.16, 0.58, r));
+              vec3 col = vec3(1.0, 0.96, 0.88) * nucleus
+                       + vec3(0.96, 0.82, 0.64) * bulge
+                       + armCol * (diskHalo + armMask * (0.38 + 0.98 * starCloud) + fineStars * armMask * 2.2)
+                       + vec3(0.98, 0.36, 0.72) * h2Knots;
+              col = mix(col, vec3(0.055, 0.030, 0.038), dustAbsorb * 0.85);
+              col = col / (vec3(1.0) + col * 0.28) + satCol;
+              float edgeFade = smoothstep(0.98, 0.44, r);
+              float a = clamp(max((nucleus + bulge + diskHalo * 1.35 + armMask * 1.35 + h2Knots) * edgeFade, satAlpha), 0.0, 0.96);
+              gl_FragColor = vec4(col, a);
+            }\`;
+          mat.needsUpdate = true;
+          const disc = new g.world.sunCorona.constructor(g.world.sunCorona.geometry, mat);
+          disc.rotation.set(-Math.PI * 0.5 + 0.38, 0.08, 0.12);
+          disc.scale.set(66, 66, 1);
+          disc.renderOrder = 2;
+          g.galaxyExplorer.root.add(disc);
+          window.__m31SpiralDisc = disc;
+        }
+        if (window.__m31SpiralDisc) window.__m31SpiralDisc.rotation.z = 0.08 + lu * 0.26;
       }
     }`
   },
@@ -2462,7 +2470,12 @@ async function main() {
     process.exit(1);
   }
   const wantsS12Stitch = targetIds.includes('S12') || (targetIds.includes('S12a') && targetIds.includes('S12b') && targetIds.includes('S12c'));
-  targetIds = targetIds.flatMap(id => (id === 'S12' ? ['S12a', 'S12b', 'S12c'] : [id]));
+  const wantsS20Stitch = targetIds.includes('S20') || (targetIds.includes('S20a') && targetIds.includes('S20b'));
+  targetIds = targetIds.flatMap(id => {
+    if (id === 'S12') return ['S12a', 'S12b', 'S12c'];
+    if (id === 'S20') return ['S20a', 'S20b'];
+    return [id];
+  });
 
   fs.mkdirSync(CLIPS_DIR, { recursive: true });
   fs.mkdirSync(STILLS_DIR, { recursive: true });
@@ -2471,7 +2484,7 @@ async function main() {
   const results = [];
   try {
     for (const id of targetIds) {
-      const parentId = /^S12[abc]$/.test(id) ? 'S12' : id;
+      const parentId = /^S12[abc]$/.test(id) ? 'S12' : (/^S20[ab]$/.test(id) ? 'S20' : id);
       const shot = STORYBOARD.shots.find(s => s.id === parentId);
       const recipe = SHOT_RECIPES[id];
       if (!shot || !recipe) {
@@ -2533,6 +2546,32 @@ async function main() {
       const stB = path.join(STILLS_DIR, 'S12b.png');
       if (fs.existsSync(stB)) fs.copyFileSync(stB, path.join(STILLS_DIR, 'S12.png'));
       console.log(`[S12 STITCH OK] ${outS12} (627 frames / 10.450 s via 2x 0.55s optical fades)`);
+    }
+  }
+
+  // Seamlessly stitch S20a (Milky Way) + S20b (Andromeda M31) with a silky 0.65s (39f) optical cross-dissolve
+  // -> exact 413 frames (6.883 s) into S20.mp4 (zero blinding mid-shot flash pop!).
+  if (wantsS20Stitch) {
+    const a = path.join(CLIPS_DIR, 'S20a.mp4');
+    const b = path.join(CLIPS_DIR, 'S20b.mp4');
+    if (fs.existsSync(a) && fs.existsSync(b)) {
+      const outS20 = path.join(CLIPS_DIR, 'S20.mp4');
+      // 204 + 248 - 39 = 413 frames (6.883 s EXACT!)
+      const fc = [
+        '[0:v]fps=60,settb=1/60,setpts=PTS-STARTPTS,format=yuv420p[a]',
+        '[1:v]fps=60,settb=1/60,setpts=PTS-STARTPTS,format=yuv420p[b]',
+        '[a][b]xfade=transition=fade:duration=0.65:offset=2.75,settb=1/60,trim=start_frame=0:end_frame=413,setpts=PTS-STARTPTS[v]'
+      ].join(';');
+      execFileSync(FFMPEG, [
+        '-y', '-loglevel', 'error',
+        '-i', a, '-i', b,
+        '-filter_complex', fc, '-map', '[v]',
+        '-c:v', 'libx264', '-preset', 'fast', '-crf', '14', '-pix_fmt', 'yuv420p',
+        outS20
+      ]);
+      const stB = path.join(STILLS_DIR, 'S20b.png');
+      if (fs.existsSync(stB)) fs.copyFileSync(stB, path.join(STILLS_DIR, 'S20.png'));
+      console.log(`[S20 STITCH OK] ${outS20} (413 frames / 6.883 s via 0.65s optical fade)`);
     }
   }
 }

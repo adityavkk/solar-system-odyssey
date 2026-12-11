@@ -74,6 +74,7 @@ function main() {
   let accNetFrames = shots[0].netFrames60fps;
   const keyframeIndices = [];
   const warpPulseMids = [];
+  let climaxCutFrame = null;
 
   for (let i = 1; i < shots.length; i++) {
     const prev = shots[i - 1];
@@ -95,6 +96,7 @@ function main() {
       );
     } else {
       // Exact frame-locked hard beat cut (used exclusively for Silence Drop -> Total Solar Eclipse Climax!)
+      climaxCutFrame = cutFrame;
       filterParts.push(
         `[${accTag}][c${i}]concat=n=2:v=1:a=0,fps=60,settb=1/60[${nextTag}]`
       );
@@ -103,13 +105,16 @@ function main() {
     accNetFrames += shots[i].netFrames60fps;
   }
 
-  // Exact Silence Drop -> Hero Eclipse Climax beat timestamp (151.071 s)
+  // Exact frame-locked Silence Drop -> Hero Eclipse Climax beat timestamp (9064 / 60 = 151.0667 s)
+  // Using cutFrame / 60 - 0.002 guarantees frame 9064 (first frame of S26) lands DEAD ON the bloom peak
+  // while frame 9063 (151.050 s, last frame of S25 totality) remains 100% ungraded pitch black!
   const silenceWin = STORYBOARD.audioMaster?.silenceDropWindowSec || [150.0, 151.071];
-  const climaxBeat = Number(silenceWin[1] || 151.071);
+  const climaxBeat = climaxCutFrame !== null ? (climaxCutFrame / 60) : Number(silenceWin[1] || 151.0667);
+  const climaxGate = climaxBeat - 0.002;
 
-  // Cohesive filmic grade + subtle theatrical vignette + one-sided post-cut golden eclipse bloom
+  // Cohesive filmic grade + subtle theatrical vignette + frame-exact post-cut golden eclipse bloom
   // + symmetric Gaussian optical warp-flash bells at S20->S21 and S21->S22 midpoints!
-  const bloomExpr = `if(gte(t,${climaxBeat.toFixed(3)}),0.54*exp(-pow((t-${climaxBeat.toFixed(3)})/0.095,2)),0)`;
+  const bloomExpr = `if(gte(t,${climaxGate.toFixed(4)}),0.54*exp(-pow((t-${climaxBeat.toFixed(4)})/0.095,2)),0)`;
   const warpBellExpr = warpPulseMids.length
     ? warpPulseMids.map(m => `0.72*exp(-pow((t-${m.toFixed(3)})/0.165,2))`).join('+')
     : '0';
@@ -243,15 +248,15 @@ function main() {
     '-profile:v', 'high',
     '-level', '4.2',
     '-preset', 'medium',
-    '-b:v', '1760k',
-    '-maxrate', '3800k',
-    '-bufsize', '7600k',
+    '-b:v', '3600k',
+    '-maxrate', '6800k',
+    '-bufsize', '13600k',
     '-pix_fmt', 'yuv420p',
     '-colorspace', 'bt709',
     '-color_primaries', 'bt709',
     '-color_trc', 'bt709',
     '-color_range', 'tv',
-    '-x264-params', 'colorprim=bt709:transfer=bt709:colormatrix=bt709:fullrange=off:aq-mode=3:aq-strength=1.08',
+    '-x264-params', 'colorprim=bt709:transfer=bt709:colormatrix=bt709:fullrange=off:aq-mode=3:aq-strength=1.08:deblock=-1,-1',
     '-bf', '2',
     '-g', '120',
     '-force_key_frames', keyframeExpr,
