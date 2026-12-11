@@ -970,11 +970,11 @@
       "role": "narrator",
       "voice": "blend:bm_george:0.60,bm_lewis:0.40",
       "lang": "en-gb",
-      "speed": 0.87,
-      "startSec": 93.0,
-      "maxDurSec": 3.0,
+      "speed": 0.90,
+      "startSec": 92.95,
+      "maxDurSec": 2.46,
       "radioFilter": false,
-      "pauseSec": 0.32,
+      "pauseSec": 0.30,
       "text": "To ninety-three billion light-years."
     },
     {

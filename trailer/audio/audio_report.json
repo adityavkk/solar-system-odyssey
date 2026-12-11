@@ -5,7 +5,7 @@
   "targetDurationSec": 150.0,
   "masterWav": {
     "path": "trailer/audio/master_mix.wav",
-    "integratedLufs": -14.0,
+    "integratedLufs": -13.9,
     "lraLu": 9.1,
     "truePeakDbtp": -3.7,
     "durationSec": 150.0
@@ -203,12 +203,12 @@
       {
         "id": "V12b",
         "role": "narrator",
-        "startSec": 93.0,
-        "endSec": 95.691,
-        "voOverDuckedScoreBs1770Lu": 11.57,
-        "voOverFullBedBs1770Lu": 11.37,
-        "voOverDuckedScore1k5kDb": 14.96,
-        "voOverFullBed1k5kDb": 13.79
+        "startSec": 92.95,
+        "endSec": 95.399,
+        "voOverDuckedScoreBs1770Lu": 11.7,
+        "voOverFullBedBs1770Lu": 11.45,
+        "voOverDuckedScore1k5kDb": 14.43,
+        "voOverFullBed1k5kDb": 13.09
       },
       {
         "id": "V13",
@@ -512,7 +512,7 @@
         "endSec": 89.044,
         "actualDurSec": 2.694,
         "maxDurSec": 3.2,
-        "hardWindowMaxSec": 5.8,
+        "hardWindowMaxSec": 5.75,
         "speedUsed": 0.88,
         "pauseSecUsed": 0.32,
         "pausesTightened": false,
@@ -530,20 +530,20 @@
         "lang": "en-gb",
         "text": "To ninety-three billion light-years.",
         "clauses": 1,
-        "startSec": 93.0,
-        "endSec": 95.691,
-        "actualDurSec": 2.691,
-        "maxDurSec": 3.0,
-        "hardWindowMaxSec": 7.55,
-        "speedUsed": 0.87,
-        "pauseSecUsed": 0.32,
-        "pausesTightened": false,
+        "startSec": 92.95,
+        "endSec": 95.399,
+        "actualDurSec": 2.449,
+        "maxDurSec": 2.46,
+        "hardWindowMaxSec": 7.6,
+        "speedUsed": 0.93,
+        "pauseSecUsed": 0.225,
+        "pausesTightened": true,
         "atempoUsed": 1.0,
         "fitsMaxDur": true,
         "fitsHardWindow": true,
         "radioFilter": false,
         "file": "trailer/audio/vo/V12b.wav",
-        "gapFromPrevSec": 3.956
+        "gapFromPrevSec": 3.906
       },
       {
         "id": "V13",
@@ -565,7 +565,7 @@
         "fitsHardWindow": true,
         "radioFilter": false,
         "file": "trailer/audio/vo/V13.wav",
-        "gapFromPrevSec": 5.709
+        "gapFromPrevSec": 6.001
       },
       {
         "id": "V14",
