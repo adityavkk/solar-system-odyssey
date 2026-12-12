@@ -852,6 +852,22 @@
       fallbackBodyId: 'comet',
       caption: 'Returning to the inner Solar System every 76 years, Halley’s coal-dark 15-km icy nucleus erupts sunlit gas and dust jets streaming millions of kilometers away from the Sun.',
       historyHook: 'Why This Changed History: In 1986 an international armada led by ESA’s Giotto flew within 600 km of Halley—taking humanity’s very first close-up images of a comet nucleus.'
+    },
+    world_comet_67p: {
+      id: 'world_comet_67p',
+      title: 'Comet 67P · ESA Rosetta & Philae',
+      year: 2014,
+      agency: 'ESA (Rosetta / NAVCAM)',
+      instrument: 'Rosetta NAVCAM 4-Image Mosaic (31 km)',
+      wavelength: 'Optical',
+      photo: 'sky-media/worlds/comet_67p.jpg',
+      video: null,
+      nasaId: 'PIA18899',
+      credit: 'ESA / Rosetta / NAVCAM (CC BY-SA 3.0 IGO) · NASA/JPL',
+      bodyId: 'comet_67p',
+      fallbackBodyId: 'comet_67p',
+      caption: 'Shaped like a bilobed cosmic rubber duck, Comet 67P/Churyumov–Gerasimenko is a 4-km icy contact binary whose sunlit pits blast luminous water and carbon dioxide cryo-jets into space.',
+      historyHook: 'Why This Changed History: Escorting Comet 67P for two years and landing Philae in 2014 revealed comets carry molecular oxygen, phosphorus, and the amino acid glycine.'
     }
   };
 
@@ -880,7 +896,7 @@
     iss: 'iss_aurora',
     bepicolombo: 'mercury_messenger',
     akatsuki: 'venus_magellan_maat',
-    rosetta: 'world_comet',
+    rosetta: 'world_comet_67p',
     lucy: 'jupiter_hubble',
     europa_clipper: 'world_europa',
     dragonfly_cruise: 'saturn_cassini_rings',
@@ -1024,8 +1040,8 @@
     rosetta: {
       title: 'ESA Rosetta · First Comet Orbit & Touchdown',
       year: 2014,
-      agency: 'ESA (Cometary Archive)',
-      instrument: 'OSIRIS Camera & Philae Lander · IHW Reference',
+      agency: 'ESA (Rosetta / NAVCAM)',
+      instrument: 'Rosetta NAVCAM 4-Image Mosaic & Philae Lander',
       historyHook: 'Why This Changed History: Escorting Comet 67P for two years and landing Philae revealed comets carry molecular oxygen, phosphorus, and the amino acid glycine.'
     }
   };
@@ -1076,7 +1092,10 @@
     'ceres:vinalia': 'world_ceres',
     'comet:ion_jet': 'world_comet',
     'comet:dust_vent': 'world_comet',
-    'comet:rosetta_site': 'world_comet'
+    'comet:rosetta_site': 'world_comet',
+    'comet_67p:hathor_neck': 'world_comet_67p',
+    'comet_67p:imhotep_jet': 'world_comet_67p',
+    'comet_67p:agilkia_philae': 'world_comet_67p'
   };
 
   // World defaults for all 40+ bodies
@@ -1096,6 +1115,7 @@
     neptune: 'world_neptune',
     pluto: 'pluto_heart_nh',
     comet: 'world_comet',
+    comet_67p: 'world_comet_67p',
     io: 'world_io',
     enceladus: 'world_enceladus',
     triton: 'world_triton',
@@ -1397,7 +1417,7 @@
       landmarkId: fid,
       title: label.length > 62 ? base.title : label,
       bodyId: bid || base.bodyId,
-      fallbackBodyId: bid || base.fallbackBodyId || base.bodyId
+      fallbackBodyId: base.fallbackBodyId || bid || base.bodyId
     }));
   }
 
@@ -1938,6 +1958,14 @@ body.touch-ui .v9-th-btn.hidden,
   // --------------------------------------------------------------------------
   // 5. Inline Preview Strip Renderer
   // --------------------------------------------------------------------------
+  function _archiveAgencyLabel(entry) {
+    const ag = String(entry?.agency || '');
+    if (/NASA/i.test(ag)) return 'NASA';
+    if (/\bESA\b/i.test(ag)) return 'ESA';
+    if (/\bJAXA\b/i.test(ag)) return 'JAXA';
+    return 'Archival';
+  }
+
   function renderInlineStrip(entry, opts = {}) {
     if (!entry) return '';
     _injectStyle();
@@ -1950,22 +1978,26 @@ body.touch-ui .v9-th-btn.hidden,
       .replace(/^Why This Changed History:\s*/i, '')
       .replace(/^Why This Matters:\s*/i, '');
     const instShort = String(entry.instrument || entry.agency || 'NASA').split('(')[0].trim();
+    const agLbl = _archiveAgencyLabel(entry);
+    const viewBtnLabel = agLbl === 'Archival' ? 'Archival View ⤢' : `Real ${agLbl} View ⤢`;
+    const ariaPrefix = agLbl === 'Archival' ? 'Archival Record' : `Real ${agLbl} Archive`;
+    const vidBtnLabel = `▶ ${agLbl === 'Archival' ? 'Archival' : agLbl} Video`;
 
     return `
-      <div class="v9-media-strip ${compact ? 'compact' : ''}" data-v9-open-theater="${_esc(entry.id)}" role="group" aria-label="Real NASA Archive: ${_esc(entry.title)}">
+      <div class="v9-media-strip ${compact ? 'compact' : ''}" data-v9-open-theater="${_esc(entry.id)}" role="group" aria-label="${_esc(ariaPrefix)}: ${_esc(entry.title)}">
         <div class="v9-ms-thumb-wrap">
           <img src="${_esc(src)}" alt="${_esc(entry.title)}" loading="lazy" decoding="async" data-v9-fb-body="${_esc(fbBody)}" onerror="window.NasaMediaArchive&&window.NasaMediaArchive._onImgError(this)">
           ${hasVid ? '<span class="v9-ms-vid-pill">▶ Video</span>' : ''}
         </div>
         <div class="v9-ms-body">
           <div class="v9-ms-meta">
-            <span class="v9-ms-year">${_esc(entry.year || 'NASA')}</span>
+            <span class="v9-ms-year">${_esc(entry.year || agLbl)}</span>
             <span class="v9-ms-inst">${_esc(instShort)}</span>
           </div>
           <div class="v9-ms-hook">${_esc(hookText)}</div>
           <div class="v9-ms-actions">
-            <button type="button" class="v9-ms-open-btn" data-v9-open-theater="${_esc(entry.id)}">Real NASA View ⤢</button>
-            ${hasVid ? `<button type="button" class="v9-ms-open-btn vid" data-v9-open-theater="${_esc(entry.id)}" data-v9-play-video="1">▶ NASA Video</button>` : ''}
+            <button type="button" class="v9-ms-open-btn" data-v9-open-theater="${_esc(entry.id)}">${_esc(viewBtnLabel)}</button>
+            ${hasVid ? `<button type="button" class="v9-ms-open-btn vid" data-v9-open-theater="${_esc(entry.id)}" data-v9-play-video="1">${_esc(vidBtnLabel)}</button>` : ''}
           </div>
         </div>
       </div>`;
@@ -2250,10 +2282,12 @@ body.touch-ui .v9-th-btn.hidden,
       document.body.appendChild(box);
     }
 
+    const toastAg = _archiveAgencyLabel(entry);
+    const toastHead = toastAg === 'Archival' ? 'ARCHIVAL RECORD' : `REAL ${toastAg.toUpperCase()} ARCHIVE`;
     box.innerHTML = `
       <div class="v9-et-head">
-        <span>📸 REAL NASA ARCHIVE · ${_esc(label || entry.title)}</span>
-        <button type="button" class="v9-et-close" aria-label="Dismiss NASA Archive Card">✕</button>
+        <span>📸 ${_esc(toastHead)} · ${_esc(label || entry.title)}</span>
+        <button type="button" class="v9-et-close" aria-label="Dismiss Archive Card">✕</button>
       </div>
       ${renderInlineStrip(entry, { compact: true })}`;
 

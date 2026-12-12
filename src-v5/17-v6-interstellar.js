@@ -29,6 +29,8 @@ const INTERSTELLAR_META = {
   sirius:     { name: 'Sirius A & B',             distLabel: '8.60 ly', color: 0xb0e2ff, hex: '#b0e2ff', sysId: 'sirius' },
   eps_eri:    { name: 'Epsilon Eridani',          distLabel: '10.5 ly', color: 0xffcc78, hex: '#ffcc78', sysId: 'eps_eri' },
   tau_ceti:   { name: 'Tau Ceti',                 distLabel: '11.9 ly', color: 0xffe4aa, hex: '#ffe4aa', sysId: 'tau_ceti' },
+  vega:       { name: 'Vega',                     distLabel: '25.0 ly', color: 0xaadfff, hex: '#aadfff', sysId: 'vega_system' },
+  vega_system:{ name: 'Vega',                     distLabel: '25.0 ly', color: 0xaadfff, hex: '#aadfff', sysId: 'vega_system' },
   trappist1:  { name: 'TRAPPIST-1',               distLabel: '40.7 ly', color: 0xff6e52, hex: '#ff8a6b', sysId: 'trappist1' },
   pegasi51:   { name: '51 Pegasi',                distLabel: '50.9 ly', color: 0xffe094, hex: '#ffe094', sysId: 'pegasi51' },
   k2_18:      { name: 'K2-18 (Hycean)',           distLabel: '124 ly',  color: 0xff6b5c, hex: '#ff8678', sysId: 'k2_18' },
@@ -86,6 +88,7 @@ const InterstellarJump = {
   targetDist: '',
   targetHex: '#6ee7ff',
   focused: null,
+  _jumpedOut: false,
   _shownId: null,
   _savedFov: 50,
   _lastTickMs: 0,
@@ -420,6 +423,11 @@ const InterstellarJump = {
     if (typeof galaxyExplorer !== 'undefined' && galaxyExplorer?.active) {
       galaxyExplorer.exit(false);
     }
+    // Reset unified TRUE_SKY 3D stellar parallax cleanly back to Sol System (0, 0, 0 pc)
+    this._jumpedOut = false;
+    if (typeof window !== 'undefined' && window.TRUE_SKY && typeof window.TRUE_SKY.resetObserverToSol === 'function') {
+      window.TRUE_SKY.resetObserverToSol();
+    }
     if (typeof flyToInterstellarVantage === 'function') {
       flyToInterstellarVantage();
     }
@@ -587,6 +595,12 @@ const InterstellarJump = {
         const nbrId = this.targetNeighborId;
         const sysId = this.targetSysId;
         this.cancel();
+        // Shift unified TRUE_SKY 3D parallax to the destination star (Sol emerges at mag +0.46 in Cassiopeia from Alpha Cen!)
+        this._jumpedOut = true;
+        if (typeof window !== 'undefined' && window.TRUE_SKY && typeof window.TRUE_SKY.setObserverStar === 'function') {
+          const skyKey = sysId === 'vega_system' ? 'vega' : (sysId || nbrId);
+          window.TRUE_SKY.setObserverStar(skyKey);
+        }
         if (typeof composer !== 'undefined' && composer) {
           composer.flash = 0.84;
           composer.warpIntensity = 0;
@@ -690,6 +704,19 @@ const InterstellarJump = {
       SeamlessCosmicZoom.update(dt, t);
     }
 
+    // If the player exited an interstellar exoplanet system back to Sol roam, reset TRUE_SKY parallax once
+    if (
+      this._jumpedOut &&
+      !this.active &&
+      _g && _g.phase === 'roam' &&
+      !(typeof galaxyExplorer !== 'undefined' && galaxyExplorer?.active)
+    ) {
+      this._jumpedOut = false;
+      if (typeof window !== 'undefined' && window.TRUE_SKY && typeof window.TRUE_SKY.resetObserverToSol === 'function') {
+        window.TRUE_SKY.resetObserverToSol();
+      }
+    }
+
     if (this.active) {
       this._advanceJump(dt, _w, _g, _cam);
       return;
@@ -757,24 +784,41 @@ const SCZ_TIERS = [
   { id: 'milkyway',     label: 'Milky Way',          min: 0.74, max: 1.00 }
 ];
 
-// Curated 3D Local Interstellar Neighborhood catalog (positions in cosmic scene units around Sol at 0,0,0)
+// Curated 3D Local Interstellar Neighborhood catalog (real Ecliptic-Scene bearings from TRUE_SKY when loaded!)
 const SCZ_INTERSTELLAR_STARS = [
-  { id: 'sol',        kind: 'sol',       name: 'Sol System',               distLabel: 'Home',     ly: 0,    pos: [0, 0, 0],            col: 0xffe49c, hex: '#ffd166', sz: 9.8,  priority: 10 },
-  { id: 'proxima',    kind: 'exoplanet', name: 'Alpha / Proxima Centauri', distLabel: '4.2 ly',   ly: 4.2,  pos: [6400, 1200, -4400],  col: 0xffeec2, hex: '#ffeec2', sz: 8.6,  priority: 9,  sysId: 'proxima' },
-  { id: 'barnards',   kind: 'exoplanet', name: "Barnard's Star",           distLabel: '6.0 ly',   ly: 6.0,  pos: [2400, -1400, -8200], col: 0xff8d5c, hex: '#ff9a68', sz: 6.8,  priority: 7,  sysId: 'barnards' },
-  { id: 'sirius',     kind: 'exoplanet', name: 'Sirius A & B',             distLabel: '8.6 ly',   ly: 8.6,  pos: [-7800, -2400, 6800], col: 0xb6e4ff, hex: '#b6e4ff', sz: 9.6,  priority: 9,  sysId: 'sirius' },
-  { id: 'eps_eri',    kind: 'exoplanet', name: 'Epsilon Eridani',          distLabel: '10.5 ly',  ly: 10.5, pos: [8800, 3200, 7400],   col: 0xffcc78, hex: '#ffcc78', sz: 7.4,  priority: 6,  sysId: 'eps_eri' },
-  { id: 'tau_ceti',   kind: 'exoplanet', name: 'Tau Ceti',                 distLabel: '11.9 ly',  ly: 11.9, pos: [-9600, 3800, -7200], col: 0xffe4aa, hex: '#ffe4aa', sz: 7.6,  priority: 8,  sysId: 'tau_ceti' },
-  { id: 'vega',       kind: 'exoplanet', name: 'Vega',                     distLabel: '25 ly',    ly: 25,   pos: [-3600, 9600, -11200],col: 0xaadfff, hex: '#aadfff', sz: 8.8,  priority: 7,  sysId: 'hr_8799' },
-  { id: 'trappist1',  kind: 'exoplanet', name: 'TRAPPIST-1',               distLabel: '40.7 ly',  ly: 40.7, pos: [-12600, -2800, 10800],col: 0xff6e52, hex: '#ff8a6b', sz: 8.4, priority: 10, sysId: 'trappist1' },
-  { id: 'pegasi51',   kind: 'exoplanet', name: '51 Pegasi',                distLabel: '50.9 ly',  ly: 50.9, pos: [13800, -4200, -9800],col: 0xffe094, hex: '#ffe094', sz: 7.8,  priority: 8,  sysId: 'pegasi51' },
-  { id: 'k2_18',      kind: 'exoplanet', name: 'K2-18 (Hycean)',           distLabel: '124 ly',   ly: 124,  pos: [-15800, 7600, -11400],col: 0xff7062, hex: '#ff8a7c', sz: 7.6, priority: 6,  sysId: 'k2_18' },
-  { id: 'hr_8799',    kind: 'exoplanet', name: 'HR 8799',                  distLabel: '133 ly',   ly: 133,  pos: [16400, -7800, 11800],col: 0xbce2ff, hex: '#bce2ff', sz: 8.0,  priority: 6,  sysId: 'hr_8799' },
-  { id: 'pleiades',   kind: 'exoplanet', name: 'Pleiades (M45)',           distLabel: '444 ly',   ly: 444,  pos: [15200, 9800, 14600], col: 0x8cd2ff, hex: '#8cd2ff', sz: 9.2,  priority: 8,  sysId: 'hr_8799' },
-  { id: 'betelgeuse', kind: 'exoplanet', name: 'Betelgeuse',               distLabel: '548 ly',   ly: 548,  pos: [-18400, -5400, -16200],col: 0xff6d3a, hex: '#ff8c54', sz: 10.4, priority: 9, sysId: 'betelgeuse' },
-  { id: 'kepler186',  kind: 'exoplanet', name: 'Kepler-186',               distLabel: '582 ly',   ly: 582,  pos: [19200, 6200, -15800],col: 0xff925c, hex: '#ffa678', sz: 7.8,  priority: 8,  sysId: 'kepler186' },
-  { id: 'psr_b1257',  kind: 'exoplanet', name: 'Lich Pulsar',              distLabel: '2,300 ly', ly: 2300, pos: [-21000, 11200, 14400],col: 0xc2a6ff, hex: '#c7b2ff', sz: 8.2, priority: 6,  sysId: 'psr_b1257' }
+  { id: 'sol',        kind: 'sol',          name: 'Sol System',               distLabel: 'Home',     ly: 0,     pos: [0, 0, 0],             col: 0xffe49c, hex: '#ffd166', sz: 9.8,  priority: 10 },
+  { id: 'proxima',    kind: 'exoplanet',    name: 'Alpha / Proxima Centauri', distLabel: '4.37 ly',  ly: 4.37,  pos: [6400, 1200, -4400],   col: 0xffeec2, hex: '#ffeec2', sz: 8.6,  priority: 9,  sysId: 'proxima' },
+  { id: 'barnards',   kind: 'exoplanet',    name: "Barnard's Star",           distLabel: '5.96 ly',  ly: 5.96,  pos: [2400, -1400, -8200],  col: 0xff8d5c, hex: '#ff9a68', sz: 6.8,  priority: 7,  sysId: 'barnards' },
+  { id: 'sirius',     kind: 'exoplanet',    name: 'Sirius A & B',             distLabel: '8.60 ly',  ly: 8.60,  pos: [-7800, -2400, 6800],  col: 0xb6e4ff, hex: '#b6e4ff', sz: 9.6,  priority: 9,  sysId: 'sirius' },
+  { id: 'eps_eri',    kind: 'exoplanet',    name: 'Epsilon Eridani',          distLabel: '10.5 ly',  ly: 10.5,  pos: [8800, 3200, 7400],    col: 0xffcc78, hex: '#ffcc78', sz: 7.4,  priority: 6,  sysId: 'eps_eri' },
+  { id: 'tau_ceti',   kind: 'exoplanet',    name: 'Tau Ceti',                 distLabel: '11.9 ly',  ly: 11.9,  pos: [-9600, 3800, -7200],  col: 0xffe4aa, hex: '#ffe4aa', sz: 7.6,  priority: 8,  sysId: 'tau_ceti' },
+  { id: 'vega',       kind: 'exoplanet',    name: 'Vega',                     distLabel: '25.0 ly',  ly: 25.04, pos: [-3600, 9600, -11200], col: 0xaadfff, hex: '#aadfff', sz: 8.8,  priority: 7,  sysId: 'vega_system' },
+  { id: 'trappist1',  kind: 'exoplanet',    name: 'TRAPPIST-1',               distLabel: '40.7 ly',  ly: 40.7,  pos: [-12600, -2800, 10800],col: 0xff6e52, hex: '#ff8a6b', sz: 8.4,  priority: 10, sysId: 'trappist1' },
+  { id: 'pegasi51',   kind: 'exoplanet',    name: '51 Pegasi',                distLabel: '50.9 ly',  ly: 50.9,  pos: [13800, -4200, -9800], col: 0xffe094, hex: '#ffe094', sz: 7.8,  priority: 8,  sysId: 'pegasi51' },
+  { id: 'k2_18',      kind: 'exoplanet',    name: 'K2-18 (Hycean)',           distLabel: '124 ly',   ly: 124,   pos: [-15800, 7600, -11400],col: 0xff7062, hex: '#ff8a7c', sz: 7.6,  priority: 6,  sysId: 'k2_18' },
+  { id: 'hr_8799',    kind: 'exoplanet',    name: 'HR 8799',                  distLabel: '133 ly',   ly: 133,   pos: [16400, -7800, 11800], col: 0xbce2ff, hex: '#bce2ff', sz: 8.0,  priority: 6,  sysId: 'hr_8799' },
+  { id: 'pleiades',   kind: 'star_cluster', name: 'Pleiades (M45)',           distLabel: '444 ly',   ly: 444,   pos: [15200, 9800, 14600],  col: 0x8cd2ff, hex: '#8cd2ff', sz: 9.2,  priority: 8 },
+  { id: 'betelgeuse', kind: 'exoplanet',    name: 'Betelgeuse',               distLabel: '548 ly',   ly: 548,   pos: [-18400, -5400, -16200],col: 0xff6d3a, hex: '#ff8c54', sz: 10.4, priority: 9, sysId: 'betelgeuse' },
+  { id: 'kepler186',  kind: 'exoplanet',    name: 'Kepler-186',               distLabel: '582 ly',   ly: 582,   pos: [19200, 6200, -15800], col: 0xff925c, hex: '#ffa678', sz: 7.8,  priority: 8,  sysId: 'kepler186' },
+  { id: 'psr_b1257',  kind: 'exoplanet',    name: 'Lich Pulsar',              distLabel: '2,300 ly', ly: 2300,  pos: [-21000, 11200, 14400],col: 0xc2a6ff, hex: '#c7b2ff', sz: 8.2,  priority: 6,  sysId: 'psr_b1257' }
 ];
+
+// Align SCZ_INTERSTELLAR_STARS to exact real J2000 Ecliptic-Scene directions from TRUE_SKY!
+(function _alignSczStarsToTrueSky() {
+  const ts = typeof window !== 'undefined' ? window.TRUE_SKY : null;
+  if (!ts || !ts.HERO_STARS || typeof ts.raDecToEclScene !== 'function') return;
+  const deg = Math.PI / 180;
+  const dir = new THREE.Vector3();
+  for (let i = 0; i < SCZ_INTERSTELLAR_STARS.length; i++) {
+    const st = SCZ_INTERSTELLAR_STARS[i];
+    if (st.id === 'sol' || !(st.ly > 0)) continue;
+    const hero = ts.HERO_STARS[st.id];
+    if (!hero) continue;
+    ts.raDecToEclScene(hero.raDeg * deg, hero.decDeg * deg, dir).normalize();
+    const r = 2500 + 7000 * Math.log10(1 + st.ly);
+    st.pos = [Math.round(dir.x * r), Math.round(dir.y * r), Math.round(dir.z * r)];
+  }
+})();
 
 // Curated Galactic Landmarks (local coordinates inside mwGroup / lgGroup)
 const SCZ_GALAXY_LANDMARKS = [
@@ -920,6 +964,9 @@ const SeamlessCosmicZoom = {
     }
     if (dest && dest.kind === 'exoplanet' && (dest.sysId || dest.id)) {
       return { action: 'exoplanet_flight', id: dest.sysId || dest.id, sourceId: dest.id, label: dest.name || dest.sysId || dest.id };
+    }
+    if (dest && dest.kind === 'star_cluster' && dest.id) {
+      return { action: 'stargaze_target', id: dest.id, label: dest.name || dest.id };
     }
     if (dest && dest.kind === 'wonder' && (dest.wonderId || dest.id)) {
       return { action: 'galaxy_wonder', id: dest.wonderId || dest.id, label: dest.name || dest.id };
@@ -1271,7 +1318,20 @@ const SeamlessCosmicZoom = {
           }
         } else if ((e.key === '=' || e.key === '+') && typeof G !== 'undefined' && G.state === 'run' && G.phase === 'roam' && !_v6AnyModalBlocking()) {
           e.preventDefault();
-          if (this.active) {
+          // If the player exited an interstellar exoplanet system back to Sol roam, reset TRUE_SKY parallax once
+    if (
+      this._jumpedOut &&
+      !this.active &&
+      _g && _g.phase === 'roam' &&
+      !(typeof galaxyExplorer !== 'undefined' && galaxyExplorer?.active)
+    ) {
+      this._jumpedOut = false;
+      if (typeof window !== 'undefined' && window.TRUE_SKY && typeof window.TRUE_SKY.resetObserverToSol === 'function') {
+        window.TRUE_SKY.resetObserverToSol();
+      }
+    }
+
+    if (this.active) {
             this._plungeToShip = false;
             this.nudgeZoom(-0.09, { source: 'key' });
           } else {
@@ -1880,6 +1940,19 @@ const SeamlessCosmicZoom = {
 
   // --- Lifecycle: Seamless Enter / Nudge / Return / Exit -------------------
   enter(initialScale = 0.02) {
+    // If the player exited an interstellar exoplanet system back to Sol roam, reset TRUE_SKY parallax once
+    if (
+      this._jumpedOut &&
+      !this.active &&
+      _g && _g.phase === 'roam' &&
+      !(typeof galaxyExplorer !== 'undefined' && galaxyExplorer?.active)
+    ) {
+      this._jumpedOut = false;
+      if (typeof window !== 'undefined' && window.TRUE_SKY && typeof window.TRUE_SKY.resetObserverToSol === 'function') {
+        window.TRUE_SKY.resetObserverToSol();
+      }
+    }
+
     if (this.active) {
       if (typeof initialScale === 'number') this.setScale(initialScale);
       return true;
@@ -2111,6 +2184,10 @@ const SeamlessCosmicZoom = {
     const plan = this.resolveFlyHereAction(dest, this.scale);
 
     if (plan.action === 'warp_solar') {
+      if (InterstellarJump._jumpedOut) {
+        InterstellarJump._jumpedOut = false;
+        window.TRUE_SKY?.resetObserverToSol?.();
+      }
       this.close({ restoreShip: true, camDist: 5.8, silent: false });
       if (typeof selectTarget === 'function') selectTarget('world', plan.id, true);
       if (typeof beginWarpTo === 'function') {
@@ -2122,6 +2199,12 @@ const SeamlessCosmicZoom = {
     if (plan.action === 'exoplanet_flight') {
       const sysId = plan.id;
       const destLabel = plan.label;
+      // Shift unified TRUE_SKY 3D parallax to the destination star!
+      InterstellarJump._jumpedOut = true;
+      if (typeof window !== 'undefined' && window.TRUE_SKY && typeof window.TRUE_SKY.setObserverStar === 'function') {
+        const skyKey = sysId === 'vega_system' ? 'vega' : (plan.sourceId || sysId);
+        window.TRUE_SKY.setObserverStar(skyKey);
+      }
       if (typeof galaxyExplorer !== 'undefined' && typeof galaxyExplorer.enterSystemFromCosmicZoom === 'function') {
         galaxyExplorer.enterSystemFromCosmicZoom(sysId, { fromCosmicZoom: true, label: destLabel });
       } else if (typeof InterstellarJump !== 'undefined' && typeof InterstellarJump.jumpToSystem === 'function') {
@@ -2129,6 +2212,24 @@ const SeamlessCosmicZoom = {
       } else if (typeof galaxyExplorer !== 'undefined' && galaxyExplorer) {
         this.exitToExternal();
         galaxyExplorer.startSystemFlight(sysId, { fromInterstellar: true, neighborId: sysId });
+      }
+      return plan;
+    }
+
+    if (plan.action === 'stargaze_target') {
+      // Open cluster / deep-sky star cluster (e.g. Pleiades M45): view in Earth Stargaze Observatory, never misroute to HR 8799!
+      this.exitToExternal();
+      if (InterstellarJump._jumpedOut) {
+        InterstellarJump._jumpedOut = false;
+        window.TRUE_SKY?.resetObserverToSol?.();
+      }
+      if (typeof StargazeMode !== 'undefined' && StargazeMode && typeof StargazeMode.enter === 'function') {
+        StargazeMode.enter({ returnTo: 'roam', mode: 'free' });
+        if (typeof StargazeMode.openTarget === 'function') {
+          StargazeMode.openTarget(plan.id);
+        }
+      } else if (typeof galaxyExplorer !== 'undefined' && galaxyExplorer) {
+        galaxyExplorer.open('milkyway');
       }
       return plan;
     }

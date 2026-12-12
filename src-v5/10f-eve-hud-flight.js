@@ -572,6 +572,8 @@ Object.assign(EveHud.prototype, {
       this._hasPrevShipPos = true;
       this._wasOrbiting = false;
       this._emaSpeedKms = 0;
+      this._cometActiveId = null;
+      this._cometBlendK = 1;
       this._lastSpeedFrameT = curFrameT;
       trueSpeedKms = 0;
       velNum = '0.0';
@@ -585,6 +587,8 @@ Object.assign(EveHud.prototype, {
         : Math.max(0, (warpDrive.auPerSec || 0) * (typeof KM_PER_AU !== 'undefined' ? KM_PER_AU : 149597870.7));
       trueSpeedKms = analyticSpd;
       this._wasOrbiting = false;
+      this._cometActiveId = null;
+      this._cometBlendK = 1;
       this._emaSpeedKms = trueSpeedKms;
       this._prevShipPos.copy(G.pos);
       this._hasPrevShipPos = true;
@@ -595,6 +599,8 @@ Object.assign(EveHud.prototype, {
       velNum = fmt.val;
       velUnit = fmt.unit;
     } else if (orbitPilot.active && orbitPilot.target) {
+      this._cometActiveId = null;
+      this._cometBlendK = 1;
       const boostMul = G.boostT > 0 ? 1.32 : 1.0;
       const orbKms = computeOrbitSpeedKmS(orbitPilot.target, G.pos, world, signatures, boostMul);
       if ((this._captureEaseT || 0) > 0 && (this._captureFromKms || 0) > orbKms * 1.08) {
@@ -672,6 +678,8 @@ Object.assign(EveHud.prototype, {
         this._prevShipPos.copy(G.pos);
         this._hasPrevShipPos = true;
         this._emaSpeedKms = 0;
+        this._cometActiveId = null;
+        this._cometBlendK = 1;
         this._lastSpeedFrameT = curFrameT;
       } else {
         const dUnitsSq = this._prevShipPos.distanceToSquared(G.pos);
@@ -684,11 +692,15 @@ Object.assign(EveHud.prototype, {
           // Ignore one-frame teleports (e.g. warp snap / respawn / followComet)
           const maxStepU = Math.max(280, Math.abs(G.speed || 0) * stepDt * 8 + 100);
           if (dUnits <= maxStepU) {
-            // Replicate 05d-flight.js exact SOI co-moving displacement subtraction so manual flight
-            // always measures true planet-relative 3D speed |Δpos_rel| / dt with zero planetary drift or lead!
+            // Subtract exact same-frame SOI co-moving displacement applied in 05d-flight.js so parked/manual
+            // flight always measures true planet/comet-relative 3D speed |Δpos_rel| / dt with zero frame-order jitter!
             this._adjPrevPos.copy(this._prevShipPos);
             const manualStationKeep = !G.tapFlyActive && !G.targetPos;
-            if (manualStationKeep && world?.bodies) {
+            if (manualStationKeep && curFrameT >= 0 && G._soiStepT === curFrameT) {
+              this._adjPrevPos.x += G._soiStepX || 0;
+              this._adjPrevPos.y += G._soiStepY || 0;
+              this._adjPrevPos.z += G._soiStepZ || 0;
+            } else if (manualStationKeep && world?.bodies) {
               let holdBody = null;
               let holdW = 0;
               for (const rec of world.bodies.values()) {
@@ -709,6 +721,13 @@ Object.assign(EveHud.prototype, {
                     holdW = clamp(1 - (dM - mInner) / Math.max(1, mOuter - mInner), 0, 1);
                     break;
                   }
+                }
+              }
+              if (!holdBody && world.comet67PRec?.worldPos && world.comet67PRec?.prevWorldPos) {
+                const d67 = G.pos.distanceTo(world.comet67PRec.worldPos);
+                if (d67 < 64) {
+                  holdBody = { worldPos: world.comet67PRec.worldPos, _prevWorldPos: world.comet67PRec.prevWorldPos };
+                  holdW = clamp(1 - (d67 - 44) / 20, 0, 1);
                 }
               }
               if (!holdBody && typeof _findContainingParentSOI === 'function') {
@@ -754,7 +773,7 @@ Object.assign(EveHud.prototype, {
                   if (!rec || !rec.worldPos) continue;
                   const d = G.pos.distanceTo(rec.worldPos);
                   if (rec.id === 'comet') {
-                    if (d < 48) { cometRec = rec; cometD = d; }
+                    if (d < 68) { cometRec = rec; cometD = d; }
                     continue;
                   }
                   if (rec.parentId) {
@@ -774,6 +793,15 @@ Object.assign(EveHud.prototype, {
                     }
                   }
                 }
+                // Include CosmicEvents bilobed Comet 67P (stored on world.comet67PRec, outside world.bodies)
+                const c67Pos = world.comet67PRec?.worldPos || window.CosmicEvents?.getCometTarget?.('comet_67p')?.worldPos || null;
+                if (c67Pos) {
+                  const d67 = G.pos.distanceTo(c67Pos);
+                  if (d67 < 140 && d67 < cometD) {
+                    cometRec = { id: 'comet_67p', worldPos: c67Pos };
+                    cometD = d67;
+                  }
+                }
                 if (this._lastOrbitBodyId && !nearParent && !nearMoon && !cometRec) {
                   this._lastOrbitBodyId = null;
                 } else if (this._lastOrbitBodyId && nearParent && nearParent.id !== this._lastOrbitBodyId
@@ -782,18 +810,45 @@ Object.assign(EveHud.prototype, {
                 }
 
                 if (cometRec) {
-                  const farKms = typeof computeTrueSpeed === 'function'
-                    ? computeTrueSpeed(this._adjPrevPos, G.pos, stepDt, world, focusId)
-                    : relSpeedU * (typeof LOCAL_KM_PER_UNIT !== 'undefined' ? LOCAL_KM_PER_UNIT : 528);
-                  const localKms = relSpeedU * 12.5;
-                  if (cometD <= 28) {
+                  const is67P = cometRec.id === 'comet_67p';
+                  const cInner = is67P ? 54 : 34;
+                  const cSpan = is67P ? 86 : 34;
+                  // 67P: 2 * 1.68 u * 1.22 km/u = 4.10 km true diameter; Halley: 12.5 km/u preserves ~179 km/s ramp
+                  const kmPerU = is67P ? 1.22 : 12.5;
+                  const localKms = relSpeedU * kmPerU;
+                  if (cometD <= cInner) {
+                    this._cometActiveId = cometRec.id;
+                    this._cometKmPerU = kmPerU;
+                    this._cometBlendK = 0;
                     instKms = localKms;
                   } else {
-                    const kc = clamp((cometD - 28) / 20, 0, 1);
-                    const sc = kc * kc * (3 - 2 * kc);
-                    instKms = localKms * (1 - sc) + farKms * sc;
+                    const farKms = typeof computeTrueSpeed === 'function'
+                      ? computeTrueSpeed(this._adjPrevPos, G.pos, stepDt, world, focusId)
+                      : relSpeedU * (typeof LOCAL_KM_PER_UNIT !== 'undefined' ? LOCAL_KM_PER_UNIT : 528);
+                    const kc = clamp((cometD - cInner) / cSpan, 0, 1);
+                    let bk = kc;
+                    if (this._cometActiveId === cometRec.id && typeof this._cometBlendK === 'number') {
+                      // Time-paced log-scale transition (<= 0.24/s -> ~4.2 s breakaway) eliminates multi-decade speed cliffs!
+                      const maxStep = stepDt * 0.24;
+                      bk = kc > this._cometBlendK
+                        ? Math.min(kc, this._cometBlendK + maxStep)
+                        : Math.max(kc, this._cometBlendK - maxStep * 2.0);
+                      this._cometBlendK = bk;
+                    } else {
+                      this._cometActiveId = cometRec.id;
+                      this._cometKmPerU = kmPerU;
+                      this._cometBlendK = bk;
+                    }
+                    const sc = bk * bk * (3 - 2 * bk);
+                    if (localKms > 1e-5 && farKms > 1e-5) {
+                      instKms = Math.exp(Math.log(localKms) * (1 - sc) + Math.log(farKms) * sc);
+                    } else {
+                      instKms = localKms * (1 - sc) + farKms * sc;
+                    }
                   }
                 } else if (nearMoon && (this._lastOrbitBodyId !== nearMoon.parentId || this.selected?.id === nearMoon.id)) {
+                  this._cometActiveId = null;
+                  this._cometBlendK = 1;
                   const rMoonKm = (typeof REAL_BODY_RADIUS_KM !== 'undefined' && REAL_BODY_RADIUS_KM[nearMoon.id]) || 1737.4;
                   const moonKmPerU = rMoonKm / Math.max(0.2, nearMoon.radius || 1);
                   const mInner = typeof _moonCloseInnerUnits === 'function'
@@ -812,6 +867,8 @@ Object.assign(EveHud.prototype, {
                     instKms = localKms * (1 - sm) + parentKms * sm;
                   }
                 } else if (nearParent) {
+                  this._cometActiveId = null;
+                  this._cometBlendK = 1;
                   const isoKms = relSpeedU * isotropicKmPerUnit(nearParent, nearParentD, world);
                   const rIso = nearParentBounds.blendOuter;
                   const rJoin = nearParentBounds.rFarJoin || (rIso + Math.max(36, rIso * 0.35));
@@ -826,9 +883,26 @@ Object.assign(EveHud.prototype, {
                     instKms = isoKms * (1 - sJ) + farKms * sJ;
                   }
                 } else {
-                  instKms = typeof computeTrueSpeed === 'function'
+                  const farKms = typeof computeTrueSpeed === 'function'
                     ? computeTrueSpeed(this._adjPrevPos, G.pos, stepDt, world, focusId)
                     : 0;
+                  // Finish any in-progress time-paced comet breakaway smoothly even after passing cOuter (140 u)
+                  if (this._cometActiveId && typeof this._cometBlendK === 'number' && this._cometBlendK < 1) {
+                    this._cometBlendK = Math.min(1, this._cometBlendK + stepDt * 0.24);
+                    const bk = this._cometBlendK;
+                    const sc = bk * bk * (3 - 2 * bk);
+                    const localKms = relSpeedU * (this._cometKmPerU || 1.22);
+                    if (localKms > 1e-5 && farKms > 1e-5) {
+                      instKms = Math.exp(Math.log(localKms) * (1 - sc) + Math.log(farKms) * sc);
+                    } else {
+                      instKms = farKms;
+                    }
+                    if (this._cometBlendK >= 1) this._cometActiveId = null;
+                  } else {
+                    this._cometActiveId = null;
+                    this._cometBlendK = 1;
+                    instKms = farKms;
+                  }
                 }
               } else {
                 instKms = typeof computeTrueSpeed === 'function'

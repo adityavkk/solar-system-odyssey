@@ -60,11 +60,35 @@ function _sgMonthDayToDayOfYear(month, day = 15) {
   return _SG_MONTH_CUMDAYS[m - 1] + d;
 }
 
-// Local Sidereal Time (hours 0..24) at evening local solar time (default 22:00) for a given calendar month/day.
-// At Vernal Equinox (Mar 21, day 80), Sun RA = 0h -> at 24:00 LST = 12h -> at 22:00 LST = 10.0h.
-function _sgComputeLstHours(month, day = 15, localHour = 22.0) {
-  const doy = _sgMonthDayToDayOfYear(month, day);
-  const lst = (localHour - 12.0 + ((doy - 80) / 365.25) * 24.0) % 24.0;
+// Local Sidereal Time (hours 0..24) from true IAU GMST (via ODYSSEY_CLOCK.gmstRad when available)
+// + observer longitude for a given calendar year/month/day and local mean solar hour (default 22:00).
+function _sgComputeSkyUtcMs(month, day = 15, localHour = 22.0, yearOpt = null, lonDeg = 0) {
+  const clk = typeof window !== 'undefined' ? window.ODYSSEY_CLOCK : null;
+  const fallbackYear = (clk && typeof clk.utcMs === 'number')
+    ? new Date(clk.utcMs).getUTCFullYear()
+    : new Date().getUTCFullYear();
+  const year = (typeof yearOpt === 'number' && Number.isFinite(yearOpt)) ? Math.round(yearOpt) : fallbackYear;
+  const m = _sgClamp(Math.round(month) || 1, 1, 12);
+  const d = _sgClamp(Math.round(day) || 15, 1, 31);
+  const utcHours = localHour - (Number(lonDeg) || 0) / 15.0;
+  return Date.UTC(year, m - 1, d, 0, 0, 0) + utcHours * 3600000;
+}
+
+function _sgComputeLstHours(month, day = 15, localHour = 22.0, yearOpt = null, lonDeg = 0) {
+  const utcMs = _sgComputeSkyUtcMs(month, day, localHour, yearOpt, lonDeg);
+  const clk = typeof window !== 'undefined' ? window.ODYSSEY_CLOCK : null;
+  const jd = (clk && typeof clk.utcMsToJd === 'function')
+    ? clk.utcMsToJd(utcMs)
+    : (utcMs / 86400000.0 + 2440587.5);
+  let gmstHours;
+  if (clk && typeof clk.gmstRad === 'function') {
+    gmstHours = (clk.gmstRad(jd) * (12.0 / Math.PI));
+  } else {
+    const d = jd - 2451545.0;
+    const gmstDeg = 280.46061837 + 360.98564736629 * d;
+    gmstHours = gmstDeg / 15.0;
+  }
+  const lst = (gmstHours + (Number(lonDeg) || 0) / 15.0) % 24.0;
   return lst < 0 ? lst + 24.0 : lst;
 }
 
@@ -98,18 +122,26 @@ function _sgBuildCelestialMatrix(latDeg, lstHours, outMat4) {
 }
 
 function _sgReadLivingCosmosDate() {
+  const clk = typeof window !== 'undefined' ? window.ODYSSEY_CLOCK : null;
+  if (clk && typeof clk.utcMs === 'number' && Number.isFinite(clk.utcMs)) {
+    const dt = new Date(clk.utcMs);
+    if (!Number.isNaN(dt.getTime())) {
+      return { year: dt.getUTCFullYear(), month: dt.getUTCMonth() + 1, day: dt.getUTCDate(), source: 'odyssey_clock' };
+    }
+  }
   const lc = (typeof window !== 'undefined' && window.LivingCosmos)
     || (typeof LivingCosmos !== 'undefined' ? LivingCosmos : null);
   if (lc && lc.isRealDate && typeof lc.currentDateStr === 'string' && lc.currentDateStr !== 'LIVE') {
-    const m = lc.currentDateStr.trim().match(/^-?\d{1,5}-(\d{1,2})-(\d{1,2})$/);
+    const m = lc.currentDateStr.trim().match(/^(-?\d{1,5})-(\d{1,2})-(\d{1,2})$/);
     if (m) {
-      const month = _sgClamp(parseInt(m[1], 10) || 1, 1, 12);
-      const day = _sgClamp(parseInt(m[2], 10) || 15, 1, 31);
-      return { month, day, source: 'ephemeris' };
+      const year = parseInt(m[1], 10) || new Date().getUTCFullYear();
+      const month = _sgClamp(parseInt(m[2], 10) || 1, 1, 12);
+      const day = _sgClamp(parseInt(m[3], 10) || 15, 1, 31);
+      return { year, month, day, source: 'ephemeris' };
     }
   }
   const now = new Date();
-  return { month: now.getMonth() + 1, day: now.getDate(), source: 'clock' };
+  return { year: now.getUTCFullYear(), month: now.getMonth() + 1, day: now.getDate(), source: 'clock' };
 }
 
 function _sgEsc(s) {
@@ -471,9 +503,12 @@ class StargazeController {
     this.constLinesOn = true;
     this.skyPhotosOn = true;
     this.latDeg = 35;
+    this.lonDeg = 0;
     this.localHour = 22.0;
+    this.seasonYear = new Date().getUTCFullYear();
     this.seasonMonth = 1;
     this.seasonDay = 15;
+    this._prevTrueSkyStar = null;
 
     // Scene handles (populated in enter(), nulled in exit())
     this._skyMat = null;
@@ -569,12 +604,20 @@ class StargazeController {
     this.onExit = typeof onExit === 'function' ? onExit : null;
     this._time = 0;
 
-    // Sync seasonal sky from LivingCosmos date/month (default 35°N latitude, evening 22:00 local time)
+    // Sync seasonal sky from ODYSSEY_CLOCK / LivingCosmos date (default 35°N, inferred timezone longitude, 22:00 local)
     const dInfo = _sgReadLivingCosmosDate();
     this.latDeg = 35;
+    this.lonDeg = _sgClamp(-(new Date().getTimezoneOffset() / 60) * 15, -180, 180);
     this.localHour = 22.0;
+    this.seasonYear = dInfo.year || new Date().getUTCFullYear();
     this.seasonMonth = dInfo.month;
     this.seasonDay = dInfo.day;
+
+    // Stargaze looks out from Earth (Sol System); temporarily reset TRUE_SKY observer to Sol and restore on exit
+    if (typeof window !== 'undefined' && window.TRUE_SKY) {
+      this._prevTrueSkyStar = window.TRUE_SKY.getObserverParsec?.().starId || 'sol';
+      if (this._prevTrueSkyStar !== 'sol') window.TRUE_SKY.resetObserverToSol?.();
+    }
 
     // Reset view to dramatic south seasonal showcase vista
     this.az = 185;
@@ -629,6 +672,10 @@ class StargazeController {
     }
 
     this._disposeScene();
+    if (this._prevTrueSkyStar && this._prevTrueSkyStar !== 'sol' && typeof window !== 'undefined' && window.TRUE_SKY) {
+      window.TRUE_SKY.setObserverStar?.(this._prevTrueSkyStar);
+    }
+    this._prevTrueSkyStar = null;
     this.openCardData = null;
     this.focusedTarget = null;
     this._lightboxOpen = false;
@@ -663,19 +710,20 @@ class StargazeController {
       try {
         if (typeof disposeTree === 'function') disposeTree(this.scene);
       } catch {}
-      // Thorough fallback sweep so ShaderMaterial uniform textures & any missed buffers are disposed
+      // Thorough fallback sweep respecting SHARED_GPU so shared TRUE_SKY buffers are NEVER destroyed!
+      const isShared = (obj) => !!(obj && typeof SHARED_GPU !== 'undefined' && SHARED_GPU.has(obj));
       this.scene.traverse(obj => {
-        if (obj.geometry && typeof obj.geometry.dispose === 'function') {
+        if (obj.geometry && !isShared(obj.geometry) && typeof obj.geometry.dispose === 'function') {
           try { obj.geometry.dispose(); } catch {}
         }
         const mats = Array.isArray(obj.material) ? obj.material : (obj.material ? [obj.material] : []);
         for (const m of mats) {
-          if (!m) continue;
-          if (m.map && typeof m.map.dispose === 'function') { try { m.map.dispose(); } catch {} }
+          if (!m || isShared(m)) continue;
+          if (m.map && !isShared(m.map) && typeof m.map.dispose === 'function') { try { m.map.dispose(); } catch {} }
           if (m.uniforms) {
             for (const k of Object.keys(m.uniforms)) {
               const val = m.uniforms[k] && m.uniforms[k].value;
-              if (val && typeof val.dispose === 'function') { try { val.dispose(); } catch {} }
+              if (val && !isShared(val) && typeof val.dispose === 'function') { try { val.dispose(); } catch {} }
             }
           }
           if (typeof m.dispose === 'function') { try { m.dispose(); } catch {} }
@@ -712,7 +760,8 @@ class StargazeController {
 
     const w = (typeof window !== 'undefined' && window.innerWidth) || 1280;
     const h = (typeof window !== 'undefined' && window.innerHeight) || 720;
-    this.camera = new THREE.PerspectiveCamera(this.curFov, w / h, 0.2, 420);
+    // Far plane 900 comfortably encloses unified TRUE_SKY stars at radius 460
+    this.camera = new THREE.PerspectiveCamera(this.curFov, w / h, 0.2, 900);
     this.camera.position.copy(this._camPos);
 
     this._root = new THREE.Group();
@@ -856,10 +905,32 @@ class StargazeController {
       `
     });
     const dome = new THREE.Mesh(geo, this._skyMat);
+    dome.renderOrder = -10;
     this._root.add(dome);
   }
 
   _buildStarfield() {
+    // Unified One True Sky: shared GPU HYG v4.1 catalog (~8,927 real stars!) transformed live
+    // into local horizontal Alt/Az via TRUE_SKY.buildHorizontalMatrix(latDeg, lstHours).
+    if (typeof window !== 'undefined' && window.TRUE_SKY && typeof window.TRUE_SKY.createSharedStarPoints === 'function') {
+      const pts = window.TRUE_SKY.createSharedStarPoints({
+        radius: 460,
+        scene: 'stargaze',
+        sizeScale: 1.08,
+        bortle: this.bortle
+      });
+      if (pts) {
+        pts.frustumCulled = false;
+        pts.matrixAutoUpdate = false;
+        pts.renderOrder = -9;
+        this._starMat = pts.material;
+        this._starPts = pts;
+        this._root.add(pts);
+        return;
+      }
+    }
+
+    // Fallback only when TRUE_SKY catalog is not loaded
     const count = 2600;
     const rng = _sgRng(2026055);
     const pos = new Float32Array(count * 3);
@@ -2022,12 +2093,17 @@ class StargazeController {
   }
 
   _applySeasonalSky(opts = {}) {
-    const lstHours = _sgComputeLstHours(this.seasonMonth, this.seasonDay, this.localHour);
+    const skyUtcMs = _sgComputeSkyUtcMs(this.seasonMonth, this.seasonDay, this.localHour, this.seasonYear, this.lonDeg);
+    const lstHours = _sgComputeLstHours(this.seasonMonth, this.seasonDay, this.localHour, this.seasonYear, this.lonDeg);
     const lat = this.latDeg;
 
-    // 1. Rotate 2,600-star J2000 equatorial starfield into live horizontal coordinates
+    // 1. Rotate unified TRUE_SKY real starfield (Ecliptic-Scene -> Horizontal Alt/Az)
     if (this._starPts) {
-      _sgBuildCelestialMatrix(lat, lstHours, this._starPts.matrix);
+      if (this._starPts.userData && this._starPts.userData.trueSkyStars && typeof window !== 'undefined' && window.TRUE_SKY && typeof window.TRUE_SKY.buildHorizontalMatrix === 'function') {
+        window.TRUE_SKY.buildHorizontalMatrix(lat, lstHours, this._starPts.matrix);
+      } else {
+        _sgBuildCelestialMatrix(lat, lstHours, this._starPts.matrix);
+      }
       this._starPts.matrixWorldNeedsUpdate = true;
     }
 
@@ -2082,10 +2158,21 @@ class StargazeController {
       cn.group.visible = cn.aboveHorizon;
     }
 
-    // 4. Recompute live horizontal Alt/Az for all 18 deep-sky targets & planets
+    // 4. Recompute live horizontal Alt/Az for all 18 deep-sky targets & LIVE geocentric planets!
     const R_TGT = 126;
+    const resolvePlanet = typeof STARGAZE_RESOLVE_PLANET_RADEC === 'function' ? STARGAZE_RESOLVE_PLANET_RADEC : null;
     for (const node of this._targetNodes) {
       const t = node.data;
+      if (t.planetId && resolvePlanet) {
+        const live = resolvePlanet(t.planetId, skyUtcMs);
+        if (live) {
+          t.raHours = live.raHours;
+          t.decDeg = live.decDeg;
+          t.bestMonth = live.bestMonth;
+          node.liveDistAU = live.distAU;
+          node.liveConstellation = live.constellation;
+        }
+      }
       if (t.localHorizon || typeof t.raHours !== 'number' || typeof t.decDeg !== 'number') {
         node.liveAz = t.az;
         node.liveEl = t.el;
@@ -2132,6 +2219,8 @@ class StargazeController {
     this.seasonMonth = m;
     this.seasonDay = opts.day || 15;
     if (typeof opts.latDeg === 'number') this.latDeg = _sgClamp(opts.latDeg, -65, 65);
+    if (typeof opts.lonDeg === 'number') this.lonDeg = _sgClamp(opts.lonDeg, -180, 180);
+    if (typeof opts.year === 'number') this.seasonYear = Math.round(opts.year);
     this._applySeasonalSky({ panHero: !!opts.panHero });
     if (!opts.silent) {
       const sId = _sgSeasonForMonth(this.seasonMonth);
@@ -2167,15 +2256,24 @@ class StargazeController {
     }
   }
 
+  setLocation(latDeg, lonDeg = null, opts = {}) {
+    if (typeof latDeg === 'number' && Number.isFinite(latDeg)) this.latDeg = _sgClamp(latDeg, -65, 65);
+    if (typeof lonDeg === 'number' && Number.isFinite(lonDeg)) this.lonDeg = _sgClamp(lonDeg, -180, 180);
+    this._applySeasonalSky({ panHero: !!opts.panHero });
+    return { latDeg: this.latDeg, lonDeg: this.lonDeg };
+  }
+
   getStatus() {
-    const lstHours = _sgComputeLstHours(this.seasonMonth, this.seasonDay, this.localHour);
+    const lstHours = _sgComputeLstHours(this.seasonMonth, this.seasonDay, this.localHour, this.seasonYear, this.lonDeg);
     return {
       active: this.active,
       subMode: this.subMode,
       season: _sgSeasonForMonth(this.seasonMonth),
+      year: this.seasonYear,
       month: this.seasonMonth,
       monthName: _SG_MONTH_NAMES[this.seasonMonth - 1],
       latDeg: this.latDeg,
+      lonDeg: this.lonDeg,
       localHour: this.localHour,
       lstHours: Number(lstHours.toFixed(2)),
       visibleConstellations: this._constNodes.filter(c => c.aboveHorizon).map(c => c.data.id),
@@ -2900,7 +2998,7 @@ class StargazeController {
       #sg-ret-badge {
         position: absolute; left: 50%; top: calc(50% + 42px); transform: translateX(-50%);
         pointer-events: auto; display: flex; align-items: center; gap: 9px;
-        background: rgba(5,13,28,0.88); backdrop-filter: blur(10px);
+        background: rgba(7, 12, 24, 0.90);
         border: 1px solid rgba(125,211,252,0.58); border-radius: 99px;
         padding: 5px 13px 5px 6px; box-shadow: 0 10px 28px rgba(0,0,0,0.55);
         cursor: pointer; transition: transform 0.14s, border-color 0.14s;
@@ -2997,7 +3095,7 @@ class StargazeController {
       }
       .sg-tabs {
         display: flex; gap: 5px; flex-wrap: wrap; pointer-events: auto;
-        background: rgba(5,13,28,0.78); backdrop-filter: blur(12px);
+        background: rgba(7, 12, 24, 0.90);
         border: 1px solid rgba(125,211,252,0.34); border-radius: 99px;
         padding: 4px;
       }
@@ -3016,14 +3114,14 @@ class StargazeController {
       }
       .sg-stat-pill {
         pointer-events: auto; display: inline-flex; align-items: center; gap: 8px;
-        background: rgba(5,13,28,0.78); backdrop-filter: blur(12px);
+        background: rgba(7, 12, 24, 0.90);
         border: 1px solid rgba(125,211,252,0.34); border-radius: 99px;
         padding: 6px 13px; font-size: 12px; font-weight: 700; color: #e2f2ff;
       }
       .sg-stat-pill b { color: #fde047; }
       .sg-season-pill {
         pointer-events: auto; display: inline-flex; align-items: center; gap: 3px;
-        background: rgba(5,13,28,0.78); backdrop-filter: blur(12px);
+        background: rgba(7, 12, 24, 0.90);
         border: 1px solid rgba(125,211,252,0.34); border-radius: 99px;
         padding: 3px 5px;
       }
@@ -3070,7 +3168,7 @@ class StargazeController {
         left: 50%; transform: translateX(-50%); z-index: 4;
         max-width: min(640px, calc(100vw - 24px));
         pointer-events: auto;
-        background: rgba(5,13,28,0.80); backdrop-filter: blur(12px);
+        background: rgba(7, 12, 24, 0.90);
         border: 1px solid rgba(125,211,252,0.38); border-radius: 16px;
         padding: 8px 14px; box-shadow: 0 10px 28px rgba(0,0,0,0.45);
         font-size: 12.5px; line-height: 1.35; text-align: center;
@@ -3101,7 +3199,7 @@ class StargazeController {
         position: absolute; right: 12px; top: 50%; transform: translateY(-50%);
         z-index: 4; pointer-events: auto;
         display: flex; flex-direction: column; gap: 7px; width: 116px;
-        background: rgba(5,13,28,0.78); backdrop-filter: blur(12px);
+        background: rgba(7, 12, 24, 0.90);
         border: 1px solid rgba(125,211,252,0.34); border-radius: 16px;
         padding: 9px 8px; box-shadow: 0 10px 28px rgba(0,0,0,0.45);
       }
@@ -3133,8 +3231,8 @@ class StargazeController {
         pointer-events: auto; display: flex; align-items: center; gap: 5px;
         max-width: min(820px, calc(100vw - 24px));
         overflow-x: auto; scrollbar-width: none; padding: 3px 6px;
-        background: rgba(4,11,24,0.70); backdrop-filter: blur(10px);
-        border: 1px solid rgba(125,211,252,0.24); border-radius: 99px;
+        background: rgba(7, 12, 24, 0.90);
+        border: 1px solid rgba(125,211,252,0.28); border-radius: 99px;
       }
       #sg-quick-bar::-webkit-scrollbar { display: none; }
       #sg-quick-bar.hidden { display: none !important; }
@@ -3153,7 +3251,7 @@ class StargazeController {
 
       #sg-compass {
         position: relative; width: min(460px, calc(100vw - 36px)); height: 32px;
-        background: rgba(4,11,24,0.78); backdrop-filter: blur(10px);
+        background: rgba(7, 12, 24, 0.90);
         border: 1px solid rgba(125,211,252,0.36); border-radius: 99px;
         overflow: hidden;
       }
@@ -3303,7 +3401,7 @@ class StargazeController {
       /* Fullscreen NASA Lightbox */
       #sg-lightbox {
         position: fixed; inset: 0; z-index: 75;
-        background: rgba(1,4,12,0.95); backdrop-filter: blur(12px);
+        background: rgba(2, 6, 16, 0.96);
         display: flex; flex-direction: column; align-items: center; justify-content: center;
         padding: 20px; pointer-events: auto;
       }

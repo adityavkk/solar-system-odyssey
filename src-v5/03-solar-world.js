@@ -9,39 +9,27 @@ const HERO_MOON_IDS = new Set(['moon', 'io', 'europa', 'ganymede', 'callisto', '
 const OUTER_GIANT_IDS = new Set(['jupiter', 'saturn', 'uranus', 'neptune']);
 const INNER_TERRESTRIAL_IDS = new Set(['mercury', 'venus', 'mars']);
 
-// True NASA JPL J2000.0 (2000-01-01 12:00 TT) heliocentric orbital elements:
-// a = semi-major axis (AU), L0 = mean longitude at J2000 (deg),
-// n = mean motion (deg/day), wbar = longitude of perihelion (deg), e = orbital eccentricity.
-const WORLD_J2000_MS = Date.UTC(2000, 0, 1, 12, 0, 0);
-const WORLD_J2000_ELEMENTS = {
-  mercury:  { a:   0.3871, L0: 252.2509, n: 4.09233445, wbar:  77.4561, e: 0.2056 },
-  venus:    { a:   0.7233, L0: 181.9798, n: 1.60213034, wbar: 131.5637, e: 0.0068 },
-  earth:    { a:   1.0000, L0: 100.4664, n: 0.98560911, wbar: 102.9373, e: 0.0167 },
-  mars:     { a:   1.5237, L0: 355.4330, n: 0.52403295, wbar: 336.0602, e: 0.0934 },
-  vesta:    { a:   2.3615, L0: 235.1500, n: 0.27154400, wbar: 255.0490, e: 0.0887 },
-  ceres:    { a:   2.7656, L0: 158.6436, n: 0.21431123, wbar: 153.5430, e: 0.0797 },
-  pallas:   { a:   2.7730, L0:   6.9300, n: 0.21347500, wbar: 123.1300, e: 0.2309 },
-  hygiea:   { a:   3.1390, L0: 247.5000, n: 0.17694000, wbar: 236.2000, e: 0.1125 },
-  jupiter:  { a:   5.2034, L0:  34.3515, n: 0.08309121, wbar:  14.3312, e: 0.0489 },
-  saturn:   { a:   9.5371, L0:  50.0774, n: 0.03345965, wbar:  93.0572, e: 0.0565 },
-  chiron:   { a:  13.7000, L0: 234.6000, n: 0.01944000, wbar: 188.9000, e: 0.3790 },
-  chariklo: { a:  15.8000, L0: 193.2000, n: 0.01564000, wbar: 182.6000, e: 0.1720 },
-  uranus:   { a:  19.1913, L0: 314.0550, n: 0.01173129, wbar: 173.0052, e: 0.0457 },
-  neptune:  { a:  30.0690, L0: 304.3487, n: 0.00598106, wbar:  48.1203, e: 0.0113 },
-  pluto:    { a:  39.4820, L0: 238.9288, n: 0.00397557, wbar: 224.0668, e: 0.2488, incDeg: 17.16, nodeDeg: 110.30, argPeriDeg: 113.83 },
-  orcus:    { a:  39.4200, L0: 147.8000, n: 0.00401900, wbar: 141.7000, e: 0.2270 },
-  haumea:   { a:  43.1300, L0: 196.4000, n: 0.00348130, wbar:   1.1000, e: 0.1950 },
-  quaoar:   { a:  43.6900, L0: 249.4000, n: 0.00342200, wbar: 344.2000, e: 0.0390 },
-  makemake: { a:  45.7900, L0: 174.5000, n: 0.00321870, wbar:  14.4000, e: 0.1610 },
-  eris:     { a:  67.8600, L0:  20.5000, n: 0.00176300, wbar: 187.5900, e: 0.4360 },
-  gonggong: { a:  67.4900, L0: 318.2000, n: 0.00177900, wbar: 304.1000, e: 0.5030 },
-  sedna:    { a: 506.0000, L0:  93.2830, n: 0.00008646, wbar:  95.7000, e: 0.8496 },
-  // 1P/Halley: exact JPL J2000 3D retrograde elements (Ω=58.42008°, i=162.26269°, ω=111.33249°),
-  // q=0.586 AU, Q=35.08 AU, T_peri=1986-02-09 11:00 UTC -> 2061-07-28 17:00 UTC
-  comet:    { a:  17.834144, e: 0.967143, incDeg: 162.26269, nodeDeg: 58.42008, argPeriDeg: 111.33249, TperiMs: Date.UTC(1986, 1, 9, 11, 0, 0), periodDays: 27563.25 }
-};
+// Authoritative J2000 / JPL Standish 1800-2050 planetary elements (delegated to 00-clock.js).
+const WORLD_J2000_MS = typeof J2000_UTC_MS !== 'undefined' ? J2000_UTC_MS : Date.UTC(2000, 0, 1, 12, 0, 0);
+const WORLD_J2000_ELEMENTS = (typeof ODYSSEY_CLOCK !== 'undefined' && ODYSSEY_CLOCK.PLANET_ELEMENTS)
+  ? ODYSSEY_CLOCK.PLANET_ELEMENTS
+  : {
+      mercury:  { a:   0.3871, L0: 252.2509, n: 4.09233445, wbar:  77.4561, e: 0.2056 },
+      venus:    { a:   0.7233, L0: 181.9798, n: 1.60213034, wbar: 131.5637, e: 0.0068 },
+      earth:    { a:   1.0000, L0: 100.4664, n: 0.98560911, wbar: 102.9373, e: 0.0167 },
+      mars:     { a:   1.5237, L0: 355.4330, n: 0.52403295, wbar: 336.0602, e: 0.0934 },
+      jupiter:  { a:   5.2034, L0:  34.3515, n: 0.08309121, wbar:  14.3312, e: 0.0489 },
+      saturn:   { a:   9.5371, L0:  50.0774, n: 0.03345965, wbar:  93.0572, e: 0.0565 },
+      uranus:   { a:  19.1913, L0: 314.0550, n: 0.01173129, wbar: 173.0052, e: 0.0457 },
+      neptune:  { a:  30.0690, L0: 304.3487, n: 0.00598106, wbar:  48.1203, e: 0.0113 },
+      pluto:    { a:  39.4820, L0: 238.9288, n: 0.00397557, wbar: 224.0668, e: 0.2488, incDeg: 17.16, nodeDeg: 110.30, argPeriDeg: 113.83 },
+      comet:    { a:  17.834144, e: 0.967143, incDeg: 162.26269, nodeDeg: 58.42008, argPeriDeg: 111.33249, TperiMs: Date.UTC(1986, 1, 9, 11, 0, 0), periodDays: 27563.25 }
+    };
 
 function _formatUtcDateStr(utcMs) {
+  if (typeof ODYSSEY_CLOCK !== 'undefined' && ODYSSEY_CLOCK.formatDateStr) {
+    return ODYSSEY_CLOCK.formatDateStr(utcMs);
+  }
   const dt = new Date(Number.isFinite(utcMs) ? utcMs : Date.now());
   const y = dt.getUTCFullYear();
   const m = dt.getUTCMonth() + 1;
@@ -51,60 +39,45 @@ function _formatUtcDateStr(utcMs) {
   return `${pad4(y)}-${pad2(m)}-${pad2(day)}`;
 }
 
-// Unified Keplerian simulation clock mapping:
-//   0x      -> 0 days/sec (Paused)
-//   1x      -> 1 real sec/sec = 1/86400 days/sec (true live real-time J2000, zero drift!)
-//   20x     -> 10 days/sec
-//   250x    -> 60 days/sec (10s = 600 days)
-//   2000x   -> 365.25 days/sec (1 Earth year / sec)
+// Unified Keplerian simulation clock mapping (days per real second)
 function _keplerSimDaysPerSec(eraMul) {
+  if (typeof ODYSSEY_CLOCK !== 'undefined' && ODYSSEY_CLOCK.keplerSimDaysPerSec) {
+    return ODYSSEY_CLOCK.keplerSimDaysPerSec(eraMul);
+  }
   if (!Number.isFinite(eraMul) || eraMul <= 0) return 0;
   if (eraMul <= 1) return eraMul / 86400;
   if (eraMul === 20) return 10;
   if (eraMul === 250) return 60;
   if (eraMul === 2000) return 365.25;
-  if (eraMul < 20) {
-    const f = (eraMul - 1) / 19;
-    return (1 / 86400) * (1 - f) + 10 * f;
-  }
-  if (eraMul < 250) {
-    return 10 * Math.pow(60 / 10, Math.log(eraMul / 20) / Math.log(250 / 20));
-  }
-  if (eraMul < 2000) {
-    return 60 * Math.pow(365.25 / 60, Math.log(eraMul / 250) / Math.log(2000 / 250));
-  }
   return 365.25 * (eraMul / 2000);
 }
 
 function _j2000ToDate(dateInput) {
+  if (typeof ODYSSEY_CLOCK !== 'undefined' && ODYSSEY_CLOCK.parseDateMs) {
+    return new Date(ODYSSEY_CLOCK.parseDateMs(dateInput));
+  }
   if (dateInput instanceof Date && !Number.isNaN(dateInput.getTime())) return dateInput;
   if (typeof dateInput === 'number' && Number.isFinite(dateInput)) {
     const d = new Date(dateInput);
     if (!Number.isNaN(d.getTime())) return d;
   }
-  if (typeof dateInput === 'string' && dateInput.trim()) {
-    const raw = dateInput.trim();
-    const m = raw.match(/^(-?\d{1,4})-(\d{1,2})-(\d{1,2})/);
-    if (m) {
-      const dt = new Date(Date.UTC(2000, parseInt(m[2], 10) - 1, parseInt(m[3], 10), 12, 0, 0));
-      dt.setUTCFullYear(parseInt(m[1], 10));
-      if (!Number.isNaN(dt.getTime())) return dt;
-    }
-    const parsed = new Date(raw);
-    if (!Number.isNaN(parsed.getTime())) return parsed;
-  }
   return new Date();
 }
 
+function _j2000DateToJD(date) {
+  const dt = _j2000ToDate(date);
+  const j2kJd = typeof J2000_JD !== 'undefined' ? J2000_JD : 2451545.0;
+  return j2kJd + (dt.getTime() - WORLD_J2000_MS) / 86400000;
+}
+
 // Exact 3D perifocal-to-ecliptic rotation from JPL elements (Ω, i, ω) & true anomaly nu.
-// u = ω + nu; for retrograde orbits (i > 90°, e.g. Halley i = 162.26269°), cos(i) < 0
-// automatically produces exact retrograde ecliptic longitude motion without negating M or nu!
 function _j2000PerifocalToEcliptic(el, trueAnomaly) {
   const d2r = Math.PI / 180;
   const tau = Math.PI * 2;
-  const Om = (el.nodeDeg || 0) * d2r;
-  const inc = (el.incDeg || 0) * d2r;
-  const u = (el.argPeriDeg || 0) * d2r + trueAnomaly;
+  const Om = (el.nodeDeg ?? el.node ?? 0) * d2r;
+  const inc = (el.incDeg ?? el.I ?? 0) * d2r;
+  const argPeri = el.argPeriDeg !== undefined ? el.argPeriDeg : ((el.wbar || 0) - (el.nodeDeg ?? el.node ?? 0));
+  const u = argPeri * d2r + trueAnomaly;
   const cosOm = Math.cos(Om), sinOm = Math.sin(Om);
   const cosU = Math.cos(u), sinU = Math.sin(u);
   const cosI = Math.cos(inc), sinI = Math.sin(inc);
@@ -117,61 +90,29 @@ function _j2000PerifocalToEcliptic(el, trueAnomaly) {
   return { xEcl, yEcl, zEcl, lon, lat };
 }
 
-// Exact Keplerian heliocentric longitude (rad) and true elliptical radius (AU) via
-// 3rd-order Halley solver (converges to 1e-12 even at Halley's Comet e = 0.967143).
+// Authoritative planet/dwarf/comet state delegated to 00-clock.js Standish/Kepler solver.
 function _j2000State(id, date = new Date()) {
+  if (typeof ODYSSEY_CLOCK !== 'undefined' && typeof ODYSSEY_CLOCK.solvePlanetState === 'function') {
+    const jd = (typeof date === 'number' && date > 1e6 && date < 1e7) ? date : _j2000DateToJD(date);
+    return ODYSSEY_CLOCK.solvePlanetState(id, jd);
+  }
   const el = WORLD_J2000_ELEMENTS[id];
   if (!el) return null;
   const dt = _j2000ToDate(date);
-  const utcMs = dt.getTime();
-  const d2r = Math.PI / 180;
-  const tau = Math.PI * 2;
+  const d = (dt.getTime() - WORLD_J2000_MS) / 86400000;
+  const d2r = Math.PI / 180, tau = Math.PI * 2;
   const wbarRad = (el.wbar || 0) * d2r;
-  let M;
-  if (typeof el.TperiMs === 'number' && el.periodDays > 0) {
-    const dtDays = (utcMs - el.TperiMs) / 86400000;
-    M = ((dtDays / el.periodDays) * tau) % tau;
-    if (M > Math.PI) M -= tau;
-    else if (M < -Math.PI) M += tau;
-  } else {
-    const d = (utcMs - WORLD_J2000_MS) / 86400000;
-    const Ldeg = el.L0 + el.n * d;
-    M = ((Ldeg - el.wbar) * d2r + Math.PI) % tau;
-    if (M < 0) M += tau;
-    M -= Math.PI;
-  }
-  const e = el.e;
-  let E;
-  if (e > 0.8 && Math.abs(M) < 0.25) {
-    E = M < 0 ? -Math.cbrt(-6 * M) : Math.cbrt(6 * M);
-  } else {
-    E = M + e * Math.sin(M);
-  }
-  for (let i = 0; i < 16; i++) {
-    const sinE = Math.sin(E);
-    const cosE = Math.cos(E);
-    const f = E - e * sinE - M;
-    const fp = 1 - e * cosE;
-    const fpp = e * sinE;
-    const denom = fp - (0.5 * f * fpp) / Math.max(fp, 1e-9);
-    const dE = f / Math.max(denom, 1e-9);
-    E -= dE;
-    if (Math.abs(dE) < 1e-12) break;
-  }
+  let M = ((el.L0 + el.n * d - el.wbar) * d2r + Math.PI) % tau;
+  if (M < 0) M += tau;
+  M -= Math.PI;
+  const e = el.e || 0;
+  let E = M + e * Math.sin(M);
+  for (let i = 0; i < 12; i++) E -= (E - e * Math.sin(E) - M) / Math.max(1e-9, 1 - e * Math.cos(E));
   const v = 2 * Math.atan2(Math.sqrt(1 + e) * Math.sin(E * 0.5), Math.sqrt(1 - e) * Math.cos(E * 0.5));
-  const a = el.a || (typeof REAL_PLANET_AU !== 'undefined' ? REAL_PLANET_AU[id] : 0) || 0;
-  const rAU = a > 0 ? a * (1 - e * Math.cos(E)) : 0;
-  if (el.incDeg !== undefined) {
-    const ecl = _j2000PerifocalToEcliptic(el, v);
-    return {
-      angle: ecl.lon, lon: ecl.lon, lat: ecl.lat,
-      rAU, trueAnomaly: v,
-      xEcl: ecl.xEcl, yEcl: ecl.yEcl, zEcl: ecl.zEcl
-    };
-  }
+  const rAU = el.a > 0 ? el.a * (1 - e * Math.cos(E)) : 0;
   let nu = (wbarRad + v) % tau;
   if (nu < 0) nu += tau;
-  return { angle: nu, lon: nu, lat: 0, rAU, trueAnomaly: v };
+  return { angle: nu, lon: nu, lat: 0, rAU, trueAnomaly: v, xEcl: Math.cos(nu), yEcl: Math.sin(nu), zEcl: 0 };
 }
 
 function _j2000Angle(id, date = new Date()) {
@@ -185,6 +126,9 @@ function _j2000RadiusAU(id, date = new Date()) {
 }
 
 function _j2000LunarElongation(date = new Date()) {
+  if (typeof ODYSSEY_CLOCK !== 'undefined' && typeof ODYSSEY_CLOCK.moonEclipticPos === 'function') {
+    return ODYSSEY_CLOCK.moonEclipticPos(_j2000DateToJD(date)).elongRad;
+  }
   const dt = _j2000ToDate(date);
   const d = (dt.getTime() - WORLD_J2000_MS) / 86400000;
   const d2r = Math.PI / 180;
@@ -196,16 +140,26 @@ function _j2000LunarElongation(date = new Date()) {
   return a;
 }
 
-// 3D orbital inclinations (rad): Pluto (true 17.16°) & Halley (true 162.26° retrograde) use exact 3D perifocal rotation;
-// distant dwarfs use gentle inclination so high-inclination worlds tilt cleanly out of the ecliptic.
+// Gentle fallback orbital inclinations (rad) for distant dwarfs without full Standish 3D elements.
 const WORLD_ORBIT_INCLINATION = {
-  pluto:    { inc: 17.16 * (Math.PI / 180), nodeDeg: 110.30 },
+  pluto:    { inc: 17.14 * (Math.PI / 180), nodeDeg: 110.30 },
   eris:     { inc: 0.090, nodeDeg:  35.9 },
   pallas:   { inc: 0.065, nodeDeg: 173.1 },
   gonggong: { inc: 0.065, nodeDeg: 336.9 },
   sedna:    { inc: 0.045, nodeDeg: 144.5 },
   comet:    { inc: 162.26269 * (Math.PI / 180), nodeDeg: 58.42008 }
 };
+
+function _worldEclToScene(xEcl, yEcl, zEcl, out) {
+  if (typeof eclToScene === 'function') return eclToScene(xEcl, yEcl, zEcl, out);
+  return (out || new THREE.Vector3()).set(xEcl, zEcl, -yEcl);
+}
+
+function _worldEclLonLat(lonRad, latRad, r, out) {
+  if (typeof eclToSceneLonLat === 'function') return eclToSceneLonLat(lonRad, latRad, r, out);
+  const cLat = Math.cos(latRad);
+  return (out || new THREE.Vector3()).set(cLat * Math.cos(lonRad) * r, Math.sin(latRad) * r, -cLat * Math.sin(lonRad) * r);
+}
 
 // Map true heliocentric elliptical radius (AU) to exact 3D scene radius (u),
 // keeping sceneRadiusToRealAU(pos.length()) === rAU identically for every body!
@@ -220,7 +174,7 @@ function _j2000OrbitRadius3D(id, rAU, baseOrbitR = 0) {
   return baseOrbitR || 0;
 }
 
-// Compute exact 3D heliocentric position on a body's true off-center Keplerian ellipse (Sun at focus).
+// Compute exact 3D heliocentric position in the unified right-handed Ecliptic-Scene frame (z = -yEcl).
 // Guarantees Math.hypot(x, y, z) === rScene so sceneRadiusToRealAU(|pos|) === trueHelioAU!
 function _j2000OrbitPos3D(id, lon, rAU, baseOrbitR, out, stateOpt) {
   const dst = out || new THREE.Vector3();
@@ -252,7 +206,7 @@ function _j2000OrbitPos3D(id, lon, rAU, baseOrbitR, out, stateOpt) {
       }
     }
     const rScene = _j2000OrbitRadius3D(id, useAU, baseOrbitR);
-    return dst.set(xEcl * rScene, zEcl * rScene, yEcl * rScene);
+    return _worldEclToScene(xEcl * rScene, yEcl * rScene, zEcl * rScene, dst);
   }
   let useAU = rAU;
   if (!(useAU > 0) && el && el.a > 0) {
@@ -264,24 +218,23 @@ function _j2000OrbitPos3D(id, lon, rAU, baseOrbitR, out, stateOpt) {
   const incDef = WORLD_ORBIT_INCLINATION[id];
   if (incDef && incDef.inc > 0) {
     const nodeRad = incDef.nodeDeg * (Math.PI / 180);
-    const sinLat = Math.sin(lon - nodeRad) * Math.sin(incDef.inc);
-    const cosLat = Math.sqrt(Math.max(0, 1 - sinLat * sinLat));
-    return dst.set(Math.cos(lon) * cosLat * rScene, sinLat * rScene, Math.sin(lon) * cosLat * rScene);
+    const sinLat = Math.max(-1, Math.min(1, Math.sin(lon - nodeRad) * Math.sin(incDef.inc)));
+    return _worldEclLonLat(lon, Math.asin(sinLat), rScene, dst);
   }
-  return dst.set(Math.cos(lon) * rScene, 0, Math.sin(lon) * rScene);
+  return _worldEclLonLat(lon, 0, rScene, dst);
 }
 
-// Evaluate exact 3D orbital curve point from true anomaly nu (rad) for both 3D inclined & planar ellipses.
+// Evaluate exact 3D orbital curve point from true anomaly nu (rad) in unified right-handed frame.
 function _j2000OrbitPosFromTrueAnomaly(id, trueAnomaly, baseOrbitR, out) {
   const dst = out || new THREE.Vector3();
   const el = WORLD_J2000_ELEMENTS[id];
-  if (!el) return dst.set(Math.cos(trueAnomaly) * (baseOrbitR || 0), 0, Math.sin(trueAnomaly) * (baseOrbitR || 0));
+  if (!el) return _worldEclLonLat(trueAnomaly, 0, baseOrbitR || 0, dst);
   const e = el.e || 0;
   const rAU = el.a > 0 ? (el.a * (1 - e * e)) / Math.max(0.01, 1 + e * Math.cos(trueAnomaly)) : 0;
   if (el.incDeg !== undefined) {
     const ecl = _j2000PerifocalToEcliptic(el, trueAnomaly);
     const rScene = _j2000OrbitRadius3D(id, rAU, baseOrbitR);
-    return dst.set(ecl.xEcl * rScene, ecl.zEcl * rScene, ecl.yEcl * rScene);
+    return _worldEclToScene(ecl.xEcl * rScene, ecl.yEcl * rScene, ecl.zEcl * rScene, dst);
   }
   const lon = (el.wbar || 0) * (Math.PI / 180) + trueAnomaly;
   return _j2000OrbitPos3D(id, lon, rAU, baseOrbitR, dst);
@@ -295,15 +248,16 @@ function makeEllipticalOrbitGeo(id, baseOrbitR, halfBand, segs = 320) {
   const idx = new Uint16Array(segs * 6);
   const tau = Math.PI * 2;
   const el = WORLD_J2000_ELEMENTS[id];
-  // Orbital plane normal in Three.js (x, y, z) = (xEcl, zEcl, yEcl) so ribbon stays uniform-width even at e = 0.967!
+  // Orbital plane normal in right-handed Ecliptic-Scene (xEcl, zEcl, -yEcl):
+  // nEcl = (sin Om sin i, -cos Om sin i, cos i) -> nScene = (sin Om sin i, cos i, +cos Om sin i)
   let nx = 0, ny = 1, nz = 0;
-  if (el && el.incDeg !== undefined) {
+  if (el && el.incDeg !== undefined && Math.abs(el.incDeg) > 1e-4) {
     const d2r = Math.PI / 180;
     const Om = (el.nodeDeg || 0) * d2r;
     const inc = el.incDeg * d2r;
     nx = Math.sin(Om) * Math.sin(inc);
     ny = Math.cos(inc);
-    nz = -Math.cos(Om) * Math.sin(inc);
+    nz = Math.cos(Om) * Math.sin(inc);
   }
   const pts = new Array(segs);
   for (let i = 0; i < segs; i++) {
@@ -453,19 +407,34 @@ class SolarWorld {
     scene.add(this.dynamicGroup);
     this.crystalField = new CrystalField(scene, 1); // retained stub; v4 removes scattered space crystals
     this._tmpV = new THREE.Vector3();
-    this.epochDate = new Date();
-    this.simUtcMs = this.epochDate.getTime();
+    this._tmpMoonV = new THREE.Vector3();
+    this._tmpLunarN = new THREE.Vector3();
+    this._tmpZAxis = new THREE.Vector3(0, 0, 1);
+    this._applyingClock = false;
+    const initUtcMs = (typeof ODYSSEY_CLOCK !== 'undefined' && Number.isFinite(ODYSSEY_CLOCK.utcMs))
+      ? ODYSSEY_CLOCK.utcMs
+      : Date.now();
+    this.epochDate = new Date(initUtcMs);
+    this.simUtcMs = initUtcMs;
     this._lastSimDateStr = _formatUtcDateStr(this.simUtcMs);
+    this._lastAppliedJd = (typeof ODYSSEY_CLOCK !== 'undefined') ? ODYSSEY_CLOCK.jd : _j2000DateToJD(this.epochDate);
 
     this.buildStarfield();
-    this.nebulaDome = createNebulaSkyDome(125000);
-    scene.add(this.nebulaDome);
+    this.buildNebulaDome();
     this.buildSolarSystem();
     this.buildAsteroidBelts();
     this.buildNeighborSystems();
     this.buildHalleyComet();
     this._upgradeCometComa();
     this.updateCometFromEpoch?.(this.epochDate);
+
+    // Stay bidirectionally synced whenever ODYSSEY_CLOCK jumps externally (e.g. two-finger scrub, Witness Points, eclipses)
+    if (typeof ODYSSEY_CLOCK !== 'undefined' && typeof ODYSSEY_CLOCK.onChange === 'function') {
+      this._unsubClock = ODYSSEY_CLOCK.onChange((clk) => {
+        if (this._applyingClock) return;
+        this._applyClockEpoch(clk.jd, { isJump: true, syncClock: false });
+      });
+    }
   }
 
   getSimDateStr() {
@@ -543,14 +512,36 @@ class SolarWorld {
   // Starfield + nebula are a sky backdrop: keep them centered on the camera so
   // the spacious system can never fly past them.
   followSky(pos) {
-    this.stars.position.copy(pos);
-    this.nebulaDome.position.copy(pos);
+    if (this.stars) this.stars.position.copy(pos);
+    if (this.nebulaDome) this.nebulaDome.position.copy(pos);
   }
 
-  // Razor-sharp Hertzsprung-Russell spectral GPU starfield (continuous O/B/A/F/G/K/M
-  // blackbody tinting with restrained saturation, realistic power-law apparent magnitude,
-  // dense tilted Milky Way river, crisp deep-field astrophotograph optical PSF)
+  buildNebulaDome() {
+    if (typeof window !== 'undefined' && window.TRUE_SKY && typeof window.TRUE_SKY.createSharedMilkyWayDome === 'function') {
+      const dome = window.TRUE_SKY.createSharedMilkyWayDome({ radius: 118000 });
+      if (dome) {
+        this.nebulaDome = dome;
+        this.nebulaDome.frustumCulled = false;
+        this.scene.add(this.nebulaDome);
+        return;
+      }
+    }
+    this.nebulaDome = createNebulaSkyDome(125000);
+    this.scene.add(this.nebulaDome);
+  }
+
+  // Real HYG/BSC True Sky starfield when window.TRUE_SKY is loaded;
+  // falls back cleanly to procedural Hertzsprung-Russell GPU starfield otherwise.
   buildStarfield() {
+    if (typeof window !== 'undefined' && window.TRUE_SKY && typeof window.TRUE_SKY.createSharedStarPoints === 'function') {
+      const pts = window.TRUE_SKY.createSharedStarPoints({ radius: 112000, scene: 'space' });
+      if (pts) {
+        this.stars = pts;
+        this.stars.frustumCulled = false;
+        this.scene.add(this.stars);
+        return;
+      }
+    }
     const rng = makeRng(42077);
     const total = 3900;
     const pos = new Float32Array(total * 3);
@@ -720,10 +711,24 @@ class SolarWorld {
         this.orbitRings.push(track);
       }
 
-      // Tilt pivot (accurate axial obliquity!)
+      // Tilt pivot oriented to true IAU WGCCRE spin pole in unified Ecliptic-Scene frame!
       const tiltPivot = new THREE.Group();
-      tiltPivot.rotation.z = THREE.MathUtils.degToRad(def.tilt || 0);
+      const initJd = (typeof ODYSSEY_CLOCK !== 'undefined') ? ODYSSEY_CLOCK.jd : _j2000DateToJD(this.epochDate);
+      const spinInfo = (typeof ODYSSEY_CLOCK !== 'undefined' && typeof ODYSSEY_CLOCK.bodyPoleAndSpin === 'function')
+        ? ODYSSEY_CLOCK.bodyPoleAndSpin(def.id, initJd)
+        : null;
+      if (spinInfo && spinInfo.tiltQuat) {
+        tiltPivot.quaternion.copy(spinInfo.tiltQuat);
+      } else {
+        tiltPivot.rotation.z = THREE.MathUtils.degToRad(def.tilt || 0);
+      }
       group.add(tiltPivot);
+
+      // Dedicated equatorial moon plane pivot: shares tiltPivot's exact IAU orientation
+      // WITHOUT inheriting distant visual tiltPivot.scale shrink (keeps Uranus 97.8° bullseye crisp!)
+      const moonPlanePivot = new THREE.Group();
+      moonPlanePivot.quaternion.copy(tiltPivot.quaternion);
+      group.add(moonPlanePivot);
 
       const atmoMap = {
         venus: 0xffd890, earth: 0x5aa8ff, mars: 0xf09a6a, jupiter: 0xf0c08a, saturn: 0xf2d9a0,
@@ -746,6 +751,9 @@ class SolarWorld {
         mesh.scale.setScalar(def.radius);
       }
       mesh.userData.bodyId = def.id;
+      if (spinInfo && Number.isFinite(spinInfo.spinRad)) {
+        mesh.rotation.y = spinInfo.spinRad;
+      }
       tiltPivot.add(mesh);
 
       // v3: swirling procedural cloud shell (crisp, animated, sun-lit)
@@ -753,6 +761,9 @@ class SolarWorld {
       if (def.id === 'earth') {
         cloudMesh = new THREE.Mesh(GEO.sphereHi, markShared(makeCloudMaterial()));
         cloudMesh.scale.setScalar(def.radius * 1.018);
+        if (spinInfo && Number.isFinite(spinInfo.spinRad)) {
+          cloudMesh.rotation.y = spinInfo.spinRad;
+        }
         tiltPivot.add(cloudMesh);
       }
 
@@ -801,21 +812,23 @@ class SolarWorld {
 
       // v4: No floating 3D name pills cluttering deep space — diegetic EVE hairline brackets handle target readout!
 
-      const j2k = def.orbitR > 0 ? _j2000State(def.id, this.epochDate) : null;
+      const j2k = def.orbitR > 0 ? _j2000State(def.id, initJd) : null;
       const angle = j2k ? j2k.angle : (def.startAngle || 0);
       if (j2k) {
         _j2000OrbitPos3D(def.id, angle, j2k.rAU, def.orbitR, group.position, j2k);
       } else {
-        group.position.set(Math.cos(angle) * def.orbitR, 0, Math.sin(angle) * def.orbitR);
+        _worldEclLonLat(angle, 0, def.orbitR, group.position);
       }
       if (track && track.material.uniforms?.uBodyPos) {
         track.material.uniforms.uBodyPos.value.copy(group.position);
       }
 
       const rec = {
-        id: def.id, def, group, mesh, cloudMesh, tiltPivot, atmoMesh, aurora: auroraRec,
+        id: def.id, def, group, mesh, cloudMesh, tiltPivot, moonPlanePivot, atmoMesh, aurora: auroraRec,
         _atmoBaseScale: atmoMesh ? atmoMesh.scale.x : 1,
         ringMesh, _ringBaseR: ringBaseR,
+        _visualSpinRad: mesh.rotation.y,
+        _cloudDrift: 0,
         angle,
         trueHelioAU: j2k ? j2k.rAU : 0,
         orbitR: def.orbitR, radius: def.radius,
@@ -824,11 +837,41 @@ class SolarWorld {
       };
       this.bodies.set(def.id, rec);
 
-      // Build Moons orbiting this planet!
+      // Build Moons orbiting this planet (equatorial moons parented to moonPlanePivot,
+      // Earth's Moon in true 5.145°-inclined ecliptic ELP frame, Triton/Iapetus/Nereid in inclined pivots!)
       if (def.moons) {
+        const galLons = (def.id === 'jupiter' && typeof ODYSSEY_CLOCK !== 'undefined' && ODYSSEY_CLOCK.galileanLongitudes)
+          ? ODYSSEY_CLOCK.galileanLongitudes(initJd)
+          : null;
+        const lunarPos = (def.id === 'earth' && typeof ODYSSEY_CLOCK !== 'undefined' && ODYSSEY_CLOCK.moonEclipticPos)
+          ? ODYSSEY_CLOCK.moonEclipticPos(initJd)
+          : null;
         for (const mdef of def.moons) {
+          const mEl = (typeof ODYSSEY_CLOCK !== 'undefined' && ODYSSEY_CLOCK.MOON_ELEMENTS)
+            ? ODYSSEY_CLOCK.MOON_ELEMENTS[mdef.id]
+            : null;
+          let orbitPivot = moonPlanePivot;
+          let mFrame = 'equatorial';
+          if (mdef.id === 'moon') {
+            orbitPivot = group;
+            mFrame = 'ecliptic';
+          } else if (mEl && mEl.frame === 'inclined') {
+            mFrame = 'inclined';
+            const incPivot = new THREE.Group();
+            incPivot.quaternion.copy(moonPlanePivot.quaternion);
+            // Tilt inclined moon plane (Iapetus 15.47°, Triton 23.115° retrograde, Nereid 27.6°) relative to parent equator
+            const rawInc = mEl.incToParentEqDeg || 0;
+            const effInc = (rawInc > 90 ? (180 - rawInc) : rawInc) * (Math.PI / 180);
+            const nodeRad = (mEl.nodeDeg || 0) * (Math.PI / 180);
+            const qNode = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), nodeRad);
+            const qInc = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), effInc);
+            incPivot.quaternion.multiply(qNode).multiply(qInc);
+            group.add(incPivot);
+            orbitPivot = incPivot;
+          }
+
           const mGroup = new THREE.Group();
-          group.add(mGroup);
+          orbitPivot.add(mGroup);
 
           // Crisp subtle depth-tested moon orbit hairline (fades cleanly across host planet disc up close)
           const moBand = clamp(mdef.dist * 0.06, 3.0, 22);
@@ -841,8 +884,12 @@ class SolarWorld {
           moTrack.userData.moonId = mdef.id;
           moTrack.visible = this.orbitsEnabled;
           moTrack.scale.setScalar(mdef.dist);
-          moTrack.rotation.x = -Math.PI / 2;
-          group.add(moTrack);
+          if (mdef.id === 'moon' && lunarPos) {
+            this._orientLunarTrack(moTrack, lunarPos.nodeRad);
+          } else {
+            moTrack.rotation.x = -Math.PI / 2;
+          }
+          orbitPivot.add(moTrack);
           this.moonOrbitRings.push(moTrack);
 
           const usePlanetShader = !!PLANET_PARAMS[mdef.id] || !mdef.potato;
@@ -859,20 +906,43 @@ class SolarWorld {
           if (mdef.potato) mMesh.scale.set(mdef.radius * 1.25, mdef.radius * 0.85, mdef.radius * 0.96);
           else mMesh.scale.setScalar(mdef.radius);
           mMesh.userData.bodyId = mdef.id;
+          const mSpinInfo = (typeof ODYSSEY_CLOCK !== 'undefined' && ODYSSEY_CLOCK.bodyPoleAndSpin)
+            ? ODYSSEY_CLOCK.bodyPoleAndSpin(mdef.id, initJd)
+            : null;
+          if (mSpinInfo && Number.isFinite(mSpinInfo.spinRad)) {
+            mMesh.rotation.y = mSpinInfo.spinRad;
+          }
           mGroup.add(mMesh);
 
-          const ma = mdef.id === 'moon'
-            ? ((angle + Math.PI + _j2000LunarElongation(this.epochDate)) % (Math.PI * 2))
-            : (mdef.startAngle || 0);
-          mGroup.position.set(Math.cos(ma) * mdef.dist, 0, Math.sin(ma) * mdef.dist);
+          let ma;
+          if (mdef.id === 'moon' && lunarPos) {
+            ma = lunarPos.lonRad;
+            _worldEclLonLat(lunarPos.lonRad, lunarPos.latRad, mdef.dist, mGroup.position);
+          } else if (galLons && typeof galLons[mdef.id] === 'number') {
+            ma = galLons[mdef.id];
+            mGroup.position.set(Math.cos(ma) * mdef.dist, 0, -Math.sin(ma) * mdef.dist);
+          } else if (typeof ODYSSEY_CLOCK !== 'undefined' && typeof ODYSSEY_CLOCK.moonOrbitalAngle === 'function') {
+            const angM = ODYSSEY_CLOCK.moonOrbitalAngle(mdef.id, initJd);
+            ma = typeof angM === 'number' ? angM : (mdef.startAngle || 0);
+            mGroup.position.set(Math.cos(ma) * mdef.dist, 0, -Math.sin(ma) * mdef.dist);
+          } else {
+            ma = mdef.startAngle || 0;
+            mGroup.position.set(Math.cos(ma) * mdef.dist, 0, -Math.sin(ma) * mdef.dist);
+          }
 
-          const mWorldPos = group.position.clone().add(mGroup.position);
+          const mWorldPos = new THREE.Vector3();
           const mRec = {
             id: mdef.id, def: mdef, group: mGroup, mesh: mMesh, parentId: def.id,
-            dist: mdef.dist, angle: ma, orbitSpeed: mdef.orbitSpeed, radius: mdef.radius,
+            orbitPivot, moTrack, frame: mFrame,
+            _visualSpinRad: mMesh.rotation.y,
+            dist: mdef.dist, angle: ma,
+            latRad: (mdef.id === 'moon' && lunarPos) ? lunarPos.latRad : 0,
+            orbitSpeed: mdef.orbitSpeed, radius: mdef.radius,
             worldPos: mWorldPos,
             _prevWorldPos: mWorldPos.clone()
           };
+          this._syncMoonWorldPos(rec, mRec);
+          mRec._prevWorldPos.copy(mRec.worldPos);
           moTrack.material.uniforms.uBodyPos.value.copy(group.position);
           moTrack.material.uniforms.uMoonPos.value.copy(mRec.worldPos);
           this.moons.push(mRec);
@@ -1029,7 +1099,7 @@ class SolarWorld {
         const y = (rng() + rng() - 1) * ySpread;
         const s = minS + Math.pow(rng(), 2.8) * (maxS - minS);
         const sx = s * (0.7 + rng() * 0.65), sy = s * (0.55 + rng() * 0.6), sz = s * (0.7 + rng() * 0.65);
-        dummy.position.set(Math.cos(dAng) * r, y, Math.sin(dAng) * r);
+        dummy.position.set(Math.cos(dAng) * r, y, -Math.sin(dAng) * r);
         dummy.rotation.set(rng() * 6, rng() * 6, rng() * 6);
         dummy.scale.set(sx, sy, sz);
         dummy.updateMatrix();
@@ -1050,9 +1120,9 @@ class SolarWorld {
     this.trojanL4 = makeTrojan(160, jupOrbitR, trojanCols, 55, 36);
     this.trojanL5 = makeTrojan(160, jupOrbitR, trojanCols, 55, 36);
     if (jup) {
-      // Three.js +Y rotation sends (cos a, 0, sin a) -> (cos(a - rotY), 0, sin(a - rotY))
-      this.trojanL4.rotation.y = -(jup.angle + Math.PI / 3);
-      this.trojanL5.rotation.y = -(jup.angle - Math.PI / 3);
+      // Right-handed Ecliptic-Scene: +Y rotation by +angle sends (r, 0, 0) -> (r cos angle, 0, -r sin angle)
+      this.trojanL4.rotation.y = jup.angle + Math.PI / 3;
+      this.trojanL5.rotation.y = jup.angle - Math.PI / 3;
     }
 
     // Neptune Trojans: 80 pale icy rocks each locked at L4 (+60°) & L5 (-60°) along Neptune's orbit
@@ -1062,8 +1132,8 @@ class SolarWorld {
     this.nepTrojanL4 = makeTrojan(80, nepOrbitR, nepTrojanCols, 75, 48, 0.12, 0.42);
     this.nepTrojanL5 = makeTrojan(80, nepOrbitR, nepTrojanCols, 75, 48, 0.12, 0.42);
     if (nep) {
-      this.nepTrojanL4.rotation.y = -(nep.angle + Math.PI / 3);
-      this.nepTrojanL5.rotation.y = -(nep.angle - Math.PI / 3);
+      this.nepTrojanL4.rotation.y = nep.angle + Math.PI / 3;
+      this.nepTrojanL5.rotation.y = nep.angle - Math.PI / 3;
     }
 
     // 3D Spherical Oort Cloud & Inner Hills Cloud enclosing the entire Solar System:
@@ -1193,13 +1263,31 @@ class SolarWorld {
     this.scene.add(this.oortShell);
   }
 
-  // Distant Neighboring Star Systems & their faint 3D Spherical Oort Clouds visible when flying outside Sol!
+  // Distant Neighboring Star Systems & their faint 3D Spherical Oort Clouds visible ONLY when flying far outside Sol!
+  // Positions follow EXACT J2000 Ecliptic-Scene directions (0.00 deg error vs TRUE_SKY catalog!).
   buildNeighborSystems() {
     const rng = makeRng(77419);
+    const _trueStarPos = (heroId, raDegFallback, decDegFallback, distU) => {
+      const ts = typeof window !== 'undefined' ? window.TRUE_SKY : null;
+      const hero = ts?.HERO_STARS?.[heroId];
+      const raDeg = (hero && typeof hero.raDeg === 'number') ? hero.raDeg : raDegFallback;
+      const decDeg = (hero && typeof hero.decDeg === 'number') ? hero.decDeg : decDegFallback;
+      const raRad = raDeg * (Math.PI / 180);
+      const decRad = decDeg * (Math.PI / 180);
+      if (typeof raDecToEclScene === 'function') {
+        const v = raDecToEclScene(raRad, decRad, new THREE.Vector3());
+        return [v.x * distU, v.y * distU, v.z * distU];
+      }
+      const cd = Math.cos(decRad);
+      const xEq = cd * Math.cos(raRad), yEq = cd * Math.sin(raRad), zEq = Math.sin(decRad);
+      const obl = 23.4392911 * (Math.PI / 180), cO = Math.cos(obl), sO = Math.sin(obl);
+      const xEcl = xEq, yEcl = yEq * cO + zEq * sO, zEcl = -yEq * sO + zEq * cO;
+      return [xEcl * distU, zEcl * distU, -yEcl * distU];
+    };
     const defs = [
       {
         id: 'alpha_cen', name: 'Alpha Centauri', distLabel: '4.37 ly',
-        pos: [33500, 4200, -19500], oortR: 6600,
+        pos: _trueStarPos('proxima', 219.9021, -60.8340, 39000), oortR: 6600,
         starColor: 0xffeec2, oortColA: 0x8cc8f8, oortColB: 0xf4d8a4,
         starScale: 2400, glints: 460,
         companions: [
@@ -1209,13 +1297,13 @@ class SolarWorld {
       },
       {
         id: 'barnards', name: "Barnard's Star", distLabel: '5.96 ly',
-        pos: [8500, -2500, -40500], oortR: 4800,
+        pos: _trueStarPos('barnards', 269.4521, 4.6934, 41500), oortR: 4800,
         starColor: 0xff8d5c, oortColA: 0xb68cf0, oortColB: 0xe8a88a,
         starScale: 1650, glints: 280
       },
       {
         id: 'sirius', name: 'Sirius A & B', distLabel: '8.60 ly',
-        pos: [-34000, -8200, 32500], oortR: 7800,
+        pos: _trueStarPos('sirius', 101.2872, -16.7161, 47000), oortR: 7800,
         starColor: 0xb0e2ff, oortColA: 0x7bc8ff, oortColB: 0xd4f0ff,
         starScale: 3100, glints: 460,
         companions: [
@@ -1224,13 +1312,13 @@ class SolarWorld {
       },
       {
         id: 'eps_eri', name: 'Epsilon Eridani', distLabel: '10.5 ly',
-        pos: [36500, 10800, 33000], oortR: 5600,
+        pos: _trueStarPos('eps_eri', 53.2327, -9.4583, 50500), oortR: 5600,
         starColor: 0xffcc78, oortColA: 0x98c2e8, oortColB: 0xf0c988,
         starScale: 1950, glints: 280
       },
       {
         id: 'tau_ceti', name: 'Tau Ceti', distLabel: '11.9 ly',
-        pos: [-36500, 11800, -26000], oortR: 5800,
+        pos: _trueStarPos('tau_ceti', 26.0170, -15.9375, 46500), oortR: 5800,
         starColor: 0xffe4aa, oortColA: 0x84d2e0, oortColB: 0xd0e4ff,
         starScale: 1850, glints: 280
       }
@@ -1260,14 +1348,18 @@ class SolarWorld {
           uniform vec3 uColor; uniform float uStr;
           varying vec2 vUv;
           void main() {
+            // Stay invisible inside the Solar System so TRUE_SKY renders every star once at exact J2000 coords;
+            // bloom smoothly only when flying far past the Oort Cloud into interstellar space!
+            float reveal = smoothstep(5600.0, 10800.0, length(cameraPosition));
+            if (reveal < 0.005) discard;
             float r = length(vUv) * 2.0;
             if (r > 1.0) discard;
             float core = exp(-r * r * 72.0);
             float inner = exp(-r * r * 14.0) * 0.72;
             float halo = exp(-r * 4.6) * 0.42 * smoothstep(1.0, 0.45, r);
             float spike = (exp(-abs(vUv.x) * 46.0) * exp(-abs(vUv.y) * 7.0) + exp(-abs(vUv.y) * 46.0) * exp(-abs(vUv.x) * 7.0)) * 0.48 * smoothstep(1.0, 0.35, r);
-            vec3 col = (uColor * (inner + halo + spike) + vec3(1.0, 0.99, 0.96) * (core * 1.45 + inner * 0.35)) * uStr;
-            float a = clamp(core + inner + halo + spike, 0.0, 1.0);
+            vec3 col = (uColor * (inner + halo + spike) + vec3(1.0, 0.99, 0.96) * (core * 1.45 + inner * 0.35)) * uStr * reveal;
+            float a = clamp((core + inner + halo + spike) * reveal, 0.0, 1.0);
             gl_FragColor = vec4(col, a);
           }`
       });
@@ -1483,144 +1575,268 @@ class SolarWorld {
     this.clearRunObjects();
   }
 
-  // Align all Solar System planets, dwarfs, Moon, Halley's Comet, orbit hairlines & Trojan swarms
-  // to true NASA JPL J2000 Keplerian heliocentric longitudes for any calendar date.
+  // Compute exact world-space moon position accounting for equatorial/inclined moonPlanePivot quaternion.
+  _syncMoonWorldPos(par, m) {
+    if (!par || !m) return;
+    if (m.orbitPivot && m.orbitPivot !== par.group) {
+      const v = this._tmpMoonV.copy(m.group.position).applyQuaternion(m.orbitPivot.quaternion);
+      m.worldPos.set(par.worldPos.x + v.x, par.worldPos.y + v.y, par.worldPos.z + v.z);
+    } else {
+      m.worldPos.set(
+        par.worldPos.x + m.group.position.x,
+        par.worldPos.y + m.group.position.y,
+        par.worldPos.z + m.group.position.z
+      );
+    }
+  }
+
+  // Orient Earth's Moon's hairline orbit ring into the real 5.145°-inclined lunar orbital plane
+  // (using ascending node longitude nodeRad in right-handed Ecliptic-Scene).
+  _orientLunarTrack(moTrack, nodeRad) {
+    if (!moTrack) return;
+    const inc = 5.145 * (Math.PI / 180);
+    const sinI = Math.sin(inc), cosI = Math.cos(inc);
+    const n = this._tmpLunarN.set(
+      Math.sin(nodeRad) * sinI,
+      cosI,
+      Math.cos(nodeRad) * sinI
+    ).normalize();
+    moTrack.quaternion.setFromUnitVectors(this._tmpZAxis, n);
+  }
+
+  // Synchronize body axial rotation from ODYSSEY_CLOCK with smooth fast-forward anti-strobe cap.
+  _syncBodySpin(rec, jd, realDt, rateDaysPerSec, isJump) {
+    if (!rec || !rec.mesh) return;
+    if (typeof ODYSSEY_CLOCK !== 'undefined' && typeof ODYSSEY_CLOCK.bodyPoleAndSpin === 'function') {
+      const info = ODYSSEY_CLOCK.bodyPoleAndSpin(rec.id, jd, rateDaysPerSec);
+      if (!isJump && realDt > 0 && info.revPerSec > 0.5) {
+        const dir = info.wDot < 0 ? -1 : 1;
+        const maxRad = 0.5 * Math.PI * 2 * realDt;
+        rec._visualSpinRad = (rec._visualSpinRad ?? rec.mesh.rotation.y) + dir * maxRad;
+        rec.mesh.rotation.y = rec._visualSpinRad;
+      } else {
+        rec.mesh.rotation.y = info.spinRad;
+        rec._visualSpinRad = info.spinRad;
+      }
+      if (rec.cloudMesh) {
+        if (!isJump && realDt > 0 && rateDaysPerSec !== 0) {
+          rec._cloudDrift = (rec._cloudDrift || 0) + 0.008 * realDt;
+        }
+        rec.cloudMesh.rotation.y = rec.mesh.rotation.y + (rec._cloudDrift || 0);
+      }
+    } else if (realDt > 0 && rateDaysPerSec !== 0) {
+      rec.mesh.rotation.y += (rec.def?.rotSpeed || 0.3) * realDt;
+      if (rec.cloudMesh) rec.cloudMesh.rotation.y += (rec.def?.rotSpeed || 0.3) * 0.25 * realDt;
+    }
+  }
+
+  // Apply authoritative Julian Date across ALL planets, dwarfs, moons, spins, Halley's Comet & Trojans.
+  _applyClockEpoch(jd, { isJump = true, syncClock = false, realDt = 0, rateDaysPerSec = 0, ecMoonId = null } = {}) {
+    if (this._applyingClock) return this.epochDate;
+    this._applyingClock = true;
+    try {
+      const j2kJd = typeof J2000_JD !== 'undefined' ? J2000_JD : 2451545.0;
+      const utcMs = WORLD_J2000_MS + (jd - j2kJd) * 86400000;
+      const d = new Date(utcMs);
+      this.epochDate = d;
+      this.simUtcMs = utcMs;
+      this._lastAppliedJd = jd;
+      if (syncClock && typeof ODYSSEY_CLOCK !== 'undefined') {
+        ODYSSEY_CLOCK.setJD(jd, true);
+      }
+      const dayStr = _formatUtcDateStr(utcMs);
+      if (dayStr !== this._lastSimDateStr || isJump) {
+        this._lastSimDateStr = dayStr;
+        if (!isJump) {
+          if (typeof LivingCosmos !== 'undefined' && LivingCosmos) {
+            LivingCosmos.currentDateStr = dayStr;
+            LivingCosmos.isRealDate = true;
+          }
+          if (typeof solarExtras !== 'undefined' && solarExtras && solarExtras.timeRate === 1) {
+            solarExtras.dateLabel = dayStr;
+            solarExtras._syncEraUi?.();
+          }
+          if (typeof document !== 'undefined') {
+            const inp = document.getElementById('sc-date-pick');
+            if (inp && document.activeElement !== inp && inp.value !== dayStr) {
+              inp.value = dayStr;
+            }
+          }
+        }
+      }
+
+      for (const rec of this.bodies.values()) {
+        if (!rec || rec.parentId || rec.id === 'comet') continue;
+        if (isJump) {
+          if (!rec._prevWorldPos) rec._prevWorldPos = rec.worldPos.clone();
+          else rec._prevWorldPos.copy(rec.worldPos);
+        }
+        if (rec.orbitR > 0) {
+          const j2k = _j2000State(rec.id, jd);
+          if (j2k) {
+            rec.angle = j2k.angle;
+            rec.trueHelioAU = j2k.rAU;
+            _j2000OrbitPos3D(rec.id, j2k.angle, j2k.rAU, rec.orbitR, rec.group.position, j2k);
+          } else {
+            const periodDays = rec.def?.periodDays || (rec.id === 'planet_nine' ? 1711306 : 36525);
+            const tau = Math.PI * 2;
+            const daysSinceJ2k = jd - j2kJd;
+            rec.angle = (((rec.def?.startAngle || 0) + (tau / periodDays) * daysSinceJ2k) % tau + tau) % tau;
+            _worldEclLonLat(rec.angle, 0, rec.orbitR, rec.group.position);
+          }
+          rec.worldPos.copy(rec.group.position);
+          if (isJump) rec._prevWorldPos.copy(rec.worldPos);
+        }
+        this._syncBodySpin(rec, jd, realDt, rateDaysPerSec, isJump);
+      }
+
+      // Update ALL moons from authoritative clock (ELP lunar 3D orbit, Meeus Ch. 44 Galileans, JPL SSD periods)
+      const galLons = (typeof ODYSSEY_CLOCK !== 'undefined' && typeof ODYSSEY_CLOCK.galileanLongitudes === 'function')
+        ? ODYSSEY_CLOCK.galileanLongitudes(jd)
+        : null;
+      const lunarPos = (typeof ODYSSEY_CLOCK !== 'undefined' && typeof ODYSSEY_CLOCK.moonEclipticPos === 'function')
+        ? ODYSSEY_CLOCK.moonEclipticPos(jd)
+        : null;
+      for (const m of this.moons) {
+        if (isJump) {
+          if (!m._prevWorldPos) m._prevWorldPos = m.worldPos.clone();
+          else m._prevWorldPos.copy(m.worldPos);
+        }
+        if (ecMoonId !== m.id) {
+          if (m.id === 'moon' && lunarPos) {
+            m.angle = lunarPos.lonRad;
+            m.latRad = lunarPos.latRad;
+            _worldEclLonLat(lunarPos.lonRad, lunarPos.latRad, m.dist, m.group.position);
+            if (m.moTrack) this._orientLunarTrack(m.moTrack, lunarPos.nodeRad);
+          } else if (galLons && typeof galLons[m.id] === 'number') {
+            m.angle = galLons[m.id];
+            m.group.position.set(Math.cos(m.angle) * m.dist, 0, -Math.sin(m.angle) * m.dist);
+          } else if (typeof ODYSSEY_CLOCK !== 'undefined' && typeof ODYSSEY_CLOCK.moonOrbitalAngle === 'function') {
+            const angM = ODYSSEY_CLOCK.moonOrbitalAngle(m.id, jd);
+            if (typeof angM === 'number') m.angle = angM;
+            m.group.position.set(Math.cos(m.angle) * m.dist, 0, -Math.sin(m.angle) * m.dist);
+          } else {
+            m.group.position.set(Math.cos(m.angle) * m.dist, 0, -Math.sin(m.angle) * m.dist);
+          }
+        }
+        this._syncBodySpin(m, jd, realDt, rateDaysPerSec, isJump);
+        const par = this.bodies.get(m.parentId);
+        if (par) {
+          this._syncMoonWorldPos(par, m);
+          if (isJump) m._prevWorldPos.copy(m.worldPos);
+        } else {
+          m.group.getWorldPosition(m.worldPos);
+        }
+      }
+
+      if (this.updateCometFromEpoch) {
+        this.updateCometFromEpoch(d);
+        if (isJump && this.cometRec?.worldPos) {
+          if (!this.cometRec._prevWorldPos) this.cometRec._prevWorldPos = this.cometRec.worldPos.clone();
+          else this.cometRec._prevWorldPos.copy(this.cometRec.worldPos);
+        }
+      }
+
+      for (const tr of this.orbitRings) {
+        const b = this.bodies.get(tr.userData.bodyId);
+        if (b && tr.material.uniforms?.uBodyPos) tr.material.uniforms.uBodyPos.value.copy(b.worldPos);
+      }
+      for (const tr of this.moonOrbitRings) {
+        const p = this.bodies.get(tr.userData.parentId);
+        const m = this.bodies.get(tr.userData.moonId);
+        if (p && tr.material.uniforms?.uBodyPos) tr.material.uniforms.uBodyPos.value.copy(p.worldPos);
+        if (m && tr.material.uniforms?.uMoonPos) tr.material.uniforms.uMoonPos.value.copy(m.worldPos);
+      }
+
+      const jup = this.bodies.get('jupiter');
+      if (jup && this.trojanL4 && this.trojanL5) {
+        this.trojanL4.rotation.y = jup.angle + Math.PI / 3;
+        this.trojanL5.rotation.y = jup.angle - Math.PI / 3;
+      }
+      const nep = this.bodies.get('neptune');
+      if (nep && this.nepTrojanL4 && this.nepTrojanL5) {
+        this.nepTrojanL4.rotation.y = nep.angle + Math.PI / 3;
+        this.nepTrojanL5.rotation.y = nep.angle - Math.PI / 3;
+      }
+      return this.epochDate;
+    } finally {
+      this._applyingClock = false;
+    }
+  }
+
+  // Align all Solar System planets, dwarfs, moons, spins, Halley's Comet & Trojan swarms
+  // to true NASA JPL Standish / Meeus positions for any calendar date (syncs ODYSSEY_CLOCK).
   setEpochDate(date = new Date()) {
-    const d = _j2000ToDate(date);
-    this.epochDate = d;
-    this.simUtcMs = d.getTime();
-    this._lastSimDateStr = _formatUtcDateStr(this.simUtcMs);
-    for (const rec of this.bodies.values()) {
-      if (!rec || rec.parentId || !rec.orbitR || rec.id === 'comet') continue;
-      const j2k = _j2000State(rec.id, d);
-      if (!j2k) continue;
-      const ang = j2k.angle;
-      rec.angle = ang;
-      rec.trueHelioAU = j2k.rAU;
-      _j2000OrbitPos3D(rec.id, ang, j2k.rAU, rec.orbitR, rec.group.position, j2k);
-      rec.worldPos.copy(rec.group.position);
-      if (!rec._prevWorldPos) rec._prevWorldPos = rec.worldPos.clone();
-      else rec._prevWorldPos.copy(rec.worldPos);
-    }
-    const earth = this.bodies.get('earth');
-    const moon = this.bodies.get('moon');
-    if (earth && moon) {
-      const lunarAng = (earth.angle + Math.PI + _j2000LunarElongation(d)) % (Math.PI * 2);
-      moon.angle = lunarAng;
-      moon.group.position.set(Math.cos(lunarAng) * moon.dist, 0, Math.sin(lunarAng) * moon.dist);
-    }
-    for (const m of this.moons) {
-      const par = this.bodies.get(m.parentId);
-      if (par) {
-        m.worldPos.set(
-          par.worldPos.x + m.group.position.x,
-          par.worldPos.y + m.group.position.y,
-          par.worldPos.z + m.group.position.z
-        );
-        if (!m._prevWorldPos) m._prevWorldPos = m.worldPos.clone();
-        else m._prevWorldPos.copy(m.worldPos);
-      }
-    }
-    if (this.updateCometFromEpoch) {
-      this.updateCometFromEpoch(d);
-      if (this.cometRec?.worldPos) {
-        if (!this.cometRec._prevWorldPos) this.cometRec._prevWorldPos = this.cometRec.worldPos.clone();
-        else this.cometRec._prevWorldPos.copy(this.cometRec.worldPos);
-      }
-    }
-    for (const tr of this.orbitRings) {
-      const b = this.bodies.get(tr.userData.bodyId);
-      if (b && tr.material.uniforms?.uBodyPos) tr.material.uniforms.uBodyPos.value.copy(b.worldPos);
-    }
-    for (const tr of this.moonOrbitRings) {
-      const p = this.bodies.get(tr.userData.parentId);
-      const m = this.bodies.get(tr.userData.moonId);
-      if (p && tr.material.uniforms?.uBodyPos) tr.material.uniforms.uBodyPos.value.copy(p.worldPos);
-      if (m && tr.material.uniforms?.uMoonPos) tr.material.uniforms.uMoonPos.value.copy(m.worldPos);
-    }
-    const jup = this.bodies.get('jupiter');
-    if (jup && this.trojanL4 && this.trojanL5) {
-      this.trojanL4.rotation.y = -(jup.angle + Math.PI / 3);
-      this.trojanL5.rotation.y = -(jup.angle - Math.PI / 3);
-    }
-    const nep = this.bodies.get('neptune');
-    if (nep && this.nepTrojanL4 && this.nepTrojanL5) {
-      this.nepTrojanL4.rotation.y = -(nep.angle + Math.PI / 3);
-      this.nepTrojanL5.rotation.y = -(nep.angle - Math.PI / 3);
-    }
-    return this.epochDate;
+    const jd = _j2000DateToJD(date);
+    return this._applyClockEpoch(jd, { isJump: true, syncClock: true });
   }
 
   update(dt, t, shipState, callbacks) {
-    // 1. Unified Keplerian Simulation Clock:
+    // 1. Unified Authoritative Clock (00-clock.js):
     //    - 0x / freezeOrbits: paused (0 drift)
-    //    - 1x: true live real-time J2000 (1 real sec = 1 sim sec; zero planetary drift from date!)
-    //    - 20x / 250x / 2000x: exact Keplerian days/sec with true orbital period ratios & live date ticking
+    //    - 1x: true live real-time (1 real sec = 1 sim sec)
+    //    - 20x / 250x / 2000x: exact Keplerian days/sec with smooth fast-forward spin anti-strobe
     const realDt = (typeof dt === 'number' && dt > 0) ? dt : 0;
+    const hasClk = typeof ODYSSEY_CLOCK !== 'undefined' && ODYSSEY_CLOCK;
     const eraMul = (shipState && typeof shipState.eraMul === 'number' && Number.isFinite(shipState.eraMul))
       ? shipState.eraMul
       : (typeof solarExtras !== 'undefined' && solarExtras && typeof solarExtras.speedMul === 'function')
         ? solarExtras.speedMul()
-        : 1;
-    const frozen = !!(shipState && shipState.freezeOrbits) || eraMul <= 0;
-    const simDeltaDays = frozen ? 0 : _keplerSimDaysPerSec(eraMul) * realDt;
-    const simDeltaMs = simDeltaDays * 86400000;
-    const spinMul = eraMul <= 0 ? 0 : 1;
+        : (hasClk ? ODYSSEY_CLOCK.eraMul : 1);
+    const frozen = !!(shipState && shipState.freezeOrbits) || eraMul <= 0 || (hasClk && ODYSSEY_CLOCK.paused);
+    const rateDaysPerSec = frozen ? 0 : _keplerSimDaysPerSec(eraMul);
 
-    if (simDeltaMs > 0) {
-      this.simUtcMs += simDeltaMs;
+    // Advance ODYSSEY_CLOCK only if main loop (05c-input-boot.js) hasn't already driven it this tick
+    let simDeltaDays = 0;
+    let curJd;
+    if (hasClk) {
+      if (!ODYSSEY_CLOCK._tickDriven) {
+        ODYSSEY_CLOCK.setEraMul(eraMul);
+        simDeltaDays = ODYSSEY_CLOCK.advance(realDt, { freezeJD: frozen });
+      } else {
+        simDeltaDays = Math.abs(ODYSSEY_CLOCK.jd - (this._lastAppliedJd ?? ODYSSEY_CLOCK.jd));
+      }
+      curJd = ODYSSEY_CLOCK.jd;
+    } else {
+      simDeltaDays = frozen ? 0 : rateDaysPerSec * realDt;
+      this.simUtcMs += simDeltaDays * 86400000;
       this.epochDate = new Date(this.simUtcMs);
-      const dayStr = _formatUtcDateStr(this.simUtcMs);
-      if (dayStr !== this._lastSimDateStr) {
-        this._lastSimDateStr = dayStr;
-        if (typeof LivingCosmos !== 'undefined' && LivingCosmos) {
-          LivingCosmos.currentDateStr = dayStr;
-          LivingCosmos.isRealDate = true;
-        }
-        if (typeof solarExtras !== 'undefined' && solarExtras && solarExtras.timeRate === 1) {
-          solarExtras.dateLabel = dayStr;
-          solarExtras._syncEraUi?.();
-        }
-        if (typeof document !== 'undefined') {
-          const inp = document.getElementById('sc-date-pick');
-          if (inp && document.activeElement !== inp && inp.value !== dayStr) {
-            inp.value = dayStr;
-          }
-        }
+      curJd = _j2000DateToJD(this.epochDate);
+    }
+
+    // Record _prevWorldPos BEFORE applying frame motion so SOI inertial station-keeping stays ±0 km exact!
+    for (const rec of this.bodies.values()) {
+      if (!rec || !rec.worldPos) continue;
+      if (!rec._prevWorldPos) rec._prevWorldPos = rec.worldPos.clone();
+      else rec._prevWorldPos.copy(rec.worldPos);
+    }
+
+    const ecMoonId = (typeof LivingCosmos !== 'undefined' && LivingCosmos?._eclipseWatch && !LivingCosmos._eclipseWatch.useClock)
+      ? LivingCosmos._eclipseWatch.moonId : null;
+    const jdChanged = !Number.isFinite(this._lastAppliedJd) || Math.abs(curJd - this._lastAppliedJd) > 1e-12;
+    if (jdChanged || !this.cometRec?._ephemerisInit) {
+      this._applyClockEpoch(curJd, {
+        isJump: false,
+        syncClock: false,
+        realDt,
+        rateDaysPerSec,
+        ecMoonId
+      });
+    } else if (!frozen && realDt > 0) {
+      for (const rec of this.bodies.values()) {
+        if (!rec || rec.id === 'comet') continue;
+        this._syncBodySpin(rec, curJd, realDt, rateDaysPerSec, false);
       }
     }
 
+    // Smooth distant visual moderation + live visual-only planetScale (clamped safely near ship/camera
+    // so neither ship nor camera can ever clip inside an enlarged planet — rec.radius & physics untouched!).
     const viewPos = shipState?.pos || (typeof camera !== 'undefined' && camera?.position) || null;
     const ecPScale = typeof window !== 'undefined' && typeof window.EngineConfig?.v?.planetScale === 'number'
       ? window.EngineConfig.v.planetScale : 1;
-    for (const rec of this.bodies.values()) {
-      if (rec.id === 'comet') continue;
-      if (rec.parentId) continue; // moons handled below
-      if (!rec._prevWorldPos) rec._prevWorldPos = rec.worldPos.clone();
-      else rec._prevWorldPos.copy(rec.worldPos);
-      if (rec.orbitR > 0 && simDeltaMs > 0) {
-        const j2k = _j2000State(rec.id, this.epochDate);
-        if (j2k) {
-          rec.angle = j2k.angle;
-          rec.trueHelioAU = j2k.rAU;
-          _j2000OrbitPos3D(rec.id, j2k.angle, j2k.rAU, rec.orbitR, rec.group.position, j2k);
-        } else {
-          const periodDays = rec.def?.periodDays || (rec.id === 'planet_nine' ? 1711306 : 36525);
-          const tau = Math.PI * 2;
-          rec.angle = (rec.angle + (tau / periodDays) * simDeltaDays) % tau;
-          if (rec.angle < 0) rec.angle += tau;
-          rec.group.position.set(Math.cos(rec.angle) * rec.orbitR, 0, Math.sin(rec.angle) * rec.orbitR);
-        }
-      }
-      if (spinMul > 0) {
-        rec.mesh.rotation.y += (rec.def.rotSpeed || 0.3) * realDt;
-        if (rec.cloudMesh) rec.cloudMesh.rotation.y += (rec.def.rotSpeed || 0.3) * 0.25 * realDt;
-      }
-      rec.worldPos.copy(rec.group.position);
-
-      // Smooth distant visual moderation + live visual-only planetScale (clamped safely near ship/camera
-      // so neither ship nor camera can ever clip inside an enlarged planet — rec.radius & physics untouched!).
-      if (rec.tiltPivot && viewPos) {
+    if (viewPos) {
+      for (const rec of this.bodies.values()) {
+        if (!rec || rec.parentId || rec.id === 'comet' || !rec.tiltPivot) continue;
         const dView = viewPos.distanceTo(rec.worldPos);
         let sBase = 1.0;
         if (OUTER_GIANT_IDS.has(rec.id)) {
@@ -1665,82 +1881,23 @@ class SolarWorld {
       }
     }
 
-    // Update Moons orbiting their parent planets
-    const ecMoonId = (typeof LivingCosmos !== 'undefined' && LivingCosmos?._eclipseWatch)
-      ? LivingCosmos._eclipseWatch.moonId : null;
-    const earthRec = this.bodies.get('earth');
-    const moonRateMul = frozen ? 0 : (eraMul <= 1 ? eraMul : Math.min(eraMul, 40));
-    for (const m of this.moons) {
-      if (!m._prevWorldPos) m._prevWorldPos = m.worldPos.clone();
-      else m._prevWorldPos.copy(m.worldPos);
-      if (m.id === 'moon') {
-        if (ecMoonId !== 'moon' && simDeltaMs > 0 && earthRec) {
-          m.angle = (earthRec.angle + Math.PI + _j2000LunarElongation(this.epochDate)) % (Math.PI * 2);
-        }
-      } else if (ecMoonId !== m.id && moonRateMul > 0) {
-        m.angle += m.orbitSpeed * realDt * 0.25 * moonRateMul;
-      }
-      m.group.position.set(Math.cos(m.angle) * m.dist, 0, Math.sin(m.angle) * m.dist);
-      if (spinMul > 0) m.mesh.rotation.y += 0.5 * realDt;
-      const par = this.bodies.get(m.parentId);
-      if (par) {
-        m.worldPos.set(
-          par.worldPos.x + m.group.position.x,
-          par.worldPos.y + m.group.position.y,
-          par.worldPos.z + m.group.position.z
-        );
-      } else {
-        m.group.getWorldPosition(m.worldPos);
-      }
-    }
-
-    // Keep depth-tested orbit tracks synced with live planet & moon positions for clean disc fade
-    for (const tr of this.orbitRings) {
-      const b = this.bodies.get(tr.userData.bodyId);
-      if (b && tr.material.uniforms?.uBodyPos) tr.material.uniforms.uBodyPos.value.copy(b.worldPos);
-    }
-    for (const tr of this.moonOrbitRings) {
-      const p = this.bodies.get(tr.userData.parentId);
-      const m = this.bodies.get(tr.userData.moonId);
-      if (p && tr.material.uniforms?.uBodyPos) tr.material.uniforms.uBodyPos.value.copy(p.worldPos);
-      if (m && tr.material.uniforms?.uMoonPos) tr.material.uniforms.uMoonPos.value.copy(m.worldPos);
-    }
-
-    // Update Halley's Comet from authoritative J2000 ephemeris
-    if (this.cometRec?.worldPos) {
-      if (!this.cometRec._prevWorldPos) this.cometRec._prevWorldPos = this.cometRec.worldPos.clone();
-      else this.cometRec._prevWorldPos.copy(this.cometRec.worldPos);
-    }
-    if ((simDeltaMs > 0 || !this.cometRec?._ephemerisInit) && this.updateCometFromEpoch) {
-      this.updateCometFromEpoch(this.epochDate);
-    }
-    if (this.cometRec?.mesh && spinMul > 0) {
+    if (this.cometRec?.mesh && !frozen && realDt > 0) {
       this.cometRec.mesh.rotation.y += 0.14 * realDt;
       this.cometRec.mesh.rotation.x += 0.045 * realDt;
     }
 
-    // Subtle rotation of Asteroid, Kuiper & Inner Oort Belts + Jupiter & Neptune L4/L5 Trojan swarms locked at ±60°
+    // Subtle prograde rotation of Asteroid, Kuiper & Inner Oort Belts (CCW around +Y matching right-handed planets!)
     const beltMul = frozen ? 0 : (eraMul <= 1 ? eraMul : Math.min(eraMul, 25));
     this.mainBelt.inst.rotation.y += realDt * 0.004 * beltMul;
     if (this.mainBeltCore) this.mainBeltCore.inst.rotation.y += realDt * 0.0046 * beltMul;
-    if (this.mainBeltBand) this.mainBeltBand.rotation.z -= realDt * 0.0022 * beltMul;
+    if (this.mainBeltBand) this.mainBeltBand.rotation.z += realDt * 0.0022 * beltMul;
     this.kuiperBelt.inst.rotation.y += realDt * 0.0018 * beltMul;
     if (this.kuiperCore) this.kuiperCore.inst.rotation.y += realDt * 0.0021 * beltMul;
-    if (this.kuiperBand) this.kuiperBand.rotation.z -= realDt * 0.0009 * beltMul;
+    if (this.kuiperBand) this.kuiperBand.rotation.z += realDt * 0.0009 * beltMul;
     if (this.oortCloud) this.oortCloud.inst.rotation.y += realDt * 0.00045 * beltMul;
     if (this.oortHills) this.oortHills.inst.rotation.y += realDt * 0.00055 * beltMul;
     if (this.oortGlints) this.oortGlints.rotation.y += realDt * 0.00035 * beltMul;
     if (this.oortShell) this.oortShell.rotation.y += realDt * 0.00025 * beltMul;
-    const jupRec = this.bodies.get('jupiter');
-    if (jupRec && this.trojanL4 && this.trojanL5) {
-      this.trojanL4.rotation.y = -(jupRec.angle + Math.PI / 3);
-      this.trojanL5.rotation.y = -(jupRec.angle - Math.PI / 3);
-    }
-    const nepRec = this.bodies.get('neptune');
-    if (nepRec && this.nepTrojanL4 && this.nepTrojanL5) {
-      this.nepTrojanL4.rotation.y = -(nepRec.angle + Math.PI / 3);
-      this.nepTrojanL5.rotation.y = -(nepRec.angle - Math.PI / 3);
-    }
 
     // Update volumetric polar aurora curtains (zero per-frame heap allocations)
     if (this.auroras && this.auroras.length) {

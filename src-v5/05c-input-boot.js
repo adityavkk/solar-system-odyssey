@@ -607,7 +607,7 @@ function syncSettingsUI() {
   if (tm) tm.value = normTouch;
   if (t) t.value = t.querySelector(`option[value="${normTouch}"]`) ? normTouch : (normTouch === 'off' ? 'off' : normTouch === 'auto' ? 'auto' : 'on');
   if (q) q.value = SAVE.quality || 'auto';
-  if (dq) dq.checked = SAVE.descentQuizOn !== false;
+  if (dq) dq.checked = SAVE.descentQuizEnabled === true && SAVE.descentQuizOn !== false;
   const info = $('set-voice-info');
   if (info) {
     const src = { embedded: 'embedded in this file', sibling: 'narration-audio/ folder', speech: 'device voice' }[speech.mode];
@@ -719,6 +719,352 @@ function computeSunBlockedFactor(camPos) {
   return blocked;
 }
 
+// ============================================================================
+// Odyssey v14.0: Calm Two-Finger Horizontal Time-Scrub Gesture & Serif Whisper
+//   - Two fingers moving horizontally in parallel scrub ODYSSEY_CLOCK smoothly
+//     with gentle magnetic snap ticks at ODYSSEY_CLOCK.SNAP_DATES
+//   - Pinch-to-zoom (SeamlessCosmicZoom) stays 100% unblocked when |Δdist| dominates
+//   - Minimalist serif date line (#v14-time-whisper) fades in while scrubbing and
+//     fades out 2s after release — ZERO persistent HUD buttons!
+// ============================================================================
+const _timeScrub = (() => {
+  const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const touches = new Map(); // pointerId -> { x, y, sx, sy }
+  const st = {
+    mode: 'idle', // 'idle' | 'undecided' | 'scrub' | 'pinch'
+    midX0: 0,
+    midY0: 0,
+    prevMidX: 0,
+    dist0: 0,
+    lastSnapId: null,
+    lastSnapMs: 0,
+    holdUntilMs: 0,
+    passedSnaps: new Set(),
+    lastDir: 0,
+    hideTimer: null,
+    el: null,
+    dateEl: null,
+    subEl: null,
+    cssInjected: false
+  };
+
+  function ensureWhisper() {
+    if (typeof document === 'undefined') return null;
+    if (!st.cssInjected && !document.getElementById('v14-time-whisper-css')) {
+      st.cssInjected = true;
+      const css = document.createElement('style');
+      css.id = 'v14-time-whisper-css';
+      css.textContent = `
+        #v14-time-whisper {
+          position: fixed; left: 50%; top: calc(194px + var(--safe-t, 0px));
+          transform: translateX(-50%) translateY(-4px); z-index: 29;
+          pointer-events: none; user-select: none; -webkit-user-select: none;
+          display: flex; flex-direction: column; align-items: center; gap: 2px;
+          padding: 7px 18px; border-radius: 999px;
+          background: rgba(6, 10, 22, 0.72);
+          border: 1px solid rgba(255, 245, 224, 0.18);
+          color: #f6f1e4; text-align: center;
+          font-family: ui-serif, 'New York', Georgia, 'Times New Roman', serif;
+          letter-spacing: 0.02em;
+          text-shadow: 0 2px 12px rgba(0, 0, 0, 0.75);
+          box-shadow: 0 8px 26px rgba(0, 0, 0, 0.42);
+          opacity: 0;
+          transition: opacity 0.34s ease, transform 0.34s ease;
+        }
+        #v14-time-whisper.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+        #v14-time-whisper .tw-date { font-size: 16px; font-weight: 500; line-height: 1.2; white-space: nowrap; }
+        #v14-time-whisper .tw-sub { font-size: 12px; color: #f6d48e; letter-spacing: 0.04em; line-height: 1.2; }
+        #v14-time-whisper .tw-sub:empty { display: none; }
+      `;
+      document.head.appendChild(css);
+    }
+    if (st.el && st.el.isConnected) return st.el;
+    const div = document.createElement('div');
+    div.id = 'v14-time-whisper';
+    div.setAttribute('aria-live', 'polite');
+    div.innerHTML = `<span class="tw-date"></span><span class="tw-sub"></span>`;
+    document.body.appendChild(div);
+    st.el = div;
+    st.dateEl = div.querySelector('.tw-date');
+    st.subEl = div.querySelector('.tw-sub');
+    return div;
+  }
+
+  function formatWhisperDate(utcMs) {
+    const dt = new Date(Number.isFinite(utcMs) ? utcMs : Date.now());
+    const d = dt.getUTCDate();
+    const mon = MONTHS[dt.getUTCMonth()] || 'Jan';
+    const y = dt.getUTCFullYear();
+    const hh = String(dt.getUTCHours()).padStart(2, '0');
+    const mm = String(dt.getUTCMinutes()).padStart(2, '0');
+    return `${d} ${mon} ${y} · ${hh}:${mm} UTC`;
+  }
+
+  function positionWhisperClear(el) {
+    if (!el || typeof window === 'undefined' || typeof document === 'undefined') return;
+    const vpW = window.innerWidth || 1024;
+    const cx = vpW * 0.5;
+    const halfW = Math.max(155, (el.offsetWidth || 250) * 0.5 + 14);
+    const leftEdge = cx - halfW, rightEdge = cx + halfW;
+    const ids = ['hud', 'mission-card', 'autopilot-hud', 'banner', 'v12-entry-pill', 'v9-hist-date-chip', 'photo-hint', 'v6-photo-hint'];
+    let maxBottom = 64;
+    for (let i = 0; i < ids.length; i++) {
+      const node = document.getElementById(ids[i]);
+      if (!node || node.classList.contains('hidden')) continue;
+      const cs = getComputedStyle(node);
+      if (cs.display === 'none' || cs.visibility === 'hidden' || parseFloat(cs.opacity) < 0.05) continue;
+      const r = node.getBoundingClientRect();
+      if (r.width <= 0 || r.height <= 0 || r.bottom > window.innerHeight * 0.48) continue;
+      if (r.right > leftEdge && r.left < rightEdge && r.bottom > maxBottom) maxBottom = r.bottom;
+    }
+    // Also check any visible top-center floating hint pills (e.g. telescope-range hint)
+    const hints = document.querySelectorAll('.photo-hint, .tele-hint, [id*="tele-hint"], [id*="scope-hint"], #toast, .v7-hint');
+    for (let i = 0; i < hints.length; i++) {
+      const node = hints[i];
+      if (!node || node === el || node.classList.contains('hidden')) continue;
+      const cs = getComputedStyle(node);
+      if (cs.display === 'none' || cs.visibility === 'hidden' || parseFloat(cs.opacity) < 0.05) continue;
+      const r = node.getBoundingClientRect();
+      if (r.width <= 0 || r.height <= 0 || r.bottom > window.innerHeight * 0.48) continue;
+      if (r.right > leftEdge && r.left < rightEdge && r.bottom > maxBottom) maxBottom = r.bottom;
+    }
+    el.style.top = `${Math.round(Math.max(194, maxBottom + 14))}px`;
+  }
+
+  st.reposition = () => {
+    if (st.el && st.el.classList.contains('show')) positionWhisperClear(st.el);
+  };
+
+  function showWhisper(utcMs, label = '') {
+    const el = ensureWhisper();
+    if (!el) return;
+    if (st.dateEl) st.dateEl.textContent = formatWhisperDate(utcMs);
+    if (st.subEl) st.subEl.textContent = label || '';
+    if (st.hideTimer) { clearTimeout(st.hideTimer); st.hideTimer = null; }
+    positionWhisperClear(el);
+    el.classList.add('show');
+  }
+
+  function scheduleHideWhisper() {
+    if (st.hideTimer) clearTimeout(st.hideTimer);
+    st.hideTimer = setTimeout(() => {
+      st.hideTimer = null;
+      if (st.el) st.el.classList.remove('show');
+    }, 2000);
+  }
+
+  function canScrubNow() {
+    if (typeof ODYSSEY_CLOCK === 'undefined') return false;
+    if (G.state !== 'run' || G.phase !== 'roam') return false;
+    if (G.starChartOpen || G.challengeOpen || LB.open) return false;
+    if (typeof SeamlessCosmicZoom !== 'undefined' && SeamlessCosmicZoom.active) return false;
+    if (typeof warpDrive !== 'undefined' && warpDrive.active) return false;
+    if (window.HUDFocus?.modesOpen || window.HUDFocus?.legendOpen) return false;
+    return true;
+  }
+
+  function getPair() {
+    const vals = touches.values();
+    const a = vals.next().value;
+    const b = vals.next().value;
+    if (!a || !b) return null;
+    return {
+      a, b,
+      midX: (a.x + b.x) * 0.5,
+      midY: (a.y + b.y) * 0.5,
+      dist: Math.hypot(a.x - b.x, a.y - b.y)
+    };
+  }
+
+  function syncAfterScrub(finalRelease) {
+    if (typeof ODYSSEY_CLOCK === 'undefined') return;
+    const dayStr = ODYSSEY_CLOCK.getDateString();
+    if (typeof LivingCosmos !== 'undefined' && LivingCosmos) {
+      LivingCosmos.currentDateStr = dayStr;
+      LivingCosmos.isRealDate = true;
+      LivingCosmos._updateEclipseShadows?.(world);
+    }
+    if (typeof solarExtras !== 'undefined' && solarExtras && solarExtras.timeRate === 1) {
+      solarExtras.dateLabel = dayStr;
+      solarExtras._syncEraUi?.();
+    }
+    if (finalRelease) {
+      if (typeof document !== 'undefined') {
+        const inp = document.getElementById('sc-date-pick');
+        if (inp && document.activeElement !== inp && inp.value !== dayStr) inp.value = dayStr;
+      }
+      if (typeof signatures !== 'undefined' && signatures?.update) {
+        signatures.update(0, typeof simTime !== 'undefined' ? simTime : 0, true);
+      }
+      if (typeof G !== 'undefined' && Array.isArray(G.bases)) {
+        for (const b of G.bases) {
+          const p = world.getBasePositionForBody(b.bodyId, 0);
+          if (p && b.root) b.root.position.copy(p);
+        }
+      }
+    }
+  }
+
+  function bindCanvas(el) {
+    if (!el) return;
+    el.addEventListener('pointerdown', e => {
+      if (e.pointerType !== 'touch') return;
+      touches.set(e.pointerId, { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, moves: 0 });
+      if (touches.size === 2 && canScrubNow()) {
+        const p = getPair();
+        st.mode = 'undecided';
+        st.midX0 = p.midX;
+        st.midY0 = p.midY;
+        st.prevMidX = p.midX;
+        st.dist0 = p.dist;
+        st.holdUntilMs = 0;
+        st.passedSnaps.clear();
+        st.lastDir = 0;
+      } else if (touches.size > 2) {
+        st.mode = 'pinch';
+      }
+    }, { capture: true, passive: true });
+
+    el.addEventListener('pointermove', e => {
+      if (e.pointerType !== 'touch') return;
+      const rec = touches.get(e.pointerId);
+      if (!rec) return;
+      rec.x = e.clientX;
+      rec.y = e.clientY;
+      rec.moves++;
+      if (touches.size !== 2 || !canScrubNow()) return;
+
+      const pair = getPair();
+      if (!pair) return;
+      const dMidX = pair.midX - st.midX0;
+      const dMidY = pair.midY - st.midY0;
+      const dDist = Math.abs(pair.dist - st.dist0);
+
+      if (st.mode === 'undecided') {
+        const dx1 = pair.a.x - pair.a.sx;
+        const dy1 = pair.a.y - pair.a.sy;
+        const dx2 = pair.b.x - pair.b.sx;
+        const dy2 = pair.b.y - pair.b.sy;
+        const m1 = Math.hypot(dx1, dy1);
+        const m2 = Math.hypot(dx2, dy2);
+        const bothMoved = m1 >= 3 && m2 >= 3;
+        // Single-finger anchored pinch only latches after >= 3 move events while the second finger remains anchored,
+        // so a fast synchronous 2-finger swipe (46-120+ px/step) NEVER latches pinch on the first finger's pointermove!
+        const singleFingerPinch = ((pair.a.moves >= 3 && m2 < 2) || (pair.b.moves >= 3 && m1 < 2)) && dDist > 44;
+        if ((bothMoved && dDist > 16 && dDist >= Math.abs(dMidX) * 0.78) || singleFingerPinch) {
+          st.mode = 'pinch';
+          return;
+        }
+        const sameHorizDir = (dx1 * dx2) > 0;
+        if (sameHorizDir && Math.abs(dMidX) > 16 && Math.abs(dMidX) > Math.abs(dMidY) * 1.35 && Math.abs(dMidX) > dDist * 1.4) {
+          st.mode = 'scrub';
+          st.prevMidX = pair.midX;
+          if (typeof pointer !== 'undefined' && pointer) {
+            pointer.zoom = 1;
+            pointer._pinchVel = 0;
+          }
+          showWhisper(ODYSSEY_CLOCK.utcMs);
+        }
+      }
+
+      if (st.mode !== 'scrub') return;
+
+      // Prevent minor finger-spacing noise from triggering pinch zoom while scrubbing time
+      e.stopImmediatePropagation();
+      if (typeof pointer !== 'undefined' && pointer) {
+        pointer.zoom = 1;
+        pointer._pinchVel = 0;
+      }
+
+      const now = performance.now();
+      const stepDx = pair.midX - st.prevMidX;
+      st.prevMidX = pair.midX;
+      if (Math.abs(stepDx) < 0.25) return;
+
+      const dir = stepDx > 0 ? 1 : -1;
+      if (st.lastDir && dir !== st.lastDir) st.passedSnaps.clear();
+      st.lastDir = dir;
+
+      // Brief magnetic detent hold when resting gently on a SNAP_DATE milestone (never stalls fast flicks!)
+      if (now < st.holdUntilMs && Math.abs(stepDx) < 12) return;
+
+      const prevMs = ODYSSEY_CLOCK.utcMs;
+      const speedBoost = 1 + Math.min(20, Math.pow(Math.abs(stepDx) / 5.5, 1.38));
+      const deltaDays = stepDx * 0.22 * speedBoost;
+      let nextMs = prevMs + deltaDays * 86400000;
+      let snapLabel = '';
+
+      // Gentle directional snap ticks at ODYSSEY_CLOCK.SNAP_DATES:
+      //  - strictly ahead in the direction of travel (never pulls backwards or traps on "now")
+      //  - tightly capped tolerance & only during gentle-to-moderate scrubbing (fast flicks sail cleanly past)
+      //  - passedSnaps prevents any date from re-capturing within the same swipe direction
+      const absDays = Math.abs(deltaDays);
+      if (absDays <= 45) {
+        const snaps = ODYSSEY_CLOCK.SNAP_DATES || [];
+        const snapTolMs = Math.min(3.0, Math.max(0.5, absDays * 0.30)) * 86400000;
+        let bestSnap = null;
+        let bestDist = Infinity;
+        for (let i = 0; i < snaps.length; i++) {
+          const sn = snaps[i];
+          const targetMs = sn.utcMs;
+          if (!Number.isFinite(targetMs) || st.passedSnaps.has(sn.id)) continue;
+          const ahead = dir > 0 ? (targetMs > prevMs + 60000) : (targetMs < prevMs - 60000);
+          if (!ahead) continue;
+          const crossed = dir > 0 ? (prevMs < targetMs && nextMs >= targetMs) : (prevMs > targetMs && nextMs <= targetMs);
+          const near = Math.abs(nextMs - targetMs) <= snapTolMs;
+          if (crossed || near) {
+            const distFromPrev = Math.abs(targetMs - prevMs);
+            if (distFromPrev < bestDist) {
+              bestDist = distFromPrev;
+              bestSnap = sn;
+            }
+          }
+        }
+        if (bestSnap) {
+          nextMs = bestSnap.utcMs;
+          snapLabel = bestSnap.label;
+          st.lastSnapId = bestSnap.id;
+          st.lastSnapMs = now;
+          st.passedSnaps.add(bestSnap.id);
+          st.holdUntilMs = now + 130;
+          if (typeof audio !== 'undefined' && audio) {
+            if (typeof audio.tone === 'function') audio.tone(980, { type: 'sine', dur: 0.04, vol: 0.038 });
+            else audio.tick?.();
+          }
+        }
+      }
+
+      ODYSSEY_CLOCK.setUtcMs(nextMs);
+      syncAfterScrub(false);
+      showWhisper(ODYSSEY_CLOCK.utcMs, snapLabel);
+    }, { capture: true, passive: true });
+
+    const onUp = e => {
+      if (e.pointerType !== 'touch') return;
+      touches.delete(e.pointerId);
+      if (touches.size < 2) {
+        if (st.mode === 'scrub') {
+          syncAfterScrub(true);
+          scheduleHideWhisper();
+        }
+        st.mode = 'idle';
+        st.lastSnapId = null;
+        st.passedSnaps.clear();
+        st.lastDir = 0;
+      }
+    };
+    el.addEventListener('pointerup', onUp, { capture: true, passive: true });
+    el.addEventListener('pointercancel', onUp, { capture: true, passive: true });
+  }
+
+  bindCanvas(renderer?.domElement);
+  return { get mode() { return st.mode; }, showWhisper, scheduleHideWhisper, reposition: st.reposition };
+})();
+
+if (typeof ODYSSEY_CLOCK !== 'undefined') {
+  ODYSSEY_CLOCK._tickDriven = true;
+}
+
 let simTime = 0;
 function tick() {
   requestAnimationFrame(tick);
@@ -731,13 +1077,25 @@ function tick() {
   quality.frame(performance.now());
   const dt = Math.min(clock.getDelta(), 0.05);
   simTime += dt;
-  GLOBAL_TIME.value = simTime;
+  if (typeof ODYSSEY_CLOCK !== 'undefined') {
+    const eraMul = (typeof solarExtras !== 'undefined' && solarExtras && typeof solarExtras.speedMul === 'function')
+      ? solarExtras.speedMul()
+      : ODYSSEY_CLOCK.eraMul;
+    if (ODYSSEY_CLOCK.eraMul !== eraMul) ODYSSEY_CLOCK.setEraMul(eraMul);
+    const freezeJD = (G.state === 'run' && G.phase === 'roam' && typeof warpDrive !== 'undefined' && warpDrive.stage === 'warp')
+      || _timeScrub.mode === 'scrub';
+    ODYSSEY_CLOCK.advance(dt, { freezeJD });
+    GLOBAL_TIME.value = ODYSSEY_CLOCK.timeLo.value;
+  } else {
+    GLOBAL_TIME.value = simTime;
+  }
   if (G.cheerT > 0) G.cheerT = Math.max(0, G.cheerT - dt);
   if (G.phase !== 'descent') composer.flash = Math.max(0, composer.flash - dt * 1.6);
 
   if (G.state === 'run') {
     updateRun(dt, simTime);
     updateV3Hud();
+    if (_timeScrub && typeof _timeScrub.reposition === 'function') _timeScrub.reposition();
   } else {
     if (typeof HUDFocus !== 'undefined' && (HUDFocus.modesOpen || HUDFocus.legendOpen)) {
       HUDFocus.closeModesMenu?.();
@@ -871,6 +1229,7 @@ window.__cosmicGame = {
   CosmicEvents: typeof CosmicEvents !== 'undefined' ? CosmicEvents : (typeof window !== 'undefined' ? window.CosmicEvents : null),
   ExplorerProfiles: typeof ExplorerProfiles !== 'undefined' ? ExplorerProfiles : (typeof window !== 'undefined' ? window.ExplorerProfiles : null),
   PlanetariumTour: typeof PlanetariumTour !== 'undefined' ? PlanetariumTour : (typeof window !== 'undefined' ? window.PlanetariumTour : null),
+  ODYSSEY_CLOCK: typeof ODYSSEY_CLOCK !== 'undefined' ? ODYSSEY_CLOCK : null,
   hangarRover: typeof hangarRover !== 'undefined' ? hangarRover : null,
   hangar
 };

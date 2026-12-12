@@ -1319,7 +1319,7 @@ body.touch-ui .v9-mp-x{min-width:44px;min-height:44px}
         if (typeof G !== 'undefined' && G.phase === 'surface' && typeof surface !== 'undefined' && surface.active) {
           const card = document.getElementById('v52-quick-card');
           const acts = card && !card.classList.contains('hidden') ? card.querySelector('.qc-acts') : null;
-          if (acts && !acts.querySelector('[data-qc="route"]')) {
+          if (acts && !acts.querySelector('[data-qc="route"], [data-qc="race"]')) {
             const wantId = arg?.def?.id || arg?.id || '';
             const wantName = arg?.def?.name || arg?.name || '';
             const feat = surface.features.find(f => (wantId && f.def.id === wantId) || (wantName && f.def.name === wantName));

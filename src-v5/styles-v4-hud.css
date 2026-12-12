@@ -70,9 +70,9 @@
 .mod-rack { display: flex; align-items: flex-end; gap: 6px; padding-bottom: 8px; }
 .mod-btn {
   position: relative; width: 48px; height: 48px; border-radius: 50%;
-  border: none; background: rgba(5, 9, 18, 0.8); padding: 0;
+  border: none; background: rgba(8, 12, 22, 0.88); padding: 0;
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
-  color: var(--ink); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+  color: var(--ink);
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.55);
   transition: transform 0.1s, background 0.15s;
 }
@@ -169,12 +169,10 @@ body.touch-ui .mod-btn .ml { font-size: 8px; }
 }
 .tb-item.sel .tb-tag { left: 30px; }
 .tb-tag:has(.tb-name:not(:empty), .tb-dist:not(:empty)) {
-  background: rgba(5, 11, 24, 0.72);
-  border: 1px solid rgba(130, 210, 255, 0.24);
+  background: rgba(8, 12, 22, 0.88);
+  border: 1px solid rgba(165, 200, 255, 0.16);
   padding: 2px 6px;
   border-radius: 5px;
-  backdrop-filter: blur(4px);
-  -webkit-backdrop-filter: blur(4px);
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.48);
 }
 .tb-name { font-size: calc(10px * var(--v10-label-scale, 1)); font-weight: 600; letter-spacing: 0.8px; text-transform: uppercase; color: #f0f8ff; line-height: 1.2; }
@@ -219,7 +217,6 @@ body.phase-roam #photo-card,
   border-left: 2px solid var(--cyan);
   border-radius: var(--rad);
   padding: 11px 13px;
-  backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
   box-shadow: 0 14px 36px rgba(0, 0, 0, 0.65);
   animation: slideInL 0.22s ease-out;
 }
@@ -256,7 +253,6 @@ body.phase-roam #photo-card,
   border-left: 2px solid var(--cyan);
   border-radius: var(--rad);
   padding: 10px 12px;
-  backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
 }
 .sh-title { font-size: 18px; font-weight: 700; letter-spacing: 0.4px; }
 .sh-meta { font-size: 10.5px; color: var(--muted); }
@@ -319,11 +315,10 @@ body.phase-roam #photo-card,
   background: radial-gradient(circle at 50% 60%, rgba(2, 6, 14, 0.08), rgba(2, 4, 10, 0.68));
 }
 .title-card {
-  background: rgba(5, 9, 18, 0.72);
-  border: 1px solid rgba(132, 188, 226, 0.24);
+  background: rgba(8, 12, 22, 0.88);
+  border: 1px solid rgba(165, 200, 255, 0.16);
   border-top: 2px solid var(--cyan);
   border-radius: 6px;
-  backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
   box-shadow: 0 24px 70px rgba(0, 0, 0, 0.72);
   padding: 28px 34px 24px;
   max-width: min(640px, 92vw);

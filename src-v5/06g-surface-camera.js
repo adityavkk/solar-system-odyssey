@@ -140,18 +140,28 @@ Object.assign(PlanetSurfaceWorld.prototype, {
       lookY + 0.55 + Math.sin(pitch) * dist + ease * 1.4,
       this.pos.z + Math.cos(this.camYaw) * Math.cos(pitch) * dist
     );
-    // Spherical spring-arm terrain & deep-canyon clearance (e.g. Valles Marineris walls)
+    // Spherical spring-arm terrain & steep crater-rim clearance (e.g. Occator, Valles Marineris)
     let lift = 0, pullIn = 1.0;
     if (this.spec?.mode !== 'clouddeck') {
+      const rightX = Math.cos(this.camYaw), rightZ = -Math.sin(this.camYaw);
       for (let i = 1; i <= 9; i++) {
         const u = i / 9;
         const x = lerp(this.pos.x, goalPos.x, u), z = lerp(this.pos.z, goalPos.z, u);
-        const minY = this.getHeight(x, z) + 1.8 + u * 0.4;
+        let hSample = this.getHeight(x, z);
+        // Sample lateral shoulders on the outer spring-arm so steep crater rims never graze the near plane
+        if (i >= 6) {
+          const pad = 0.85 + (u - 0.5) * 0.7;
+          const hL = this.getHeight(x - rightX * pad, z - rightZ * pad);
+          const hR = this.getHeight(x + rightX * pad, z + rightZ * pad);
+          if (hL > hSample) hSample = hL;
+          if (hR > hSample) hSample = hR;
+        }
+        const minY = hSample + 1.9 + u * 0.45;
         const lineY = lerp(lookY, goalPos.y, u);
         if (lineY < minY) {
           const excess = (minY - lineY) / u;
-          lift = Math.max(lift, Math.min(excess, 6.2));
-          if (excess > 2.8) pullIn = Math.min(pullIn, clamp(u * 0.94, 0.56, 1.0));
+          lift = Math.max(lift, Math.min(excess, 6.8));
+          if (excess > 2.2) pullIn = Math.min(pullIn, clamp(u * 0.92, 0.52, 1.0));
         }
       }
     }
@@ -165,7 +175,15 @@ Object.assign(PlanetSurfaceWorld.prototype, {
     const maxRelY = Math.max(4.4, hDist * 1.10);
     if (goalPos.y - lookY > maxRelY) goalPos.y = lookY + maxRelY;
     if (this.spec?.mode !== 'clouddeck') {
-      const goalFloor = this.getHeight(goalPos.x, goalPos.z) + 1.65;
+      const gx = goalPos.x, gz = goalPos.z;
+      const rimH = Math.max(
+        this.getHeight(gx, gz),
+        this.getHeight(gx + 1.05, gz),
+        this.getHeight(gx - 1.05, gz),
+        this.getHeight(gx, gz + 1.05),
+        this.getHeight(gx, gz - 1.05)
+      );
+      const goalFloor = rimH + 1.85;
       if (goalPos.y < goalFloor) goalPos.y = goalFloor;
     }
     this.camShakeY = damp(this.camShakeY, 0, 10, dt);
@@ -204,9 +222,17 @@ Object.assign(PlanetSurfaceWorld.prototype, {
     this.camPos.x = damp(this.camPos.x, goalPos.x, kXZ, dt);
     this.camPos.y = damp(this.camPos.y, goalPos.y + this.camShakeY, kY, dt);
     this.camPos.z = damp(this.camPos.z, goalPos.z, kXZ, dt);
-    // Strict canyon/terrain clearance guarantee: never clip below steep canyon walls
+    // Strict crater-rim & canyon terrain clearance guarantee: sample near-plane footprint so geometry never grazes camera
     if (this.spec?.mode !== 'clouddeck') {
-      const camFloorY = this.getHeight(this.camPos.x, this.camPos.z) + 1.8;
+      const cx = this.camPos.x, cz = this.camPos.z;
+      const localMaxH = Math.max(
+        this.getHeight(cx, cz),
+        this.getHeight(cx + 0.95, cz),
+        this.getHeight(cx - 0.95, cz),
+        this.getHeight(cx, cz + 0.95),
+        this.getHeight(cx, cz - 0.95)
+      );
+      const camFloorY = localMaxH + 1.9;
       if (this.camPos.y < camFloorY) this.camPos.y = camFloorY;
     }
     this.camLook.x = damp(this.camLook.x, goalLook.x, kXZ + 2, dt);

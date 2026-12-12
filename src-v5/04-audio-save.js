@@ -1,20 +1,139 @@
 // ============================================================================
-// 04-audio-save.js — Generative space music + SFX on one Web Audio graph,
-// iOS-safe unlock / interruption recovery, narration ducking, and the
-// persistent save store.
+// 04-audio-save.js — Harmonices Mundi real orbital-resonance soundtrack + SFX
+// on one zero-GC pooled Web Audio graph, iOS-safe unlock / interruption
+// recovery, narration ducking, and the persistent save store.
 // ============================================================================
 
-// D Lydian cinematic scale (D4..F#5) for lush cosmic chimes & generative motifs
+// D Lydian cinematic scale (D4..F#5) for lush cosmic chimes & SFX motifs
 const SCALE_NOTES = [293.66, 329.63, 369.99, 415.30, 440.00, 493.88, 554.37, 587.33, 659.25, 739.99];
-
-const MUSIC_CHORDS = [
-  { bass: 73.42, notes: [146.83, 220.00, 277.18, 329.63, 369.99] }, // Dmaj9
-  { bass: 61.74, notes: [123.47, 185.00, 220.00, 277.18, 293.66] }, // Bm9
-  { bass: 98.00, notes: [146.83, 196.00, 246.94, 277.18, 369.99] }, // Gmaj7#11
-  { bass: 55.00, notes: [110.00, 164.81, 220.00, 246.94, 277.18] }  // A6/9
-];
-const MOTIF_POOL = [587.33, 659.25, 739.99, 880.00, 987.77, 1108.73, 1174.66];
 const MUSIC_VOL = 0.34;
+
+// --- Harmonices Mundi — Real Astronomical Orbital Resonance Constants -------
+const HARMONICES_VOICE_COUNT = 8;
+const HARMONICES_MAX_HRTF = 4;
+
+// Jupiter 1:2:4 Laplace resonance (Io raised 25 octaves = 219.5 Hz, 4 cents from A3;
+// Europa = 109.75 Hz; Ganymede = 54.88 Hz) + Callisto (7:3 non-resonant = 46.54 Hz)
+const HM_JUPITER_FREQS = [219.5, 109.75, 54.88, 46.54];
+// Neptune–Pluto 3:2 mean-motion resonance (exact perfect fifth: 146.83 Hz D3 & 220.25 Hz A3)
+const HM_NEPTUNE_PLUTO_FREQS = [146.83, 220.25, 293.66, 440.5];
+// TRAPPIST-1 7-planet resonance chain (8:5, 5:3, 3:2, 3:2, 4:3, 3:2 -> 24:15:9:6:4:3:2 from D1)
+const HM_TRAPPIST1_PERIODS_D = [1.51087, 2.42193, 4.04922, 6.10101, 9.20754, 12.35244, 18.76795];
+const HM_TRAPPIST1_FREQS = [880.99, 550.62, 330.37, 220.25, 146.83, 110.12, 73.42];
+// Pulsars: Lich (160.8 Hz spin), Crab (30 Hz harmonic), Vela (11 Hz pulse cadence)
+const HM_PULSAR_LICH_FREQS = [160.8, 241.2, 321.6, 482.4];
+const HM_PULSAR_CRAB_FREQS = [30.0, 60.0, 120.0, 240.0];
+const HM_PULSAR_VELA_FREQS = [11.0, 88.0, 132.0, 264.0];
+// Keplerian Solar System orbital-period octave-folded harmonics (Hz)
+const HM_SOLAR_KEPLER_FREQS = [136.1, 204.15, 272.2, 221.23, 289.44, 282.55];
+const HM_SOLAR_SATURN_FREQS = [147.85, 221.78, 295.71, 443.56];
+const HM_SOLAR_SUN_FREQS = [126.22, 189.33, 252.44, 378.66];
+const HM_SOLAR_URANUS_FREQS = [103.68, 207.36, 311.04, 414.72];
+const HM_EXOPLANET_FREQS = [146.83, 220.25, 277.18, 329.63, 440.5];
+const HM_INTERSTELLAR_FREQS = [146.83, 220.25, 293.66, 440.5];
+
+const HM_JUPITER_IDS = new Set(['jupiter', 'io', 'europa', 'ganymede', 'callisto']);
+const HM_NEPTUNE_PLUTO_IDS = new Set(['neptune', 'triton', 'proteus', 'pluto', 'charon', 'nix', 'hydra', 'orcus']);
+const HM_SATURN_IDS = new Set(['saturn', 'titan', 'enceladus', 'mimas', 'tethys', 'dione', 'rhea', 'iapetus', 'hyperion']);
+const HM_URANUS_IDS = new Set(['uranus', 'miranda', 'ariel', 'umbriel', 'titania', 'oberon']);
+
+// Exact electron plasma frequency: f_p = 8980 * sqrt(n_e) Hz (n_e in cm^-3)
+function harmonicesPlasmaFrequency(neCm3) {
+  const ne = (typeof neCm3 === 'number' && Number.isFinite(neCm3)) ? Math.max(0, neCm3) : 0.002;
+  return 8980 * Math.sqrt(ne);
+}
+
+// Heliopause electron density profile: 0.002 cm^-3 inside (< 118 AU) -> 0.08 cm^-3 interstellar (>= 124 AU)
+function harmonicesElectronDensity(helioAU) {
+  const au = (typeof helioAU === 'number' && Number.isFinite(helioAU)) ? Math.max(0, helioAU) : 1.0;
+  if (au <= 118) return 0.002;
+  if (au >= 124) return 0.08;
+  const u = (au - 118) / 6;
+  const s = u * u * (3 - 2 * u);
+  return 0.002 * Math.pow(40, s);
+}
+
+// Meeus Ch. 44 Galilean mean longitudes (degrees) — satisfies l1 - 3*l2 + 2*l3 = 180 deg
+function harmonicesGalileanLongitudesDeg(jd, out4) {
+  const J = (typeof jd === 'number' && Number.isFinite(jd)) ? jd : (Date.now() / 86400000 + 2440587.5);
+  const clk = typeof window !== 'undefined' ? window.ODYSSEY_CLOCK : null;
+  if (clk && typeof clk.galileanLongitudes === 'function') {
+    try {
+      const g = clk.galileanLongitudes(J);
+      if (g) {
+        if (g.deg && Number.isFinite(g.deg.io) && Number.isFinite(g.deg.europa) && Number.isFinite(g.deg.ganymede) && Number.isFinite(g.deg.callisto)) {
+          out4[0] = ((g.deg.io % 360) + 360) % 360;
+          out4[1] = ((g.deg.europa % 360) + 360) % 360;
+          out4[2] = ((g.deg.ganymede % 360) + 360) % 360;
+          out4[3] = ((g.deg.callisto % 360) + 360) % 360;
+          return out4;
+        }
+        let a, b, c, d;
+        if (Array.isArray(g) || ArrayBuffer.isView(g)) {
+          a = g[0]; b = g[1]; c = g[2]; d = g[3];
+        } else {
+          a = g.io ?? g.l1; b = g.europa ?? g.l2; c = g.ganymede ?? g.l3; d = g.callisto ?? g.l4;
+        }
+        if (Number.isFinite(a) && Number.isFinite(b) && Number.isFinite(c) && Number.isFinite(d)) {
+          const maxAbs = Math.max(Math.abs(a), Math.abs(b), Math.abs(c), Math.abs(d));
+          const radToDeg = (maxAbs <= 6.3 && g.unit !== 'deg') ? (180 / Math.PI) : 1;
+          out4[0] = ((a * radToDeg) % 360 + 360) % 360;
+          out4[1] = ((b * radToDeg) % 360 + 360) % 360;
+          out4[2] = ((c * radToDeg) % 360 + 360) % 360;
+          out4[3] = ((d * radToDeg) % 360 + 360) % 360;
+          return out4;
+        }
+      }
+    } catch {}
+  }
+  const t = J - 2443000.5;
+  out4[0] = ((106.07719 + 203.488955790 * t) % 360 + 360) % 360;
+  out4[1] = ((175.73161 + 101.374724735 * t) % 360 + 360) % 360;
+  out4[2] = ((120.55883 +  50.317609207 * t) % 360 + 360) % 360;
+  out4[3] = (( 84.44459 +  21.571071177 * t) % 360 + 360) % 360;
+  return out4;
+}
+
+function harmonicesResolveRegime(nearestBodyId, helioAU, nearestExoSysId) {
+  const exo = nearestExoSysId ? String(nearestExoSysId).toLowerCase().trim() : '';
+  const body = nearestBodyId ? String(nearestBodyId).toLowerCase().trim() : '';
+  const au = (typeof helioAU === 'number' && Number.isFinite(helioAU)) ? Math.max(0, helioAU) : 1.0;
+
+  if (exo === 'trappist1' || exo.includes('trappist') || body.includes('trappist')) return 'trappist1';
+  if (exo === 'psr_b1257' || exo.includes('lich') || body.includes('lich') || body === 'psr_b1257') return 'pulsar_lich';
+  if (exo === 'crab' || exo.includes('crab') || body.includes('crab')) return 'pulsar_crab';
+  if (exo === 'vela' || exo.includes('vela') || body.includes('vela')) return 'pulsar_vela';
+  if (exo) return 'exoplanet';
+
+  if (HM_JUPITER_IDS.has(body)) return 'jupiter_laplace';
+  if (HM_NEPTUNE_PLUTO_IDS.has(body)) return 'neptune_pluto';
+  if (au >= 115 && au <= 145) return 'heliopause';
+  if (au > 145 && !body) return 'interstellar';
+  if (HM_SATURN_IDS.has(body)) return 'saturn_rings';
+  if (HM_URANUS_IDS.has(body)) return 'uranus_ice';
+  if (body === 'sun') return 'solar_corona';
+  return 'solar_keplerian';
+}
+
+function harmonicesFreqsForRegime(regime, plasmaHz) {
+  switch (regime) {
+    case 'jupiter_laplace': return HM_JUPITER_FREQS;
+    case 'neptune_pluto': return HM_NEPTUNE_PLUTO_FREQS;
+    case 'trappist1': return HM_TRAPPIST1_FREQS;
+    case 'pulsar_lich': return HM_PULSAR_LICH_FREQS;
+    case 'pulsar_crab': return HM_PULSAR_CRAB_FREQS;
+    case 'pulsar_vela': return HM_PULSAR_VELA_FREQS;
+    case 'saturn_rings': return HM_SOLAR_SATURN_FREQS;
+    case 'uranus_ice': return HM_SOLAR_URANUS_FREQS;
+    case 'solar_corona': return HM_SOLAR_SUN_FREQS;
+    case 'exoplanet': return HM_EXOPLANET_FREQS;
+    case 'heliopause': return [Math.round(plasmaHz * 100) / 100, 146.83, 220.25, 440.5];
+    case 'interstellar': return [Math.round(plasmaHz * 100) / 100, 146.83, 220.25, 293.66];
+    default: return HM_SOLAR_KEPLER_FREQS;
+  }
+}
+
+let _activeHarmonicesAudio = null;
 
 class SpaceAudio {
   constructor() {
@@ -23,10 +142,6 @@ class SpaceAudio {
     this.muted = false;
     this.wantMusic = false;
     this._sched = null;
-    this._nextChord = 0;
-    this._nextMotif = 0;
-    this._chordIdx = 0;
-    this._motifStep = 0;
     this._crystalChain = 0;
     this._lastCrystal = 0;
     this._lastStep = 0;
@@ -48,14 +163,49 @@ class SpaceAudio {
     this._lastRcsAt = 0;
     this._lastThrustOnsetAt = 0;
 
+    // --- Harmonices Mundi pooled zero-GC resonance engine state --------------
+    this.harmonicesBus = null;
+    this._hPool = null;            // Fixed 8-voice pool created once at unlock
+    this._hPlasma = null;          // Continuous Heliopause plasma wave voice
+    this._hHrtfCount = 0;          // Actual HRTF PannerNode count (0..4)
+    this._hRegime = 'solar_keplerian';
+    this._hNearestBody = 'earth';
+    this._hNearestExo = null;
+    this._hHelioAU = 1.0;
+    this._hNeCm3 = 0.002;
+    this._hPlasmaHz = harmonicesPlasmaFrequency(0.002);
+    this._hJd = 2451545.0;
+    this._hLastUpdateMs = 0;
+    this._hLastPulseMs = 0;
+    this._hPulseLevel = 0;
+    this._hLastPluckAudioT = 0;
+    this._hLastPulsarAudioT = 0;
+    this._hLastTickMs = 0;
+    this._hStep = 0;
+    this._hFreqCount = HM_SOLAR_KEPLER_FREQS.length;
+    this._hFreqs = new Float64Array(8);
+    for (let i = 0; i < HM_SOLAR_KEPLER_FREQS.length; i++) this._hFreqs[i] = HM_SOLAR_KEPLER_FREQS[i];
+    this._hGalLon = new Float64Array(4);
+    this._hPrevGalLon = new Float64Array(4);
+    this._hGalInit = false;
+    this._hTrapPhase = new Float64Array(7);
+    this._hShipX = 0; this._hShipY = 0; this._hShipZ = 0;
+    this._hVoiceBusyUntil = new Float64Array(HARMONICES_VOICE_COUNT);
+    this._hDirX = new Float64Array(HARMONICES_MAX_HRTF);
+    this._hDirY = new Float64Array(HARMONICES_MAX_HRTF);
+    this._hDirZ = new Float64Array(HARMONICES_MAX_HRTF);
+    _activeHarmonicesAudio = this;
+
     // iOS suspends / "interrupts" the context on backgrounding, calls, Control
     // Center. Suspend while hidden (battery), and try to resume when visible;
     // if Safari refuses without a gesture, the next activation resumes it.
-    document.addEventListener('visibilitychange', () => {
-      if (!this.ctx) return;
-      if (document.hidden) { this.ctx.suspend?.().catch(() => {}); }
-      else this._tryResume();
-    });
+    if (typeof document !== 'undefined' && document.addEventListener) {
+      document.addEventListener('visibilitychange', () => {
+        if (!this.ctx) return;
+        if (document.hidden) { this.ctx.suspend?.().catch(() => {}); }
+        else this._tryResume();
+      });
+    }
   }
 
   get running() { return !!this.ctx && this.ctx.state === 'running'; }
@@ -84,7 +234,7 @@ class SpaceAudio {
   }
 
   _tryResume() {
-    if (!this.ctx || document.hidden) return;
+    if (!this.ctx || (typeof document !== 'undefined' && document.hidden)) return;
     if (this.ctx.state !== 'running') {
       const p = this.ctx.resume?.();
       if (p && typeof p.then === 'function') {
@@ -92,6 +242,7 @@ class SpaceAudio {
           if (this._desiredSurfBody && !this._surfAmb && !this.muted && this.running) {
             this.setSurfaceAmbience(this._desiredSurfBody);
           }
+          if (this.wantMusic && this.musicOn && !this.muted) this._harmonicesTick();
         }).catch(() => {});
       }
     }
@@ -166,19 +317,156 @@ class SpaceAudio {
     this.noiseBuf = ctx.createBuffer(1, len, ctx.sampleRate);
     const ch = this.noiseBuf.getChannelData(0);
     for (let i = 0; i < len; i++) ch[i] = Math.random() * 2 - 1;
+
+    this._initHarmonicesPool();
+  }
+
+  // Zero-GC fixed Web Audio voice pool created ONCE on audio unlock:
+  //   - 8 melodic/harmonic voices (osc + warm sub/shimmer + lowpass filter + env gain)
+  //   - At most 4 HRTF PannerNodes (voices 0..3) with graceful StereoPanner fallback
+  //   - Equal-power StereoPanners on voices 4..7
+  //   - 1 continuous Heliopause plasma wave voice (osc + chorus shimmer + filter + env gain)
+  // All voices start once and park at 0.0001 gain when idle -> ZERO per-frame allocations!
+  _initHarmonicesPool() {
+    if (this._hPool || !this.ctx || !this.musicBus) return;
+    const ctx = this.ctx;
+    const bus = ctx.createGain();
+    bus.gain.value = 0.0001;
+    bus.connect(this.musicBus);
+    this.harmonicesBus = bus;
+
+    const pool = new Array(HARMONICES_VOICE_COUNT);
+    let hrtfCount = 0;
+    for (let i = 0; i < HARMONICES_VOICE_COUNT; i++) {
+      const osc = ctx.createOscillator();
+      osc.type = 'sine';
+      osc.frequency.value = 220;
+
+      const shimmer = ctx.createOscillator();
+      shimmer.type = 'triangle';
+      shimmer.frequency.value = 440;
+
+      const shimmerGain = ctx.createGain();
+      shimmerGain.gain.value = 0.22;
+
+      const filter = ctx.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.frequency.value = 1200;
+      filter.Q.value = 0.7;
+
+      const env = ctx.createGain();
+      env.gain.value = 0.0001;
+
+      let panner = null;
+      let isHrtf = false;
+      if (i < HARMONICES_MAX_HRTF && typeof ctx.createPanner === 'function') {
+        try {
+          const p = ctx.createPanner();
+          p.panningModel = 'HRTF';
+          p.distanceModel = 'inverse';
+          p.refDistance = 1;
+          p.maxDistance = 60;
+          p.rolloffFactor = 0.55;
+          panner = p;
+          isHrtf = true;
+          hrtfCount++;
+        } catch {
+          panner = null;
+        }
+      }
+      if (!panner && typeof ctx.createStereoPanner === 'function') {
+        try { panner = ctx.createStereoPanner(); } catch { panner = null; }
+      }
+
+      osc.connect(filter);
+      shimmer.connect(shimmerGain);
+      shimmerGain.connect(filter);
+      filter.connect(env);
+      if (panner) {
+        env.connect(panner);
+        panner.connect(bus);
+      } else {
+        env.connect(bus);
+      }
+      osc.start();
+      shimmer.start();
+      pool[i] = { osc, shimmer, shimmerGain, filter, env, panner, isHrtf, mode: 'idle' };
+    }
+    this._hPool = pool;
+    this._hHrtfCount = hrtfCount;
+
+    // 1 continuous Heliopause plasma wave voice: f_p = 8980 * sqrt(n_e) Hz
+    const pOsc = ctx.createOscillator();
+    pOsc.type = 'sine';
+    pOsc.frequency.value = this._hPlasmaHz || 401.6;
+
+    const pShim = ctx.createOscillator();
+    pShim.type = 'sine';
+    pShim.frequency.value = (this._hPlasmaHz || 401.6) * 1.0035;
+
+    const pShimGain = ctx.createGain();
+    pShimGain.gain.value = 0.26;
+
+    const pFilter = ctx.createBiquadFilter();
+    pFilter.type = 'lowpass';
+    pFilter.frequency.value = 3400;
+    pFilter.Q.value = 1.1;
+
+    const pEnv = ctx.createGain();
+    pEnv.gain.value = 0.0001;
+
+    pOsc.connect(pFilter);
+    pShim.connect(pShimGain);
+    pShimGain.connect(pFilter);
+    pFilter.connect(pEnv);
+    pEnv.connect(bus);
+    pOsc.start();
+    pShim.start();
+    this._hPlasma = { osc: pOsc, shimmer: pShim, shimmerGain: pShimGain, filter: pFilter, env: pEnv };
+  }
+
+  _silenceHarmonices(tau = 0.08) {
+    if (!this.ctx) return;
+    const now = this.ctx.currentTime;
+    try {
+      if (this.harmonicesBus) {
+        this.harmonicesBus.gain.cancelScheduledValues?.(now);
+        this.harmonicesBus.gain.setTargetAtTime(0.0001, now, tau);
+      }
+      if (this._hPool) {
+        for (let i = 0; i < this._hPool.length; i++) {
+          const v = this._hPool[i];
+          v.env.gain.cancelScheduledValues?.(now);
+          v.env.gain.setTargetAtTime(0.0001, now, tau);
+          v.mode = 'idle';
+          this._hVoiceBusyUntil[i] = 0;
+        }
+      }
+      if (this._hPlasma) {
+        this._hPlasma.env.gain.cancelScheduledValues?.(now);
+        this._hPlasma.env.gain.setTargetAtTime(0.0001, now, tau);
+      }
+    } catch {}
+    this._hPulseLevel = 0;
   }
 
   setMuted(m) {
     this.muted = m;
     if (this.master && this.ctx) this.master.gain.setTargetAtTime(m ? 0 : 0.72, this.ctx.currentTime, 0.05);
     if (m) {
+      this._silenceHarmonices(0.05);
       this.jet(false);
       this.scanSweep(null);
       this.stopEngineHum();
       this.stopSurfaceAmbience({ keepDesired: true });
       this.stopMagnetosphereRadio();
-    } else if (this._desiredSurfBody && !this._surfAmb && this.running) {
-      this.setSurfaceAmbience(this._desiredSurfBody);
+    } else {
+      if (this.musicOn && this.wantMusic && this.harmonicesBus && this.ctx) {
+        try { this.harmonicesBus.gain.setTargetAtTime(1.0, this.ctx.currentTime, 0.25); } catch {}
+      }
+      if (this._desiredSurfBody && !this._surfAmb && this.running) {
+        this.setSurfaceAmbience(this._desiredSurfBody);
+      }
     }
   }
 
@@ -239,77 +527,472 @@ class SpaceAudio {
     src.start(t0); src.stop(t0 + dur + 0.06);
   }
 
-  // --- Generative music (lookahead-scheduled on the audio clock) ----------
-  _playAmbientChord(chord, t0) {
-    const dur = 8.4;
-    const sub = this.ctx.createOscillator();
-    const subG = this.ctx.createGain();
-    sub.type = 'sine';
-    sub.frequency.setValueAtTime(chord.bass, t0);
-    subG.gain.setValueAtTime(0.0001, t0);
-    subG.gain.linearRampToValueAtTime(0.24, t0 + 2.2);
-    subG.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-    sub.connect(subG); subG.connect(this.musicBus);
-    sub.start(t0); sub.stop(t0 + dur + 0.1);
+  // --- Harmonices Mundi — Real Orbital Resonance Soundtrack Engine ----------
+  _setVoicePan(voice, rx, ry, rz, now) {
+    if (!voice || !voice.panner) return;
+    try {
+      if (voice.isHrtf) {
+        const px = rx * 6, py = ry * 6, pz = rz * 6;
+        if (voice.panner.positionX && typeof voice.panner.positionX.setTargetAtTime === 'function') {
+          voice.panner.positionX.setTargetAtTime(px, now, 0.14);
+          voice.panner.positionY.setTargetAtTime(py, now, 0.14);
+          voice.panner.positionZ.setTargetAtTime(pz, now, 0.14);
+        } else if (typeof voice.panner.setPosition === 'function') {
+          voice.panner.setPosition(px, py, pz);
+        }
+      } else if (voice.panner.pan && typeof voice.panner.pan.setTargetAtTime === 'function') {
+        const pan = Math.max(-0.85, Math.min(0.85, rx));
+        voice.panner.pan.setTargetAtTime(pan, now, 0.14);
+      }
+    } catch {}
+  }
 
-    const padFilter = this.ctx.createBiquadFilter();
-    padFilter.type = 'lowpass';
-    padFilter.Q.value = 1.4;
-    padFilter.frequency.setValueAtTime(240, t0);
-    padFilter.frequency.exponentialRampToValueAtTime(860, t0 + 3.6);
-    padFilter.frequency.exponentialRampToValueAtTime(280, t0 + dur);
-    const padEnv = this.ctx.createGain();
-    padEnv.gain.setValueAtTime(0.0001, t0);
-    padEnv.gain.linearRampToValueAtTime(0.11, t0 + 2.4);
-    padEnv.gain.setValueAtTime(0.10, t0 + 5.0);
-    padEnv.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-    padFilter.connect(padEnv); padEnv.connect(this.musicBus);
-    for (const freq of chord.notes) {
-      for (const detune of [-6, 6]) {
-        const osc = this.ctx.createOscillator();
-        osc.type = detune < 0 ? 'sawtooth' : 'triangle';
-        osc.frequency.setValueAtTime(freq, t0);
-        osc.detune.setValueAtTime(detune, t0);
-        osc.connect(padFilter);
-        osc.start(t0); osc.stop(t0 + dur + 0.1);
+  _setVoicePad(idx, freq, shimmerFreq, shimmerLvl, lpHz, gain, rx, ry, rz, now, tau = 0.42) {
+    if (!this._hPool || idx < 0 || idx >= this._hPool.length) return;
+    const v = this._hPool[idx];
+    if (!Number.isFinite(freq) || freq <= 0) return;
+    const fSafe = Math.max(20, Math.min(8000, freq));
+    const sSafe = Math.max(20, Math.min(10000, Number.isFinite(shimmerFreq) && shimmerFreq > 0 ? shimmerFreq : fSafe * 2));
+    const gSafe = Math.max(0.0001, Math.min(0.18, gain));
+    try {
+      v.osc.frequency.setTargetAtTime(fSafe, now, tau * 0.65);
+      v.shimmer.frequency.setTargetAtTime(sSafe, now, tau * 0.65);
+      v.shimmerGain.gain.setTargetAtTime(Math.max(0, Math.min(1, shimmerLvl)), now, tau * 0.65);
+      v.filter.frequency.setTargetAtTime(Math.max(120, Math.min(6000, lpHz)), now, tau * 0.65);
+      if (now >= this._hVoiceBusyUntil[idx]) {
+        v.env.gain.setTargetAtTime(gSafe, now, tau);
+      }
+      this._setVoicePan(v, rx, ry, rz, now);
+      v.mode = 'pad';
+    } catch {}
+  }
+
+  _triggerVoicePluck(idx, freq, shimmerFreq, shimmerLvl, lpHz, peakGain, floorGain, attack, dur, rx, ry, rz, atTime) {
+    if (!this._hPool || idx < 0 || idx >= this._hPool.length || !this.ctx) return;
+    const v = this._hPool[idx];
+    if (!Number.isFinite(freq) || freq <= 0) return;
+    const t0 = Math.max(this.ctx.currentTime, atTime);
+    const fSafe = Math.max(20, Math.min(8000, freq));
+    const sSafe = Math.max(20, Math.min(10000, Number.isFinite(shimmerFreq) && shimmerFreq > 0 ? shimmerFreq : fSafe * 2));
+    const pk = Math.max(0.001, Math.min(0.18, peakGain));
+    const fl = Math.max(0.0001, Math.min(pk * 0.8, floorGain));
+    try {
+      v.osc.frequency.setTargetAtTime(fSafe, t0, 0.03);
+      v.shimmer.frequency.setTargetAtTime(sSafe, t0, 0.03);
+      v.shimmerGain.gain.setTargetAtTime(Math.max(0, Math.min(1, shimmerLvl)), t0, 0.04);
+      v.filter.frequency.cancelScheduledValues?.(t0);
+      v.filter.frequency.setValueAtTime(Math.max(180, Math.min(6000, lpHz)), t0);
+      v.filter.frequency.setTargetAtTime(Math.max(160, lpHz * 0.48), t0 + attack, dur * 0.42);
+      v.env.gain.cancelScheduledValues?.(t0);
+      v.env.gain.setTargetAtTime(pk, t0, Math.max(0.015, attack * 0.55));
+      v.env.gain.setTargetAtTime(fl, t0 + attack, Math.max(0.12, dur * 0.34));
+      this._setVoicePan(v, rx, ry, rz, t0);
+      v.mode = 'pluck';
+      this._hVoiceBusyUntil[idx] = t0 + attack + dur * 0.55;
+      this._hLastPulseMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
+      this._hPulseLevel = Math.min(1, Math.max(this._hPulseLevel, 0.45 + pk * 4.5));
+    } catch {}
+  }
+
+  _assignSpatialDir(slot, bodyId, fallbackAng, sx, sy, sz, sinH, cosH, hasWorld) {
+    if (hasWorld && bodyId) {
+      const rec = world.bodies.get(bodyId);
+      if (rec && rec.worldPos) {
+        const dx = rec.worldPos.x - sx;
+        const dy = rec.worldPos.y - sy;
+        const dz = rec.worldPos.z - sz;
+        const len = Math.hypot(dx, dy, dz);
+        if (len > 1e-3) {
+          const inv = 1 / len;
+          // Ship-relative right (+X), up (+Y), forward (-Z for Web Audio listener)
+          const fwd = (dx * sinH + dz * cosH) * inv;
+          const right = (dx * cosH - dz * sinH) * inv;
+          this._hDirX[slot] = right;
+          this._hDirY[slot] = dy * inv;
+          this._hDirZ[slot] = -fwd;
+          return;
+        }
       }
     }
+    this._hDirX[slot] = Math.cos(fallbackAng) * 0.72;
+    this._hDirY[slot] = Math.sin(fallbackAng * 0.5) * 0.18;
+    this._hDirZ[slot] = -Math.sin(fallbackAng) * 0.65;
   }
 
-  _playStarlightNote(freq, t0, vol = 0.085, dur = 2.4) {
-    this.tone(freq, { type: 'sine', dur, vol, attack: 0.03, lp: 2400, dest: this.musicBus, echo: true, abs: t0 });
-    this.tone(freq * 2, { type: 'triangle', dur: dur * 0.45, vol: vol * 0.22, attack: 0.02, lp: 2000, dest: this.musicBus, abs: t0 });
-  }
+  _updateSpatialDirs(regime) {
+    // Compute up to 4 ship-relative unit direction vectors with zero allocations
+    const heading = (typeof G !== 'undefined' && G && Number.isFinite(G.heading)) ? G.heading : 0;
+    const sinH = Math.sin(heading), cosH = Math.cos(heading);
+    const sx = this._hShipX, sy = this._hShipY, sz = this._hShipZ;
+    const hasWorld = typeof world !== 'undefined' && world && world.bodies;
 
-  _schedule() {
-    if (!this.running || this.muted || !this.musicOn) return;
-    const now = this.ctx.currentTime;
-    // After a long stall (background tab, interruption) restart the grid
-    // instead of firing a burst of overdue chords.
-    if (this._nextChord < now - 1) this._nextChord = now + 0.1;
-    if (this._nextMotif < now - 1) this._nextMotif = now + 0.6;
-    while (this._nextChord < now + 1.2) {
-      this._playAmbientChord(MUSIC_CHORDS[this._chordIdx++ % MUSIC_CHORDS.length], this._nextChord);
-      this._nextChord += 6.8;
+    if (regime === 'jupiter_laplace') {
+      this._assignSpatialDir(0, 'io', this._hGalLon[0] * (Math.PI / 180), sx, sy, sz, sinH, cosH, hasWorld);
+      this._assignSpatialDir(1, 'europa', this._hGalLon[1] * (Math.PI / 180), sx, sy, sz, sinH, cosH, hasWorld);
+      this._assignSpatialDir(2, 'ganymede', this._hGalLon[2] * (Math.PI / 180), sx, sy, sz, sinH, cosH, hasWorld);
+      this._assignSpatialDir(3, 'callisto', this._hGalLon[3] * (Math.PI / 180), sx, sy, sz, sinH, cosH, hasWorld);
+    } else if (regime === 'neptune_pluto') {
+      this._assignSpatialDir(0, 'neptune', 0.5, sx, sy, sz, sinH, cosH, hasWorld);
+      this._assignSpatialDir(1, 'pluto', 2.6, sx, sy, sz, sinH, cosH, hasWorld);
+      this._assignSpatialDir(2, 'triton', -0.9, sx, sy, sz, sinH, cosH, hasWorld);
+      this._assignSpatialDir(3, 'charon', -2.2, sx, sy, sz, sinH, cosH, hasWorld);
+    } else if (regime === 'saturn_rings') {
+      this._assignSpatialDir(0, 'saturn', 0.3, sx, sy, sz, sinH, cosH, hasWorld);
+      this._assignSpatialDir(1, 'titan', 1.7, sx, sy, sz, sinH, cosH, hasWorld);
+      this._assignSpatialDir(2, 'enceladus', -1.2, sx, sy, sz, sinH, cosH, hasWorld);
+      this._assignSpatialDir(3, 'mimas', 2.8, sx, sy, sz, sinH, cosH, hasWorld);
+    } else {
+      const baseA = (this._hJd - 2451545.0) * 0.0172;
+      this._assignSpatialDir(0, this._hNearestBody || 'earth', baseA, sx, sy, sz, sinH, cosH, hasWorld);
+      this._assignSpatialDir(1, 'venus', baseA + 1.57, sx, sy, sz, sinH, cosH, hasWorld);
+      this._assignSpatialDir(2, 'mars', baseA + 3.14, sx, sy, sz, sinH, cosH, hasWorld);
+      this._assignSpatialDir(3, 'sun', baseA + 4.71, sx, sy, sz, sinH, cosH, hasWorld);
     }
-    while (this._nextMotif < now + 1.2) {
-      const t0 = this._nextMotif;
-      this._nextMotif += 1.15;
-      this._motifStep++;
-      if (Math.random() < 0.42) continue; // airy rests
-      const freq = MOTIF_POOL[(this._motifStep * 3 + Math.floor(Math.random() * 3)) % MOTIF_POOL.length];
-      this._playStarlightNote(freq, t0, 0.048 + Math.random() * 0.028, 2.2 + Math.random() * 1.4);
-      if (Math.random() < 0.35) this._playStarlightNote(pickOne(MOTIF_POOL), t0 + 0.42, 0.036, 2.0);
+  }
+
+  _updatePlasmaVoice(now) {
+    if (!this._hPlasma) return;
+    const au = this._hHelioAU;
+    const hz = this._hPlasmaHz;
+    const isExo = this._hRegime === 'trappist1' || this._hRegime === 'exoplanet'
+      || this._hRegime === 'pulsar_lich' || this._hRegime === 'pulsar_crab' || this._hRegime === 'pulsar_vela';
+    let targetGain = 0.0001;
+    if (!isExo && au >= 95) {
+      if (au < 118) {
+        const u = (au - 95) / 23;
+        targetGain = 0.0001 + u * u * 0.018;
+      } else if (au <= 126) {
+        const u = (au - 118) / 8;
+        targetGain = 0.018 + (u * u * (3 - 2 * u)) * 0.018; // peaks at ~0.036 crystalline Voyager crossing
+      } else if (au <= 170) {
+        const u = (au - 126) / 44;
+        targetGain = 0.036 - u * 0.022;
+      } else {
+        targetGain = 0.014;
+      }
+    }
+    try {
+      const f = Math.max(80, Math.min(6000, hz));
+      this._hPlasma.osc.frequency.setTargetAtTime(f, now, 0.16);
+      this._hPlasma.shimmer.frequency.setTargetAtTime(f * 1.0032, now, 0.16);
+      this._hPlasma.filter.frequency.setTargetAtTime(Math.min(5200, f * 1.38 + 260), now, 0.16);
+      this._hPlasma.env.gain.setTargetAtTime(targetGain, now, 0.22);
+    } catch {}
+  }
+
+  // Public API: feed live astronomical state into Harmonices Mundi (zero-GC, safe before unlock)
+  updateHarmonices(shipPos, nearestBodyId, helioAU, jd, nearestExoSysId) {
+    const nowMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    this._hLastUpdateMs = nowMs;
+    if (shipPos && typeof shipPos.x === 'number') {
+      this._hShipX = shipPos.x;
+      this._hShipY = shipPos.y || 0;
+      this._hShipZ = shipPos.z || 0;
+    }
+    const au = (typeof helioAU === 'number' && Number.isFinite(helioAU)) ? Math.max(0, helioAU) : this._hHelioAU;
+    const jVal = (typeof jd === 'number' && Number.isFinite(jd))
+      ? jd
+      : (typeof window !== 'undefined' && window.ODYSSEY_CLOCK?.jd) || (Date.now() / 86400000 + 2440587.5);
+
+    this._hNearestBody = nearestBodyId ? String(nearestBodyId).toLowerCase().trim() : null;
+    this._hNearestExo = nearestExoSysId ? String(nearestExoSysId).toLowerCase().trim() : null;
+    this._hHelioAU = au;
+    this._hJd = jVal;
+    this._hNeCm3 = harmonicesElectronDensity(au);
+    this._hPlasmaHz = harmonicesPlasmaFrequency(this._hNeCm3);
+
+    const prevRegime = this._hRegime;
+    const nextRegime = harmonicesResolveRegime(this._hNearestBody, au, this._hNearestExo);
+    this._hRegime = nextRegime;
+
+    const srcFreqs = harmonicesFreqsForRegime(nextRegime, this._hPlasmaHz);
+    const n = Math.min(8, srcFreqs.length);
+    this._hFreqCount = n;
+    for (let i = 0; i < n; i++) this._hFreqs[i] = srcFreqs[i];
+
+    // Save prior Galilean longitudes for real conjunction/quadrature detection
+    if (nextRegime === 'jupiter_laplace') {
+      if (this._hGalInit) {
+        this._hPrevGalLon[0] = this._hGalLon[0];
+        this._hPrevGalLon[1] = this._hGalLon[1];
+        this._hPrevGalLon[2] = this._hGalLon[2];
+        this._hPrevGalLon[3] = this._hGalLon[3];
+      }
+      harmonicesGalileanLongitudesDeg(jVal, this._hGalLon);
+      if (!this._hGalInit) {
+        this._hPrevGalLon[0] = this._hGalLon[0];
+        this._hPrevGalLon[1] = this._hGalLon[1];
+        this._hPrevGalLon[2] = this._hGalLon[2];
+        this._hPrevGalLon[3] = this._hGalLon[3];
+        this._hGalInit = true;
+      }
+    }
+
+    if (prevRegime !== nextRegime && this.running && !this.muted && this.musicOn) {
+      this._hLastPluckAudioT = 0;
+      this._harmonicesTick();
+    }
+  }
+
+  getHarmonicesState() {
+    const freqs = [];
+    for (let i = 0; i < this._hFreqCount; i++) freqs.push(this._hFreqs[i]);
+    return {
+      regime: this._hRegime,
+      frequencies: freqs,
+      plasmaHz: Math.round(this._hPlasmaHz * 100) / 100,
+      helioAU: Math.round(this._hHelioAU * 1000) / 1000,
+      lastPulseMs: this._hLastPulseMs,
+      pulseLevel: Math.round(this._hPulseLevel * 1000) / 1000,
+      poolSize: this._hPool ? this._hPool.length : HARMONICES_VOICE_COUNT,
+      hrtfPanners: this._hHrtfCount
+    };
+  }
+
+  _harmonicesTick() {
+    const nowMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    const dtMs = this._hLastTickMs > 0 ? Math.min(500, Math.max(16, nowMs - this._hLastTickMs)) : 120;
+    this._hLastTickMs = nowMs;
+    this._hPulseLevel = Math.max(0, this._hPulseLevel * Math.exp(-dtMs * 0.0022));
+
+    // When flying inside Galaxy Explorer (exoplanets / Crab pulsar wonder) where 05m-flight-roam
+    // does not tick, passively sync the active exoplanet / wonder system so TRAPPIST-1 & pulsars sing!
+    if (nowMs - this._hLastUpdateMs > 360 && typeof galaxyExplorer !== 'undefined' && galaxyExplorer && galaxyExplorer.active) {
+      const gSys = (galaxyExplorer.view === 'exoplanets' || galaxyExplorer.view === 'wonders') ? galaxyExplorer.subId : null;
+      if (gSys !== this._hNearestExo) {
+        this.updateHarmonices(null, null, this._hHelioAU, this._hJd, gSys);
+      }
+    }
+
+    if (!this.running || this.muted || !this.musicOn) {
+      if (this._hPool) this._silenceHarmonices(0.08);
+      return;
+    }
+    if (!this._hPool) this._initHarmonicesPool();
+    if (!this._hPool) return;
+
+    const now = this.ctx.currentTime;
+    try { this.harmonicesBus.gain.setTargetAtTime(1.0, now, 0.25); } catch {}
+    // Keep live EngineConfig musicVolume synced smoothly
+    const mCfg = this._cfgVol('musicVolume');
+    if (mCfg !== this._lastCfgMusicVol) this.syncVolumes();
+
+    const regime = this._hRegime;
+    this._updateSpatialDirs(regime);
+    this._updatePlasmaVoice(now);
+
+    const dx0 = this._hDirX[0], dy0 = this._hDirY[0], dz0 = this._hDirZ[0];
+    const dx1 = this._hDirX[1], dy1 = this._hDirY[1], dz1 = this._hDirZ[1];
+    const dx2 = this._hDirX[2], dy2 = this._hDirY[2], dz2 = this._hDirZ[2];
+    const dx3 = this._hDirX[3], dy3 = this._hDirY[3], dz3 = this._hDirZ[3];
+
+    if (regime === 'jupiter_laplace') {
+      // Real 1:2:4 Laplace octaves: Io 219.5 Hz, Europa 109.75 Hz, Ganymede 54.88 Hz (+ iPad warmth 109.75/439 Hz)
+      // plus Callisto 46.54 Hz (7:3 non-resonant, doubled softly at 93.08 / 186.16 Hz)
+      this._setVoicePad(0, 219.5,  439.0,  0.24, 1450, 0.056, dx0, dy0, dz0, now, 0.45);
+      this._setVoicePad(1, 109.75, 219.5,  0.34,  920, 0.062, dx1, dy1, dz1, now, 0.50);
+      this._setVoicePad(2, 54.88,  109.75, 0.62,  640, 0.068, dx2, dy2, dz2, now, 0.55);
+      this._setVoicePad(3, 46.54,  93.08,  0.66,  520, 0.036, dx3, dy3, dz3, now, 0.65);
+      // Warm upper harmonic halo on stereo voices 4 & 5 so Ganymede (439 Hz) & Callisto (186.16 Hz) glow on iPad speakers
+      this._setVoicePad(4, 439.0,  878.0,  0.14, 1900, 0.022, -0.35, 0.1, -0.8, now, 0.65);
+      this._setVoicePad(5, 186.16, 372.32, 0.12, 1100, 0.016,  0.45, 0.1, -0.8, now, 0.70);
+      this._setVoicePad(6, 219.5,  439.0,  0.10, 1200, 0.0001, -0.2, 0, -0.8, now, 0.35);
+      this._setVoicePad(7, 109.75, 219.5,  0.10,  900, 0.0001,  0.2, 0, -0.8, now, 0.35);
+
+      // Detect real Galilean conjunctions / quadratures from ODYSSEY_CLOCK / Meeus longitudes
+      let conjVoice = -1;
+      if (this._hGalInit) {
+        const prev12 = Math.floor((((this._hPrevGalLon[0] - this._hPrevGalLon[1]) % 360) + 360) % 360 / 90);
+        const cur12  = Math.floor((((this._hGalLon[0]     - this._hGalLon[1])     % 360) + 360) % 360 / 90);
+        const prev23 = Math.floor((((this._hPrevGalLon[1] - this._hPrevGalLon[2]) % 360) + 360) % 360 / 90);
+        const cur23  = Math.floor((((this._hGalLon[1]     - this._hGalLon[2])     % 360) + 360) % 360 / 90);
+        const prev14 = Math.floor((((this._hPrevGalLon[0] - this._hPrevGalLon[3]) % 360) + 360) % 360 / 90);
+        const cur14  = Math.floor((((this._hGalLon[0]     - this._hGalLon[3])     % 360) + 360) % 360 / 90);
+        if (cur12 !== prev12) conjVoice = 0;
+        else if (cur23 !== prev23) conjVoice = 1;
+        else if (cur14 !== prev14) conjVoice = 3;
+      }
+      const elapsed = now - this._hLastPluckAudioT;
+      // Fire on true conjunction/quadrature (min 0.45s gap) OR gentle 2.6s fallback breath at 1x real-time
+      if ((conjVoice >= 0 && elapsed >= 0.45) || elapsed >= 2.65) {
+        const s = this._hStep++;
+        const pick = conjVoice >= 0 ? conjVoice : (s % 4 === 0 ? 0 : s % 4 === 1 ? 1 : s % 4 === 2 ? 2 : 3);
+        const fBell = pick === 0 ? 439.0 : pick === 1 ? 219.5 : pick === 2 ? 439.0 : 186.16;
+        const fShim = pick === 3 ? 372.32 : fBell * 2;
+        const vSlot = pick === 0 ? 6 : 7;
+        this._triggerVoicePluck(vSlot, fBell, fShim, 0.20, 2300, 0.062, 0.0001, 0.05, 3.2, this._hDirX[pick], this._hDirY[pick], this._hDirZ[pick], now);
+        this._hLastPluckAudioT = now;
+      }
+    } else if (regime === 'neptune_pluto') {
+      // Exact 3:2 perfect fifth resonance: 146.83 Hz (D3) & 220.25 Hz (A3)
+      this._setVoicePad(0, 146.83, 293.66, 0.28, 1250, 0.062, dx0, dy0, dz0, now, 0.50);
+      this._setVoicePad(1, 220.25, 440.50, 0.25, 1650, 0.056, dx1, dy1, dz1, now, 0.50);
+      this._setVoicePad(2, 73.42,  146.83, 0.52,  580, 0.050, dx2, dy2, dz2, now, 0.65);
+      this._setVoicePad(3, 293.66, 440.50, 0.16, 1800, 0.024, dx3, dy3, dz3, now, 0.65);
+      for (let i = 4; i < 6; i++) this._setVoicePad(i, 146.83, 220.25, 0.1, 800, 0.0001, 0, 0, -0.8, now, 0.35);
+      if (now - this._hLastPluckAudioT >= 2.15) {
+        const s = this._hStep++;
+        // 3:2 polyrhythmic celesta answer between D and A
+        const isPluto = (s % 5 === 1 || s % 5 === 3);
+        const f = isPluto ? 440.50 : 293.66;
+        const vSlot = isPluto ? 6 : 7;
+        this._triggerVoicePluck(vSlot, f, f * 1.5, 0.18, 2400, 0.058, 0.0001, 0.055, 3.4, isPluto ? dx1 : dx0, 0.1, isPluto ? dz1 : dz0, now);
+        this._hLastPluckAudioT = now;
+      }
+    } else if (regime === 'trappist1') {
+      // 7-Note TRAPPIST-1 Resonance Chain (8:5, 5:3, 3:2, 3:2, 4:3, 3:2 -> 24:15:9:6:4:3:2)
+      // Real relative orbital periods (1.51d..18.77d) scaled so b orbits every ~1.25s, h every ~15.5s
+      const dtSec = dtMs * 0.001;
+      const daysPerSec = 1.21;
+      // Warm crimson-dwarf fundamental drone on voice 7
+      this._setVoicePad(7, 73.42, 146.83, 0.56, 520, 0.048, 0, 0, -0.85, now, 0.6);
+      for (let p = 0; p < 7; p++) {
+        const prevTurn = Math.floor(this._hTrapPhase[p]);
+        this._hTrapPhase[p] += (dtSec * daysPerSec) / HM_TRAPPIST1_PERIODS_D[p];
+        const curTurn = Math.floor(this._hTrapPhase[p]);
+        const freq = HM_TRAPPIST1_FREQS[p];
+        // Map inner-to-outer across voices 6..0 (habitable worlds e,f,g,h on HRTF voices 3..0)
+        const vIdx = 6 - p;
+        const ang = (this._hTrapPhase[p] % 1) * Math.PI * 2;
+        const rx = Math.cos(ang) * 0.78;
+        const rz = -Math.sin(ang) * 0.65;
+        const basePad = p >= 3 ? 0.022 : 0.010;
+        if (curTurn !== prevTurn) {
+          this._triggerVoicePluck(vIdx, freq, freq * 2, 0.18, Math.min(3400, freq * 3.2), 0.062, basePad, 0.025, 2.1 + p * 0.25, rx, 0.08, rz, now);
+        } else {
+          this._setVoicePad(vIdx, freq, freq * 2, 0.16, Math.min(2600, freq * 2.6), basePad, rx, 0.08, rz, now, 0.45);
+        }
+      }
+    } else if (regime === 'pulsar_lich') {
+      // Lich Pulsar PSR B1257+12: 160.8 Hz real spin tone + Draugr/Poltergeist/Phobetor 3:2 chord
+      const vib = 1 + 0.0022 * Math.sin(now * 1.4);
+      this._setVoicePad(0, 160.8 * vib, 321.6 * vib, 0.26, 620, 0.068, dx0, dy0, dz0, now, 0.18);
+      this._setVoicePad(1, 241.2, 482.4, 0.18, 1200, 0.036, dx1, dy1, dz1, now, 0.45);
+      this._setVoicePad(2, 321.6, 643.2, 0.16, 1600, 0.028, dx2, dy2, dz2, now, 0.45);
+      this._setVoicePad(3, 80.4,  160.8, 0.55,  420, 0.044, dx3, dy3, dz3, now, 0.55);
+      for (let i = 4; i < 7; i++) this._setVoicePad(i, 160.8, 321.6, 0.1, 800, 0.0001, 0, 0, -0.8, now, 0.3);
+      if (now - this._hLastPluckAudioT >= 1.65) {
+        const s = this._hStep++;
+        const f = HM_PULSAR_LICH_FREQS[1 + (s % 3)];
+        this._triggerVoicePluck(7, f, f * 2, 0.18, 2200, 0.052, 0.0001, 0.03, 2.2, (s % 2 ? 0.5 : -0.5), 0.1, -0.7, now);
+        this._hLastPluckAudioT = now;
+      }
+    } else if (regime === 'pulsar_crab') {
+      // Crab Pulsar M1: 30 Hz spin fundamental + warm 60/120/240 Hz nebula harmonic choir
+      this._setVoicePad(0, 30.0,  60.0,  0.76,  340, 0.066, dx0, dy0, dz0, now, 0.20);
+      this._setVoicePad(1, 120.0, 240.0, 0.28,  980, 0.046, dx1, dy1, dz1, now, 0.42);
+      this._setVoicePad(2, 180.0, 360.0, 0.20, 1400, 0.036, dx2, dy2, dz2, now, 0.45);
+      this._setVoicePad(3, 240.0, 480.0, 0.16, 1800, 0.028, dx3, dy3, dz3, now, 0.45);
+      for (let i = 4; i < 6; i++) this._setVoicePad(i, 120.0, 240.0, 0.1, 800, 0.0001, 0, 0, -0.8, now, 0.3);
+      // Schedule crisp, velvety 30 Hz (33.3 ms) lookahead harmonic pulse envelope on voice 6
+      const vPulse = this._hPool[6];
+      const period = 1 / 30;
+      if (this._hLastPulsarAudioT < now - 0.15) this._hLastPulsarAudioT = now;
+      try {
+        vPulse.osc.frequency.setTargetAtTime(120.0, now, 0.04);
+        vPulse.shimmer.frequency.setTargetAtTime(240.0, now, 0.04);
+        vPulse.shimmerGain.gain.setTargetAtTime(0.32, now, 0.04);
+        vPulse.filter.frequency.setTargetAtTime(920, now, 0.04);
+        while (this._hLastPulsarAudioT < now + 0.16) {
+          const tp = this._hLastPulsarAudioT;
+          vPulse.env.gain.setValueAtTime(0.008, tp);
+          vPulse.env.gain.linearRampToValueAtTime(0.052, tp + 0.006);
+          vPulse.env.gain.exponentialRampToValueAtTime(0.008, tp + period * 0.85);
+          this._hLastPulsarAudioT += period;
+        }
+        this._hLastPulseMs = nowMs;
+        this._hPulseLevel = Math.max(this._hPulseLevel, 0.65);
+      } catch {}
+      this._setVoicePad(7, 240.0, 480.0, 0.1, 900, 0.0001, 0, 0, -0.8, now, 0.3);
+    } else if (regime === 'pulsar_vela') {
+      // Vela Pulsar: 11 Hz real spin cadence (~90.9 ms rhythmic radio pulse) + deep fifth bed
+      this._setVoicePad(1, 88.0,  176.0, 0.40,  580, 0.050, dx1, dy1, dz1, now, 0.45);
+      this._setVoicePad(2, 132.0, 264.0, 0.24, 1100, 0.040, dx2, dy2, dz2, now, 0.45);
+      this._setVoicePad(3, 264.0, 528.0, 0.16, 1650, 0.026, dx3, dy3, dz3, now, 0.50);
+      for (let i = 4; i < 8; i++) this._setVoicePad(i, 132.0, 264.0, 0.1, 800, 0.0001, 0, 0, -0.8, now, 0.3);
+      const vPulse = this._hPool[0];
+      const period = 1 / 11; // 90.91 ms
+      if (this._hLastPulsarAudioT < now - 0.18) this._hLastPulsarAudioT = now;
+      try {
+        vPulse.osc.frequency.setTargetAtTime(176.0, now, 0.04);
+        vPulse.shimmer.frequency.setTargetAtTime(352.0, now, 0.04);
+        vPulse.shimmerGain.gain.setTargetAtTime(0.28, now, 0.04);
+        vPulse.filter.frequency.setTargetAtTime(1150, now, 0.04);
+        this._setVoicePan(vPulse, dx0, dy0, dz0, now);
+        while (this._hLastPulsarAudioT < now + 0.18) {
+          const tp = this._hLastPulsarAudioT;
+          vPulse.env.gain.setValueAtTime(0.004, tp);
+          vPulse.env.gain.linearRampToValueAtTime(0.072, tp + 0.008);
+          vPulse.env.gain.exponentialRampToValueAtTime(0.004, tp + period * 0.78);
+          this._hLastPulsarAudioT += period;
+        }
+        this._hLastPulseMs = nowMs;
+        this._hPulseLevel = Math.max(this._hPulseLevel, 0.78);
+      } catch {}
+    } else if (regime === 'heliopause' || regime === 'interstellar') {
+      // Spacious Voyager open-fifth interstellar pad floating underneath the live f_p = 8980*sqrt(n_e) plasma voice
+      this._setVoicePad(0, 73.42,  146.83, 0.52,  520, 0.052, dx0, dy0, dz0, now, 0.70);
+      this._setVoicePad(1, 146.83, 293.66, 0.24, 1080, 0.044, dx1, dy1, dz1, now, 0.70);
+      this._setVoicePad(2, 220.25, 440.50, 0.20, 1520, 0.036, dx2, dy2, dz2, now, 0.70);
+      this._setVoicePad(3, 293.66, 440.50, 0.14, 1800, 0.018, dx3, dy3, dz3, now, 0.80);
+      for (let i = 4; i < 7; i++) this._setVoicePad(i, 146.83, 220.25, 0.1, 900, 0.0001, 0, 0, -0.8, now, 0.4);
+      if (now - this._hLastPluckAudioT >= 3.6) {
+        const s = this._hStep++;
+        const f = s % 2 === 0 ? 440.5 : 587.33;
+        this._triggerVoicePluck(7, f, f * 1.5, 0.16, 2600, 0.044, 0.0001, 0.09, 4.2, (s % 2 ? 0.45 : -0.45), 0.15, -0.7, now);
+        this._hLastPluckAudioT = now;
+      }
+    } else {
+      // Calm, contemplative Keplerian Solar System / Saturn / Uranus / Sun / Exoplanet orbital harmony
+      const f0 = this._hFreqs[0] || 136.1;
+      const f1 = this._hFreqs[1] || f0 * 1.5;
+      const f2 = this._hFreqs[2] || f0 * 2.0;
+      const f3 = this._hFreqs[3] || f1 * 2.0;
+      const subF = f0 > 120 ? f0 * 0.5 : f0;
+      this._setVoicePad(0, subF, f0, 0.56,  520, 0.056, dx0, dy0, dz0, now, 0.65);
+      this._setVoicePad(1, f0,   f2, 0.24, 1080, 0.046, dx1, dy1, dz1, now, 0.65);
+      this._setVoicePad(2, f1,   f1 * 2, 0.20, 1420, 0.036, dx2, dy2, dz2, now, 0.70);
+      this._setVoicePad(3, f2,   f2 * 1.5, 0.14, 1750, 0.022, dx3, dy3, dz3, now, 0.75);
+      for (let i = 4; i < 6; i++) this._setVoicePad(i, f1, f2, 0.1, 900, 0.0001, 0, 0, -0.8, now, 0.4);
+
+      // Gentle glass/celesta Keplerian swells driven by live planetary longitudes/periods
+      if (now - this._hLastPluckAudioT >= 3.1) {
+        const s = this._hStep++;
+        const lonSeed = Math.abs(Math.floor((this._hJd - 2451545.0) * 0.37)) + s;
+        const pickIdx = lonSeed % Math.max(1, this._hFreqCount);
+        let celestaF = this._hFreqs[pickIdx] || f3;
+        while (celestaF < 260) celestaF *= 2;
+        while (celestaF > 880) celestaF *= 0.5;
+        const vSlot = (s % 2 === 0) ? 6 : 7;
+        const panX = Math.sin(lonSeed * 1.618) * 0.68;
+        this._triggerVoicePluck(vSlot, celestaF, celestaF * 2, 0.18, 2350, 0.048, 0.0001, 0.075, 3.8, panX, 0.12, -0.72, now);
+        this._hLastPluckAudioT = now;
+      }
     }
   }
 
   startMusic() {
     this.wantMusic = true;
-    if (!this.ctx || this._sched) return;
-    this._nextChord = this.ctx.currentTime + 0.1;
-    this._nextMotif = this.ctx.currentTime + 1.2;
-    this._schedule();
-    this._sched = setInterval(() => this._schedule(), 300);
+    this.musicOn = true;
+    if (!this.ctx) return;
+    if (!this._hPool) this._initHarmonicesPool();
+    if (!this.muted && this.harmonicesBus) {
+      try { this.harmonicesBus.gain.setTargetAtTime(1.0, this.ctx.currentTime, 0.25); } catch {}
+    }
+    this._harmonicesTick();
+    if (!this._sched) {
+      this._sched = setInterval(() => this._harmonicesTick(), 120);
+    }
+  }
+
+  stopMusic() {
+    this.wantMusic = false;
+    this.musicOn = false;
+    if (this._sched) {
+      clearInterval(this._sched);
+      this._sched = null;
+    }
+    this._silenceHarmonices(0.08);
   }
 
   // --- One-shot SFX ----------------------------------------------------------
@@ -1385,6 +2068,33 @@ class SpaceAudio {
     } catch {}
   }
 }
+
+// Public Harmonices Mundi telemetry & pure physics API (zero persistent HUD clutter)
+const HARMONICES_MUNDI = {
+  getState() {
+    if (_activeHarmonicesAudio) return _activeHarmonicesAudio.getHarmonicesState();
+    return {
+      regime: 'solar_keplerian',
+      frequencies: HM_SOLAR_KEPLER_FREQS.slice(),
+      plasmaHz: Math.round(harmonicesPlasmaFrequency(0.002) * 100) / 100,
+      helioAU: 1.0,
+      lastPulseMs: 0,
+      pulseLevel: 0,
+      poolSize: HARMONICES_VOICE_COUNT,
+      hrtfPanners: 0
+    };
+  },
+  plasmaFrequencyHz: harmonicesPlasmaFrequency,
+  electronDensityAtAU: harmonicesElectronDensity,
+  resolveRegime: harmonicesResolveRegime,
+  frequenciesForRegime: harmonicesFreqsForRegime,
+  galileanLongitudesDeg(jd) {
+    const out = new Float64Array(4);
+    harmonicesGalileanLongitudesDeg(jd, out);
+    return [out[0], out[1], out[2], out[3]];
+  }
+};
+if (typeof window !== 'undefined') window.HARMONICES_MUNDI = HARMONICES_MUNDI;
 
 // ============================================================================
 // Persistent Save Store (localStorage, debounced writes)

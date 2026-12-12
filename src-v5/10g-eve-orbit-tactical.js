@@ -18,6 +18,8 @@ class OrbitPilot {
     this._center = new THREE.Vector3();
     this._goal = new THREE.Vector3();
     this._lastCenter = new THREE.Vector3();
+    this._lastDelta = new THREE.Vector3();
+    this._lastTargetKey = '';
     this._hasLastCenter = false;
     this._rel = new THREE.Vector3();
     this._curDir = new THREE.Vector3();
@@ -38,6 +40,8 @@ class OrbitPilot {
     this.angularSpeed = clamp(14 / Math.max(5.0, this.radius), 0.045, 0.34);
     this.dir = 1;
     this._lastCenter.copy(arr.center);
+    this._lastDelta.set(0, 0, 0);
+    this._lastTargetKey = this.target ? `${this.target.kind || 'world'}:${this.target.id}` : '';
     this._hasLastCenter = true;
     return arr;
   }
@@ -45,6 +49,8 @@ class OrbitPilot {
   stop() {
     this.active = false;
     this.target = null;
+    this._lastTargetKey = '';
+    this._lastDelta.set(0, 0, 0);
     this._hasLastCenter = false;
   }
 
@@ -62,19 +68,23 @@ class OrbitPilot {
     return true;
   }
 
-  // Post-world.update() & post-signatures.update() co-moving lock so moving moons, planets & Halley
-  // NEVER introduce frame-order offset between shipPos and body.worldPos!
+  // Post-world.update() & post-signatures.update() co-moving lock so moving moons, planets, Halley,
+  // and live two-finger time scrubs / epoch jumps NEVER pull the orbiting ship off its host body!
   syncPostWorld(world, sigs, pos) {
+    this._lastDelta.set(0, 0, 0);
     if (!this.active || !this._hasLastCenter || !this.getCenter(world, sigs, this._center)) return false;
+    const key = this.target ? `${this.target.kind || 'world'}:${this.target.id}` : '';
     const dcx = this._center.x - this._lastCenter.x;
     const dcy = this._center.y - this._lastCenter.y;
     const dcz = this._center.z - this._lastCenter.z;
     const d2 = dcx * dcx + dcy * dcy + dcz * dcz;
-    if (d2 > 1e-12 && d2 < 10000) {
+    if (key && key === this._lastTargetKey && d2 > 1e-12 && Number.isFinite(d2)) {
       pos.x += dcx;
       pos.y += dcy;
       pos.z += dcz;
+      this._lastDelta.set(dcx, dcy, dcz);
     }
+    this._lastTargetKey = key;
     this._lastCenter.copy(this._center);
     return true;
   }
@@ -82,17 +92,20 @@ class OrbitPilot {
   update(dt, world, sigs, out) {
     if (!this.active || !this.getCenter(world, sigs, this._center)) return false;
     const c = this._center;
-    // Co-moving frame translation: carry ship along with moving moon/planet/comet before steering orbit!
-    if (this._hasLastCenter) {
+    const key = this.target ? `${this.target.kind || 'world'}:${this.target.id}` : '';
+    // Co-moving frame translation: carry ship along with moving moon/planet/comet (including epoch jumps/scrubs)
+    if (this._hasLastCenter && key && key === this._lastTargetKey) {
       const dcx = c.x - this._lastCenter.x;
       const dcy = c.y - this._lastCenter.y;
       const dcz = c.z - this._lastCenter.z;
-      if (dcx * dcx + dcy * dcy + dcz * dcz < 10000) {
+      const d2 = dcx * dcx + dcy * dcy + dcz * dcz;
+      if (d2 > 1e-12 && Number.isFinite(d2)) {
         out.pos.x += dcx;
         out.pos.y += dcy;
         out.pos.z += dcz;
       }
     }
+    this._lastTargetKey = key;
     this._lastCenter.copy(c);
     this._hasLastCenter = true;
 

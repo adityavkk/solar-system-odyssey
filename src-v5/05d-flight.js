@@ -483,10 +483,14 @@ function updateRun(dt, t) {
     magnetR: gearTuning().spaceMagnet,
     boosting: G.boostT > 0
   }, worldCallbacks);
+  if (typeof CosmicEvents !== 'undefined' && CosmicEvents.syncComet67POrbit) {
+    CosmicEvents.syncComet67POrbit(dt, world, scene);
+  }
 
   // Exact same-frame SOI inertial station-keeping after world.update():
   // share the containing planet/moon/comet's exact frame displacement so leaving orbit leaves the ship
   // calmly parked at 0.0 km/s relative to the body with 0 km drift!
+  G._soiStepX = 0; G._soiStepY = 0; G._soiStepZ = 0; G._soiStepT = -1;
   const _dirBusy = !!(window.CameraDirector?.busy || (typeof SeamlessCosmicZoom !== 'undefined' && SeamlessCosmicZoom.active));
   if (G.phase === 'roam' && !warpDrive.active && !orbitPilot.active && !G.tapFlyActive && !G.targetPos && !_dirBusy && world?.bodies) {
     let holdBody = null;
@@ -512,6 +516,13 @@ function updateRun(dt, t) {
         }
       }
     }
+    if (!holdBody && world.comet67PRec?.worldPos && world.comet67PRec?.prevWorldPos) {
+      const d67 = G.pos.distanceTo(world.comet67PRec.worldPos);
+      if (d67 < 64) {
+        holdBody = { worldPos: world.comet67PRec.worldPos, _prevWorldPos: world.comet67PRec.prevWorldPos };
+        holdW = clamp(1 - (d67 - 44) / 20, 0, 1);
+      }
+    }
     if (!holdBody && typeof _findContainingParentSOI === 'function') {
       const soiBody = _findContainingParentSOI(G.pos, world);
       if (soiBody && soiBody._prevWorldPos && soiBody.worldPos) {
@@ -529,6 +540,10 @@ function updateRun(dt, t) {
         G.pos.x += dpx;
         G.pos.y += dpy;
         G.pos.z += dpz;
+        G._soiStepX = dpx;
+        G._soiStepY = dpy;
+        G._soiStepZ = dpz;
+        G._soiStepT = typeof GLOBAL_TIME !== 'undefined' ? GLOBAL_TIME.value : -1;
         G.alt = G.pos.y;
         ship.root.position.copy(G.pos);
       }
@@ -542,6 +557,20 @@ function updateRun(dt, t) {
   if (G.phase === 'roam' && !_dirBusy) {
     if (orbitPilot.active && typeof orbitPilot.syncPostWorld === 'function') {
       if (orbitPilot.syncPostWorld(world, signatures, G.pos)) {
+        const od = orbitPilot._lastDelta;
+        if (od && (od.x * od.x + od.y * od.y + od.z * od.z) > 1e-12) {
+          if (G.camPos && G.camReady) {
+            G.camPos.add(od);
+            if (G.camLook) G.camLook.add(od);
+            if (!(typeof PhotoStudio !== 'undefined' && PhotoStudio.active)) {
+              camera.position.add(od);
+              if (G.camLook) camera.lookAt(G.camLook);
+              world.followSky?.(camera.position);
+              if (typeof constellationSky !== 'undefined' && constellationSky?.follow) constellationSky.follow(camera.position);
+            }
+          }
+          if (orbitPilot.orbRing?.position) orbitPilot.orbRing.position.add(od);
+        }
         G.alt = G.pos.y;
         ship.root.position.copy(G.pos);
       }

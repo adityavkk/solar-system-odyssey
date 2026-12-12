@@ -202,7 +202,14 @@ const EXOPLANET_SYSTEMS = [
     summary: 'A youthful 10.5-ly orange-gold sun with gas giant AEgir (Eps Eri b) orbiting inside a glittering outer icy debris belt!',
     facts: ['Only ~600 million years old, Epsilon Eridani shows what our own Solar System looked like in its stormy youth.', 'Gas giant AEgir (Epsilon Eridani b) orbits every 7.3 years, sculpting the inner cavity of its dusty rings.', 'A wide outer icy debris belt of frozen comets encircles the system like a bright young Kuiper Belt.'],
     planets: [
-      { name: 'AEgir (Eps Eri b)', r: 2.85, dist: 28.6, speed: 0.62, color: 0xc98a52, accent: 0xffd188, habitable: false, hot: false, isYoungGiant: true, desc: 'Stormy banded gas giant circling Epsilon Eridani every 7.3 years inside a broad icy belt.', fact: 'AEgir (Epsilon Eridani b) is a nearby Jupiter-class gas giant orbiting a young orange-gold sun just 10.5 light-years away!' } ] }
+      { name: 'AEgir (Eps Eri b)', r: 2.85, dist: 28.6, speed: 0.62, color: 0xc98a52, accent: 0xffd188, habitable: false, hot: false, isYoungGiant: true, desc: 'Stormy banded gas giant circling Epsilon Eridani every 7.3 years inside a broad icy belt.', fact: 'AEgir (Epsilon Eridani b) is a nearby Jupiter-class gas giant orbiting a young orange-gold sun just 10.5 light-years away!' } ] },
+  { id: 'vega_system', name: 'Vega', distLy: 25.04, spectral: 'A0Va', tempK: 9602, radiusSun: 2.36, starR: 6.1,
+    color: 0xdcf0ff, glowCol: 0x82c8ff, galacticPos: [20, 10.5, 18],
+    debrisBelt: { rIn: 48.0, rOut: 78.0, count: 1800, colorA: 0x9ad8ff, colorB: 0xeaf6ff, thick: 1.25, opacity: 0.58, label: 'Smooth Icy Debris Disk' },
+    summary: 'Lyra\'s dazzling blue-white beacon — a fast-spinning star 25 ly away ringed by a remarkably smooth 100-AU icy debris disk imaged by JWST!',
+    facts: ['Just 25 light-years away, Vega is the fifth-brightest star in Earth\'s night sky and was our North Star ~14,000 years ago.', 'Vega spins so fast (every 12.5 hours) that its equator bulges 19% wider than its poles!', 'In 2024, Hubble and JWST revealed Vega\'s vast 100-AU debris disk is eerily smooth, with no massive giant planets carving gaps.'],
+    planets: [
+      { name: 'Vega b (Candidate)', r: 1.85, dist: 19.5, speed: 1.32, color: 0xb87654, accent: 0xffb478, habitable: false, hot: true, desc: 'Ultra-hot candidate inner world skimming close to Vega\'s blazing blue-white photosphere.', fact: 'Any inner planet close to Vega would orbit in just days under intense ultraviolet glare inside the smooth outer debris disk.' } ] }
 ];
 
 const EXOPLANET_TRIVIA = {
@@ -301,6 +308,14 @@ const EXOPLANET_TRIVIA = {
     { type: 'trivia', q: 'What is the official name of the gas giant planet orbiting Epsilon Eridani?',
       options: ['AEgir (Epsilon Eridani b)', 'Olympus Mons', 'Halley\'s Comet', 'Voyager 1'],
       ans: 0, explain: 'Named after the Norse sea giant, AEgir (Epsilon Eridani b) is one of the closest known gas giant exoplanets to Earth!' }
+  ],
+  vega_system: [
+    { type: 'trivia', q: 'What surprised astronomers when JWST and Hubble imaged Vega\'s giant debris disk?',
+      options: ['It is remarkably smooth, with no big planets carving gaps', 'It is shaped like a cube', 'It is made of solid emerald', 'It orbits inside Earth\'s Moon'],
+      ans: 0, explain: 'Unlike Fomalhaut or HR 8799, JWST revealed that Vega\'s 100-AU icy debris disk is remarkably smooth and unbroken!' },
+    { type: 'trivia', q: 'Why does Vega bulge outward around its middle like a flattened pumpkin?',
+      options: ['It spins so fast — once every 12.5 hours!', 'Jupiter pulls on it', 'It is made of frozen ice', 'It has no gravity'],
+      ans: 0, explain: 'Vega whips around its axis in just 12.5 hours — nearly 90% of its breakup speed — flattening its poles and bulging its equator.' }
   ]
 };
 
@@ -331,10 +346,28 @@ const DEEP_SKY_WONDERS = [
     facts: ['Light leaving Andromeda travels 2.54 million years to reach Earth — the farthest object easily seen by naked eye.', 'Slowly approaching the Milky Way for a majestic galactic merger in about 4.5 billion years!'] }
 ];
 
-// Equatorial J2000 (RA hours, Dec deg) -> right-handed unit vector (z = -cos(dec)*sin(ra) gives true un-mirrored sky view from inside).
+// Equatorial J2000 (RA hours, Dec deg) -> Unified Right-Handed Ecliptic-Scene unit vector
+// (+X = Vernal Equinox, +Y = North Ecliptic Pole, -Z = Summer Solstice, 23.4392911° obliquity).
+// Aligns 100% with window.TRUE_SKY real stars, Sun, and planets!
+const _CONST_OBLIQ_RAD = 23.4392911 * (Math.PI / 180);
+const _CONST_COS_EPS = Math.cos(_CONST_OBLIQ_RAD);
+const _CONST_SIN_EPS = Math.sin(_CONST_OBLIQ_RAD);
 function raDecToDir(raHours, decDeg, out) {
-  const ra = raHours * (Math.PI / 12), dec = decDeg * (Math.PI / 180), cd = Math.cos(dec);
-  return (out || new THREE.Vector3()).set(cd * Math.cos(ra), Math.sin(dec), -cd * Math.sin(ra)).normalize();
+  const dst = out || new THREE.Vector3();
+  const ra = raHours * (Math.PI / 12), dec = decDeg * (Math.PI / 180);
+  if (typeof window !== 'undefined' && window.TRUE_SKY && typeof window.TRUE_SKY.raDecToEclScene === 'function') {
+    return window.TRUE_SKY.raDecToEclScene(ra, dec, dst).normalize();
+  }
+  if (typeof window !== 'undefined' && window.ODYSSEY_CLOCK && typeof window.ODYSSEY_CLOCK.raDecToEclScene === 'function') {
+    const r = window.ODYSSEY_CLOCK.raDecToEclScene(ra, dec, dst);
+    if (r && typeof r.x === 'number') { if (r !== dst) dst.set(r.x, r.y, r.z); return dst.normalize(); }
+  }
+  const cd = Math.cos(dec), sd = Math.sin(dec);
+  const xEq = cd * Math.cos(ra), yEq = cd * Math.sin(ra), zEq = sd;
+  const xEcl = xEq;
+  const yEcl =  yEq * _CONST_COS_EPS + zEq * _CONST_SIN_EPS;
+  const zEcl = -yEq * _CONST_SIN_EPS + zEq * _CONST_COS_EPS;
+  return dst.set(xEcl, zEcl, -yEcl).normalize();
 }
 
 const _cUp = new THREE.Vector3(0, 1, 0);
@@ -479,12 +512,81 @@ const _SKY_ATLAS_EXTRA = [
 const _SKY_SILVER_CYAN = new THREE.Color(0xc2e8ff);
 const _SKY_STAR_SILVER = new THREE.Color(0xeef6ff);
 
+// Build ONE indexed quad-ribbon BufferGeometry for all 88 IAU constellation stick figures
+// (1 draw call, Retina-friendly controllable thickness, zero LineSegments dependency!).
+function _buildAll88IauRibbonGeo(radius, halfW, trim) {
+  const list = (typeof window !== 'undefined' && window.TRUE_SKY && Array.isArray(window.TRUE_SKY.constellations))
+    ? window.TRUE_SKY.constellations
+    : null;
+  if (!list || !list.length) return null;
+  let totalSegs = 0;
+  for (let i = 0; i < list.length; i++) totalSegs += (list[i].lines ? list[i].lines.length >> 2 : 0);
+  if (!totalSegs) return null;
+
+  const pos = new Float32Array(totalSegs * 4 * 3);
+  const uv = new Float32Array(totalSegs * 4 * 2);
+  const indices = new Uint16Array(totalSegs * 6);
+  const pa = new THREE.Vector3(), pb = new THREE.Vector3();
+  let vi = 0, ii = 0;
+
+  for (let ci = 0; ci < list.length; ci++) {
+    const lines = list[ci].lines;
+    if (!lines) continue;
+    const nSeg = lines.length >> 2;
+    for (let s = 0; s < nSeg; s++) {
+      raDecToDir(lines[s * 4] / 15.0, lines[s * 4 + 1], pa).multiplyScalar(radius);
+      raDecToDir(lines[s * 4 + 2] / 15.0, lines[s * 4 + 3], pb).multiplyScalar(radius);
+      _cT.subVectors(pb, pa);
+      const len = _cT.length();
+      if (len < 1e-4) continue;
+      _cT.multiplyScalar(1 / len);
+      const cut = Math.min(trim, len * 0.22);
+      _cA.copy(pa).addScaledVector(_cT, cut);
+      _cB.copy(pb).addScaledVector(_cT, -cut);
+      _cNorm.addVectors(pa, pb).normalize();
+      _cSide.crossVectors(_cT, _cNorm);
+      if (_cSide.lengthSq() < 1e-6) _cSide.set(0, 1, 0); else _cSide.normalize();
+      const sx = _cSide.x * halfW, sy = _cSide.y * halfW, sz = _cSide.z * halfW;
+
+      const base = vi;
+      pos[vi * 3] = _cA.x - sx; pos[vi * 3 + 1] = _cA.y - sy; pos[vi * 3 + 2] = _cA.z - sz; uv[vi * 2] = 0; uv[vi * 2 + 1] = 0; vi++;
+      pos[vi * 3] = _cA.x + sx; pos[vi * 3 + 1] = _cA.y + sy; pos[vi * 3 + 2] = _cA.z + sz; uv[vi * 2] = 0; uv[vi * 2 + 1] = 1; vi++;
+      pos[vi * 3] = _cB.x + sx; pos[vi * 3 + 1] = _cB.y + sy; pos[vi * 3 + 2] = _cB.z + sz; uv[vi * 2] = 1; uv[vi * 2 + 1] = 1; vi++;
+      pos[vi * 3] = _cB.x - sx; pos[vi * 3 + 1] = _cB.y - sy; pos[vi * 3 + 2] = _cB.z - sz; uv[vi * 2] = 1; uv[vi * 2 + 1] = 0; vi++;
+
+      indices[ii++] = base; indices[ii++] = base + 1; indices[ii++] = base + 2;
+      indices[ii++] = base; indices[ii++] = base + 2; indices[ii++] = base + 3;
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos.subarray(0, vi * 3), 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv.subarray(0, vi * 2), 2));
+  g.setIndex(new THREE.BufferAttribute(indices.subarray(0, ii), 1));
+  return g;
+}
+
 class ConstellationSky {
   constructor(scene, radius = 1080) {
     this.radius = radius; this.visible = false; this.highlightedId = null;
+    this._peekAlpha = 0; this._parallaxFade = 1; this._unbindPeek = null; this._unsubObs = null;
     this.entries = new Map(); this.lines = []; this._owned = [];
     this.group = new THREE.Group(); this.group.visible = false;
     const starTex = _getConstStarTex(), sc = radius / 1080;
+
+    // 1. All 88 official IAU constellation stick figures in ONE single indexed ribbon mesh (1 draw call!)
+    this.iauAtlasMesh = null;
+    this.iauAtlasMat = null;
+    const iauGeo = _buildAll88IauRibbonGeo(radius * 1.004, 1.35 * sc, 6.2 * sc);
+    if (iauGeo) {
+      this.iauAtlasMat = _makeRibbonMat(0x8bc8f8, 0.26, 0.35);
+      this.iauAtlasMesh = new THREE.Mesh(iauGeo, this.iauAtlasMat);
+      this.iauAtlasMesh.frustumCulled = false;
+      this.iauAtlasMesh.renderOrder = -9;
+      this.group.add(this.iauAtlasMesh);
+      this._owned.push(iauGeo, this.iauAtlasMat);
+    }
+
+    // 2. Curated myth constellations + star highlights & labels aligned to the exact same ecliptic-scene stars
     const atlas = CONSTELLATIONS.concat(_SKY_ATLAS_EXTRA);
 
     atlas.forEach((cdef, ci) => {
@@ -498,21 +600,21 @@ class ConstellationSky {
         pts.push(p);
         const magT = clamp((4.2 - st.mag) / 4.1, 0.18, 1.0);
         const starTint = new THREE.Color(st.color).lerp(_SKY_STAR_SILVER, 0.34).getHex();
-        const sm = new THREE.SpriteMaterial({ map: starTex, color: starTint, transparent: true, opacity: 0.78, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
+        const sm = new THREE.SpriteMaterial({ map: starTex, color: starTint, transparent: true, opacity: 0.54, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
         const sp = new THREE.Sprite(sm);
-        const sz = lerp(13, 30, Math.pow(magT, 1.15)) * sc;
+        const sz = lerp(11, 24, Math.pow(magT, 1.15)) * sc;
         sp.position.copy(p); sp.scale.set(sz, sz, 1);
         sub.add(sp); starMats.push(sm); starSprites.push(sp); starBaseScales.push(sz); this._owned.push(sm);
       });
       const rGeo = _buildRibbonGeo(pts, cdef.edges, 1.85 * sc, 8.5 * sc, true);
-      const rMat = _makeRibbonMat(lineTint, 0.34, ci * 1.13);
+      const rMat = _makeRibbonMat(lineTint, 0.36, ci * 1.13);
       const rMesh = new THREE.Mesh(rGeo, rMat); rMesh.frustumCulled = false;
       rMesh.userData.constellationId = cdef.id;
       sub.add(rMesh); this.lines.push(rMesh); this._owned.push(rGeo, rMat);
 
       center.normalize();
       const lTex = _makeConstLabelTex(cdef.name.toUpperCase(), null, lineTint);
-      const lMat = new THREE.SpriteMaterial({ map: lTex, transparent: true, opacity: 0.36, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
+      const lMat = new THREE.SpriteMaterial({ map: lTex, transparent: true, opacity: 0.42, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
       const label = new THREE.Sprite(lMat);
       label.position.copy(center).multiplyScalar(radius * 0.992); label.position.y -= 24 * sc;
       label.scale.set(132 * sc, 33 * sc, 1);
@@ -521,26 +623,68 @@ class ConstellationSky {
       this.group.add(sub);
       this.entries.set(cdef.id, { cdef, sub, rMesh, rMat, starMats, starSprites, starBaseScales, lMat, centerDir: center });
     });
+
+    // Auto-sync Earth-perspective constellations with TRUE_SKY observer parallax & two-finger sky rest peek
+    if (typeof window !== 'undefined' && window.TRUE_SKY) {
+      if (typeof window.TRUE_SKY.onObserverChange === 'function') {
+        this._unsubObs = window.TRUE_SKY.onObserverChange((obsVec) => {
+          const d = obsVec ? obsVec.length() : 0;
+          this._parallaxFade = d < 0.08 ? 1.0 : d > 0.35 ? 0.0 : 1.0 - (d - 0.08) / 0.27;
+          this._syncOpacities();
+        });
+      }
+      if (typeof renderer !== 'undefined' && renderer && renderer.domElement && typeof window.TRUE_SKY.bindTwoFingerSkyPeek === 'function') {
+        this.bindSkyPeek(renderer.domElement);
+      }
+    }
+
     if (scene) scene.add(this.group);
   }
-  setVisible(on) { this.visible = !!on; this.group.visible = this.visible; return this.visible; }
-  toggle(force) { return this.setVisible(force !== undefined ? !!force : !this.visible); }
-  follow(pos) { if (pos) this.group.position.copy(pos); }
-  highlight(idOrNull) {
-    this.highlightedId = idOrNull || null;
+  bindSkyPeek(domEl) {
+    if (this._unbindPeek) { this._unbindPeek(); this._unbindPeek = null; }
+    if (!domEl || typeof window === 'undefined' || !window.TRUE_SKY || typeof window.TRUE_SKY.bindTwoFingerSkyPeek !== 'function') return;
+    this._unbindPeek = window.TRUE_SKY.bindTwoFingerSkyPeek(domEl, {
+      isPermanentOn: () => this.visible || (typeof G !== 'undefined' && G && G.phase !== 'roam'),
+      onOpacity: (alpha) => this.setPeekOpacity(alpha)
+    });
+  }
+  setPeekOpacity(alpha) {
+    this._peekAlpha = clamp(Number(alpha) || 0, 0, 1);
+    this._syncOpacities();
+  }
+  _syncOpacities() {
+    const eff = Math.max(this.visible ? 1.0 : 0.0, this._peekAlpha) * this._parallaxFade;
+    this.group.visible = eff > 0.01;
+    if (!this.group.visible) return;
+    if (this.iauAtlasMat) {
+      const iauBase = this.highlightedId ? 0.12 : 0.26;
+      this.iauAtlasMat.uniforms.uOpacity.value = iauBase * eff;
+    }
     this.entries.forEach((e, id) => {
       const f = !this.highlightedId ? 0 : (id === this.highlightedId ? 1 : -1);
-      e.rMat.uniforms.uOpacity.value = f === 1 ? 0.84 : (f === -1 ? 0.10 : 0.34);
-      e.lMat.opacity = f === 1 ? 0.92 : (f === -1 ? 0.12 : 0.36);
-      const sOp = f === 1 ? 0.96 : (f === -1 ? 0.32 : 0.78), sMul = f === 1 ? 1.24 : (f === -1 ? 0.82 : 1.0);
+      const rBase = f === 1 ? 0.84 : (f === -1 ? 0.10 : 0.36);
+      const lBase = f === 1 ? 0.92 : (f === -1 ? 0.12 : 0.42);
+      const sBase = f === 1 ? 0.82 : (f === -1 ? 0.24 : 0.54);
+      const sMul = f === 1 ? 1.24 : (f === -1 ? 0.82 : 1.0);
+      e.rMat.uniforms.uOpacity.value = rBase * eff;
+      e.lMat.opacity = lBase * eff;
       for (let i = 0; i < e.starMats.length; i++) {
-        e.starMats[i].opacity = sOp;
+        e.starMats[i].opacity = sBase * eff;
         const sz = e.starBaseScales[i] * sMul;
         e.starSprites[i].scale.set(sz, sz, 1);
       }
     });
   }
+  setVisible(on) { this.visible = !!on; this._syncOpacities(); return this.visible; }
+  toggle(force) { return this.setVisible(force !== undefined ? !!force : !this.visible); }
+  follow(pos) { if (pos) this.group.position.copy(pos); }
+  highlight(idOrNull) {
+    this.highlightedId = idOrNull || null;
+    this._syncOpacities();
+  }
   dispose() {
+    if (this._unbindPeek) { this._unbindPeek(); this._unbindPeek = null; }
+    if (this._unsubObs) { this._unsubObs(); this._unsubObs = null; }
     this._owned.forEach(o => { if (o && o.dispose) o.dispose(); });
     this._owned.length = 0;
     this.lines.length = 0;
@@ -553,10 +697,12 @@ function buildDeformableConstellation(cdefOrId, baseDist = 28) {
   const group = new THREE.Group(), owned = [], { sphere, cyl } = _getConstSharedGeos();
   const starTex = _getConstStarTex(), haloTex = typeof TEX_STAR !== 'undefined' ? TEX_STAR : starTex, sc = baseDist / 28;
 
-  // Tangent sky-plane basis so a +Z camera sees the exact un-mirrored Earth-sky silhouette.
+  // Tangent sky-plane basis using true North Celestial Pole so a +Z camera sees
+  // the exact un-mirrored, upright Earth-sky silhouette even in the ecliptic frame.
   const dirs = cdef.stars.map(st => raDecToDir(st.ra, st.dec));
   const center = new THREE.Vector3(); dirs.forEach(d => center.add(d)); center.normalize();
-  const right = new THREE.Vector3().crossVectors(center, _cUp);
+  const ncp = raDecToDir(0, 90);
+  const right = new THREE.Vector3().crossVectors(center, ncp);
   if (right.lengthSq() < 1e-5) right.set(1, 0, 0); else right.normalize();
   const up = new THREE.Vector3().crossVectors(right, center).normalize();
 

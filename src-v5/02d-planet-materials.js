@@ -342,9 +342,10 @@ function makeCoronaSprite(radius, color = 0xffc860, strength = 1, coreFrac = 0.3
         // Radiate outward from the Sun's physical limb (uCore adapts cleanly to tightened corona scale)
         float core = uCore;
         float k = max(r - core, 0.0);
-        float limbMask = smoothstep(max(core - 0.11, 0.0), core + 0.02, r);
+        float limbMask = core > 0.01 ? smoothstep(max(core - 0.11, 0.0), core + 0.02, r) : 1.0;
         float streak = n1(a * 5.0 + uTime * 0.05) * 0.6 + n1(a * 13.0 - uTime * 0.08) * 0.4;
-        float glow = (exp(-k * 9.5) * 0.72 + exp(-k * 3.2) * (0.16 + 0.38 * streak)) * limbMask;
+        float solidCore = core <= 0.01 ? exp(-r * r * 28.0) * 1.45 : 0.0;
+        float glow = (exp(-k * 9.5) * 0.72 + exp(-k * 3.2) * (0.16 + 0.38 * streak)) * limbMask + solidCore;
         glow *= smoothstep(1.0, max(0.74, core + 0.06), r);
         vec3 col = mix(uColor, vec3(1.0, 0.88, 0.68), exp(-k * 12.0)) * glow * uStrength;
         gl_FragColor = vec4(col, 1.0);

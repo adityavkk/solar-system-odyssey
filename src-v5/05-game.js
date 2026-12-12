@@ -289,7 +289,7 @@ const hangar = new HangarUI({
       surface?.rover?.model?.applyUpgrades?.();
       if (typeof audio.upgradeInstall === 'function' && g?.pillarId) audio.upgradeInstall(g.pillarId, g.tier || 2);
       else audio.triumph();
-      speech.say(`${g.name} installed.`, { pitch: 1.12 });
+      // Voice announcement is already played once by 04c-hangar-codex.js ("${pillar.name} Mark N installed.")
     } else if (r === 'poor') audio.boop();
     setText($('crystal-count'), String(SAVE.crystals || 0));
     updateHomeStats();

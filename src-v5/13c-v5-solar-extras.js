@@ -10,17 +10,17 @@
 const SOLAR_ERAS = [
   {
     id: 'live', label: 'Live Orbit', year: 'LIVE', speedMul: 1,
-    desc: 'Standard real-time scenic planetary motion across Sol System.'
+    desc: 'Standard real-time planetary motion synced to today’s true sky.'
   },
   {
-    id: '1977', label: '1977 Grand Tour', year: '1977', speedMul: 0.25,
-    desc: 'Once-in-176-year outer-planet alignment that allowed Voyager 2 to slingshot past Jupiter, Saturn, Uranus, and Neptune!',
-    angles: { mercury: 1.9, venus: 1.1, earth: -0.5, mars: 0.4, ceres: 0.85, jupiter: 1.15, saturn: 1.48, uranus: 1.82, neptune: 2.18, pluto: 2.55 }
+    id: '1977', label: '1977 Grand Tour', year: '1977', speedMul: 1,
+    isoDate: '1977-08-20T14:29:00Z',
+    desc: 'Once-in-176-year outer-planet alignment that allowed Voyager 2 to slingshot past Jupiter, Saturn, Uranus, and Neptune!'
   },
   {
-    id: '2061', label: '2061 Halley Return', year: '2061', speedMul: 0.35,
-    desc: 'Halley’s Comet swings back to perihelion inside Venus’s orbit in July 2061, blazing across Earth’s summer sky!',
-    angles: { mercury: -0.9, venus: -0.35, earth: -0.22, mars: 0.65, jupiter: 2.9, saturn: -1.1, uranus: 0.4, neptune: -2.4, pluto: 1.1 }
+    id: '2061', label: '2061 Halley Return', year: '2061', speedMul: 1,
+    isoDate: '2061-07-28T17:00:00Z',
+    desc: 'Halley’s Comet swings back to perihelion inside Venus’s orbit in July 2061, blazing across Earth’s summer sky!'
   },
   {
     id: 'fast', label: 'Fast Orrery 20×', year: '20×', speedMul: 20,
@@ -52,6 +52,9 @@ class SolarExtras {
     this._col = new THREE.Color();
     this._tmpPos = new THREE.Vector3();
     this._tmpVel = new THREE.Vector3();
+    this._satInvQ = new THREE.Quaternion();
+    this._satLocal = new THREE.Vector3();
+    this._satFwd = new THREE.Vector3();
 
     // Saturn Ice-Ring Slipstream & pooled Cassini Division Resonance Gates (zero GPU leaks)
     this.ringSlipstreamMul = 1.0;
@@ -230,15 +233,17 @@ class SolarExtras {
       && !(typeof warpDrive !== 'undefined' && warpDrive.active)
       && !(typeof orbitPilot !== 'undefined' && orbitPilot.active);
 
-    const tilt = sat.tiltPivot ? sat.tiltPivot.rotation.z : 0;
-    const cosT = Math.cos(-tilt);
-    const sinT = Math.sin(-tilt);
     const dx = G.pos.x - sat.worldPos.x;
     const dy = G.pos.y - sat.worldPos.y;
     const dz = G.pos.z - sat.worldPos.z;
-    const lx = dx * cosT - dy * sinT;
-    const ly = dx * sinT + dy * cosT;
-    const lz = dz;
+    this._satLocal.set(dx, dy, dz);
+    if (sat.tiltPivot) {
+      this._satInvQ.copy(sat.tiltPivot.quaternion).invert();
+      this._satLocal.applyQuaternion(this._satInvQ);
+    }
+    const lx = this._satLocal.x;
+    const ly = this._satLocal.y;
+    const lz = this._satLocal.z;
     const rPlane = Math.hypot(lx, lz);
     const rIn = this.ringInner || sat.def?.rings?.inner || 56.1;
     const rOut = this.ringOuter || sat.def?.rings?.outer || 106.0;
@@ -310,8 +315,10 @@ class SolarExtras {
       const ringAng = Math.atan2(lz, lx);
       const fhx = Math.sin(G.heading || 0);
       const fhz = Math.cos(G.heading || 0);
-      const lfx = fhx * cosT;
-      const lfz = fhz;
+      this._satFwd.set(fhx, 0, fhz);
+      if (sat.tiltPivot) this._satFwd.applyQuaternion(this._satInvQ);
+      const lfx = this._satFwd.x;
+      const lfz = this._satFwd.z;
       const ccwDot = lfx * (-Math.sin(ringAng)) + lfz * Math.cos(ringAng);
       const dir = ccwDot >= 0 ? 1 : -1;
       const rCassini = rIn + (rOut - rIn) * 0.56;
@@ -527,8 +534,13 @@ class SolarExtras {
     const r = Number(rate);
     const clamped = Number.isFinite(r) ? clamp(r, 0, 10000) : 1;
     this.timeRate = clamped;
-    const liveDate = (typeof LivingCosmos !== 'undefined' && LivingCosmos.isRealDate && LivingCosmos.currentDateStr)
-      ? LivingCosmos.currentDateStr : 'LIVE';
+    if (typeof ODYSSEY_CLOCK !== 'undefined' && typeof ODYSSEY_CLOCK.setEraMul === 'function') {
+      ODYSSEY_CLOCK.setEraMul(clamped);
+    }
+    const liveDate = (typeof ODYSSEY_CLOCK !== 'undefined' && typeof ODYSSEY_CLOCK.getDateString === 'function')
+      ? ODYSSEY_CLOCK.getDateString()
+      : ((typeof LivingCosmos !== 'undefined' && LivingCosmos.isRealDate && LivingCosmos.currentDateStr)
+        ? LivingCosmos.currentDateStr : 'LIVE');
     if (clamped === 0) this.dateLabel = 'PAUSED';
     else if (clamped === 1) this.dateLabel = liveDate;
     else this.dateLabel = `${clamped}×`;
@@ -544,38 +556,27 @@ class SolarExtras {
   }
 
   setEra(eraId) {
+    const prevEra = this.era;
     const def = SOLAR_ERAS.find(e => e.id === eraId) || SOLAR_ERAS[0];
     this.era = def.id;
     this.timeRate = typeof def.speedMul === 'number' ? def.speedMul : 1;
     this.dateLabel = def.year || 'LIVE';
-    if (typeof LivingCosmos !== 'undefined') LivingCosmos.isRealDate = false;
-    if (def.angles) {
-      for (const [id, ang] of Object.entries(def.angles)) {
-        const rec = this.world.bodies.get(id);
-        if (rec && rec.orbitR > 0) {
-          rec.angle = ang;
-          rec.group.position.set(Math.cos(ang) * rec.orbitR, 0, Math.sin(ang) * rec.orbitR);
-          rec.worldPos.copy(rec.group.position);
-        }
+    if (typeof ODYSSEY_CLOCK !== 'undefined' && typeof ODYSSEY_CLOCK.setEraMul === 'function') {
+      ODYSSEY_CLOCK.setEraMul(this.timeRate);
+    }
+    if (def.isoDate) {
+      if (typeof LivingCosmos !== 'undefined' && typeof LivingCosmos.setRealDate === 'function') {
+        LivingCosmos.setRealDate(def.isoDate, { silent: true });
+      } else {
+        if (typeof ODYSSEY_CLOCK !== 'undefined') ODYSSEY_CLOCK.setDate(def.isoDate);
+        if (typeof this.world?.setEpochDate === 'function') this.world.setEpochDate(def.isoDate);
       }
-      // Keep moons, Trojan swarms, and orbital bases aligned to moved parent planets
-      for (const m of (this.world.moons || [])) {
-        const par = this.world.bodies.get(m.parentId);
-        if (par) m.worldPos.set(par.worldPos.x + m.group.position.x, par.worldPos.y + m.group.position.y, par.worldPos.z + m.group.position.z);
-      }
-      const jup = this.world.bodies.get('jupiter');
-      if (jup && this.world.trojanL4 && this.world.trojanL5) {
-        this.world.trojanL4.rotation.y = -(jup.angle + Math.PI / 3);
-        this.world.trojanL5.rotation.y = -(jup.angle - Math.PI / 3);
-      }
-      const nep = this.world.bodies.get('neptune');
-      if (nep && this.world.nepTrojanL4 && this.world.nepTrojanL5) {
-        this.world.nepTrojanL4.rotation.y = -(nep.angle + Math.PI / 3);
-        this.world.nepTrojanL5.rotation.y = -(nep.angle - Math.PI / 3);
-      }
-      for (const b of (typeof G !== 'undefined' && G.bases ? G.bases : [])) {
-        const p = this.world.getBasePositionForBody(b.bodyId, 0);
-        b.root.position.copy(p);
+      this.dateLabel = def.isoDate.slice(0, 10);
+    } else if (def.id === 'live' && (prevEra === '1977' || prevEra === '2061')) {
+      if (typeof LivingCosmos !== 'undefined' && typeof LivingCosmos.setToday === 'function') {
+        LivingCosmos.setToday(true);
+      } else if (typeof ODYSSEY_CLOCK !== 'undefined') {
+        ODYSSEY_CLOCK.resetToNow();
       }
     }
     audio?.tick?.();
@@ -600,39 +601,7 @@ class SolarExtras {
   }
 
   update(dt, t, camPos) {
-    // Smooth Orrery time-speed multiplier (0× Pause, 1× Live, 20×, 250×, 2000× & historical eras)
-    const mul = this.speedMul();
-    if (mul !== 1 && G.phase === 'roam' && !warpDrive.active) {
-      // world.update() already advanced planets by orbitSpeed * dt * 0.22 and moons by orbitSpeed * dt * 0.45
-      const extraPlanet = (mul - 1) * 0.22;
-      for (const rec of this.world.bodies.values()) {
-        if (rec.orbitR > 0 && !rec.parentId && rec.def?.orbitSpeed && rec.id !== 'comet') {
-          rec.angle += rec.def.orbitSpeed * extraPlanet * dt;
-          rec.group.position.set(Math.cos(rec.angle) * rec.orbitR, 0, Math.sin(rec.angle) * rec.orbitR);
-          rec.worldPos.copy(rec.group.position);
-        }
-      }
-      const moonMul = mul <= 1 ? mul : Math.min(mul, 50);
-      const extraMoon = (moonMul - 1) * 0.45;
-      for (const m of (this.world.moons || [])) {
-        m.angle += m.orbitSpeed * extraMoon * dt;
-        m.group.position.set(Math.cos(m.angle) * m.dist, 0, Math.sin(m.angle) * m.dist);
-        const par = this.world.bodies.get(m.parentId);
-        if (par) m.worldPos.set(par.worldPos.x + m.group.position.x, par.worldPos.y + m.group.position.y, par.worldPos.z + m.group.position.z);
-      }
-      if (this.world.updateCometPos) this.world.updateCometPos((mul - 1) * dt * 0.35);
-      const jup = this.world.bodies.get('jupiter');
-      if (jup && this.world.trojanL4 && this.world.trojanL5) {
-        this.world.trojanL4.rotation.y = -(jup.angle + Math.PI / 3);
-        this.world.trojanL5.rotation.y = -(jup.angle - Math.PI / 3);
-      }
-      const nep = this.world.bodies.get('neptune');
-      if (nep && this.world.nepTrojanL4 && this.world.nepTrojanL5) {
-        this.world.nepTrojanL4.rotation.y = -(nep.angle + Math.PI / 3);
-        this.world.nepTrojanL5.rotation.y = -(nep.angle - Math.PI / 3);
-      }
-    }
-
+    // Authoritative orbital motion is driven solely by ODYSSEY_CLOCK + SolarWorld.update().
     // Saturn dense 3D ice ring chunks (activated smoothly as camera approaches Saturn's rings)
     const sat = this.world.bodies.get('saturn');
     if (this.ringIce && sat && camPos) {
@@ -668,12 +637,19 @@ class SolarExtras {
     const showSci = this.scienceOn && typeof G !== 'undefined' && G.state === 'run' && G.phase === 'roam';
     this.lagGroup.visible = showSci;
 
-    // Update Sun-Earth Lagrange L1–L5 positions live along Earth's orbit with proximity fade & scale cap
+    // Update Sun-Earth Lagrange L1–L5 positions live in unified right-handed Ecliptic-Scene frame
     if (showSci) {
       const earth = this.world.bodies.get('earth');
       if (earth) {
-        const R = earth.orbitR, a = earth.angle;
-        const posOf = (rad, ang) => [Math.cos(ang) * rad, 0.3, Math.sin(ang) * rad];
+        const R = Math.hypot(earth.worldPos.x, earth.worldPos.z) || earth.orbitR;
+        const a = earth.angle;
+        const posOf = (rad, ang) => {
+          if (typeof eclToSceneLonLat === 'function') {
+            eclToSceneLonLat(ang, 0, rad, this._tmpPos);
+            return [this._tmpPos.x, 0.3, this._tmpPos.z];
+          }
+          return [Math.cos(ang) * rad, 0.3, -Math.sin(ang) * rad];
+        };
         const coords = {
           L1: posOf(R * 0.86, a),
           L2: posOf(R * 1.15, a),

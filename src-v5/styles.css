@@ -2,9 +2,9 @@
   --ink: #e8f1ff;
   --muted: #93add4;
   --space-bg: #040714;
-  --glass: rgba(9, 14, 34, 0.78);
-  --glass-strong: rgba(8, 12, 30, 0.92);
-  --hairline: rgba(110, 195, 255, 0.28);
+  --glass: rgba(8, 12, 22, 0.88);
+  --glass-strong: rgba(8, 12, 22, 0.94);
+  --hairline: rgba(165, 200, 255, 0.16);
   --cyan: #58dcff;
   --gold: #f6c85f;
   --accent: #7e8cff;
@@ -52,7 +52,6 @@ input { font-family: inherit; }
   border-radius: 12px; padding: 7px 13px;
   font-size: 14px; font-weight: 600; letter-spacing: 0.3px;
   display: inline-flex; align-items: center; gap: 7px;
-  backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
   box-shadow: 0 4px 18px rgba(0, 0, 0, 0.35);
   transition: border-color 0.15s, background 0.15s, transform 0.1s;
 }
@@ -69,7 +68,7 @@ input { font-family: inherit; }
   width: 40px; height: 40px; border-radius: 12px;
   border: 1px solid var(--hairline); background: var(--glass);
   font-size: 17px; display: flex; align-items: center; justify-content: center;
-  backdrop-filter: blur(12px); transition: border-color 0.15s, background 0.15s;
+  transition: border-color 0.15s, background 0.15s;
 }
 .round-btn:hover { border-color: var(--cyan); background: rgba(24, 38, 82, 0.85); }
 
@@ -96,7 +95,6 @@ input { font-family: inherit; }
   background: var(--glass); border: 1px solid rgba(88, 220, 255, 0.4);
   color: #dceeff; border-radius: 999px; padding: 6px 18px;
   font-size: 13px; font-weight: 500; letter-spacing: 0.4px; white-space: nowrap;
-  backdrop-filter: blur(10px);
 }
 #quick-nav {
   position: fixed; left: 50%; bottom: calc(78px + var(--safe-b));
@@ -104,7 +102,7 @@ input { font-family: inherit; }
   max-width: min(940px, calc(100vw - 24px));
   background: var(--glass); border: 1px solid var(--hairline);
   border-radius: 14px; padding: 5px 8px;
-  backdrop-filter: blur(12px); box-shadow: 0 8px 28px rgba(0, 0, 0, 0.45);
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.45);
 }
 #quick-nav-list { display: flex; gap: 5px; overflow-x: auto; scrollbar-width: none; align-items: center; }
 #quick-nav-list::-webkit-scrollbar { display: none; }
@@ -131,7 +129,7 @@ input { font-family: inherit; }
   width: 56px; height: 56px; border-radius: 16px;
   border: 1px solid var(--hairline); background: var(--glass);
   font-size: 13px; font-weight: 700; letter-spacing: 0.5px; color: var(--ink);
-  backdrop-filter: blur(12px); box-shadow: 0 6px 20px rgba(0, 0, 0, 0.4);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.4);
   touch-action: none; display: flex; align-items: center; justify-content: center;
   position: relative; transition: all 0.12s;
 }
@@ -153,7 +151,6 @@ input { font-family: inherit; }
   width: min(295px, calc(100vw - 32px));
   background: var(--glass); border: 1px solid var(--hairline);
   border-radius: 16px; padding: 12px 14px;
-  backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
   display: flex; flex-direction: column; gap: 8px;
 }
@@ -190,7 +187,7 @@ input { font-family: inherit; }
   color: #fff; border-radius: 999px; padding: 10px 22px;
   font-size: 15px; font-weight: 600; letter-spacing: 0.3px;
   box-shadow: 0 8px 26px rgba(0, 0, 0, 0.55), 0 0 18px rgba(88, 220, 255, 0.25);
-  backdrop-filter: blur(10px); animation: popIn 0.22s ease-out;
+  animation: popIn 0.22s ease-out;
 }
 .ctx-btn.accent { border-color: var(--gold); color: var(--gold); }
 .ctx-btn b { color: var(--cyan); margin-right: 4px; }
@@ -202,7 +199,6 @@ input { font-family: inherit; }
 .sc-hint {
   background: var(--glass); border: 1px solid var(--hairline);
   border-radius: 10px; padding: 6px 12px; font-size: 12px; color: var(--muted);
-  backdrop-filter: blur(10px);
 }
 
 /* Field Discovery Card */
@@ -211,7 +207,7 @@ input { font-family: inherit; }
   width: min(380px, calc(100vw - 32px));
   background: var(--glass-strong); border: 1px solid var(--cyan);
   border-radius: 16px; padding: 14px 16px;
-  backdrop-filter: blur(14px); box-shadow: 0 14px 36px rgba(0, 0, 0, 0.55);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.55);
   animation: slideIn 0.28s ease-out;
 }
 .dc-head { display: flex; justify-content: space-between; align-items: center; font-size: 11px; font-weight: 700; letter-spacing: 1px; color: var(--cyan); margin-bottom: 6px; }
@@ -227,7 +223,7 @@ input { font-family: inherit; }
   display: flex; align-items: center; gap: 10px;
   font-size: 14.5px; font-weight: 500; color: #eef5ff;
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.55);
-  max-width: calc(100vw - 24px); text-align: center; backdrop-filter: blur(12px);
+  max-width: calc(100vw - 24px); text-align: center;
 }
 .banner.new { animation: popIn 0.28s ease-out; }
 .banner .bn-q { font-size: 20px; font-weight: 700; color: var(--gold); }
@@ -236,7 +232,7 @@ input { font-family: inherit; }
 /* === Challenge & World Facts Slide-Over Modal === */
 #challenge-modal {
   position: fixed; inset: 0; z-index: 12;
-  background: rgba(4, 7, 20, 0.6); backdrop-filter: blur(5px);
+  background: rgba(4, 7, 18, 0.78);
   display: flex; align-items: center; justify-content: center; padding: 16px;
 }
 .cm-card {
@@ -305,7 +301,7 @@ input { font-family: inherit; }
 .hf-stat b { font-size: 14px; color: #fff; }
 
 /* === Star Chart Modal === */
-#starchart { background: rgba(4, 7, 20, 0.72); backdrop-filter: blur(8px); z-index: 12; }
+#starchart { background: rgba(4, 7, 20, 0.78); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); z-index: 12; }
 .sc-wrap {
   background: var(--glass-strong); border: 1px solid rgba(110, 195, 255, 0.4);
   border-radius: 22px; width: min(980px, 96vw); max-height: 90vh;
@@ -345,7 +341,7 @@ input { font-family: inherit; }
   background: var(--glass-strong); border: 1px solid rgba(110, 195, 255, 0.35);
   border-radius: 24px; padding: 24px 30px; text-align: center;
   box-shadow: 0 20px 60px rgba(0, 0, 0, 0.65); max-width: 720px; width: 100%;
-  backdrop-filter: blur(14px); animation: rise 0.4s ease-out;
+  animation: rise 0.4s ease-out;
 }
 h1 { margin: 0; font-size: clamp(30px, 4.8vw, 50px); font-weight: 700; letter-spacing: -0.5px; color: #fff; }
 h1 .c1 { color: var(--cyan); }
@@ -382,7 +378,7 @@ h2 { margin: 0 0 8px; font-size: 28px; color: #fff; }
 .diff button { border: 1px solid var(--hairline); background: rgba(255, 255, 255, 0.06); color: #fff; border-radius: 10px; padding: 6px 14px; font-size: 13px; }
 
 /* Difficulty Picker */
-#diffpick { background: rgba(4, 7, 20, 0.65); backdrop-filter: blur(6px); }
+#diffpick { background: rgba(4, 7, 18, 0.82); }
 .diffpick-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 12px; }
 .diffpick-row button {
   border: 1px solid var(--hairline); background: rgba(255, 255, 255, 0.05); color: #fff;
@@ -397,7 +393,7 @@ h2 { margin: 0 0 8px; font-size: 28px; color: #fff; }
 .panel {
   position: fixed; z-index: 10; background: var(--glass-strong); border: 1px solid var(--hairline);
   box-shadow: 0 18px 50px rgba(0, 0, 0, 0.65); display: flex; flex-direction: column; gap: 10px;
-  padding: 18px; overflow-y: auto; backdrop-filter: blur(14px);
+  padding: 18px; overflow-y: auto;
 }
 #hangar { top: 14px; right: 14px; bottom: 14px; width: min(410px, 44vw); border-radius: 22px; animation: slideIn 0.3s ease-out; }
 .hangar-title { font-size: 22px; margin: 0; text-align: center; color: #fff; }
@@ -430,7 +426,7 @@ h2 { margin: 0 0 8px; font-size: 28px; color: #fff; }
 .item .lock { position: absolute; top: 28px; font-size: 10px; background: rgba(6, 10, 28, 0.9); color: var(--gold); padding: 2px 6px; border-radius: 999px; border: 1px solid var(--gold); }
 .hangar-done { align-self: center; font-size: 18px; padding: 10px 36px; }
 
-.codex { background: rgba(4, 7, 20, 0.72); backdrop-filter: blur(8px); }
+.codex { background: rgba(4, 7, 18, 0.84); }
 .codex-wrap {
   background: var(--glass-strong); border: 1px solid rgba(110, 195, 255, 0.38);
   border-radius: 22px; width: min(960px, 100%); max-height: 92vh;
@@ -479,7 +475,7 @@ h2 { margin: 0 0 8px; font-size: 28px; color: #fff; }
   background: rgba(8, 18, 46, 0.9); border: 1px solid var(--cyan);
   border-radius: 999px; padding: 6px 12px 6px 18px;
   display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
-  backdrop-filter: blur(12px); box-shadow: 0 8px 28px rgba(0, 0, 0, 0.55), 0 0 20px rgba(88, 220, 255, 0.22);
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.55), 0 0 20px rgba(88, 220, 255, 0.22);
 }
 #ap-label { font-size: 12.5px; font-weight: 700; letter-spacing: 0.7px; color: var(--cyan); }
 .ap-btn {

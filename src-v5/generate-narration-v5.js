@@ -198,6 +198,7 @@ function collectV5Lines(legacyManifestFiles) {
     if (!b || !b.name) return;
     bodyById.set(b.id, b);
     add(`Autopilot engaged. Setting course for ${b.name}.`, 'ship_ai');
+    add(`Touchdown on ${b.name}. Explore uncharted signals to unlock discoveries!`, 'capcom');
     if (b.landmark) {
       add(`Touchdown on ${b.name}. Explore ${b.landmark}!`, 'capcom');
     }
@@ -350,6 +351,197 @@ function collectV5Lines(legacyManifestFiles) {
       else if (v && typeof v === 'object') Object.values(v).forEach(walkNarr);
     };
     walkNarr(d.STARGAZE_NARRATION);
+  }
+
+  // 11. Landable Exoplanets touchdown & landmarks (06-surface-specs.js EXOPLANET_SURFACE_META)
+  const exoMetaMatch = surfSrc.match(/const EXOPLANET_SURFACE_META = (\{[\s\S]*?\n\});/);
+  if (exoMetaMatch) {
+    try {
+      const exoMeta = vm.runInNewContext('(' + exoMetaMatch[1] + ')');
+      for (const em of Object.values(exoMeta || {})) {
+        if (!em || !em.name) continue;
+        add(`Autopilot engaged. Setting course for ${em.name}.`, 'ship_ai');
+        add(`Touchdown on ${em.name}. Explore uncharted signals to unlock discoveries!`, 'capcom');
+        if (em.landmark) add(`Touchdown on ${em.name}. Explore ${em.landmark}!`, 'capcom');
+      }
+    } catch (err) {
+      console.warn('[warn] EXOPLANET_SURFACE_META parse:', err.message);
+    }
+  }
+
+  // 12. Aerospace Hangar 5-Pillar Upgrades Marks I–IV (04c-hangar-codex.js & 04e-progression.js)
+  const hangarRomans = ['I', 'II', 'III', 'IV'];
+  const pillarNames = new Set([
+    'Starship Propulsion', 'Hover-Rover Rig', 'EVA Exo-Suit', 'Science Array', 'Companion Drone'
+  ]);
+  for (const fn of ['04c-hangar-codex.js', '04e-progression.js']) {
+    const p = path.join(SRC_V5, fn);
+    if (!fs.existsSync(p)) continue;
+    const src = fs.readFileSync(p, 'utf8');
+    for (const m of src.matchAll(/id:\s*'(?:ship|rover|suit|science|drone)',\s*name:\s*'([^']+)'/g)) {
+      pillarNames.add(m[1]);
+    }
+  }
+  for (const pn of pillarNames) {
+    for (const r of hangarRomans) add(`${pn} Mark ${r} installed.`, 'hangar');
+  }
+
+  // 13. All 7 Witness Points Documentary Narrations (37-v14-witness-points.js)
+  const wpPath = path.join(SRC_V5, '37-v14-witness-points.js');
+  if (fs.existsSync(wpPath)) {
+    const wpSrc = fs.readFileSync(wpPath, 'utf8');
+    for (const m of wpSrc.matchAll(/narration:\s*(?:'((?:\\.|[^'\\])*)'|"((?:\\.|[^"\\])*)")/g)) {
+      const line = unesc(m[1] ?? m[2]);
+      if (line) add(line, 'codex');
+    }
+  }
+
+  // 14. All 8 Planetarium Guided Tour Narrations (36-v12-profiles-tour.js)
+  const tourPath = path.join(SRC_V5, '36-v12-profiles-tour.js');
+  if (fs.existsSync(tourPath)) {
+    const tourSrc = fs.readFileSync(tourPath, 'utf8');
+    for (const m of tourSrc.matchAll(/narration:\s*(?:'((?:\\.|[^'\\])*)'|"((?:\\.|[^"\\])*)")/g)) {
+      const line = unesc(m[1] ?? m[2]);
+      if (line) add(line, 'codex');
+    }
+  }
+
+  // 15. Comets (Halley's Comet & Comet 67P) autopilot, touchdown, landmarks & facts
+  const COMET_METAS = [
+    {
+      id: 'comet', name: "Halley's Comet", landmark: 'Anti-Sunward Ion & Dust Tails',
+      fact: 'Halley’s Comet is a cosmic snowball whose shimmering tails ALWAYS point directly away from the Sun, pushed by solar wind!'
+    },
+    {
+      id: 'comet_67p', name: 'Comet 67P', landmark: 'Active Outgassing Cryo-Jets'
+    }
+  ];
+  for (const cm of COMET_METAS) {
+    bodyById.set(cm.id, cm);
+    add(`Autopilot engaged. Setting course for ${cm.name}.`, 'ship_ai');
+    add(`Touchdown on ${cm.name}. Explore uncharted signals to unlock discoveries!`, 'capcom');
+    add(`Touchdown on ${cm.name}. Explore ${cm.landmark}!`, 'capcom');
+    if (cm.fact) {
+      add(`${cm.name} ${cm.fact}`, 'codex', `${cm.name}. ${cm.fact}`);
+      add(cm.fact, 'codex');
+    }
+  }
+  const evPath = path.join(SRC_V5, '35-v12-cosmic-events.js');
+  if (fs.existsSync(evPath)) {
+    const evSrc = fs.readFileSync(evPath, 'utf8');
+    const cSpecM0 = evSrc.match(/const COMET_SURFACE_SPEC = (\{[\s\S]*?\n  \});/);
+    if (cSpecM0) {
+      try {
+        const cSpecs0 = vm.runInNewContext('(' + cSpecM0[1] + ')') || {};
+        for (const spec of Object.values(cSpecs0)) {
+          for (const ft of (spec?.features || [])) {
+            if (!ft?.name || !ft?.fact) continue;
+            add(`${ft.name} ${ft.fact}`, 'science', `${ft.name}. ${ft.fact}`);
+            const fs1 = firstSentence(ft.fact);
+            if (fs1 && looseKey(fs1) !== looseKey(ft.fact)) add(`${ft.name}. ${fs1}`, 'science');
+          }
+        }
+      } catch (err) {
+        console.warn('[warn] COMET_SURFACE_SPEC landmark parse:', err.message);
+      }
+    }
+  }
+
+  // 16. ALL Reachable NASA Media Archive Read-Aloud Dossiers via the ACTUAL runtime NasaMediaArchive builders!
+  //     Covers CATALOG, getForSignature(sigId) for every signature, getForWorld(bodyId) for every body/moon/dwarf/comet/exo,
+  //     getForLandmark(bodyId, featId, featName) for every landmark, and getForInteractable(bodyId, actId)!
+  const nasaPath = path.join(SRC_V5, '28-v9-nasa-media-archive.js');
+  if (fs.existsSync(nasaPath)) {
+    try {
+      const nasaCtx = {
+        console, Math, Date, Map, Set, Object, Array, Number, String, Boolean, RegExp, JSON,
+        encodeURIComponent, decodeURIComponent,
+        STATIC_PHOTOS: {},
+        document: {
+          createElement: () => ({ style: {}, classList: { add() {}, remove() {}, toggle() {} }, setAttribute() {}, addEventListener() {}, querySelector: () => null, querySelectorAll: () => [] }),
+          getElementById: () => null,
+          querySelector: () => null,
+          querySelectorAll: () => [],
+          addEventListener() {},
+          head: { appendChild() {} },
+          body: { appendChild() {}, classList: { add() {}, remove() {}, toggle() {} } }
+        },
+        addEventListener() {},
+        removeEventListener() {},
+        setTimeout, clearTimeout,
+        window: {},
+        EveHud: function () {}
+      };
+      nasaCtx.EveHud.prototype = {};
+      nasaCtx.window = nasaCtx;
+      nasaCtx.THREE = {
+        Vector3: class { constructor(x = 0, y = 0, z = 0) { this.x = x; this.y = y; this.z = z; } },
+        Color: class { constructor(c = 0) { this.c = c; } }
+      };
+      vm.createContext(nasaCtx);
+      for (const f of ['01-data.js', '01c-world-photos.js', '06-surface-specs.js', '10-eve-signatures.js', '28-v9-nasa-media-archive.js']) {
+        const fp = path.join(SRC_V5, f);
+        if (fs.existsSync(fp)) vm.runInContext(fs.readFileSync(fp, 'utf8'), nasaCtx, { filename: f });
+      }
+      // Provide exact runtime getBodyMeta (matching 05-game.js) so _buildDynamicWorldEntry produces identical titles & hooks!
+      nasaCtx.getBodyMeta = (bid) => {
+        if (bodyById.has(bid)) return bodyById.get(bid);
+        const exoMap = nasaCtx.EXOPLANET_SURFACE_META || {};
+        if (exoMap[bid]) return exoMap[bid];
+        return null;
+      };
+      const api = nasaCtx.NasaMediaArchive;
+      if (api) {
+        const addNasaEntry = (cur) => {
+          if (!cur || !cur.title) return;
+          const line = `${cur.title}. ${cur.historyHook || ''} ${cur.caption || ''}`.trim();
+          if (line) add(line, 'codex');
+        };
+        for (const cur of (api.getAll?.() || [])) addNasaEntry(cur);
+        for (const s of (d.COSMIC_SIGNATURES || [])) {
+          if (s?.id) addNasaEntry(api.getForSignature?.(s.id));
+        }
+        // Every body, moon, dwarf planet, comet & exoplanet
+        const allBodyIds = new Set([...bodyById.keys(), ...Object.keys(d.WORLD_PHOTOS || {}), ...Object.keys(nasaCtx.EXOPLANET_SURFACE_META || {}), 'comet', 'comet_67p']);
+        for (const bid of allBodyIds) {
+          addNasaEntry(api.getForWorld?.(bid));
+        }
+        // Every surface landmark & interactable across SURFACE_SPECS (read lexical const via vm.runInContext!)
+        const specs = vm.runInContext('typeof SURFACE_SPECS !== "undefined" ? SURFACE_SPECS : {}', nasaCtx) || {};
+        for (const [bid, spec] of Object.entries(specs)) {
+          for (const ft of (spec?.features || [])) {
+            if (ft && (ft.id || ft.name)) addNasaEntry(api.getForLandmark?.(bid, ft.id || '', ft.name || ''));
+          }
+          for (const act of (spec?.interactables || [])) {
+            if (act?.id) addNasaEntry(api.getForInteractable?.(bid, act.id));
+          }
+        }
+        // Also check COMET_SURFACE_SPEC features for comet_67p / comet landmark dossiers
+        if (fs.existsSync(evPath)) {
+          const evSrc2 = fs.readFileSync(evPath, 'utf8');
+          const cSpecM = evSrc2.match(/const COMET_SURFACE_SPEC = (\{[\s\S]*?\n  \});/);
+          if (cSpecM) {
+            try {
+              const cSpecs = vm.runInNewContext('(' + cSpecM[1] + ')') || {};
+              for (const [bid, spec] of Object.entries(cSpecs)) {
+                for (const ft of (spec?.features || [])) {
+                  if (ft && (ft.id || ft.name)) addNasaEntry(api.getForLandmark?.(bid, ft.id || '', ft.name || ''));
+                }
+              }
+            } catch {}
+          }
+        }
+        // Also extract every explicit INTERACTABLE_TO_CATALOG key directly
+        const nasaSrc = fs.readFileSync(nasaPath, 'utf8');
+        const actMatch = nasaSrc.match(/const INTERACTABLE_TO_CATALOG = (\{[\s\S]*?\n  \});/);
+        if (actMatch) {
+          const actObj = vm.runInNewContext('(' + actMatch[1] + ')') || {};
+          for (const actId of Object.keys(actObj)) addNasaEntry(api.getForInteractable?.('', actId));
+        }
+      }
+    } catch (err) {
+      console.warn('[warn] NasaMediaArchive runtime eval:', err.message);
+    }
   }
 
   return { wanted: [...wanted.values()], roleStats };

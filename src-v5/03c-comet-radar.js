@@ -593,9 +593,11 @@ Object.assign(SolarWorld.prototype, {
           ? realAUToSceneRadius(st.rAU)
           : (74 * ORBIT_SCALE * Math.pow(Math.max(0.1, st.rAU), 0.45));
         if (typeof st.xEcl === 'number') {
-          return new THREE.Vector3(st.xEcl * rScene, st.zEcl * rScene, st.yEcl * rScene);
+          if (typeof eclToScene === 'function') return eclToScene(st.xEcl * rScene, st.yEcl * rScene, st.zEcl * rScene, new THREE.Vector3());
+          return new THREE.Vector3(st.xEcl * rScene, st.zEcl * rScene, -st.yEcl * rScene);
         }
-        return new THREE.Vector3(Math.cos(st.angle) * rScene, 0, Math.sin(st.angle) * rScene);
+        if (typeof eclToSceneLonLat === 'function') return eclToSceneLonLat(st.angle, 0, rScene, new THREE.Vector3());
+        return new THREE.Vector3(Math.cos(st.angle) * rScene, 0, -Math.sin(st.angle) * rScene);
       }
     }
     return this.cometRec?.worldPos ? this.cometRec.worldPos.clone() : new THREE.Vector3(4000, 0, 0);
@@ -623,9 +625,11 @@ Object.assign(SolarWorld.prototype, {
         ? realAUToSceneRadius(rAU)
         : (74 * ORBIT_SCALE * Math.pow(Math.max(0.1, rAU), 0.45));
       if (typeof st.xEcl === 'number') {
-        rec.group.position.set(st.xEcl * rScene, st.zEcl * rScene, st.yEcl * rScene);
+        if (typeof eclToScene === 'function') eclToScene(st.xEcl * rScene, st.yEcl * rScene, st.zEcl * rScene, rec.group.position);
+        else rec.group.position.set(st.xEcl * rScene, st.zEcl * rScene, -st.yEcl * rScene);
       } else {
-        rec.group.position.set(Math.cos(st.angle) * rScene, 0, Math.sin(st.angle) * rScene);
+        if (typeof eclToSceneLonLat === 'function') eclToSceneLonLat(st.angle, 0, rScene, rec.group.position);
+        else rec.group.position.set(Math.cos(st.angle) * rScene, 0, -Math.sin(st.angle) * rScene);
       }
     }
 

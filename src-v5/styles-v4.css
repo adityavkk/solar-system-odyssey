@@ -8,10 +8,10 @@
   --space-bg: #02040a;
   --ink: #e4eef8;
   --muted: #7f97b4;
-  --glass: rgba(5, 9, 18, 0.72);
-  --glass-strong: rgba(5, 9, 17, 0.88);
-  --glass-hover: rgba(18, 34, 56, 0.78);
-  --hairline: rgba(132, 188, 226, 0.19);
+  --glass: rgba(8, 12, 22, 0.88);
+  --glass-strong: rgba(8, 12, 22, 0.94);
+  --glass-hover: rgba(18, 34, 56, 0.90);
+  --hairline: rgba(165, 200, 255, 0.16);
   --hairline-hi: rgba(110, 231, 255, 0.56);
   --cyan: #6ee7ff;
   --gold: #e9b44c;
@@ -52,8 +52,6 @@ body { background: var(--space-bg); font-family: var(--font); color: var(--ink);
   text-transform: uppercase;
   font-variant-numeric: tabular-nums;
   box-shadow: 0 2px 12px rgba(0, 0, 0, 0.42);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
   min-height: 29px;
 }
 .pill-btn:hover { border-color: var(--hairline-hi); background: var(--glass-hover); color: #fff; }
@@ -76,7 +74,6 @@ body { background: var(--space-bg); font-family: var(--font); color: var(--ink);
   width: 29px; height: 29px; border-radius: var(--rad);
   border: 1px solid var(--hairline); background: var(--glass);
   font-size: 13px; color: var(--ink);
-  backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
 }
 .round-btn:hover { border-color: var(--hairline-hi); background: var(--glass-hover); }
 
@@ -95,7 +92,6 @@ body { background: var(--space-bg); font-family: var(--font); color: var(--ink);
   font-size: 11px; font-weight: 600; letter-spacing: 0.9px;
   font-variant-numeric: tabular-nums;
   max-width: min(460px, calc(100vw - 576px));
-  backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
   box-shadow: 0 6px 22px rgba(0, 0, 0, 0.52);
 }
 #autopilot-hud { flex-wrap: nowrap; white-space: nowrap; }
@@ -117,8 +113,8 @@ body { background: var(--space-bg); font-family: var(--font); color: var(--ink);
 
 .banner, body.phase-roam .banner, body.phase-surface .banner {
   top: calc(82px + var(--safe-t));
-  background: rgba(5, 9, 18, 0.84);
-  border: 1px solid rgba(110, 231, 255, 0.28);
+  background: rgba(8, 12, 22, 0.90);
+  border: 1px solid rgba(165, 200, 255, 0.16);
   border-left: 2px solid var(--cyan);
   border-radius: var(--rad);
   padding: 6px 14px;
@@ -127,7 +123,6 @@ body { background: var(--space-bg); font-family: var(--font); color: var(--ink);
   max-width: min(460px, calc(100vw - 576px));
   min-width: 0;
   box-shadow: 0 8px 26px rgba(0, 0, 0, 0.5);
-  backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
 }
 body.ov-collapsed.phase-roam .banner { max-width: min(560px, calc(100vw - 340px)); }
 body.ov-collapsed.phase-roam #autopilot-hud { max-width: min(540px, calc(100vw - 340px)); }
@@ -150,7 +145,6 @@ body.phase-surface .banner { top: calc(88px + var(--safe-t)); max-width: min(440
   border: 1px solid var(--hairline);
   border-left: 2px solid var(--gold);
   border-radius: var(--rad);
-  backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
   box-shadow: 0 6px 22px rgba(0, 0, 0, 0.45);
 }
 body.phase-surface #mission-tracker {
@@ -181,7 +175,6 @@ body.phase-surface #mission-tracker {
   background: var(--glass); border: 1px solid var(--hairline); border-right: 2px solid var(--cyan);
   border-radius: var(--rad); padding: 6px 11px;
   font-size: 10.5px; font-weight: 700; letter-spacing: 1.2px; color: var(--cyan);
-  backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
 }
 #btn-ov-open:hover { background: var(--glass-hover); border-color: var(--cyan); }
 
@@ -196,7 +189,6 @@ body.phase-surface #mission-tracker {
   background: var(--glass);
   border: 1px solid var(--hairline);
   border-radius: var(--rad);
-  backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
   box-shadow: 0 12px 34px rgba(0, 0, 0, 0.56);
   overflow: hidden;
   transition: transform 0.2s ease, opacity 0.2s ease;

@@ -136,6 +136,200 @@ const ALIEN_WEATHER_CFG = {
   triton:    { kind: 'ice_snow',    count: 180, color: 0xecdcf8, size: 0.42, opacity: 0.70, additive: true },
   earth:     { kind: 'earth_motes', count: 140, color: 0xfff0a0, size: 0.40, opacity: 0.62, additive: true }
 };
+// Parent-planet lookup for moons so every moon inherits its true heliocentric distance (AU)
+const _SURFACE_MOON_PARENT = {
+  moon: 'earth',
+  phobos: 'mars', deimos: 'mars',
+  io: 'jupiter', europa: 'jupiter', ganymede: 'jupiter', callisto: 'jupiter',
+  mimas: 'saturn', enceladus: 'saturn', tethys: 'saturn', dione: 'saturn',
+  rhea: 'saturn', titan: 'saturn', iapetus: 'saturn',
+  miranda: 'uranus', ariel: 'uranus', umbriel: 'uranus', titania: 'uranus', oberon: 'uranus',
+  triton: 'neptune',
+  charon: 'pluto'
+};
+
+// Fallback mean heliocentric distances (AU) when REAL_PLANET_AU / ODYSSEY_CLOCK are unavailable
+const _SURFACE_FALLBACK_AU = {
+  mercury: 0.387, venus: 0.723, earth: 1.0, mars: 1.524,
+  vesta: 2.362, ceres: 2.767, pallas: 2.773, hygiea: 3.142,
+  jupiter: 5.204, saturn: 9.582, chiron: 13.7, chariklo: 15.8,
+  uranus: 19.2, neptune: 30.07, pluto: 39.48, orcus: 39.42,
+  haumea: 43.13, quaoar: 43.69, makemake: 45.79, eris: 67.86,
+  gonggong: 67.49, sedna: 84.0, comet: 1.0
+};
+
+// Authentic IAU WGCCRE J2000 north-pole orientation (raDeg, decDeg), prime meridian W0 (deg),
+// spin rate Wdot (deg/day), and hero landing site latitude/longitude (deg) per world so every
+// planetary surface displays its TRUE celestial sky from its actual pole & live clock time!
+const _SURFACE_BODY_SKY_ORIENT = {
+  mercury:   { ra: 281.01, dec:  61.45, w0: 329.55, wdot:   6.1385, lat:  22, lon:  -45 },
+  venus:     { ra: 272.76, dec:  67.16, w0: 160.20, wdot:  -1.4814, lat:  18, lon:   12 },
+  earth:     { ra:   0.00, dec:  90.00, w0: 190.15, wdot: 360.9856, lat:  35, lon: -105 },
+  moon:      { ra: 269.99, dec:  66.54, w0:  38.32, wdot:  13.1764, lat:   0.7, lon:  23.5 },
+  mars:      { ra: 317.68, dec:  52.89, w0: 176.63, wdot: 350.8920, lat:  18.4, lon:  77.5 },
+  phobos:    { ra: 317.68, dec:  52.88, w0:  35.06, wdot:1128.8446, lat:  10, lon:  -40 },
+  deimos:    { ra: 316.65, dec:  53.52, w0:  79.41, wdot: 285.1619, lat:  -8, lon:   65 },
+  ceres:     { ra: 291.42, dec:  66.76, w0: 170.65, wdot: 952.1532, lat:  20, lon:  -95 },
+  vesta:     { ra: 309.03, dec:  42.23, w0: 285.39, wdot:1617.3329, lat: -15, lon:   30 },
+  pallas:    { ra:  33.00, dec:  -3.00, w0:  38.00, wdot:1105.8036, lat:  24, lon: -120 },
+  hygiea:    { ra: 306.00, dec:  35.00, w0:  90.00, wdot: 625.0000, lat:  15, lon:   80 },
+  jupiter:   { ra: 268.06, dec:  64.50, w0: 284.95, wdot: 870.5360, lat: -22, lon:  -30 },
+  io:        { ra: 268.05, dec:  64.50, w0: 200.39, wdot: 203.4890, lat:  12, lon:  110 },
+  europa:    { ra: 268.08, dec:  64.51, w0:  36.02, wdot: 101.3747, lat: -14, lon:  -65 },
+  ganymede:  { ra: 268.20, dec:  64.57, w0:  44.06, wdot:  50.3176, lat:  25, lon:  145 },
+  callisto:  { ra: 268.72, dec:  64.83, w0: 259.51, wdot:  21.5711, lat:  30, lon:  -15 },
+  saturn:    { ra:  40.59, dec:  83.54, w0:  38.90, wdot: 810.7939, lat:  28, lon:   45 },
+  mimas:     { ra:  40.66, dec:  83.52, w0: 333.46, wdot: 381.9946, lat:   5, lon: -110 },
+  enceladus: { ra:  40.66, dec:  83.52, w0:   6.32, wdot: 262.7319, lat: -72, lon:   20 },
+  tethys:    { ra:  40.66, dec:  83.52, w0:   8.95, wdot: 190.6979, lat:  16, lon:  -80 },
+  dione:     { ra:  40.59, dec:  83.54, w0: 357.60, wdot: 131.5349, lat: -18, lon:   95 },
+  rhea:      { ra:  40.38, dec:  83.55, w0: 235.16, wdot:  79.6900, lat:  22, lon: -150 },
+  titan:     { ra:  39.48, dec:  83.43, w0: 186.59, wdot:  22.5770, lat: -10, lon:  168 },
+  iapetus:   { ra: 318.51, dec:  75.03, w0: 355.20, wdot:   4.5380, lat:   0, lon:  -90 },
+  uranus:    { ra: 257.31, dec: -15.18, w0: 203.81, wdot:-501.1601, lat:  32, lon:   10 },
+  miranda:   { ra: 257.43, dec: -15.08, w0: 307.08, wdot: 254.6907, lat: -38, lon: -135 },
+  ariel:     { ra: 257.43, dec: -15.10, w0: 156.22, wdot: 142.8357, lat: -20, lon:   55 },
+  umbriel:   { ra: 257.43, dec: -15.10, w0: 108.05, wdot:  86.8689, lat: -15, lon: -170 },
+  titania:   { ra: 257.43, dec: -15.10, w0:  77.74, wdot:  41.3514, lat: -25, lon:   88 },
+  oberon:    { ra: 257.43, dec: -15.10, w0:   6.77, wdot:  26.7395, lat: -30, lon:  -42 },
+  neptune:   { ra: 299.36, dec:  43.46, w0: 253.18, wdot: 536.3128, lat: -26, lon:  120 },
+  triton:    { ra: 299.36, dec:  41.17, w0: 296.53, wdot: -61.2573, lat: -45, lon:   15 },
+  pluto:     { ra: 132.99, dec:  -6.16, w0: 302.69, wdot: -56.3625, lat:  25, lon:  175 },
+  charon:    { ra: 132.99, dec:  -6.16, w0: 122.69, wdot: -56.3625, lat:  12, lon:  -10 },
+  haumea:    { ra: 282.60, dec:  -13.0, w0:  45.00, wdot:2206.8000, lat:  14, lon:   60 },
+  makemake:  { ra: 215.00, dec:   29.0, w0: 112.00, wdot:  378.9000, lat:  28, lon: -145 },
+  eris:      { ra: 248.00, dec:   12.0, w0: 210.00, wdot:  333.0000, lat: -22, lon:   72 },
+  quaoar:    { ra: 274.00, dec:   46.0, w0:  84.00, wdot:  488.7000, lat:  19, lon:  -28 },
+  gonggong:  { ra: 230.00, dec:  -24.0, w0: 162.00, wdot:  385.0000, lat: -16, lon:  140 },
+  sedna:     { ra: 290.00, dec:   55.0, w0:  22.00, wdot:  840.0000, lat:  34, lon:  -66 },
+  chariklo:  { ra: 151.30, dec:   41.5, w0:  65.00, wdot:1234.0000, lat:  12, lon:   34 },
+  comet:     { ra:  69.54, dec:   64.1, w0:  10.00, wdot:  696.0000, lat:  20, lon:  -50 },
+  exo_trappist1e: { ra: 346.62, dec: -5.04, w0: 0.0, wdot: 59.02, lat: 12, lon: 0 }
+};
+
+// Resolve real heliocentric distance (AU) for physical Sun angular size (0.533° / r_AU)
+function _surfaceBodyHelioAU(bodyId) {
+  const hostId = _SURFACE_MOON_PARENT[bodyId] || bodyId;
+  const clk = typeof window !== 'undefined' ? window.ODYSSEY_CLOCK : null;
+  if (clk && typeof clk.solvePlanetState === 'function') {
+    try {
+      const jd = typeof clk.jd === 'number' ? clk.jd : (Date.now() / 86400000 + 2440587.5);
+      const st = clk.solvePlanetState(hostId, jd);
+      if (st && typeof st.rAU === 'number' && st.rAU > 0.05) return st.rAU;
+    } catch {}
+  }
+  if (typeof world !== 'undefined' && world?.bodies) {
+    const rec = world.bodies.get(hostId);
+    if (rec && typeof rec.rAU === 'number' && rec.rAU > 0.05) return rec.rAU;
+  }
+  if (typeof REAL_PLANET_AU !== 'undefined' && REAL_PLANET_AU && typeof REAL_PLANET_AU[hostId] === 'number' && REAL_PLANET_AU[hostId] > 0) {
+    return REAL_PLANET_AU[hostId];
+  }
+  return _SURFACE_FALLBACK_AU[hostId] || 1.0;
+}
+
+// Compute physically accurate solar angular radius (rad) from 0.533° / r_AU!
+// Earth & Moon at 1.0 AU have identical 0.533° angular diameter; Mercury (~0.39 AU) is ~2.58x wider;
+// Mars (~1.52 AU) is ~0.66x; Jupiter (~5.20 AU) is ~0.19x; distant KBOs keep a crisp spark floor.
+function _surfacePhysicalSunSize(bodyId) {
+  if (bodyId === 'sun') return { diamDeg: 0, radiusRad: 0, rAU: 0 };
+  if (bodyId === 'exo_trappist1e') {
+    // TRAPPIST-1 red dwarf (0.119 R_sun) at 0.02925 AU -> ~2.17° angular diameter (~4x Earth's Sun!)
+    const diamDeg = 0.533 * (0.119 / 0.02925);
+    return { diamDeg, radiusRad: THREE.MathUtils.degToRad(diamDeg * 0.5), rAU: 0.02925 };
+  }
+  const rAU = _surfaceBodyHelioAU(bodyId);
+  const diamDeg = 0.533 / Math.max(rAU, 0.05);
+  // True angular radius in radians, gently floored at 0.0018 rad (~0.21° spark) so Pluto/Eris
+  // still render a razor-sharp distant star-like Sun without sub-pixel aliasing flicker!
+  const rawRad = THREE.MathUtils.degToRad(diamDeg * 0.5);
+  const radiusRad = clamp(rawRad, 0.0018, 0.045);
+  return { diamDeg, radiusRad, rAU };
+}
+
+// Compute rotation matrix mapping unified Ecliptic-Scene stars -> local surface horizon frame
+// (+X = East, +Y = Zenith/Up, -Z = North, +Z = South) from the body's real IAU pole & spin!
+function _surfaceSkyMatrix(bodyId, outMat4) {
+  const m = outMat4 || new THREE.Matrix4();
+  const clk = typeof window !== 'undefined' ? window.ODYSSEY_CLOCK : null;
+  const jd = (clk && typeof clk.jd === 'number')
+    ? clk.jd
+    : ((typeof world !== 'undefined' && world?.simUtcMs) ? (world.simUtcMs / 86400000 + 2440587.5) : (Date.now() / 86400000 + 2440587.5));
+  const d = jd - 2451545.0;
+
+  let poleRaDeg = 0, poleDecDeg = 90, wDeg = 0, latDeg = 20, lonDeg = 0;
+  const cfg = _SURFACE_BODY_SKY_ORIENT[bodyId] || _SURFACE_BODY_SKY_ORIENT[_SURFACE_MOON_PARENT[bodyId]];
+  if (cfg) {
+    poleRaDeg = cfg.ra;
+    poleDecDeg = cfg.dec;
+    wDeg = cfg.w0 + cfg.wdot * d;
+    latDeg = cfg.lat;
+    lonDeg = cfg.lon;
+  } else {
+    // Deterministic full-id hash fallback (never first-letter only!)
+    let h = 2166136261;
+    const s = String(bodyId || 'world');
+    for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
+    poleRaDeg = ((h >>> 0) % 360);
+    poleDecDeg = (((h >>> 9) % 140) - 70);
+    wDeg = ((h >>> 17) % 360) + d * 180;
+    latDeg = (((h >>> 21) % 90) - 45);
+  }
+
+  // Prefer authoritative IAU WGCCRE spin table from ODYSSEY_CLOCK when available
+  if (clk && clk.IAU_SPIN && clk.IAU_SPIN[bodyId]) {
+    const sp = clk.IAU_SPIN[bodyId];
+    if (typeof sp.ra === 'number' && typeof sp.dec === 'number') {
+      poleRaDeg = sp.ra;
+      poleDecDeg = sp.dec;
+    }
+    if (typeof sp.W0 === 'number' && typeof sp.Wdot === 'number') {
+      wDeg = sp.W0 + sp.Wdot * d;
+    }
+  } else if (clk && typeof clk.getBodyPole === 'function') {
+    try {
+      const bp = clk.getBodyPole(bodyId);
+      if (bp && typeof bp.raDeg === 'number' && typeof bp.decDeg === 'number') {
+        poleRaDeg = bp.raDeg;
+        poleDecDeg = bp.decDeg;
+      }
+      if (bp && typeof bp.w0 === 'number' && typeof bp.wdot === 'number') {
+        wDeg = bp.w0 + bp.wdot * d;
+      }
+    } catch {}
+  }
+
+  const deg = Math.PI / 180;
+  const poleEcl = (typeof window !== 'undefined' && window.TRUE_SKY && typeof window.TRUE_SKY.raDecToEclScene === 'function')
+    ? window.TRUE_SKY.raDecToEclScene(poleRaDeg * deg, poleDecDeg * deg, new THREE.Vector3()).normalize()
+    : new THREE.Vector3(0, 1, 0);
+
+  // Build orthonormal planet-equatorial basis (eqX, eqY, poleEcl)
+  const ref = Math.abs(poleEcl.y) < 0.92 ? new THREE.Vector3(0, 1, 0) : new THREE.Vector3(1, 0, 0);
+  const eqX = new THREE.Vector3().crossVectors(ref, poleEcl).normalize();
+  const eqY = new THREE.Vector3().crossVectors(poleEcl, eqX).normalize();
+
+  // Rotate around body's spin axis by local sidereal angle = W(jd) + landingLon
+  const lst = (wDeg + lonDeg) * deg;
+  const cosL = Math.cos(lst), sinL = Math.sin(lst);
+  const merX = eqX.clone().multiplyScalar(cosL).addScaledVector(eqY, sinL).normalize();
+  const localEast = eqX.clone().multiplyScalar(-sinL).addScaledVector(eqY, cosL).normalize();
+
+  // Zenith (localUp) at landing latitude + South vector tangent to meridian
+  const lat = latDeg * deg;
+  const cosP = Math.cos(lat), sinP = Math.sin(lat);
+  const localUp = merX.clone().multiplyScalar(cosP).addScaledVector(poleEcl, sinP).normalize();
+  const localSouth = merX.clone().multiplyScalar(sinP).addScaledVector(poleEcl, -cosP).normalize();
+
+  // Rows of M map Ecliptic-Scene vector -> (East, Up, South)
+  return m.set(
+    localEast.x,  localEast.y,  localEast.z,  0,
+    localUp.x,    localUp.y,    localUp.z,    0,
+    localSouth.x, localSouth.y, localSouth.z, 0,
+    0,            0,            0,            1
+  );
+}
+
 const _origBuildWeatherV5 = PlanetSurfaceWorld.prototype._buildWeather;
 
 Object.assign(PlanetSurfaceWorld.prototype, {
@@ -159,6 +353,15 @@ Object.assign(PlanetSurfaceWorld.prototype, {
       this.vista.glow = this.bodyId === 'mercury' ? 0.08 : 0.02;
       this.vista.flare = this.bodyId === 'mercury' ? 0.20 : 0.08;
     }
+    // Physical solar angular disc size from 0.533° / r_AU (Earth & Moon match identically at 1.0 AU!)
+    const physSun = _surfacePhysicalSunSize(this.bodyId);
+    this.sunAngularDiamDeg = physSun.diamDeg;
+    this.sunHelioAU = physSun.rAU;
+    if (this.bodyId !== 'sun' && this.bodyId !== 'venus' && this.bodyId !== 'titan') {
+      // Clear/thin skies & vacuum worlds use physical 0.533° / r_AU angular radius;
+      // Venus/Titan keep soft cloud-diffused forward-scattered solar glow disc.
+      this.vista.size = physSun.radiusRad;
+    }
     this._isVacuumSun = isVacuumSun;
     this.spec = Object.assign({}, this.spec, o); // never mutate SURFACE_SPECS
     this.sunDir = vistaSunDir(this.vista);
@@ -170,6 +373,19 @@ Object.assign(PlanetSurfaceWorld.prototype, {
     this.hemiLight = this.hemi;
     this.skyDome = null;
     this.skyStars = null;
+    this.skyMwDome = null;
+    this._titanHazeShell = null;
+    this._pinpointSun = null;
+    this._giantSunSprite = null;
+    this._surfaceSkyMat4 = _surfaceSkyMatrix(this.bodyId, new THREE.Matrix4());
+    // If landing on an exoplanet surface (e.g. TRAPPIST-1e, Proxima b, Kepler-186f), shift TRUE_SKY 3D parallax to that star!
+    if (typeof window !== 'undefined' && window.TRUE_SKY) {
+      this._prevTrueSkyStar = window.TRUE_SKY.getObserverParsec?.().starId || 'sol';
+      const exoSkyMap = { exo_trappist1e: 'trappist1', exo_proxima_b: 'proxima', exo_kepler186f: 'kepler186' };
+      if (exoSkyMap[this.bodyId]) {
+        window.TRUE_SKY.setObserverStar?.(exoSkyMap[this.bodyId]);
+      }
+    }
     this.horizonMat = null;
     this.auroraMats = [];
     this.alienWeather = null;
@@ -187,7 +403,44 @@ Object.assign(PlanetSurfaceWorld.prototype, {
     this._tagInvParent = new THREE.Matrix4();
     if (this.scene) {
       this.scene.onBeforeRender = (_r, _s, cam) => {
-        if (this.active && cam && cam.isPerspectiveCamera) this._clampSurfaceTags(cam);
+        if (!this.active || !cam || !cam.isPerspectiveCamera) return;
+        // Center infinite sky layers on the camera so drawn Sun disc, horizon, stars & Milky Way
+        // have exact 0.0° parallax error against directional lighting (sunL / GLOBAL_LIGHT_DIR).
+        if (this.skyDome) {
+          this.skyDome.position.copy(cam.position);
+          this.skyDome.updateMatrixWorld(true);
+        }
+        if (this._titanHazeShell) {
+          this._titanHazeShell.position.copy(cam.position);
+          this._titanHazeShell.updateMatrixWorld(true);
+        }
+        if (this._pinpointSun && this.sunDir) {
+          this._pinpointSun.mesh.position.copy(cam.position).addScaledVector(this.sunDir, this._pinpointSun.dist);
+          this._pinpointSun.mesh.updateMatrixWorld(true);
+          if (this._pinpointSun.zPlane) {
+            this._pinpointSun.zPlane.position.copy(cam.position).addScaledVector(this.sunDir, this._pinpointSun.dist + 4);
+            this._pinpointSun.zPlane.lookAt(cam.position);
+            this._pinpointSun.zPlane.rotateZ(-0.26);
+            this._pinpointSun.zPlane.updateMatrixWorld(true);
+          }
+        }
+        if (this._giantSunSprite && this.sunDir) {
+          this._giantSunSprite.position.copy(cam.position).addScaledVector(this.sunDir, 240);
+          this._giantSunSprite.updateMatrixWorld(true);
+        }
+        if (this.skyStars) {
+          if (this.skyStars.matrixAutoUpdate) {
+            this.skyStars.position.copy(cam.position);
+          } else {
+            this.skyStars.matrix.setPosition(cam.position);
+          }
+          this.skyStars.updateMatrixWorld(true);
+        }
+        if (this.skyMwDome) {
+          this.skyMwDome.position.copy(cam.position);
+          this.skyMwDome.updateMatrixWorld(true);
+        }
+        this._clampSurfaceTags(cam);
       };
     }
     this._skyBase = {
@@ -440,7 +693,7 @@ Object.assign(PlanetSurfaceWorld.prototype, {
         uAirless: { value: this._isVacuumSun ? 1.0 : 0.0 },
         uTime: GLOBAL_TIME
       },
-      vertexShader: `varying vec3 vD; void main(){ vD = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
+      vertexShader: `varying vec3 vD; void main(){ vec4 wp = modelMatrix * vec4(position, 1.0); vD = wp.xyz - cameraPosition; gl_Position = projectionMatrix * viewMatrix * wp; }`,
       fragmentShader: `
         uniform vec3 uTop, uMid, uHoriz, uSunDir, uSunCol, uGlowCol;
         uniform float uGlow, uSize, uHaze, uClouds, uFlash, uBlueSunset, uNight, uAirless, uTime;
@@ -450,14 +703,15 @@ Object.assign(PlanetSurfaceWorld.prototype, {
           return mix(mix(h2(i), h2(i + vec2(1, 0)), f.x), mix(h2(i + vec2(0, 1)), h2(i + vec2(1, 1)), f.x), f.y); }
         void main() {
           vec3 d = normalize(vD);
+          vec3 sunD = normalize(uSunDir);
           float y = d.y;
           float yy = max(y, 0.0);
           vec3 col = mix(uHoriz, uMid, smoothstep(0.0, 0.22, yy));
           col = mix(col, uTop, smoothstep(0.18, 0.85, yy));
           if (y < 0.0) col = uHoriz * mix(0.85, 0.55, smoothstep(0.0, -0.3, y));
-          float ca = max(dot(d, uSunDir), 0.0);
+          float ca = max(dot(d, sunD), 0.0);
           float caSafe = max(ca, 0.0001);
-          float sunAbove = smoothstep(-0.14, 0.04, uSunDir.y);
+          float sunAbove = smoothstep(-0.14, 0.04, sunD.y);
           float atmoK = 1.0 - uAirless;
           col += uGlowCol * (pow(caSafe, 6.0) * 0.35 + pow(caSafe, 48.0) * 0.9) * uGlow * sunAbove * atmoK;
           col = mix(col, uHoriz * 1.08 + uGlowCol * pow(caSafe, 3.0) * 0.25 * uGlow * sunAbove * atmoK, exp(-abs(y) * uHaze) * 0.45 * atmoK);
@@ -480,19 +734,20 @@ Object.assign(PlanetSurfaceWorld.prototype, {
             col = mix(col, uHoriz * (0.75 + c * 0.6), smoothstep(0.3, 0.75, c) * 0.55 * smoothstep(-0.05, 0.25, y));
             col += vec3(1.0, 0.9, 0.7) * uFlash * smoothstep(0.45, 0.8, c);
           }
-          if (uSize > 0.0 && uSunDir.y > -0.06) {
-            float discVis = smoothstep(-0.06, 0.03, uSunDir.y);
+          if (uSize > 0.0 && sunD.y > -0.06) {
+            float discVis = smoothstep(-0.06, 0.03, sunD.y);
             if (uAirless > 0.5) {
-              // Razor-sharp compact incandescent vacuum solar pinpoint (~0.28x halo scale, pow(1-r, 5.5) falloff, zero fog halo!)
-              float ang = acos(clamp(dot(d, uSunDir), -1.0, 1.0));
-              float discR = max(uSize * 0.62, 0.0040);
-              float haloR = discR * 3.8;
+              // Physically scaled vacuum solar disc (0.533° / r_AU) + crisp diffraction halo, zero fog washout!
+              float ang = acos(clamp(dot(d, sunD), -1.0, 1.0));
+              float discR = max(uSize, 0.0018);
+              float haloR = max(discR * 3.8, 0.011);
               float rNorm = clamp(ang / max(haloR, 0.0001), 0.0, 1.0);
               float tightHalo = pow(max(1.0 - rNorm, 0.0001), 5.5) * step(ang, haloR) * 0.78;
-              float sharpDisc = smoothstep(discR * 1.14, discR * 0.68, ang);
-              col += uSunCol * (sharpDisc * 1.95 + tightHalo) * discVis;
+              float sharpDisc = smoothstep(discR * 1.18, discR * 0.72, ang);
+              col += uSunCol * (sharpDisc * 2.15 + tightHalo) * discVis;
             } else {
-              float disc = smoothstep(cos(uSize), cos(uSize * 0.8), ca) * discVis;
+              float discR = max(uSize, 0.0020);
+              float disc = smoothstep(cos(discR * 1.20), cos(discR * 0.80), ca) * discVis;
               col = mix(col, uSunCol * 3.2, disc);
             }
           }
@@ -501,33 +756,62 @@ Object.assign(PlanetSurfaceWorld.prototype, {
     });
     const dome = new THREE.Mesh(new THREE.SphereGeometry(280, 40, 24), mat);
     dome.renderOrder = -10;
+    dome.frustumCulled = false;
     this.skyMat = mat;
     this.skyDome = dome;
     this.worldGroup.add(dome);
 
     if (this.bodyId !== 'sun') {
       const isAirless = AIRLESS_SURFACE_WORLDS.has(this.bodyId);
-      const rng = makeRng(this.bodyId.charCodeAt(0) * 91);
-      const starR = 620; // strictly beyond all sky planets (max extent ~495) so opaque planets 100% occlude stars
-      const n = isAirless ? 1550 : 1100, pos = new Float32Array(n * 3);
-      for (let i = 0; i < n; i++) {
-        const th = rng() * Math.PI * 2, ph = Math.asin(rng()) * 0.98;
-        pos[i * 3] = Math.cos(th) * Math.cos(ph) * starR;
-        pos[i * 3 + 1] = Math.sin(ph) * starR + 4;
-        pos[i * 3 + 2] = Math.sin(th) * Math.cos(ph) * starR;
-      }
-      const g = new THREE.BufferGeometry();
-      g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      const starR = 620; // strictly beyond all sky planets (max extent ~527) so opaque planets 100% occlude stars
       const dayHidden = ['venus', 'titan', 'earth', 'mars'].includes(this.bodyId);
       const dimSky = ['jupiter', 'saturn', 'uranus', 'neptune'].includes(this.bodyId);
       const dayOp = isAirless ? 1.0 : dayHidden ? 0.0 : dimSky ? 0.42 : 0.9;
       this._dayStarOp = dayOp;
-      const pts = new THREE.Points(g, new THREE.PointsMaterial({ color: 0xf0f6ff, size: (isAirless ? 1.75 : 1.5) * (starR / 250), map: TEX_DOT, transparent: true, opacity: dayOp, depthTest: true, depthWrite: false, fog: false }));
-      pts.renderOrder = -9;
-      pts.visible = dayOp > 0.01;
-      this.skyStars = pts;
-      this.worldGroup.add(pts);
-      if (this.bodyId === 'haumea') this.skyAnims.push({ obj: pts, spinY: 0.14 });
+
+      // Unified One True Sky: shared GPU HYG starfield rotated to this world's true IAU pole & spin!
+      let pts = null;
+      if (typeof window !== 'undefined' && window.TRUE_SKY && typeof window.TRUE_SKY.createSharedStarPoints === 'function') {
+        pts = window.TRUE_SKY.createSharedStarPoints({
+          radius: starR,
+          scene: 'surface',
+          sizeScale: isAirless ? 1.02 : 0.94,
+          opacity: dayOp
+        });
+        if (pts) {
+          pts.matrixAutoUpdate = false;
+          pts.matrix.copy(this._surfaceSkyMat4 || _surfaceSkyMatrix(this.bodyId));
+          pts.matrixWorldNeedsUpdate = true;
+          pts.renderOrder = -9;
+          pts.visible = dayOp > 0.01;
+          this.skyStars = pts;
+          this.worldGroup.add(pts);
+        }
+      }
+      if (!pts) {
+        // Fallback only if TRUE_SKY not loaded
+        const rng = makeRng(this.bodyId.charCodeAt(0) * 91 + (this.bodyId.charCodeAt(1) || 7) * 31);
+        const n = isAirless ? 1550 : 1100, pos = new Float32Array(n * 3);
+        for (let i = 0; i < n; i++) {
+          const th = rng() * Math.PI * 2, ph = Math.asin(rng()) * 0.98;
+          pos[i * 3] = Math.cos(th) * Math.cos(ph) * starR;
+          pos[i * 3 + 1] = Math.sin(ph) * starR + 4;
+          pos[i * 3 + 2] = Math.sin(th) * Math.cos(ph) * starR;
+        }
+        const g = new THREE.BufferGeometry();
+        g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+        pts = new THREE.Points(g, new THREE.PointsMaterial({ color: 0xf0f6ff, size: (isAirless ? 1.75 : 1.5) * (starR / 250), map: TEX_DOT, transparent: true, opacity: dayOp, depthTest: true, depthWrite: false, fog: false }));
+        pts.renderOrder = -9;
+        pts.visible = dayOp > 0.01;
+        this.skyStars = pts;
+        this.worldGroup.add(pts);
+      }
+      if (this.bodyId === 'haumea' && pts) {
+        // Haumea's rapid 3.9-hour spin turns the real celestial sphere noticeably overhead!
+        pts.matrixAutoUpdate = true;
+        if (this._surfaceSkyMat4) pts.quaternion.setFromRotationMatrix(this._surfaceSkyMat4);
+        this.skyAnims.push({ obj: pts, spinY: 0.14 });
+      }
     }
   },
 
@@ -1025,7 +1309,7 @@ Object.assign(PlanetSurfaceWorld.prototype, {
         const hazeBandMat = new THREE.ShaderMaterial({
           side: THREE.BackSide, transparent: true, depthWrite: false, fog: false,
           uniforms: { uTime: GLOBAL_TIME, uSunDir: { value: this.sunDir.clone() } },
-          vertexShader: `varying vec3 vD; void main(){ vD = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+          vertexShader: `varying vec3 vD; void main(){ vec4 wp = modelMatrix * vec4(position, 1.0); vD = wp.xyz - cameraPosition; gl_Position = projectionMatrix * viewMatrix * wp; }`,
           fragmentShader: `
             uniform float uTime; uniform vec3 uSunDir; varying vec3 vD;
             void main() {
@@ -1042,8 +1326,10 @@ Object.assign(PlanetSurfaceWorld.prototype, {
         });
         const hazeShell = new THREE.Mesh(new THREE.SphereGeometry(268, 32, 18), hazeBandMat);
         hazeShell.renderOrder = -8;
+        hazeShell.frustumCulled = false;
         this.worldGroup.add(hazeShell);
         this._titanHazeMat = hazeBandMat;
+        this._titanHazeShell = hazeShell;
       } else {
         const tex = skyRingTex(false);
         const R = 60;
@@ -1054,7 +1340,9 @@ Object.assign(PlanetSurfaceWorld.prototype, {
     } else if (p === 'giantSun') {
       const c = makeCoronaSprite(130, 0xffd070, 1.1);
       c.position.copy(this.sunDir).multiplyScalar(240);
+      c.frustumCulled = false;
       this.worldGroup.add(c);
+      this._giantSunSprite = c;
     } else if (p === 'saturnRingsOverhead' || p === 'haumeaRingSky' || p === 'uranusVerticalRings') {
       const faint = p !== 'saturnRingsOverhead';
       const tex = skyRingTex(faint);
@@ -1769,6 +2057,7 @@ Object.assign(PlanetSurfaceWorld.prototype, {
     sunPt.frustumCulled = false;
     this.worldGroup.add(sunPt);
 
+    let zPlane = null;
     if (zodiacal) {
       const zMat = new THREE.ShaderMaterial({
         transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false,
@@ -1786,85 +2075,36 @@ Object.assign(PlanetSurfaceWorld.prototype, {
             gl_FragColor = vec4(col, 1.0);
           }`
       });
-      const zPlane = new THREE.Mesh(new THREE.PlaneGeometry(190, 48), zMat);
+      zPlane = new THREE.Mesh(new THREE.PlaneGeometry(190, 48), zMat);
       zPlane.position.copy(this.sunDir).multiplyScalar(dist + 4);
       zPlane.lookAt(0, 0, 0);
       zPlane.rotateZ(-0.26);
       zPlane.renderOrder = -7;
+      zPlane.frustumCulled = false;
       this.worldGroup.add(zPlane);
     }
+    this._pinpointSun = { mesh: sunPt, dist, zPlane };
   },
 
   _buildMilkyWayBand() {
-    // Rich luminous Milky Way starlight glow dome + dense galactic-plane star belt (strictly past r=220, inside r=280 sky dome)
-    const mat = new THREE.ShaderMaterial({
-      side: THREE.BackSide, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false,
-      vertexShader: `varying vec3 vD; void main(){ vD = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
-      fragmentShader: `
-        varying vec3 vD;
-        float h2(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-        float n2(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
-          return mix(mix(h2(i), h2(i + vec2(1.0, 0.0)), f.x), mix(h2(i + vec2(0.0, 1.0)), h2(i + vec2(1.0, 1.0)), f.x), f.y); }
-        float fbm(vec2 p){
-          float v = 0.0, a = 0.5;
-          for (int i = 0; i < 4; i++) { v += n2(p) * a; p *= 2.07; a *= 0.5; }
-          return v;
-        }
-        void main() {
-          vec3 d = normalize(vD);
-          float horiz = smoothstep(-0.02, 0.14, d.y);
-          if (horiz <= 0.001) discard;
-          // Tilted galactic plane arching gracefully over the forward sky
-          vec3 gN = normalize(vec3(0.46, 0.72, 0.52));
-          vec3 gU = normalize(cross(vec3(0.0, 1.0, 0.0), gN));
-          vec3 gV = cross(gN, gU);
-          float b = dot(d, gN);
-          float l = atan(dot(d, gV), dot(d, gU));
-          vec2 uv = vec2(l * 2.6, b * 7.5);
-          float cloud = fbm(uv + vec2(1.7, 3.1));
-          float detail = fbm(uv * 2.4 - vec2(4.2, 1.3));
-          float br = b / 0.055, bb = b / 0.19, bc = b / 0.085, bl = (l + 1.1) / 1.2;
-          float rift = smoothstep(0.36, 0.68, fbm(vec2(l * 4.2, b * 14.0) + 7.4)) * exp(-br * br);
-          float band = exp(-bb * bb) * (0.45 + 0.55 * cloud);
-          float core = exp(-bc * bc) * (0.35 + 0.65 * detail) * (1.0 - rift * 0.62);
-          float bulge = 0.72 + 0.42 * exp(-bl * bl);
-          vec3 outerC = vec3(0.38, 0.48, 0.78);
-          vec3 warmC = vec3(0.84, 0.74, 0.88);
-          vec3 coreC = vec3(0.95, 0.88, 0.96);
-          vec3 col = mix(outerC, warmC, smoothstep(0.25, 0.75, cloud)) * band * 0.24
-                   + coreC * core * 0.22;
-          gl_FragColor = vec4(col * bulge * horiz, 1.0);
-        }`
-    });
-    const mwDome = new THREE.Mesh(new THREE.SphereGeometry(640, 36, 20), mat);
-    mwDome.renderOrder = -8;
-    this.worldGroup.add(mwDome);
-
-    const rng = makeRng(this.bodyId.charCodeAt(0) * 173 + 29);
-    const gN = new THREE.Vector3(0.46, 0.72, 0.52).normalize();
-    const gU = new THREE.Vector3(0, 1, 0).cross(gN).normalize();
-    const gV = new THREE.Vector3().crossVectors(gN, gU);
-    const mwR = 600;
-    const n = 720;
-    const pos = new Float32Array(n * 3);
-    const p = new THREE.Vector3();
-    let w = 0;
-    for (let i = 0; i < n * 2 && w < n; i++) {
-      const l = rng() * Math.PI * 2;
-      const spread = (rng() + rng() + rng() - 1.5) * 0.24;
-      const cl = Math.cos(l), sl = Math.sin(l), cb = Math.cos(spread), sb = Math.sin(spread);
-      p.set(0, 0, 0).addScaledVector(gU, cl * cb).addScaledVector(gV, sl * cb).addScaledVector(gN, sb);
-      if (p.y < 0.03) continue;
-      pos[w * 3] = p.x * mwR;
-      pos[w * 3 + 1] = p.y * mwR;
-      pos[w * 3 + 2] = p.z * mwR;
-      w++;
+    // Unified One True Sky: baked real 60°-tilted Galactic Milky Way dome oriented identically to this world's true stars!
+    if (typeof window !== 'undefined' && window.TRUE_SKY && typeof window.TRUE_SKY.createSharedMilkyWayDome === 'function') {
+      const mwDome = window.TRUE_SKY.createSharedMilkyWayDome({
+        radius: 640,
+        additive: true,
+        horizonFade: true,
+        gain: 1.15,
+        opacity: this._dayStarOp ?? 0.9
+      });
+      if (mwDome) {
+        if (this._surfaceSkyMat4) mwDome.quaternion.setFromRotationMatrix(this._surfaceSkyMat4);
+        mwDome.renderOrder = -8;
+        mwDome.visible = (this._dayStarOp ?? 0.9) > 0.01;
+        this.skyMwDome = mwDome;
+        this.worldGroup.add(mwDome);
+        return;
+      }
     }
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(pos.subarray(0, w * 3), 3));
-    const pts = new THREE.Points(g, new THREE.PointsMaterial({ color: 0xf4efff, size: 1.35 * (mwR / 252), map: TEX_DOT, transparent: true, opacity: 0.78, depthTest: true, depthWrite: false, fog: false }));
-    pts.renderOrder = -8;
-    this.worldGroup.add(pts);
   },
 
   // Lens-flare occlusion: march toward the sun over the heightfield, so the
@@ -1960,7 +2200,7 @@ Object.assign(PlanetSurfaceWorld.prototype, {
       flare: this.vista?.flare ?? b.flare,
       blueSunset: 0,
       night: 0,
-      starOp: this.skyStars?.material ? this.skyStars.material.opacity : (this._dayStarOp ?? 0),
+      starOp: this.skyStars?.material?.uniforms?.uOpacity ? this.skyStars.material.uniforms.uOpacity.value : (this.skyStars?.material ? this.skyStars.material.opacity : (this._dayStarOp ?? 0)),
       horizonShade: 1.0,
       brightDay: isBrightDay ? 1.0 : 0.0,
       headlamp: dayHeadlamp,
@@ -2388,8 +2628,16 @@ Object.assign(PlanetSurfaceWorld.prototype, {
     }
     if (this.seaMat?.uniforms?.uFog) this.seaMat.uniforms.uFog.value.copy(s.skyHoriz);
     if (this.skyStars?.material) {
-      this.skyStars.material.opacity = s.starOp;
+      if (this.skyStars.material.uniforms?.uOpacity) {
+        this.skyStars.material.uniforms.uOpacity.value = s.starOp;
+      } else {
+        this.skyStars.material.opacity = s.starOp;
+      }
       this.skyStars.visible = s.starOp > 0.01;
+    }
+    if (this.skyMwDome?.material?.uniforms?.uOpacity) {
+      this.skyMwDome.material.uniforms.uOpacity.value = s.starOp;
+      this.skyMwDome.visible = s.starOp > 0.01;
     }
     if (this.vista) this.vista.flare = s.flare;
     if (this.astronaut?.setHeadlamp) this.astronaut.setHeadlamp(s.headlamp);
@@ -2620,6 +2868,17 @@ Object.assign(PlanetSurfaceWorld.prototype, {
     if (this._moonEarthSun && this._moonEarthPos) {
       this._computeMoonEarthSunDir(this._moonEarthPos, this._moonEarthSun.value);
     }
+    if (this.skyStars?.userData?.trueSkyStars && this.bodyId !== 'haumea') {
+      const clk = typeof window !== 'undefined' ? window.ODYSSEY_CLOCK : null;
+      const curJd = (clk && typeof clk.jd === 'number') ? clk.jd : null;
+      if (curJd !== null && (this._lastSkyJd == null || Math.abs(curJd - this._lastSkyJd) > 5e-5)) {
+        this._lastSkyJd = curJd;
+        this._surfaceSkyMat4 = _surfaceSkyMatrix(this.bodyId, this._surfaceSkyMat4 || new THREE.Matrix4());
+        this.skyStars.matrix.copy(this._surfaceSkyMat4);
+        this.skyStars.matrixWorldNeedsUpdate = true;
+        if (this.skyMwDome) this.skyMwDome.quaternion.setFromRotationMatrix(this._surfaceSkyMat4);
+      }
+    }
     this._stepSkyTransition(dt);
     this._updateAlienWeather(dt, t);
     this._updateSkyEvents(dt, t);
@@ -2665,6 +2924,20 @@ Object.assign(PlanetSurfaceWorld.prototype, {
 // Cleanly dismiss atmospheric discovery badge & Titan haze uniform ref on surface exit
 const _origSurfaceExitV7 = PlanetSurfaceWorld.prototype.exit;
 PlanetSurfaceWorld.prototype.exit = function () {
+  if ((this.bodyId === 'exo_trappist1e' || this.bodyId === 'exo_proxima_b' || this.bodyId === 'exo_kepler186f') && typeof window !== 'undefined' && window.TRUE_SKY) {
+    const prev = this._prevTrueSkyStar || 'sol';
+    if (prev === 'sol') window.TRUE_SKY.resetObserverToSol?.();
+    else window.TRUE_SKY.setObserverStar?.(prev);
+  }
+  this._prevTrueSkyStar = null;
+  this._lastSkyJd = null;
+  this.skyDome = null;
+  this.skyStars = null;
+  this.skyMwDome = null;
+  this._titanHazeShell = null;
+  this._pinpointSun = null;
+  this._giantSunSprite = null;
+  this._surfaceSkyMat4 = null;
   this._titanHazeMat = null;
   this._moonEarthSun = null;
   this._moonEarthPos = null;

@@ -437,7 +437,11 @@ function beginAtmosphericDescent(base) {
   updateControlVisibility();
   audio.entry();
   const meta = getBodyMeta(base.bodyId);
-  const quizActive = typeof V5Learning !== 'undefined' && V5Learning.startDescentQuiz(base, () => {
+  // v14.0 Uninterrupted Landing: Descent Clearance quiz is strictly opt-in (SAVE.descentQuizEnabled === true)
+  // and never interrupts First Light, so tapping Land arcs directly into the world without a popup wall.
+  const firstLightActive = typeof FirstLight !== 'undefined' && !!FirstLight.active;
+  const wantDescentQuiz = !firstLightActive && SAVE.descentQuizEnabled === true && SAVE.descentQuizOn !== false;
+  const quizActive = wantDescentQuiz && typeof V5Learning !== 'undefined' && V5Learning.startDescentQuiz(base, () => {
     if (G.phase === 'descent' && G.curBase === base) enterPlanetSurface(base);
   });
   const ATMO_WORLDS = new Set(['earth', 'mars', 'venus', 'titan', 'jupiter', 'saturn', 'uranus', 'neptune', 'pluto', 'triton', 'sun']);
@@ -449,6 +453,28 @@ function beginAtmosphericDescent(base) {
       ? `Entering <b>${dispPoss}</b> atmosphere…`
       : `Descending toward <b>${dispPoss}</b> surface…`;
   showBanner(descentMsg, quizActive ? 2.2 : DESCENT_TIME + 0.35);
+}
+
+// v14.0: Keep Settings #set-descent-quiz checkbox synced with opt-in SAVE.descentQuizEnabled (default false)
+if (typeof document !== 'undefined') {
+  const _syncDescentQuizOptIn = () => {
+    const cb = typeof $ === 'function' ? $('set-descent-quiz') : document.getElementById('set-descent-quiz');
+    if (!cb) return;
+    const enabled = typeof SAVE !== 'undefined' && SAVE.descentQuizEnabled === true;
+    cb.checked = enabled;
+    if (!cb.dataset.v14Bound) {
+      cb.dataset.v14Bound = '1';
+      cb.addEventListener('change', e => {
+        if (typeof SAVE === 'undefined') return;
+        const on = !!e.target.checked;
+        SAVE.descentQuizEnabled = on;
+        SAVE.descentQuizOn = on;
+        if (typeof persistSave === 'function') persistSave();
+      });
+    }
+  };
+  setTimeout(_syncDescentQuizOptIn, 0);
+  document.querySelector('#title details.grownups')?.addEventListener('toggle', _syncDescentQuizOptIn);
 }
 
 function enterPlanetSurface(base) {
@@ -486,7 +512,7 @@ function enterPlanetSurface(base) {
   const unch = fogStats ? (fogStats.unexploredFeatures ?? ((fogStats.landmarksUnexplored || 0) + (fogStats.experimentsUnexplored || 0))) : 0;
   if (unch > 0 && !window.DiscoveryFog?.isEducatorRevealAll?.()) {
     showBanner(`<b>${meta.name}</b> · ${unch} uncharted signal${unch === 1 ? '' : 's'} detected`, 2.8);
-    speech.say(`Touchdown on ${meta.name}. Explore ${unch} uncharted signal${unch === 1 ? '' : 's'} to unlock discoveries!`, { pitch: 1.1 });
+    speech.say(`Touchdown on ${meta.name}. Explore uncharted signals to unlock discoveries!`, { pitch: 1.1 });
   } else {
     showBanner(`<b>${meta.name}</b> · Tap anywhere to explore`, 2.8);
     speech.say(`Touchdown on ${meta.name}. Explore ${meta.landmark}!`, { pitch: 1.1 });
@@ -555,16 +581,41 @@ function leaveSurfaceToSpace(instant = false) {
   if (wasExo) {
     G.curBase = null;
   } else if (G.curBase) {
-    const arr = computeArrivalPose(world, signatures, { kind: 'world', id: G.curBase.bodyId });
-    if (arr) {
-      G.pos.copy(arr.pos);
-      G.alt = arr.pos.y;
-      G.heading = arr.heading + 0.9;
-      frameSpaceCameraOn(arr.center, camDistFor({ kind: 'world', id: G.curBase.bodyId }), G.curBase.bodyId === 'saturn' ? 0.30 : 0.22);
+    if (G.curBase.bodyId === 'comet_67p' && typeof CosmicEvents !== 'undefined' && typeof CosmicEvents.getCometTarget === 'function') {
+      const ct = CosmicEvents.getCometTarget('comet_67p');
+      if (ct?.worldPos) {
+        // Place ship cleanly outside the 24 u landing prompt radius (d ≈ 31.4 u) and depart gently
+        // tangentially so microgravity liftoff never re-enters the 24 u prompt or spikes interplanetary speed!
+        const isPort = typeof window !== 'undefined' && window.innerWidth < window.innerHeight;
+        G.pos.set(ct.worldPos.x + 22, ct.worldPos.y + (isPort ? -4.5 : 3.5), ct.worldPos.z + 22);
+        G.alt = G.pos.y;
+        const toCometYaw = Math.atan2(ct.worldPos.x - G.pos.x, ct.worldPos.z - G.pos.z);
+        G.heading = toCometYaw + Math.PI * 0.52;
+        frameSpaceCameraOn(ct.worldPos, 5.6, isPort ? 0.06 : 0.16, isPort ? -0.08 : -0.56);
+      }
+    } else {
+      const arr = computeArrivalPose(world, signatures, { kind: 'world', id: G.curBase.bodyId });
+      if (arr) {
+        G.pos.copy(arr.pos);
+        G.alt = arr.pos.y;
+        G.heading = arr.heading + 0.9;
+        frameSpaceCameraOn(arr.center, camDistFor({ kind: 'world', id: G.curBase.bodyId }), G.curBase.bodyId === 'saturn' ? 0.30 : 0.22);
+      }
+      selectTarget('world', G.curBase.bodyId, true);
     }
     ship.root.position.copy(G.pos);
     ship.root.rotation.set(0, G.heading, 0);
-    selectTarget('world', G.curBase.bodyId, true);
+  }
+  if (typeof eveHud !== 'undefined' && eveHud) {
+    if (eveHud._prevShipPos) eveHud._prevShipPos.copy(G.pos);
+    if (eveHud._adjPrevPos) eveHud._adjPrevPos.copy(G.pos);
+    eveHud._hasPrevShipPos = true;
+    eveHud._emaSpeedKms = 0;
+    eveHud._lastTrueSpeedKms = 0;
+    eveHud._lastSpeedFrameT = typeof GLOBAL_TIME !== 'undefined' ? GLOBAL_TIME.value : -1;
+    eveHud._captureEaseT = 0;
+    const slBox = typeof document !== 'undefined' ? document.getElementById('hud-scale-lens-box') : null;
+    if (slBox) slBox.classList.add('hidden');
   }
   ship.setPilotVisible(true);
   astronaut.root.visible = false;
@@ -574,5 +625,6 @@ function leaveSurfaceToSpace(instant = false) {
   G.nextBase = findNextUnexploredBase();
   updateControlVisibility();
   renderNavigators();
+  if (typeof eveHud !== 'undefined' && eveHud?.updateShipHud) eveHud.updateShipHud();
   audio.liftoff();
 }

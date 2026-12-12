@@ -19,6 +19,7 @@ const _PROX_HARMONIC_WORLDS = [
   { id: 'neptune', pitch: 0.841, outerMul: 5.5, innerMul: 2.2, minOuter: 75,  weight: 0.65 }
 ];
 let spaceSpeedField = null;
+let _harmonicesAccum = 0.1;
 
 function updateRoam(dt, t) {
   if (_descentFX?.visible || _descentState.active) hideDescentFX();
@@ -189,14 +190,14 @@ function updateRoam(dt, t) {
     || (typeof V5Flight !== 'undefined' && V5Flight.gp?.boost)
   );
   let cometSpeedCap = Infinity;
-  if (cometDist < 48 && !cometBoostHeld) {
-    const uIn = clamp((cometDist - 10) / 15, 0, 1);
+  if (cometDist < 140 && !cometBoostHeld) {
+    const uIn = clamp((cometDist - 10) / 46, 0, 1);
     const sIn = uIn * uIn * (3 - 2 * uIn);
-    const innerSpd = lerp(14, 25, sIn) * cruiseMul * flMul;
-    if (cometDist <= 25) {
+    const innerSpd = lerp(14, 24, sIn) * cruiseMul * flMul;
+    if (cometDist <= 56) {
       cometSpeedCap = innerSpd;
     } else {
-      const uOut = clamp((cometDist - 25) / 23, 0, 1);
+      const uOut = clamp((cometDist - 56) / 84, 0, 1);
       const sOut = uOut * uOut * (3 - 2 * uOut);
       cometSpeedCap = maxSpd > innerSpd
         ? innerSpd * Math.pow(maxSpd / Math.max(1, innerSpd), sOut)
@@ -542,7 +543,8 @@ function updateRoam(dt, t) {
     let approachBrakeK = 0;
     let captureRec = null;
     let captureDist = Infinity;
-    {
+    const _witnessHolding = !!(window.WitnessPoints?.active || window.WitnessPoints?.pickerOpen);
+    if (!_witnessHolding) {
       const nowMs = performance.now();
       const vCurX = typeof V5Flight !== 'undefined' && V5Flight.vel3 ? V5Flight.vel3.x : fx_ * G.speed;
       const vCurY = typeof V5Flight !== 'undefined' && V5Flight.vel3 ? V5Flight.vel3.y : 0;
@@ -625,6 +627,35 @@ function updateRoam(dt, t) {
         }
       }
 
+      // Head-on approach braking for live Comet 67P & Halley nuclei so steering straight at the rock
+      // slows smoothly to a safe hover outside the nucleus rather than slamming through it!
+      for (const cRec of [_c67p, _cHalley]) {
+        if (!cRec?.worldPos || cRec.group?.visible === false) continue;
+        const toX = cRec.worldPos.x - G.pos.x;
+        const toY = cRec.worldPos.y - G.pos.y;
+        const toZ = cRec.worldPos.z - G.pos.z;
+        const dist = Math.hypot(toX, toY, toZ);
+        if (dist < 1e-4 || dist >= 16) continue;
+        const cMinR = (cRec.radius || 1.68) * 1.45 + 1.85;
+        const invD = 1 / dist;
+        const tX = toX * invD, tY = toY * invD, tZ = toZ * invD;
+        const closeVel = vDirX * tX + vDirY * tY + vDirZ * tZ;
+        const closeWant = wDirX * tX + wDirY * tY + wDirZ * tZ;
+        const closing = Math.max(closeVel, closeWant);
+        if (closing <= 0.45) continue;
+        const alignCos = clamp(closeVel > 0.45 ? closeVel : closeWant, 0, 1);
+        const missD = dist * Math.sqrt(Math.max(0, 1 - alignCos * alignCos));
+        // Only brake true head-on collision trajectories aimed inside the rock clearance cone (never stalls tangential flybys!)
+        if (missD >= cMinR * 0.72) continue;
+        const u = clamp((dist - (cMinR + 0.2)) / Math.max(2.0, 13.5 - cMinR), 0, 1);
+        const s = u * u * (3 - 2 * u);
+        const capSpd = lerp(0.0, maxSpd, Math.pow(s, 0.85));
+        if (capSpd < bestApproachCap) {
+          bestApproachCap = capSpd;
+          approachBrakeK = Math.max(approachBrakeK, lerp(7.2, 3.8, s));
+        }
+      }
+
       if (soiRec && (eveHud?.selected?.kind !== 'world' || eveHud?.selected?.id !== soiRec.id)) {
         selectTarget('world', soiRec.id, true);
         // Immediately switch speedometer reference from host planet to lunar local scale on SOI handoff!
@@ -642,7 +673,7 @@ function updateRoam(dt, t) {
       }
     }
 
-    if (captureRec) {
+    if (captureRec && !_witnessHolding) {
       const preCapKms = eveHud?._emaSpeedKms || eveHud?._lastTrueSpeedKms || 0;
       selectTarget('world', captureRec.id, true);
       if (eveHud && captureRec.parentId) eveHud._lastOrbitBodyId = null;
@@ -774,6 +805,40 @@ function updateRoam(dt, t) {
           }
           V5Flight.vel3.multiplyScalar(0.82);
           V5Flight._wThrottle = Math.min(V5Flight._wThrottle || 0, 0.15);
+          G.speed = Math.hypot(V5Flight.vel3.x, V5Flight.vel3.z);
+        } else {
+          G.speed = Math.min(Math.abs(G.speed), 0.2);
+        }
+      }
+    }
+    // Solid 3D spherical clearance around Comet 67P & Halley nuclei so the ship never clips solid rock!
+    for (const cRec of [_c67p, _cHalley]) {
+      if (!cRec?.worldPos || cRec.group?.visible === false) continue;
+      const cMinR = (cRec.radius || 1.68) * 1.45 + 1.85;
+      const dx = G.pos.x - cRec.worldPos.x;
+      const dy = G.pos.y - cRec.worldPos.y;
+      const dz = G.pos.z - cRec.worldPos.z;
+      const d = Math.hypot(dx, dy, dz);
+      if (d < cMinR) {
+        let nx = 0, ny = 1, nz = 0;
+        if (d > 0.001) {
+          nx = dx / d; ny = dy / d; nz = dz / d;
+          const push = cMinR - d;
+          G.pos.x += nx * push;
+          G.pos.y += ny * push;
+          G.pos.z += nz * push;
+        } else {
+          G.pos.y += cMinR;
+        }
+        G.alt = G.pos.y;
+        if (typeof V5Flight !== 'undefined' && V5Flight.vel3) {
+          const vn = V5Flight.vel3.x * nx + V5Flight.vel3.y * ny + V5Flight.vel3.z * nz;
+          if (vn < 0) {
+            V5Flight.vel3.x -= nx * vn;
+            V5Flight.vel3.y -= ny * vn;
+            V5Flight.vel3.z -= nz * vn;
+          }
+          V5Flight.vel3.multiplyScalar(0.84);
           G.speed = Math.hypot(V5Flight.vel3.x, V5Flight.vel3.z);
         } else {
           G.speed = Math.min(Math.abs(G.speed), 0.2);
@@ -915,6 +980,65 @@ function updateRoam(dt, t) {
     proximityStrength: proxStrength,
     proximityPitch: proxPitch
   });
+
+  // Harmonices Mundi real orbital-resonance soundtrack telemetry hook (~10 Hz, zero GC allocations)
+  _harmonicesAccum += dt;
+  if (_harmonicesAccum >= 0.1 && typeof audio !== 'undefined' && typeof audio.updateHarmonices === 'function') {
+    _harmonicesAccum = 0;
+    const rScene = G.pos.length();
+    const helioAU = typeof sceneRadiusToRealAU === 'function' ? sceneRadiusToRealAU(rScene) : (rScene / 814);
+    let nearestBodyId = null;
+    if (orbitPilot.active && orbitPilot.target?.kind === 'world' && orbitPilot.target.id) {
+      nearestBodyId = orbitPilot.target.id;
+    } else if (world?.bodies) {
+      let bestNorm = 1.0;
+      for (const rec of world.bodies.values()) {
+        if (!rec.worldPos) continue;
+        const id = rec.id;
+        const dx = G.pos.x - rec.worldPos.x;
+        const dy = G.pos.y - rec.worldPos.y;
+        const dz = G.pos.z - rec.worldPos.z;
+        const d = Math.hypot(dx, dy, dz);
+        if (id === 'comet' && d > 60) continue;
+        const r = rec.radius || 5;
+        let soiR;
+        if (id === 'jupiter') soiR = Math.max(480, r * 9.5);
+        else if (id === 'saturn') soiR = Math.max(460, r * 9.5);
+        else if (id === 'uranus' || id === 'neptune') soiR = Math.max(360, r * 11.0);
+        else if (id === 'pluto') soiR = Math.max(320, r * 16.0);
+        else if (id === 'sun') soiR = Math.max(340, r * 4.8);
+        else if (rec.parentId) soiR = Math.max(85, r * 8.5);
+        else soiR = Math.max(180, r * 10.0);
+        if (d < soiR) {
+          const norm = d / soiR;
+          if (norm < bestNorm) {
+            bestNorm = norm;
+            nearestBodyId = id;
+          }
+        }
+      }
+    }
+    let activeExoSysId = null;
+    if (typeof galaxyExplorer !== 'undefined' && galaxyExplorer?.active
+      && (galaxyExplorer.view === 'exoplanets' || galaxyExplorer.view === 'wonders')) {
+      activeExoSysId = galaxyExplorer.subId || null;
+    } else if (rScene > 9500 && typeof SCZ_INTERSTELLAR_STARS !== 'undefined' && Array.isArray(SCZ_INTERSTELLAR_STARS)) {
+      let bestExoD = 3600;
+      for (let i = 0; i < SCZ_INTERSTELLAR_STARS.length; i++) {
+        const s = SCZ_INTERSTELLAR_STARS[i];
+        if (!s || s.kind !== 'exoplanet' || !s.sysId || !s.pos) continue;
+        const ed = Math.hypot(G.pos.x - s.pos[0], G.pos.y - s.pos[1], G.pos.z - s.pos[2]);
+        if (ed < bestExoD) {
+          bestExoD = ed;
+          activeExoSysId = s.sysId;
+        }
+      }
+    }
+    const jd = (typeof window !== 'undefined' && window.ODYSSEY_CLOCK && Number.isFinite(window.ODYSSEY_CLOCK.jd))
+      ? window.ODYSSEY_CLOCK.jd
+      : (world?.simUtcMs ? (world.simUtcMs / 86400000 + 2440587.5) : (Date.now() / 86400000 + 2440587.5));
+    audio.updateHarmonices(G.pos, nearestBodyId, helioAU, jd, activeExoSysId);
+  }
 
   // Triple-nozzle continuous silky ion vapor wake (active at ALL forward speeds including cislunar 1-3 u/s; suppressed while reversing!)
   G.trailT -= dt;
@@ -1538,14 +1662,32 @@ function updateDescent(dt, t) {
 function updateLiftoff(dt, t) {
   if (window.ObjectTracker?.active) window.ObjectTracker.release({ reason: 'liftoff', silent: true });
   if (_descentFX?.visible || _descentState.active) hideDescentFX();
+  const isMicroComet = G.curBase?.bodyId === 'comet_67p';
   const u = clamp(G.phaseT / 0.55, 0, 1);
   const fwdX = Math.sin(G.heading), fwdZ = Math.cos(G.heading);
-  G.pos.x += fwdX * 18 * dt; G.pos.z += fwdZ * 18 * dt;
+  const liftSpd = isMicroComet ? 4.5 : 18;
+  G.pos.x += fwdX * liftSpd * dt; G.pos.z += fwdZ * liftSpd * dt;
   ship.root.position.copy(G.pos);
-  ship.update(t, { thrust: 1.1, pitch: -0.16 * (1 - u), landed: false, boost: true });
+  ship.update(t, { thrust: isMicroComet ? 0.45 : 1.1, pitch: -0.16 * (1 - u), landed: false, boost: !isMicroComet });
   if (u >= 1) {
-    G.phase = 'roam'; G.phaseT = 0; G.speed = 16;
-    if (G.curBase) orbitPilot.engage({ kind: 'world', id: G.curBase.bodyId }, G.pos, world, signatures);
+    G.phase = 'roam'; G.phaseT = 0; G.speed = isMicroComet ? 0 : 16;
+    if (isMicroComet) {
+      if (typeof V5Flight !== 'undefined' && V5Flight.vel3) {
+        V5Flight.vel3.set(0, 0, 0);
+        V5Flight.climbRate = 0;
+        V5Flight._wThrottle = 0;
+      }
+      if (typeof eveHud !== 'undefined' && eveHud) {
+        if (eveHud._prevShipPos) eveHud._prevShipPos.copy(G.pos);
+        if (eveHud._adjPrevPos) eveHud._adjPrevPos.copy(G.pos);
+        eveHud._hasPrevShipPos = true;
+        eveHud._emaSpeedKms = 0;
+        eveHud._lastTrueSpeedKms = 0;
+        eveHud._lastSpeedFrameT = typeof GLOBAL_TIME !== 'undefined' ? GLOBAL_TIME.value : -1;
+      }
+    } else if (G.curBase) {
+      orbitPilot.engage({ kind: 'world', id: G.curBase.bodyId }, G.pos, world, signatures);
+    }
     updateControlVisibility();
   }
 }
@@ -1772,6 +1914,25 @@ function updateSpaceCamera(dt, t) {
     const fovRate = G.fovTarget > camera.fov ? 7.6 : 4.0;
     camera.fov = damp(camera.fov, G.fovTarget, fovRate, dt);
     camera.updateProjectionMatrix();
+  }
+  // Prevent chase camera from ever sweeping inside Comet 67P / Halley solid nuclei during close flybys
+  if (G.state === 'run' && G.phase === 'roam' && !warpDrive.active) {
+    const _c67Cam = world?.comet67PRec;
+    if (_c67Cam?.worldPos && _c67Cam.group?.visible !== false) {
+      const cCamMin = (_c67Cam.radius || 1.68) * 1.45 + 1.45;
+      const cdx = G.camPos.x - _c67Cam.worldPos.x;
+      const cdy = G.camPos.y - _c67Cam.worldPos.y;
+      const cdz = G.camPos.z - _c67Cam.worldPos.z;
+      const cd = Math.hypot(cdx, cdy, cdz);
+      if (cd < cCamMin) {
+        if (cd > 0.001) {
+          const inv = cCamMin / cd;
+          G.camPos.set(_c67Cam.worldPos.x + cdx * inv, _c67Cam.worldPos.y + cdy * inv, _c67Cam.worldPos.z + cdz * inv);
+        } else {
+          G.camPos.y += cCamMin;
+        }
+      }
+    }
   }
   camera.position.copy(G.camPos);
   const rmShake = PLATFORM.reducedMotion || (typeof ComfortUI !== 'undefined' && ComfortUI.isReducedMotion?.());

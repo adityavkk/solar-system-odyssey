@@ -350,20 +350,25 @@ class SpaceSpeedField {
     this._smoothOverdrive = 0;
   }
 
-  update(dt, { pos, vel, speedRatio = 0, thrust = 0, boost = false, overdrive = 0, visible = true, accentHex = 0x6ee7ff } = {}) {
+  update(dt, { pos, vel, speed, speedRatio = 0, thrust = 0, boost = false, overdrive = 0, visible = true, accentHex = 0x6ee7ff } = {}) {
     if (!this.mesh) return;
     const ec = typeof window !== 'undefined' ? window.EngineConfig?.v : null;
     const streakScale = ec?.speedStreaks ?? 1;
     if (!visible || !pos || streakScale <= 0.01) {
+      this._smoothAlpha = 0;
       this.mesh.visible = false;
       return;
     }
-    this.mesh.visible = true;
     const rm = typeof ComfortUI !== 'undefined' && ComfortUI.isReducedMotion?.();
     const vx = vel ? vel.x : 0;
     const vy = vel ? vel.y : 0;
     const vz = vel ? vel.z : 0;
     const vMag = Math.hypot(vx, vy, vz);
+    const effSpeed = Math.max(vMag, typeof speed === 'number' ? speed : 0);
+    const odGoal = clamp(overdrive || 0, 0, 1);
+    const inCalmOrbit = typeof orbitPilot !== 'undefined' && !!orbitPilot.active && !boost && odGoal <= 0.05;
+    const quietOrbitOrParked = inCalmOrbit || (effSpeed < 18 && !boost && odGoal <= 0.05);
+
     if (vMag > 0.02) {
       const inv = 1 / vMag;
       this._velDir.x = lerp(this._velDir.x, vx * inv, clamp(dt * 10, 0, 1));
@@ -372,14 +377,14 @@ class SpaceSpeedField {
       if (this._velDir.lengthSq() > 1e-6) this._velDir.normalize();
     }
 
-    // Visual parallax scroll speed: turns cislunar cruise into crisp 3D motion parallax
-    // and dramatically accelerates during Boost/Overdrive (+34, max 84)!
-    const odGoal = clamp(overdrive || 0, 0, 1);
+    // Quiet orbital contemplation (speed < 18 or calm orbit): fade streaks cleanly to 0 & hide mesh.
+    // Ignite dynamically above cruise threshold (>= 18 u/s) or during boost / overdrive / warp.
     const normSpd = clamp(Math.max(speedRatio, thrust * 0.68), 0, 1.45);
-    const activeMove = thrust > 0.34 || boost || odGoal > 0.05 || speedRatio > 0.34;
+    const speedRamp = (boost || odGoal > 0.05) ? 1.0 : clamp((effSpeed - 18) / 18, 0, 1);
+    const activeMove = !quietOrbitOrParked && (speedRamp > 0.01 || boost || odGoal > 0.05);
     const boostScroll = boost ? (34.0 + odGoal * 18.0) : (odGoal * 24.0);
-    const visRate = vMag > 0.02
-      ? (rm ? clamp(vMag * 2.0, 1.5, 14) : (activeMove ? clamp(vMag * 6.4 + normSpd * 18.0 + boostScroll, 4.0, 84.0) : clamp(vMag * 2.2, 0.6, 5.0)))
+    const visRate = activeMove && vMag > 0.02
+      ? (rm ? clamp(vMag * 2.0, 1.5, 14) : clamp(vMag * 6.4 + normSpd * 18.0 + boostScroll, 4.0, 84.0))
       : 0;
     if (visRate > 0.01 && dt > 0) {
       this._scroll.addScaledVector(this._velDir, visRate * dt);
@@ -397,13 +402,20 @@ class SpaceSpeedField {
         : Math.min(5.5, lerp(0.14, 2.20, clamp(normSpd * 0.85 + thrust * 0.25, 0, 1.15)) + boostLen));
     const goalLen = rawGoalLen * clamp(streakScale, 0.25, 2.0);
     const rawGoalAlpha = !activeMove
-      ? 0.14
-      : clamp((rm ? 0.14 : 0.22) + normSpd * (rm ? 0.18 : 0.40) + (boost ? 0.20 : 0) + odGoal * 0.10, 0.12, rm ? 0.34 : 0.78);
+      ? 0.0
+      : clamp(((rm ? 0.14 : 0.22) + normSpd * (rm ? 0.18 : 0.40) + (boost ? 0.20 : 0) + odGoal * 0.10) * speedRamp, 0, rm ? 0.34 : 0.78);
     const goalAlpha = clamp(rawGoalAlpha * clamp(streakScale, 0, 1.4), 0, rm ? 0.36 : 0.84);
     this._smoothLen = damp(this._smoothLen, goalLen, 6.8, dt);
-    this._smoothAlpha = damp(this._smoothAlpha, goalAlpha, 5.8, dt);
+    this._smoothAlpha = damp(this._smoothAlpha, goalAlpha, activeMove ? 5.8 : 9.0, dt);
     this._smoothBoost = damp(this._smoothBoost, boost ? 1 : 0, 7.2, dt);
     this._smoothOverdrive = damp(this._smoothOverdrive, odGoal, 7.2, dt);
+
+    if (this._smoothAlpha < 0.004) {
+      this._smoothAlpha = 0;
+      this.mesh.visible = false;
+      return;
+    }
+    this.mesh.visible = true;
 
     const u = this.mat.uniforms;
     u.uAnchor.value.copy(pos);

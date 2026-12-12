@@ -113,7 +113,8 @@
           skyHighScore: 0,
           tracks: { astronomy: true, geography: true, physics: true, math: true, words: true, nature: true, culture: true },
           trackMastery: {},
-          descentQuizOn: true,
+          descentQuizOn: false,
+          descentQuizEnabled: false,
           launchedMissions: {},
           coresDrilled: {},
           seismicDone: {},
@@ -1296,7 +1297,7 @@
 
       const showCodeArea = _importOpen || !!_lastCodeText;
       const codePlaceholder = _importOpen
-        ? 'Paste an Odyssey / SSO12 save code or JSON backup here...'
+        ? 'Paste an Odyssey save code or JSON backup here...'
         : 'Generated save code appears here';
 
       el.innerHTML = `
@@ -1498,7 +1499,7 @@
         camEl: 0.18,
         camDistMul: 1.05,
         dwellSec: 13.0,
-        narration: 'Valles Marineris Valles Marineris is a colossal tectonic canyon system 4,000 km long — wide enough to stretch across the entire United States!',
+        narration: 'Valles Marineris is a colossal tectonic canyon system 4,000 km long — wide enough to stretch across the entire United States!',
         subtitle: 'Valles Marineris slashes across Mars for 4,000 kilometers — a colossal tectonic canyon system wide enough to span the entire United States.'
       },
       {

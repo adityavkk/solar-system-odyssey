@@ -121,6 +121,11 @@ const CosmicEvents = (() => {
     }
   };
 
+  // Register dedicated Comet 67P surface spec alongside Halley's Comet (zero mutation of SURFACE_SPECS.comet)
+  if (typeof SURFACE_SPECS !== 'undefined' && !SURFACE_SPECS.comet_67p) {
+    SURFACE_SPECS.comet_67p = Object.assign({}, SURFACE_SPECS.comet || {}, COMET_SURFACE_SPEC.comet_67p);
+  }
+
   // Safe context resolvers
   function _getWorld(ctx) {
     return ctx?.world || (typeof world !== 'undefined' ? world : null);
@@ -157,17 +162,19 @@ const CosmicEvents = (() => {
     st.id = 'v12-cosmic-events-css';
     st.textContent = `
       #v12-eclipse-toast {
-        position: fixed; left: 50%; bottom: calc(82px + var(--safe-b, 0px));
+        position: fixed; left: 50%; bottom: calc(96px + var(--safe-b, 0px));
         transform: translateX(-50%) translateY(10px); z-index: 30;
         display: inline-flex; align-items: center; gap: 12px; flex-wrap: wrap; justify-content: center;
-        padding: 9px 14px 9px 16px; border-radius: 999px;
-        background: rgba(6, 11, 26, 0.90); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+        padding: 8px 12px 8px 14px; border-radius: 999px;
+        background: rgba(6, 11, 26, 0.94);
         border: 1px solid rgba(245, 178, 72, 0.72); color: #fff6e5;
         font: 600 13px/1.25 system-ui, -apple-system, sans-serif;
         box-shadow: 0 10px 30px rgba(0, 0, 0, 0.62), 0 0 24px rgba(245, 166, 56, 0.28);
         opacity: 0; pointer-events: none; max-width: calc(100vw - 24px);
         transition: opacity 0.22s ease, transform 0.22s ease;
       }
+      #v12-eclipse-toast.compact { padding: 4px 6px; gap: 0; border-color: rgba(110, 231, 255, 0.45); box-shadow: 0 6px 20px rgba(0, 0, 0, 0.55); }
+      #v12-eclipse-toast.compact #v12-eclipse-msg { display: none; }
       #v12-eclipse-toast.show { opacity: 1; pointer-events: auto; transform: translateX(-50%) translateY(0); }
       #v12-eclipse-toast.hidden { display: none !important; }
       #v12-eclipse-restore {
@@ -212,14 +219,14 @@ const CosmicEvents = (() => {
       #v12-entry-pill.hidden { display: none !important; }
 
       #v12-comet-prompt {
-        position: fixed; left: 50%; bottom: calc(84px + var(--safe-b, 0px));
+        position: fixed; left: 50%; bottom: calc(162px + var(--safe-b, 0px));
         transform: translateX(-50%); z-index: 22;
         min-height: 44px; padding: 9px 18px; border-radius: 999px; cursor: pointer;
         background: rgba(6, 18, 36, 0.88); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
         border: 1.5px solid rgba(110, 231, 255, 0.78); color: #eaf9ff;
         font: 700 13px/1.2 system-ui, -apple-system, sans-serif; letter-spacing: 0.2px;
         box-shadow: 0 0 22px rgba(110, 231, 255, 0.34), 0 8px 22px rgba(0, 0, 0, 0.55);
-        white-space: nowrap;
+        white-space: nowrap; max-width: calc(100vw - 24px);
       }
       #v12-comet-prompt:hover { border-color: #ffd166; color: #fff; }
       #v12-comet-prompt.hidden { display: none !important; }
@@ -274,7 +281,7 @@ const CosmicEvents = (() => {
     btn.type = 'button';
     btn.id = 'v12-comet-prompt';
     btn.className = 'hidden';
-    btn.textContent = '☄ Land on 67P Nucleus · Microgravity (0.0001g)';
+    btn.textContent = '☄ Land on 67P Nucleus · Microgravity (0.00001g)';
     btn.addEventListener('click', e => {
       e.preventDefault();
       e.stopPropagation();
@@ -535,30 +542,24 @@ const CosmicEvents = (() => {
     const sun = w.bodies.get('sun');
     if (!earth || !moon) return;
 
-    // 1. Advance optional one-tap eclipse cinematic glide smoothly across Earth's Blue Marble
+    // 1. Advance optional real-clock eclipse window (zero hand-teleporting of Moon onto ecliptic!)
     if (_eclipse.glide) {
       const gl = _eclipse.glide;
       gl.elapsed += dt;
       const u = _clamp(gl.elapsed / gl.duration, 0, 1);
-      // Smooth S-curve crossing through exact totality at u = 0.5
       const ease = u * u * (3 - 2 * u);
-      const px = earth.worldPos.x, pz = earth.worldPos.z;
-      const sunAng = Math.atan2(-pz, -px);
-      moon.angle = sunAng + _lerp(gl.startOff, gl.endOff, ease);
-      moon.group.position.set(Math.cos(moon.angle) * moon.dist, 0, Math.sin(moon.angle) * moon.dist);
-      moon.worldPos.set(
-        earth.worldPos.x + moon.group.position.x,
-        earth.worldPos.y + moon.group.position.y,
-        earth.worldPos.z + moon.group.position.z
-      );
+      if (typeof ODYSSEY_CLOCK !== 'undefined' && typeof gl.startUtcMs === 'number' && typeof gl.endUtcMs === 'number') {
+        const curUtcMs = _lerp(gl.startUtcMs, gl.endUtcMs, ease);
+        ODYSSEY_CLOCK.setUtcMs(curUtcMs);
+      }
       if (typeof LivingCosmos !== 'undefined' && LivingCosmos && LivingCosmos._eclipseWatch) {
         LivingCosmos._eclipseWatch.timer = Math.max(LivingCosmos._eclipseWatch.timer || 0, 2.0);
       }
       if (u >= 1) {
-        // Hold gracefully near late totality so viewer can inspect, until they restore live date or fly away
-        gl.elapsed = gl.duration * 0.52;
-        gl.startOff = -0.018;
-        gl.endOff = 0.018;
+        // Hold gracefully right at real totality peak until viewer restores live date or scrubs time
+        gl.elapsed = gl.duration * 0.5;
+        gl.startUtcMs = gl.peakUtcMs - 4 * 60000;
+        gl.endUtcMs = gl.peakUtcMs + 4 * 60000;
       }
     }
 
@@ -566,22 +567,43 @@ const CosmicEvents = (() => {
     if (sun?.worldPos) _vSun.copy(sun.worldPos);
     else _vSun.set(0, 0, 0);
     _vEarth.copy(earth.worldPos);
-    _vMoon.set(
-      earth.worldPos.x + moon.group.position.x,
-      earth.worldPos.y + moon.group.position.y,
-      earth.worldPos.z + moon.group.position.z
-    );
-    moon.worldPos.copy(_vMoon);
+    if (typeof w._syncMoonWorldPos === 'function') {
+      w._syncMoonWorldPos(earth, moon);
+      _vMoon.copy(moon.worldPos);
+    } else {
+      _vMoon.set(
+        earth.worldPos.x + moon.group.position.x,
+        earth.worldPos.y + moon.group.position.y,
+        earth.worldPos.z + moon.group.position.z
+      );
+      moon.worldPos.copy(_vMoon);
+    }
 
     const earthVisScale = earth.tiltPivot?.scale?.x || 1;
     const earthR = (earth.radius || 12.07) * earthVisScale;
     const moonR = (moon.radius || 5.66) * (moon.mesh?.parent?.scale?.x || 1);
 
+    // Honor real 5.145° lunar orbital inclination: solar eclipses only emerge near lunar nodes (|lat| <= 1.65°)
+    let trueEclipseNode = true;
+    if (typeof ODYSSEY_CLOCK !== 'undefined' && typeof ODYSSEY_CLOCK.moonEclipticPos === 'function') {
+      const mp = ODYSSEY_CLOCK.moonEclipticPos(ODYSSEY_CLOCK.jd);
+      if (Math.abs(mp.latDeg) > 1.65) trueEclipseNode = false;
+    }
+
     // Sync built-in Earth shader eclipse uniform so surface + clouds stay 100% consistent
     const uE = earth.mesh?.material?.uniforms?.uEclipse;
-    if (uE) uE.value.set(_vMoon.x, _vMoon.y, _vMoon.z, moonR);
     const uC = earth.cloudMesh?.material?.uniforms?.uEclipse;
-    if (uC) uC.value.set(_vMoon.x, _vMoon.y, _vMoon.z, moonR);
+    if (trueEclipseNode) {
+      if (uE) uE.value.set(_vMoon.x, _vMoon.y, _vMoon.z, moonR);
+      if (uC) uC.value.set(_vMoon.x, _vMoon.y, _vMoon.z, moonR);
+    } else {
+      if (uE) uE.value.set(0, 0, 0, 0);
+      if (uC) uC.value.set(0, 0, 0, 0);
+      if (_eclipse.group) _eclipse.group.visible = false;
+      _eclipse.alignK = 0;
+      _eclipse.totality = false;
+      return;
+    }
 
     // Compute live Sun -> Moon -> Earth 3D alignment
     _vSM.subVectors(_vMoon, _vSun);
@@ -677,23 +699,47 @@ const CosmicEvents = (() => {
     _eclipse.decalMat.uniforms.uAlign.value = alignK;
   }
 
+  const REAL_ECLIPSES = {
+    '2027': {
+      iso: '2027-08-02T10:07:00Z',
+      dateStr: '2027-08-02',
+      title: '2 Aug 2027 · Luxor Total Solar Eclipse',
+      sub: '6m 23s totality · Moon naturally aligned at the lunar node',
+      toast: '🌑 2 Aug 2027 · Luxor Total Solar Eclipse (6m 23s) — Moon umbra crossing Egypt!'
+    },
+    '2024': {
+      iso: '2024-04-08T18:17:00Z',
+      dateStr: '2024-04-08',
+      title: '8 Apr 2024 · Great North American Eclipse',
+      sub: 'Natural 5.145° lunar node crossing across North America',
+      toast: '🌑 8 Apr 2024 · Total Solar Eclipse — Moon umbra crossing North America!'
+    }
+  };
+
   function jumpToSolarEclipse(ctx = null) {
-    const w = _getWorld(ctx);
-    const sc = _getScene(ctx, w);
-    const g = _getGame(ctx);
-    const sh = _getShip(ctx);
-    const aud = _getAudio(ctx);
+    const optsObj = (typeof ctx === 'string') ? { eclipse: ctx } : (ctx || null);
+    const w = _getWorld(optsObj);
+    const sc = _getScene(optsObj, w);
+    const g = _getGame(optsObj);
+    const sh = _getShip(optsObj);
+    const aud = _getAudio(optsObj);
     if (!w || !w.bodies) return false;
 
     const earth = w.bodies.get('earth');
     const moon = w.bodies.get('moon');
     if (!earth || !moon) return false;
 
+    const reqKey = String(optsObj?.eclipse || optsObj?.date || '').includes('2024') ? '2024' : '2027';
+    const ecDef = REAL_ECLIPSES[reqKey];
+    const peakUtcMs = Date.parse(ecDef.iso);
+
     // Save current live ephemeris state once so "Return to Live Date" restores cleanly
     if (!_eclipse.inEclipseJump) {
-      _eclipse.savedEpochMs = (typeof w.simUtcMs === 'number' && Number.isFinite(w.simUtcMs))
-        ? w.simUtcMs
-        : (w.epochDate instanceof Date ? w.epochDate.getTime() : Date.now());
+      _eclipse.savedEpochMs = (typeof ODYSSEY_CLOCK !== 'undefined' && Number.isFinite(ODYSSEY_CLOCK.utcMs))
+        ? ODYSSEY_CLOCK.utcMs
+        : ((typeof w.simUtcMs === 'number' && Number.isFinite(w.simUtcMs))
+          ? w.simUtcMs
+          : (w.epochDate instanceof Date ? w.epochDate.getTime() : Date.now()));
       _eclipse.savedMoonAngle = moon.angle;
       _eclipse.savedTimeRate = (typeof solarExtras !== 'undefined' && solarExtras) ? solarExtras.timeRate : 1;
       _eclipse.inEclipseJump = true;
@@ -725,29 +771,30 @@ const CosmicEvents = (() => {
       }
     }
 
-    // Jump ephemeris to iconic 2024-04-08 Great Total Solar Eclipse UTC moment
-    const eclipseDate = new Date('2024-04-08T18:17:00Z');
+    // Snap ODYSSEY_CLOCK to the real astronomical eclipse window (starts 24 min before peak totality,
+    // gliding naturally through exact totality via Meeus Ch. 47 ELP — ZERO hand-teleporting!)
+    const startUtcMs = peakUtcMs - 24 * 60000;
+    const endUtcMs = peakUtcMs + 36 * 60000;
+    if (typeof ODYSSEY_CLOCK !== 'undefined') {
+      ODYSSEY_CLOCK.setUtcMs(startUtcMs);
+    }
     if (typeof w.setEpochDate === 'function') {
-      w.setEpochDate(eclipseDate);
+      w.setEpochDate(new Date(startUtcMs));
     }
     if (typeof LivingCosmos !== 'undefined' && LivingCosmos) {
-      LivingCosmos.currentDateStr = '2024-04-08';
+      LivingCosmos.currentDateStr = ecDef.dateStr;
       LivingCosmos.isRealDate = true;
-      LivingCosmos._eclipseWatch = { bodyId: 'earth', moonId: 'moon', timer: 14.0 };
+      LivingCosmos._eclipseWatch = { bodyId: 'earth', moonId: 'moon', timer: 14.0, useClock: true };
     }
     if (typeof solarExtras !== 'undefined' && solarExtras) {
       if (solarExtras.timeRate === 0 || solarExtras.timeRate > 5) solarExtras.setTimeRate?.(1, true);
-      solarExtras.dateLabel = '2024-04-08';
+      solarExtras.dateLabel = ecDef.dateStr;
       solarExtras._syncEraUi?.();
     }
 
-    // Align Moon squarely in front of the Sun with subtle glide lead so umbra sweeps across Earth!
+    // Smooth real-time clock progression across the actual 60-minute totality passage
+    _eclipse.glide = { startUtcMs, endUtcMs, peakUtcMs, elapsed: 0, duration: 14.0 };
     const px = earth.worldPos.x, py = earth.worldPos.y, pz = earth.worldPos.z;
-    const sunAng = Math.atan2(-pz, -px);
-    _eclipse.glide = { startOff: -0.048, endOff: 0.048, elapsed: 0, duration: 14.0 };
-    moon.angle = sunAng + _eclipse.glide.startOff;
-    moon.group.position.set(Math.cos(moon.angle) * moon.dist, 0, Math.sin(moon.angle) * moon.dist);
-    moon.worldPos.set(px + moon.group.position.x, py + moon.group.position.y, pz + moon.group.position.z);
 
     if (typeof signatures !== 'undefined' && signatures?.update) {
       signatures.update(0, typeof simTime !== 'undefined' ? simTime : 0, true);
@@ -815,8 +862,8 @@ const CosmicEvents = (() => {
         shipAlpha: 0,
         duration: 11.0,
         fov: 44,
-        caption: 'Total Solar Eclipse · Moon Umbra Crossing Earth',
-        sub: 'Volumetric shadow cone & golden penumbra sweeping across Earth’s sunlit hemisphere',
+        caption: ecDef.title,
+        sub: ecDef.sub,
         camPos: elapsed => {
           const p = earth.worldPos;
           _vToSun.set(-p.x, 0, -p.z);
@@ -841,6 +888,9 @@ const CosmicEvents = (() => {
         },
         onRelease: relOpts => {
           _eclipse.directorFraming = false;
+          if (_eclipseToastEl && _eclipse.toastVisible) {
+            _eclipseToastEl.classList.remove('compact');
+          }
           if (relOpts?.reason === 'phase' || relOpts?.reason === 'powers10' || relOpts?.reason === 'replaced' || relOpts?.reason === 'comet') return;
           if (!g || g.state !== 'run' || g.phase !== 'roam') return;
           const p = earth.worldPos;
@@ -868,8 +918,12 @@ const CosmicEvents = (() => {
     }
 
     // Show subtle toast with "↺ Return to Live Date" restore button
+    // While CameraDirector's bottom caption bar is active, render compact action-only pill (zero duplicate titles!)
     const toast = _ensureEclipseToast();
     if (toast) {
+      const msgEl = toast.querySelector('#v12-eclipse-msg');
+      if (msgEl) msgEl.textContent = ecDef.toast;
+      toast.classList.toggle('compact', !!_eclipse.directorFraming);
       toast.classList.remove('hidden');
       // Force transition frame
       void toast.offsetWidth;
@@ -906,11 +960,14 @@ const CosmicEvents = (() => {
     }
 
     const liveDate = new Date();
+    if (typeof ODYSSEY_CLOCK !== 'undefined') {
+      ODYSSEY_CLOCK.resetToNow();
+    }
     if (w && typeof w.setEpochDate === 'function') {
       w.setEpochDate(liveDate);
     }
-    if (typeof LivingCosmos !== 'undefined' && LivingCosmos && typeof LivingCosmos.setDate === 'function') {
-      LivingCosmos.setDate(liveDate, { silent: true, isToday: true });
+    if (typeof LivingCosmos !== 'undefined' && LivingCosmos && typeof LivingCosmos.setRealDate === 'function') {
+      LivingCosmos.setRealDate(liveDate, { silent: true, isToday: true });
     }
     if (typeof solarExtras !== 'undefined' && solarExtras && typeof _eclipse.savedTimeRate === 'number') {
       solarExtras.setTimeRate?.(_eclipse.savedTimeRate, true);
@@ -1578,7 +1635,11 @@ const CosmicEvents = (() => {
     const xEcl = cosOm * cosU - sinOm * sinU * cosI;
     const yEcl = sinOm * cosU + cosOm * sinU * cosI;
     const zEcl = sinU * sinI;
-    out.set(xEcl * rScene, zEcl * rScene, yEcl * rScene);
+    if (typeof eclToScene === 'function') {
+      eclToScene(xEcl * rScene, yEcl * rScene, zEcl * rScene, out);
+    } else {
+      out.set(xEcl * rScene, zEcl * rScene, -yEcl * rScene);
+    }
     return rAU;
   }
 
@@ -1882,6 +1943,28 @@ const CosmicEvents = (() => {
     }
   }
 
+  let _cometSteppedFrameT = -999;
+
+  function syncComet67POrbit(dt, w, sc) {
+    const _w = w || _getWorld(null);
+    const _sc = sc || _getScene(null, _w);
+    if (!_sc) return;
+    _ensureComet67P(_w, _sc);
+    const ft = typeof GLOBAL_TIME !== 'undefined' ? GLOBAL_TIME.value : -1;
+    if (ft >= 0 && ft === _cometSteppedFrameT) return;
+    _cometSteppedFrameT = ft;
+    // Gentle authentic orbital motion along 67P's inner-system perihelion arc (stepped in lockstep with world.update)
+    _comet67P.prevWorldPos.copy(_comet67P.worldPos);
+    const rateMul = (typeof solarExtras !== 'undefined' && solarExtras?.speedMul) ? solarExtras.speedMul() : 1;
+    if (rateMul > 0 && dt > 0) {
+      // Very gentle angular advance so ship approach feels silky smooth while alive
+      _comet67P.orbitPhase += dt * 0.00028 * Math.min(rateMul, 40);
+      if (_comet67P.orbitPhase > 1.35) _comet67P.orbitPhase = -1.15;
+    }
+    _comet67P.helioAU = _evalComet67PPos(_comet67P.worldPos, _comet67P.orbitPhase);
+    if (_comet67P.group) _comet67P.group.position.copy(_comet67P.worldPos);
+  }
+
   function _updateComet67P(dt, w, sc, g) {
     if (!sc) return;
     _ensureComet67P(w, sc);
@@ -1892,16 +1975,8 @@ const CosmicEvents = (() => {
       return;
     }
 
-    // Gentle authentic orbital motion along 67P's inner-system perihelion arc
-    _comet67P.prevWorldPos.copy(_comet67P.worldPos);
+    syncComet67POrbit(dt, w, sc);
     const rateMul = (typeof solarExtras !== 'undefined' && solarExtras?.speedMul) ? solarExtras.speedMul() : 1;
-    if (rateMul > 0 && dt > 0) {
-      // Very gentle angular advance so ship approach feels silky smooth while alive
-      _comet67P.orbitPhase += dt * 0.00028 * Math.min(rateMul, 40);
-      if (_comet67P.orbitPhase > 1.35) _comet67P.orbitPhase = -1.15;
-    }
-    _comet67P.helioAU = _evalComet67PPos(_comet67P.worldPos, _comet67P.orbitPhase);
-    _comet67P.group.position.copy(_comet67P.worldPos);
 
     // Slow realistic 12.4-hour bilobed nucleus tumble
     if (_comet67P.nucleus && rateMul > 0) {
@@ -1922,14 +1997,41 @@ const CosmicEvents = (() => {
     _orientComet67P();
 
     // Diegetic proximity microgravity landing prompt ONLY when player flies right up next to 67P!
+    const qcOpen = typeof document !== 'undefined'
+      && !!document.getElementById('v52-quick-card')
+      && !document.getElementById('v52-quick-card').classList.contains('hidden');
     const showProx = !!(g && g.state === 'run' && g.phase === 'roam' && g.pos
-      && !g.starChartOpen && !g.challengeOpen
+      && !g.starChartOpen && !g.challengeOpen && !qcOpen
       && !(typeof launchSim !== 'undefined' && launchSim?.active)
       && !(typeof galaxyExplorer !== 'undefined' && galaxyExplorer?.active)
       && g.pos.distanceTo(_comet67P.worldPos) < 24);
     if (showProx) {
       const pr = _ensureCometPrompt();
-      if (pr) pr.classList.remove('hidden');
+      if (pr) {
+        pr.classList.remove('hidden');
+        // Guarantee 0 px^2 collision against #v7-target-chip, #v7-caption-bar & any overlapping bottom pills on Desktop & iPad
+        if (typeof window !== 'undefined' && typeof document !== 'undefined') {
+          const vw = window.innerWidth || 1440;
+          const vh = window.innerHeight || 900;
+          let minBottom = 162;
+          const halfW = (pr.offsetWidth || 364) * 0.5;
+          const pL = vw * 0.5 - halfW - 6;
+          const pR = vw * 0.5 + halfW + 6;
+          for (const sel of ['#v7-target-chip', '#v7-caption-bar.show', '#space-trivia-pill', '#v9-mystery-toast.on']) {
+            const el = document.querySelector(sel);
+            if (!el || el.classList.contains('hidden')) continue;
+            const r = el.getBoundingClientRect();
+            if (r.width > 0 && r.height > 0 && r.right > pL && r.left < pR) {
+              minBottom = Math.max(minBottom, Math.ceil(vh - r.top + 12));
+            }
+          }
+          const nextB = `calc(${minBottom}px + var(--safe-b, 0px))`;
+          if (pr._lastBottom !== nextB) {
+            pr._lastBottom = nextB;
+            pr.style.bottom = nextB;
+          }
+        }
+      }
     } else if (_cometPromptEl) {
       _cometPromptEl.classList.add('hidden');
     }
@@ -2059,16 +2161,19 @@ const CosmicEvents = (() => {
       if (typeof stopOrbit === 'function') stopOrbit(true);
       else if (typeof orbitPilot !== 'undefined') orbitPilot.stop?.();
 
-      // Park ship cleanly on the sunlit 3/4 flank framing bilobed nucleus, cryo-jets & twin anti-solar tails!
+      // Park ship cleanly on the sunlit 3/4 flank framing the entire bilobed nucleus, cryo-jets & twin anti-solar tails
+      // completely unobstructed by the frigate on both Desktop (clean side separation) & iPad Portrait (clean vertical separation)!
       _vToSun.copy(tgt.worldPos).negate();
       if (_vToSun.lengthSq() < 1e-4) _vToSun.set(1, 0, 0);
       else _vToSun.normalize();
       _vSide.set(-_vToSun.z, 0, _vToSun.x);
 
-      const standOff = Math.max(8.5, (tgt.radius || 1.65) * 5.6);
+      const isPortrait = typeof window !== 'undefined' && window.innerWidth < window.innerHeight;
+      const standOff = Math.max(isPortrait ? 10.2 : 9.4, (tgt.radius || 1.65) * (isPortrait ? 6.2 : 5.8));
+      const yOffset = isPortrait ? -3.45 : standOff * 0.06;
       g.pos.set(
         tgt.worldPos.x + _vToSun.x * (standOff * 0.52) + _vSide.x * (standOff * 0.85),
-        tgt.worldPos.y + standOff * 0.24,
+        tgt.worldPos.y + yOffset,
         tgt.worldPos.z + _vToSun.z * (standOff * 0.52) + _vSide.z * (standOff * 0.85)
       );
       g.alt = g.pos.y;
@@ -2081,7 +2186,9 @@ const CosmicEvents = (() => {
         V5Flight._orbitSeedU = 0;
         V5Flight._orbitSeedKmS = 0;
       }
-      g.heading = Math.atan2(tgt.worldPos.x - g.pos.x, tgt.worldPos.z - g.pos.z);
+      // Angle heading along a graceful sunlit flyby pass (+0.54 rad -> ~5.0 u miss on desktop, ~5.9 u on iPad)
+      // so holding W sweeps smoothly past the active cryo-jets well outside both the head-on brake cone & solid nucleus!
+      g.heading = Math.atan2(tgt.worldPos.x - g.pos.x, tgt.worldPos.z - g.pos.z) + 0.54;
       if (sh?.root) {
         sh.root.scale.setScalar(typeof SPACE_SHIP_SCALE !== 'undefined' ? SPACE_SHIP_SCALE : 0.40);
         sh.setPilotVisible?.(true);
@@ -2089,10 +2196,30 @@ const CosmicEvents = (() => {
         sh.root.rotation.set(0, g.heading, 0);
       }
       if (typeof astronaut !== 'undefined' && astronaut?.root) astronaut.root.visible = false;
+      if (typeof document !== 'undefined') {
+        document.getElementById('v52-quick-card')?.classList.add('hidden');
+      }
       if (typeof frameSpaceCameraOn === 'function') {
-        frameSpaceCameraOn(tgt.worldPos, 5.2, 0.20);
+        frameSpaceCameraOn(tgt.worldPos, isPortrait ? 5.6 : 5.4, isPortrait ? 0.01 : 0.16, isPortrait ? -0.06 : -0.60);
       }
       g.camReady = false;
+      if (tgt.id === 'comet_67p') {
+        _comet67P.prevWorldPos.copy(_comet67P.worldPos);
+        _cometSteppedFrameT = typeof GLOBAL_TIME !== 'undefined' ? GLOBAL_TIME.value : -1;
+      }
+      g._soiStepX = 0; g._soiStepY = 0; g._soiStepZ = 0; g._soiStepT = -1;
+      if (typeof eveHud !== 'undefined' && eveHud) {
+        if (eveHud._prevShipPos) eveHud._prevShipPos.copy(g.pos);
+        if (eveHud._adjPrevPos) eveHud._adjPrevPos.copy(g.pos);
+        eveHud._hasPrevShipPos = true;
+        eveHud._emaSpeedKms = 0;
+        eveHud._lastTrueSpeedKms = 0;
+        eveHud._lastSpeedFrameT = typeof GLOBAL_TIME !== 'undefined' ? GLOBAL_TIME.value : -1;
+        eveHud._captureEaseT = 0;
+        const slBox = typeof document !== 'undefined' ? document.getElementById('hud-scale-lens-box') : null;
+        if (slBox) slBox.classList.add('hidden');
+        eveHud.updateShipHud?.();
+      }
       if (typeof updateControlVisibility === 'function') updateControlVisibility();
     }
     if (sc && tgt.id === 'comet_67p') _orientComet67P();
@@ -2119,66 +2246,65 @@ const CosmicEvents = (() => {
       startVoyage(g.diff || 'medium');
     }
 
-    // Resolve comet base (uses Halley's existing SpaceBaseEncounter or lightweight microgravity base)
-    let base = typeof findBaseByBody === 'function' ? findBaseByBody('comet') : null;
+    // Ensure Comet 67P has its own dedicated SURFACE_SPECS entry (Hathor Cliff, Imhotep Vent, Philae Agilkia)
+    if (typeof SURFACE_SPECS !== 'undefined' && !SURFACE_SPECS.comet_67p) {
+      SURFACE_SPECS.comet_67p = Object.assign({}, SURFACE_SPECS.comet || {}, COMET_SURFACE_SPEC.comet_67p);
+    }
+
+    // Resolve comet base: 67P uses bodyId 'comet_67p' so getBodyMeta, Kokoro touchdown narration,
+    // SURFACE_SPECS.comet_67p landmarks, and NasaMediaArchive all match Comet 67P cleanly!
+    const halleyBase = typeof findBaseByBody === 'function' ? findBaseByBody('comet') : null;
+    const targetBodyId = is67P ? 'comet_67p' : 'comet';
+    let base = is67P
+      ? {
+          bodyId: 'comet_67p',
+          mission: Object.assign(
+            {},
+            halleyBase?.mission || { word: 'comet', species: 'cometcat', questions: [] },
+            {
+              bodyId: 'comet_67p',
+              friendName: 'Philae-Bot',
+              title: '67P / Churyumov–Gerasimenko',
+              landmark: 'Active Outgassing Cryo-Jets'
+            }
+          )
+        }
+      : halleyBase;
     if (!base) {
       base = {
-        bodyId: 'comet',
+        bodyId: targetBodyId,
         mission: {
-          bodyId: 'comet',
+          bodyId: targetBodyId,
           word: 'comet',
           friendName: is67P ? 'Philae-Bot' : 'Tail-Kit',
           species: 'cometcat',
           title: is67P ? '67P / Churyumov–Gerasimenko' : "Halley's Comet",
+          landmark: is67P ? 'Active Outgassing Cryo-Jets' : 'Anti-Sunward Ion & Dust Tails',
           questions: []
         }
       };
     }
 
-    // Apply authentic ultra-low comet microgravity spec cleanly to SURFACE_SPECS.comet before entering!
-    const origSpec = (typeof SURFACE_SPECS !== 'undefined' && SURFACE_SPECS.comet) ? SURFACE_SPECS.comet : null;
-    if (origSpec && is67P) {
-      if (!origSpec._v12OrigGravity) {
-        origSpec._v12OrigGravity = origSpec.gravity;
-        origSpec._v12OrigJumpVel = origSpec.jumpVel;
-        origSpec._v12OrigGroundA = origSpec.groundA;
-        origSpec._v12OrigGroundB = origSpec.groundB;
-      }
-      origSpec.gravity = specCfg.gravity;
-      origSpec.jumpVel = specCfg.jumpVel;
-      origSpec.groundA = specCfg.groundA;
-      origSpec.groundB = specCfg.groundB;
-    } else if (origSpec && !is67P && origSpec._v12OrigGravity) {
-      origSpec.gravity = specCfg.gravity;
-      origSpec.jumpVel = specCfg.jumpVel;
-      origSpec.groundA = origSpec._v12OrigGroundA;
-      origSpec.groundB = origSpec._v12OrigGroundB;
-    }
-
     if (typeof enterPlanetSurface === 'function') {
       enterPlanetSurface(base);
     } else if (typeof surface !== 'undefined' && surface?.enter) {
-      surface.enter('comet', base.mission, typeof SAVE !== 'undefined' ? SAVE.look : null);
+      surface.enter(targetBodyId, base.mission, typeof SAVE !== 'undefined' ? SAVE.look : null);
     } else {
       return false;
     }
 
-    // Present 67P microgravity title & celebratory Philae harpoon touchdown banner
-    if (is67P && typeof document !== 'undefined') {
-      const wn = document.getElementById('surf-world-name');
-      if (wn) wn.textContent = '67P / Churyumov–Gerasimenko';
-    }
+    // Keep surface HUD world name consistent with getBodyMeta('comet_67p') ("Comet 67P", zero truncation or mid-visit rename)
     if (typeof showBanner === 'function') {
-      const nm = is67P ? '67P / Churyumov–Gerasimenko' : "Halley's Comet";
-      showBanner(`☄ <b>${nm}</b> · Microgravity Touchdown (0.0001g) — Anchors Locked! Leap across active cryo-jets!`, 4.6);
+      const nm = is67P ? 'Comet 67P / Churyumov–Gerasimenko' : "Halley's Comet";
+      showBanner(`☄ <b>${nm}</b> · Microgravity Touchdown (0.00001g) — Anchors Locked! Leap across active cryo-jets!`, 4.6);
     }
     try {
       window.CosmicJournal?.record?.({
         kind: 'discover',
         id: is67P ? 'v12_comet_67p_landing' : 'v12_halley_landing',
         title: is67P ? 'Touchdown on Comet 67P/C–G' : "Touchdown on Halley's Comet",
-        subtitle: 'Microgravity comet nucleus expedition (0.0001g)',
-        worldId: 'comet'
+        subtitle: 'Microgravity comet nucleus expedition (0.00001g)',
+        worldId: targetBodyId
       });
     } catch {}
     aud?.land?.();
@@ -2303,6 +2429,7 @@ const CosmicEvents = (() => {
     getCometTargets,
     flyToComet,
     landOnComet,
+    syncComet67POrbit,
     onHalleyEpochUpdate,
     getState
   };

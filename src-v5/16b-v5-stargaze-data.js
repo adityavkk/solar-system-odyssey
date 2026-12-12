@@ -81,6 +81,8 @@ const STARGAZE_TARGETS = [
   },
   {
     id: 'jupiter_grs',
+    planetId: 'jupiter',
+    dynamicPlanet: true,
     name: 'Jupiter & Great Red Spot',
     shortName: 'Jupiter',
     catalog: 'Sol V · Gas Giant',
@@ -112,6 +114,8 @@ const STARGAZE_TARGETS = [
   },
   {
     id: 'saturn_rings',
+    planetId: 'saturn',
+    dynamicPlanet: true,
     name: 'Saturn & Its Rings',
     shortName: 'Saturn',
     catalog: 'Sol VI · Ringed Giant',
@@ -267,6 +271,8 @@ const STARGAZE_TARGETS = [
   },
   {
     id: 'mars_globe',
+    planetId: 'mars',
+    dynamicPlanet: true,
     name: 'Mars at Opposition',
     shortName: 'Mars',
     catalog: 'Sol IV · Red Planet',
@@ -806,3 +812,140 @@ const STARGAZE_NARRATION = {
   bortleCity: 'City skyglow active. Only the brightest planets, Moon, and boldest stars punch through light pollution.',
   allDiscovered: 'Congratulations, Master Astronomer! You discovered all eighteen wonders of Earth’s night sky!'
 };
+
+// Live Geocentric Planet & Moon Ephemeris (replaces frozen 2025 planet positions!)
+// Dynamically solves real geocentric J2000 RA/Dec from window.ODYSSEY_CLOCK (with
+// exact JPL Standish J2000 fallback) in the unified right-handed Ecliptic-Scene frame.
+const _SG_PLANET_FALLBACK_EL = {
+  mercury: { a: 0.387099, e: 0.205636, i: 7.00498, L0: 252.25032, n: 4.09233445, wbar:  77.45780, node:  48.33077 },
+  venus:   { a: 0.723336, e: 0.006777, i: 3.39468, L0: 181.97910, n: 1.60213034, wbar: 131.60247, node:  76.67984 },
+  earth:   { a: 1.000003, e: 0.016711, i: 0.00000, L0: 100.46457, n: 0.98560911, wbar: 102.93768, node:   0.00000 },
+  mars:    { a: 1.523710, e: 0.093394, i: 1.84969, L0: 355.43300, n: 0.52403295, wbar: 336.06023, node:  49.55954 },
+  jupiter: { a: 5.202887, e: 0.048386, i: 1.30440, L0:  34.39644, n: 0.08309121, wbar:  14.72848, node: 100.47391 },
+  saturn:  { a: 9.536676, e: 0.053862, i: 2.48599, L0:  49.95424, n: 0.03345965, wbar:  92.59888, node: 113.66242 },
+  uranus:  { a: 19.18916, e: 0.047257, i: 0.77264, L0: 313.23810, n: 0.01173129, wbar: 170.95428, node:  74.01693 },
+  neptune: { a: 30.06992, e: 0.008590, i: 1.77004, L0: 304.88003, n: 0.00598106, wbar:  44.96476, node: 131.78423 }
+};
+
+function _sgSolveHelioEclSceneAU(bodyId, jd) {
+  const clk = typeof window !== 'undefined' ? window.ODYSSEY_CLOCK : null;
+  if (clk && typeof clk.solvePlanetState === 'function') {
+    try {
+      const st = clk.solvePlanetState(bodyId, jd);
+      if (st) {
+        if (st.posEclScene && typeof st.posEclScene.x === 'number') {
+          const r = st.rAU || Math.hypot(st.posEclScene.x, st.posEclScene.y || 0, st.posEclScene.z || 0) || 1;
+          const len = Math.hypot(st.posEclScene.x, st.posEclScene.y || 0, st.posEclScene.z || 0) || 1;
+          const sc = (Math.abs(len - r) > 0.05 && st.rAU > 0) ? (st.rAU / len) : 1;
+          return { x: st.posEclScene.x * sc, y: (st.posEclScene.y || 0) * sc, z: st.posEclScene.z * sc };
+        }
+        if (typeof st.lon === 'number' && typeof st.rAU === 'number' && st.rAU > 0) {
+          const lat = st.lat || 0, cl = Math.cos(lat);
+          return { x: st.rAU * cl * Math.cos(st.lon), y: st.rAU * Math.sin(lat), z: -st.rAU * cl * Math.sin(st.lon) };
+        }
+      }
+    } catch {}
+  }
+  const el = _SG_PLANET_FALLBACK_EL[bodyId];
+  if (!el) return null;
+  const d = jd - 2451545.0;
+  const deg = Math.PI / 180;
+  const tau = Math.PI * 2;
+  let M = ((el.L0 + el.n * d - el.wbar) * deg + Math.PI) % tau;
+  if (M < 0) M += tau;
+  M -= Math.PI;
+  let E = M + el.e * Math.sin(M);
+  for (let k = 0; k < 6; k++) {
+    E -= (E - el.e * Math.sin(E) - M) / (1 - el.e * Math.cos(E));
+  }
+  const v = 2 * Math.atan2(Math.sqrt(1 + el.e) * Math.sin(E * 0.5), Math.sqrt(1 - el.e) * Math.cos(E * 0.5));
+  const r = el.a * (1 - el.e * Math.cos(E));
+  const om = el.node * deg;
+  const inc = el.i * deg;
+  const u = (el.wbar - el.node) * deg + v;
+  const xEcl = r * (Math.cos(om) * Math.cos(u) - Math.sin(om) * Math.sin(u) * Math.cos(inc));
+  const yEcl = r * (Math.sin(om) * Math.cos(u) + Math.cos(om) * Math.sin(u) * Math.cos(inc));
+  const zEcl = r * (Math.sin(u) * Math.sin(inc));
+  // Unified right-handed Ecliptic-Scene: (xEcl, zEcl, -yEcl)
+  return { x: xEcl, y: zEcl, z: -yEcl };
+}
+
+function STARGAZE_RESOLVE_PLANET_RADEC(planetId, utcMsOpt) {
+  const clk = typeof window !== 'undefined' ? window.ODYSSEY_CLOCK : null;
+  const utcMs = (typeof utcMsOpt === 'number' && Number.isFinite(utcMsOpt))
+    ? utcMsOpt
+    : (clk && typeof clk.utcMs === 'number' ? clk.utcMs : Date.now());
+  const jd = (clk && typeof clk.utcMsToJd === 'function')
+    ? clk.utcMsToJd(utcMs)
+    : (utcMs / 86400000.0 + 2440587.5);
+
+  const id = String(planetId || '').toLowerCase();
+  let gx = 0, gy = 0, gz = 0, distAU = 1;
+
+  if (id === 'moon') {
+    if (clk && typeof clk.moonEclipticPos === 'function') {
+      try {
+        const ms = clk.moonEclipticPos(jd);
+        if (ms && typeof ms.lonRad === 'number' && typeof ms.latRad === 'number') {
+          distAU = (ms.distKm || 384400) / 149597870.7;
+          const cl = Math.cos(ms.latRad);
+          gx = distAU * cl * Math.cos(ms.lonRad);
+          gy = distAU * Math.sin(ms.latRad);
+          gz = -distAU * cl * Math.sin(ms.lonRad);
+        }
+      } catch {}
+    }
+    if (gx === 0 && gy === 0 && gz === 0) {
+      // Compact Meeus lunar ecliptic longitude + 5.145° inclination fallback
+      const d = jd - 2451545.0;
+      const deg = Math.PI / 180;
+      const L = (218.316 + 13.176396 * d) * deg;
+      const M = (134.963 + 13.064993 * d) * deg;
+      const F = (93.272 + 13.229350 * d) * deg;
+      const lon = L + 6.289 * deg * Math.sin(M);
+      const lat = 5.128 * deg * Math.sin(F);
+      distAU = 0.00257;
+      gx = distAU * Math.cos(lat) * Math.cos(lon);
+      gy = distAU * Math.sin(lat);
+      gz = -distAU * Math.cos(lat) * Math.sin(lon);
+    }
+  } else {
+    const pEarth = _sgSolveHelioEclSceneAU('earth', jd);
+    const pBody = _sgSolveHelioEclSceneAU(id, jd);
+    if (!pEarth || !pBody) return null;
+    gx = pBody.x - pEarth.x;
+    gy = pBody.y - pEarth.y;
+    gz = pBody.z - pEarth.z;
+    distAU = Math.hypot(gx, gy, gz) || 1;
+  }
+
+  let raHours, decDeg, raDeg;
+  if (typeof window !== 'undefined' && window.TRUE_SKY && typeof window.TRUE_SKY.eclSceneToRaDec === 'function') {
+    const eq = window.TRUE_SKY.eclSceneToRaDec({ x: gx / distAU, y: gy / distAU, z: gz / distAU });
+    raHours = eq.raHours;
+    decDeg = eq.decDeg;
+    raDeg = eq.raDeg;
+  } else {
+    const eps = 23.4392911 * (Math.PI / 180);
+    const xEcl = gx / distAU, yEcl = -gz / distAU, zEcl = gy / distAU;
+    const xEq = xEcl;
+    const yEq = yEcl * Math.cos(eps) - zEcl * Math.sin(eps);
+    const zEq = yEcl * Math.sin(eps) + zEcl * Math.cos(eps);
+    let raRad = Math.atan2(yEq, xEq);
+    if (raRad < 0) raRad += Math.PI * 2;
+    raDeg = raRad * (180 / Math.PI);
+    raHours = raDeg / 15.0;
+    decDeg = Math.asin(Math.max(-1, Math.min(1, zEq))) * (180 / Math.PI);
+  }
+
+  // Optimal evening observing month (~22:00 local time culmination: Mar 21 LST ≈ 10h, +2h/month)
+  const bestMonth = ((Math.round((raHours - 10.0) / 2.0) + 3 - 1) % 12 + 12) % 12 + 1;
+  const constellation = (typeof window !== 'undefined' && window.TRUE_SKY && typeof window.TRUE_SKY.getConstellationAtRaDec === 'function')
+    ? window.TRUE_SKY.getConstellationAtRaDec(raDeg, decDeg)
+    : null;
+  return { raHours, decDeg, raDeg, distAU, bestMonth, constellation };
+}
+
+if (typeof window !== 'undefined') {
+  window.STARGAZE_RESOLVE_PLANET_RADEC = STARGAZE_RESOLVE_PLANET_RADEC;
+}

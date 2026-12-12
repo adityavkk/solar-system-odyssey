@@ -34,6 +34,7 @@ All photographs and videos are public-domain assets fetched from the official NA
 - `ariel.jpg` (44 KB) — Ariel at Voyager Closest Approach (`PIA00037`, Credit: NASA/JPL)
 - `callisto.jpg` (72 KB) — Global Callisto in Color (`PIA03456`, Credit: NASA/JPL/DLR)
 - `charon.jpg` (55 KB) — Charon in Enhanced Color (`PIA19968`, Credit: NASA/JHUAPL/SwRI)
+- `comet_67p.jpg` (99 KB) — Rosetta Comet 67P/Churyumov–Gerasimenko 4-Image NAVCAM Mosaic from 31 km, Nov 20, 2014 (`PIA18899`, Credit: ESA/Rosetta/NAVCAM — CC BY-SA 3.0 IGO, via NASA/JPL Photojournal)
 - `deimos.jpg` (17 KB) — Martian Moon Deimos in High Resolution (`PIA11826`, Credit: NASA/JPL-Caltech/University of Arizona)
 - `dione.jpg` (35 KB) — Ringside with Dione (`PIA07744`, Credit: NASA/JPL/SSI)
 - `enceladus.jpg` (51 KB) — Enceladus Leading Hemisphere (`PIA11684`, Credit: NASA/JPL/Space Science Institute)
@@ -68,3 +69,11 @@ All photographs and videos are public-domain assets fetched from the official NA
 - `hubble_deep_field.jpg` (107 KB) — Hubble eXtreme Deep Field (XDF) — Farthest-Ever Optical/IR View of the Universe (`GSFC_20171208_Archive_e001651`, Credit: NASA/ESA/GSFC/STScI)
 - `parker_solar_probe.jpg` (102 KB) — Parker Solar Probe Thermal Protection System Heat Shield Installation, Jun 27, 2018 (`KSC-20180627-PH_GEB01_0043`, Credit: NASA/KSC)
 - `mars_ingenuity_selfie.jpg` (118 KB) — Perseverance Rover Selfie with Ingenuity Mars Helicopter at Jezero Crater, Apr 6, 2021 (`PIA24542`, Credit: NASA/JPL-Caltech/MSSS)
+
+## Astronomical Star Catalog, IAU Constellations & Milky Way Data (`src-v5/00b-true-sky-catalog.js`)
+- **HYG Database v4.1** (`hygdata_v41.csv`) — Real J2000 star positions, Hipparcos/Gaia parallaxes, absolute visual magnitudes, B-V color indices, and proper star names (packed to Vmag ≤ 6.50 plus Odyssey interstellar exoplanet host stars via `src-v5/tools/pack-true-sky.js`).
+  - Source: `https://github.com/astronexus/HYG-Database` (Astronexus / David Nash)
+  - License: **CC BY-SA 4.0** (Creative Commons Attribution-ShareAlike 4.0 International)
+- **d3-celestial IAU Constellation Stick Figures, Boundaries & Milky Way Contours** (`constellations.json`, `constellations.lines.json`, `constellations.bounds.json`, `milkyway.json`) — All 88 IAU constellation names, stick figures, exact IAU boundary polygons, and real Galactic Milky Way brightness contours.
+  - Source: `https://github.com/ofrohn/d3-celestial` (Olaf Frohn)
+  - License: **BSD-3-Clause**

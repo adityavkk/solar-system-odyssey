@@ -15,9 +15,18 @@ class CinematicComposer {
     this.tier = QUALITY_TIERS[1];
 
     const rtOpts = { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, format: THREE.RGBAFormat };
-    this.rtScene = new THREE.WebGLRenderTarget(2, 2, { ...rtOpts, depthBuffer: true });
-    this.rtBlurA = new THREE.WebGLRenderTarget(2, 2, { ...rtOpts, depthBuffer: false });
-    this.rtBlurB = new THREE.WebGLRenderTarget(2, 2, { ...rtOpts, depthBuffer: false });
+    // Tile-memory optimization (Apple Silicon / iPad TBDR GPUs): disable MSAA depth/stencil resolve
+    // so Three.js invalidates the multisampled depth attachment instead of blitting it to RAM every frame.
+    this.rtScene = new THREE.WebGLRenderTarget(2, 2, {
+      ...rtOpts,
+      depthBuffer: true,
+      stencilBuffer: false,
+      resolveDepthBuffer: false,
+      resolveStencilBuffer: false
+    });
+    this.rtBlurA = new THREE.WebGLRenderTarget(2, 2, { ...rtOpts, depthBuffer: false, stencilBuffer: false });
+    this.rtBlurB = new THREE.WebGLRenderTarget(2, 2, { ...rtOpts, depthBuffer: false, stencilBuffer: false });
+    this._sizeVec = new THREE.Vector2();
 
     this.orthoCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
     this.quadGeo = new THREE.PlaneGeometry(2, 2);
@@ -187,6 +196,8 @@ class CinematicComposer {
   setQuality(tier) {
     this.tier = tier;
     const samples = this.renderer.capabilities.isWebGL2 ? tier.msaa : 0;
+    this.rtScene.resolveDepthBuffer = false;
+    this.rtScene.resolveStencilBuffer = false;
     if (this.rtScene.samples !== samples) {
       this.rtScene.samples = samples;
       this.rtScene.dispose(); // re-allocated with the new sample count on next render
@@ -195,11 +206,13 @@ class CinematicComposer {
   }
 
   resize() {
-    const size = this.renderer.getDrawingBufferSize(new THREE.Vector2());
+    const size = this.renderer.getDrawingBufferSize(this._sizeVec);
     const w = Math.max(2, Math.floor(size.x));
     const h = Math.max(2, Math.floor(size.y));
     const s = this.tier.bloomScale;
     const bw = Math.max(2, Math.floor(w * s)), bh = Math.max(2, Math.floor(h * s));
+    this.rtScene.resolveDepthBuffer = false;
+    this.rtScene.resolveStencilBuffer = false;
     this.rtScene.setSize(w, h);
     this.rtBlurA.setSize(bw, bh);
     this.rtBlurB.setSize(bw, bh);

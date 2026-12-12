@@ -239,6 +239,7 @@ class SpaceTriviaBeacons {
     if (typeof InterstellarJump !== 'undefined' && InterstellarJump?.active) return false;
     if (typeof PhotoStudio !== 'undefined' && PhotoStudio?.active) return false;
     if (typeof FirstLight !== 'undefined' && FirstLight?.active) return false;
+    if (window.WitnessPoints?.active || window.WitnessPoints?.pickerOpen) return false;
     const sm = $('station-modal');
     if (sm && !sm.classList.contains('hidden')) return false;
     return true;

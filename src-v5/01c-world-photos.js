@@ -1479,12 +1479,12 @@ function synthWorldPortrait(bodyId) {
   return c.toDataURL('image/png');
 }
 
-// 17 real NASA spacecraft photographs available as sibling files at sky-media/worlds/<id>.jpg.
+// 18 real NASA/ESA spacecraft photographs available as sibling files at sky-media/worlds/<id>.jpg.
 // If opened offline without sky-media/, images swap seamlessly to photoFallbackUrl(bodyId).
 const REAL_WORLD_EXTRAS = new Set([
   'io', 'enceladus', 'triton', 'ganymede', 'phobos', 'vesta', 'callisto',
   'mimas', 'iapetus', 'miranda', 'charon', 'rhea', 'dione', 'tethys',
-  'ariel', 'oberon', 'deimos'
+  'ariel', 'oberon', 'deimos', 'comet_67p'
 ]);
 
 // Short object URLs (one decode, no megabyte strings in innerHTML).

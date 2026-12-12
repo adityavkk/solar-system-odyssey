@@ -15,6 +15,10 @@
 <script>
 (function(){
   try {
+    if (new URLSearchParams(location.search).get('dev') === '1') {
+      var addDev = function(){ if (document.body) document.body.classList.add('dev-mode'); };
+      if (document.body) addDev(); else document.addEventListener('DOMContentLoaded', addDev);
+    }
     var ok = location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1';
     if (!ok) return;
     var m = document.createElement('link');
@@ -333,7 +337,7 @@
 <!-- v5 Galaxy & Deep-Sky Explorer HUD + Surface 4-Tool EVA Wheel & Lab + Cockpit Ride HUD -->
 <div id="galaxy-hud" class="hidden" aria-label="Galaxy Explorer"></div>
 <div id="cockpit-tour-hud" class="hidden" aria-label="Cockpit Grand Tour Controls"></div>
-<div id="eva-tools" class="hidden" aria-label="EVA Science Tools"></div>
+<div id="eva-tools" class="hidden" aria-label="EVA Science Tools"><button type="button" class="eva-tb sky icon-only" id="btn-eva-sky" aria-label="Inspect EVA Sky" title="Cycle time of day (T)"><span aria-hidden="true">☀</span></button></div>
 <div id="eva-lab-card" class="hidden" role="status"></div>
 
 <!-- Star chart -->
@@ -415,10 +419,10 @@
           </select>
         </label>
         <button id="btn-mute-home" type="button" class="ap-btn">Sound: On</button>
-        <label class="set-chk"><input type="checkbox" id="set-descent-quiz" checked /> Descent Clearance radio</label>
+        <label class="set-chk"><input type="checkbox" id="set-descent-quiz" /> Descent Clearance radio</label>
       </div>
       <div class="set-label" id="set-voice-info"></div>
-      <div class="el-box">
+      <div class="el-box dev-only">
         <div class="el-row">
           <label><input type="checkbox" id="el-enable" /> <b>Optional ElevenLabs fallback</b> (uncached lines via <code>elevenlabs-proxy.js</code>)</label>
         </div>

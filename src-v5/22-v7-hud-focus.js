@@ -92,6 +92,7 @@ const HUDFocus = (() => {
     if ((typeof PhotoStudio !== 'undefined' && PhotoStudio?.active) || window.PhotoStudio?.active || cl?.contains('v6-studio-on')) return 'photo';
     if (
       window.CameraDirector?.busy ||
+      (typeof WitnessPoints !== 'undefined' && WitnessPoints?.active) || window.WitnessPoints?.active || cl?.contains('v14-witness-on') ||
       (typeof SeamlessCosmicZoom !== 'undefined' && SeamlessCosmicZoom?.active) || window.SeamlessCosmicZoom?.active || cl?.contains('scz-active') ||
       (typeof InterstellarJump !== 'undefined' && InterstellarJump?.active) || window.InterstellarJump?.active ||
       ctx?.cinematic
@@ -262,7 +263,14 @@ const HUDFocus = (() => {
   function _makeQuickModeBtn(id, html, title, onClick) {
     const b = document.createElement('button');
     b.type = 'button'; b.id = id; b.className = 'pill-btn v7-mm-item'; b.title = title; b.innerHTML = html;
-    b.addEventListener('click', e => { e.stopPropagation(); closeModesMenu(); onClick(); });
+    b.addEventListener('click', e => {
+      e.stopPropagation();
+      closeModesMenu();
+      if (id !== 'btn-v14-witness' && (window.WitnessPoints?.active || window.WitnessPoints?.pickerOpen)) {
+        window.WitnessPoints.close?.({ silent: true });
+      }
+      onClick();
+    });
     return b;
   }
 
@@ -303,13 +311,22 @@ const HUDFocus = (() => {
         if (node && node.parentNode !== host) { node.classList.add('v7-mm-item'); host.appendChild(node); }
         if (node && !node.dataset.v7MenuBound) {
           node.dataset.v7MenuBound = '1';
-          node.addEventListener('click', () => closeModesMenu());
+          node.addEventListener('click', () => {
+            closeModesMenu();
+            if (window.WitnessPoints?.active || window.WitnessPoints?.pickerOpen) {
+              window.WitnessPoints.close?.({ silent: true });
+            }
+          });
         }
       }
     };
     reparent(MODE_EXP_IDS, expHost);
     reparent(MODE_FLT_IDS, fltHost);
 
+    if (v9Host && !_el('btn-v14-witness')) {
+      v9Host.appendChild(_makeQuickModeBtn('btn-v14-witness', '⌖ Witness Points', 'Step into 7 historic NASA photographs as live 3D geometry',
+        () => window.WitnessPoints?.openPicker?.()));
+    }
     if (v9Host && !_el('btn-v9-mystery')) {
       v9Host.appendChild(_makeQuickModeBtn('btn-v9-mystery', '🕸 Mystery Board <kbd>K</kbd>', 'Open Cosmic Mystery Detective Board (K)',
         () => window.CosmicMystery?.open?.()));
@@ -572,8 +589,24 @@ const HUDFocus = (() => {
     if ((typeof galaxyExplorer !== 'undefined' && galaxyExplorer?.active) || window.__cosmicGame?.galaxyExplorer?.active) return true;
     if ((typeof launchSim !== 'undefined' && (launchSim?.active || launchSim?.pickerOpen)) || window.__cosmicGame?.launchSim?.active || window.__cosmicGame?.launchSim?.pickerOpen) return true;
     if ((typeof PhotoStudio !== 'undefined' && PhotoStudio?.active) || window.PhotoStudio?.active || document.body?.classList.contains('v6-studio-on')) return true;
+    if ((typeof WitnessPoints !== 'undefined' && (WitnessPoints?.active || WitnessPoints?.pickerOpen)) || window.WitnessPoints?.active || window.WitnessPoints?.pickerOpen || document.body?.classList.contains('v14-witness-on')) return true;
     if ((typeof SeamlessCosmicZoom !== 'undefined' && SeamlessCosmicZoom?.active) || window.SeamlessCosmicZoom?.active || document.body?.classList.contains('scz-active')) return true;
-    if (typeof document !== 'undefined' && document.querySelector('#starchart:not(.hidden), #hangar:not(.hidden), #codex:not(.hidden), #photo-studio:not(.hidden), #v6-studio-bar:not(.hidden), #launch-picker:not(.hidden), #station-modal:not(.hidden), #challenge-modal:not(.hidden), .v9-modal.on, #v9-nasa-theater:not(.hidden), #v9-mystery-modal.on')) return true;
+    if (typeof document !== 'undefined' && document.querySelector('#starchart:not(.hidden), #hangar:not(.hidden), #codex:not(.hidden), #photo-studio:not(.hidden), #v6-studio-bar:not(.hidden), #launch-picker:not(.hidden), #station-modal:not(.hidden), #challenge-modal:not(.hidden), .v9-modal.on, #v9-nasa-theater:not(.hidden), #v9-mystery-modal.on, #v14-wp-picker:not(.hidden), #v14-wp-stage:not(.hidden)')) return true;
+    return false;
+  }
+
+  function _shouldCloseWitnessForOtherMode(g) {
+    const wp = (typeof WitnessPoints !== 'undefined' && WitnessPoints) || window.WitnessPoints;
+    if (!wp || (!wp.active && !wp.pickerOpen)) return false;
+    if (g && g.state && g.state !== 'run') return true;
+    if (wp.active && g?.phase && g.phase !== 'roam') return true;
+    if ((typeof galaxyExplorer !== 'undefined' && galaxyExplorer?.active) || window.__cosmicGame?.galaxyExplorer?.active) return true;
+    if ((typeof launchSim !== 'undefined' && (launchSim?.active || launchSim?.pickerOpen)) || window.__cosmicGame?.launchSim?.active || window.__cosmicGame?.launchSim?.pickerOpen) return true;
+    if ((typeof StargazeMode !== 'undefined' && StargazeMode?.active) || window.StargazeMode?.active) return true;
+    const cl = typeof document !== 'undefined' ? document.body?.classList : null;
+    if ((typeof PhotoStudio !== 'undefined' && PhotoStudio?.active) || window.PhotoStudio?.active || cl?.contains('v6-studio-on')) return true;
+    if ((typeof SeamlessCosmicZoom !== 'undefined' && SeamlessCosmicZoom?.active) || window.SeamlessCosmicZoom?.active || cl?.contains('scz-active')) return true;
+    if (typeof document !== 'undefined' && typeof document.querySelector === 'function' && document.querySelector('#starchart:not(.hidden), #hangar:not(.hidden), #codex:not(.hidden), #photo-studio:not(.hidden), #v6-studio-bar:not(.hidden), #launch-picker:not(.hidden), #station-modal:not(.hidden), #challenge-modal:not(.hidden), .v9-modal.on, #v9-nasa-theater:not(.hidden), #v9-mystery-modal.on')) return true;
     return false;
   }
 
@@ -608,7 +641,7 @@ const HUDFocus = (() => {
   function _hasCalmBlockingModal(g) {
     if (_modesOpen || _legendOpen || g?.challengeOpen || g?.starChartOpen) return true;
     if (ModalStack.size > 0) return true;
-    if (typeof document !== 'undefined' && document.querySelector('#starchart:not(.hidden), #hangar:not(.hidden), #codex:not(.hidden), #photo-studio:not(.hidden), #v6-studio-bar:not(.hidden), #launch-picker:not(.hidden), #station-modal:not(.hidden), #challenge-modal:not(.hidden), #descent-quiz:not(.hidden), #v52-quick-card:not(.hidden), .v9-modal.on, #v9-nasa-theater:not(.hidden), #v9-mystery-modal.on, #v9-mystery-finale.on, #v9-fss-tuner:not(.hidden), #v10-engine-config:not(.hidden)')) {
+    if (typeof document !== 'undefined' && document.querySelector('#starchart:not(.hidden), #hangar:not(.hidden), #codex:not(.hidden), #photo-studio:not(.hidden), #v6-studio-bar:not(.hidden), #launch-picker:not(.hidden), #station-modal:not(.hidden), #challenge-modal:not(.hidden), #descent-quiz:not(.hidden), #v52-quick-card:not(.hidden), .v9-modal.on, #v9-nasa-theater:not(.hidden), #v9-mystery-modal.on, #v9-mystery-finale.on, #v9-fss-tuner:not(.hidden), #v10-engine-config:not(.hidden), #v14-wp-picker:not(.hidden), #v14-wp-stage:not(.hidden)')) {
       return true;
     }
     return false;
@@ -681,6 +714,9 @@ const HUDFocus = (() => {
     if (!_inited && typeof document !== 'undefined' && document.body) init();
     if (!_shipHudWrapped) _wrapShipHudOnce();
     const g = _getGame(gArg);
+    if (_shouldCloseWitnessForOtherMode(g)) {
+      window.WitnessPoints?.close?.({ silent: true });
+    }
     const next = computeMode(g, ctx);
     if (next !== _mode) {
       _mode = next;

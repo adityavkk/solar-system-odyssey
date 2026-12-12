@@ -79,8 +79,8 @@ body.phase-launch #mission-tracker, body.phase-galaxy #mission-tracker { display
 #descent-quiz {
   position: fixed; left: 50%; bottom: calc(28px + var(--safe-b)); transform: translateX(-50%);
   width: min(640px, calc(100vw - 24px)); z-index: 26;
-  background: rgba(5, 11, 24, 0.90); backdrop-filter: blur(12px);
-  border: 1px solid rgba(110, 231, 255, 0.42); border-radius: 10px;
+  background: rgba(8, 12, 22, 0.92);
+  border: 1px solid rgba(165, 200, 255, 0.22); border-radius: 10px;
   padding: 12px 15px; box-shadow: 0 18px 48px rgba(0,0,0,0.65);
   color: #eef6ff;
 }
@@ -205,7 +205,7 @@ body.phase-launch #mission-tracker, body.phase-galaxy #mission-tracker { display
 /* --- Milestone 3: Spaceport Picker, Launch HUD & Orbital Station --------- */
 #launch-picker, #station-modal {
   position: fixed; inset: 0; z-index: 42; display: flex; align-items: center; justify-content: center;
-  background: rgba(2, 6, 16, 0.78); backdrop-filter: blur(10px); padding: 14px;
+  background: rgba(4, 7, 16, 0.86); padding: 14px;
 }
 .lp-card, .v5-modal-card {
   width: min(980px, 100%); max-height: calc(100vh - 28px); overflow-y: auto;
@@ -290,7 +290,7 @@ body.phase-launch #mission-tracker, body.phase-galaxy #mission-tracker { display
 .gx-sub { display: flex; gap: 5px; flex-wrap: wrap; margin: 8px 0 auto; }
 .gx-chip { padding: 4px 9px; border-radius: 99px; background: rgba(6,14,30,0.82); border: 1px solid rgba(130,185,235,0.3); color: #cfe4f8; font-size: 11px; cursor: pointer; }
 .gx-chip.on { border-color: #6ee7ff; background: rgba(24,62,108,0.9); color: #fff; }
-.gx-card { max-width: 470px; background: rgba(4,10,24,0.86); backdrop-filter: blur(10px); border: 1px solid rgba(110,231,255,0.34); border-radius: 10px; padding: 11px 14px; color: #eaf4ff; font-size: 12px; }
+.gx-card { max-width: 470px; background: rgba(8, 12, 22, 0.90); border: 1px solid rgba(165, 200, 255, 0.18); border-radius: 10px; padding: 11px 14px; color: #eaf4ff; font-size: 12px; }
 .gx-p { margin: 5px 0 4px; line-height: 1.38; color: #d0e4f7; }
 .gx-dim { font-size: 10.5px; color: #8cb2d4; display: block; }
 .gx-depth-row { display: flex; align-items: center; gap: 8px; font-family: var(--font-mono); font-size: 11px; margin-bottom: 7px; }
@@ -303,13 +303,13 @@ body.phase-launch #mission-tracker, body.phase-galaxy #mission-tracker { display
 #eva-tools {
   position: fixed; left: 14px; bottom: calc(16px + var(--safe-b)); z-index: 12;
   display: flex; gap: 5px; padding: 5px; border-radius: 9px;
-  background: rgba(5, 11, 24, 0.80); backdrop-filter: blur(8px);
-  border: 1px solid rgba(110, 231, 255, 0.28);
+  background: rgba(8, 12, 22, 0.88);
+  border: 1px solid rgba(165, 200, 255, 0.16);
 }
 .eva-tb {
-  display: inline-flex; align-items: center; gap: 4px; padding: 6px 9px; border-radius: 6px;
-  background: rgba(16, 30, 54, 0.72); border: 1px solid rgba(140, 185, 230, 0.22);
-  color: #cfe4f8; font-size: 11px; font-weight: 600; cursor: pointer; white-space: nowrap;
+  display: inline-flex; align-items: center; gap: 4px; padding: 0 9px; height: 30px; min-height: 30px; line-height: 1; border-radius: 6px;
+  background: rgba(16, 30, 54, 0.84); border: 1px solid rgba(165, 200, 255, 0.18);
+  color: #cfe4f8; font-size: 11px; font-weight: 600; cursor: pointer; white-space: nowrap; box-sizing: border-box;
 }
 .eva-tb i { font-style: normal; font-family: var(--font-mono); font-size: 9.5px; color: #6ee7ff; opacity: 0.85; }
 .eva-tb.on { border-color: #6ee7ff; background: rgba(26, 68, 114, 0.9); color: #fff; }
@@ -319,8 +319,8 @@ body.phase-launch #mission-tracker, body.phase-galaxy #mission-tracker { display
 #eva-lab-card {
   position: fixed; left: 14px; bottom: calc(64px + var(--safe-b)); z-index: 18;
   width: min(326px, calc(100vw - 28px));
-  background: rgba(5, 12, 26, 0.92); backdrop-filter: blur(10px);
-  border: 1px solid rgba(110, 231, 255, 0.42); border-radius: 10px;
+  background: rgba(8, 12, 22, 0.94);
+  border: 1px solid rgba(165, 200, 255, 0.22); border-radius: 10px;
   padding: 10px 12px; color: #eef6ff; box-shadow: 0 14px 36px rgba(0,0,0,0.62);
 }
 .elc-h { display: flex; align-items: center; gap: 6px; font-size: 12.5px; margin-bottom: 7px; }
@@ -372,8 +372,8 @@ body[data-hud="cockpit"] #mission-tracker:hover { opacity: 0.96; }
 #cockpit-tour-hud {
   position: fixed; left: 50%; top: calc(52px + var(--safe-t)); transform: translateX(-50%);
   z-index: 18; max-width: min(680px, calc(100vw - 320px));
-  background: rgba(5, 11, 24, 0.84); backdrop-filter: blur(10px);
-  border: 1px solid rgba(110, 231, 255, 0.38); border-radius: 10px;
+  background: rgba(8, 12, 22, 0.88);
+  border: 1px solid rgba(165, 200, 255, 0.18); border-radius: 10px;
   padding: 7px 12px; color: #eef6ff; box-shadow: 0 12px 32px rgba(0,0,0,0.52);
 }
 .ct-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: center; }
@@ -519,10 +519,9 @@ body.touch-pad-stick.state-run #vstick.resting {
   margin: 0 !important;
   transform: none !important;
   width: 118px; height: 118px;
-  background: rgba(14, 28, 52, 0.46);
+  background: rgba(8, 12, 22, 0.72);
   border: 2px solid rgba(120, 224, 255, 0.48);
   box-shadow: 0 8px 24px rgba(0,0,0,0.34), inset 0 0 18px rgba(110,231,255,0.12);
-  backdrop-filter: blur(6px);
   pointer-events: auto;
   touch-action: none;
 }
@@ -552,12 +551,11 @@ body.phase-descent #vstick, body.phase-descent #touch-dpad, body.phase-descent #
 #touch-dpad.hidden { display: none !important; }
 .dp-btn {
   border-radius: 12px;
-  background: rgba(14, 30, 56, 0.68);
+  background: rgba(8, 12, 22, 0.86);
   border: 1.5px solid rgba(120, 224, 255, 0.46);
   color: #e6f6ff;
   font-size: 15px; font-weight: 700;
   display: flex; align-items: center; justify-content: center;
-  backdrop-filter: blur(8px);
   box-shadow: 0 4px 14px rgba(0,0,0,0.32);
   cursor: pointer; touch-action: none;
 }
@@ -580,10 +578,9 @@ body.phase-descent #vstick, body.phase-descent #touch-dpad, body.phase-descent #
   z-index: 15;
   padding: 4px 10px; border-radius: 99px;
   font-size: 10px; font-weight: 600; letter-spacing: 0.25px;
-  background: rgba(12, 26, 48, 0.68);
-  border: 1px solid rgba(120, 215, 255, 0.36);
+  background: rgba(8, 12, 22, 0.86);
+  border: 1px solid rgba(165, 200, 255, 0.22);
   color: #cfeaff; cursor: pointer;
-  backdrop-filter: blur(6px);
   opacity: 0.48;
   transition: opacity 0.2s ease, border-color 0.15s ease, background 0.15s ease;
 }
@@ -606,11 +603,11 @@ body.touch-pad-arrows #btn-pad-toggle { bottom: calc(176px + var(--safe-b, 0px))
 #space-touch-btns.hidden { display: none !important; }
 .stb {
   width: 54px; height: 48px; border-radius: 13px;
-  background: rgba(14, 30, 56, 0.68);
+  background: rgba(8, 12, 22, 0.86);
   border: 1.5px solid rgba(120, 224, 255, 0.44);
   color: #e8f7ff; font-size: 13px; font-weight: 700;
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
-  backdrop-filter: blur(8px); cursor: pointer; touch-action: none;
+  cursor: pointer; touch-action: none;
 }
 .stb span { font-size: 8px; letter-spacing: 0.45px; opacity: 0.85; font-family: var(--font-mono); }
 .stb.boost { border-color: rgba(255, 209, 102, 0.62); color: #ffe7a0; }
@@ -760,7 +757,6 @@ body.touch-pad-arrows #galaxy-hud.gx-fly-active:not(.gx-cockpit-mode) .gx-card {
   border-radius: 16px; padding: 16px 18px;
   color: #f0f8ff;
   box-shadow: 0 20px 56px rgba(0, 0, 0, 0.58), 0 0 0 1px rgba(255,255,255,0.06) inset;
-  backdrop-filter: blur(14px);
 }
 #v52-quick-card.hidden { display: none !important; }
 #v52-quick-card button { min-height: 42px; touch-action: manipulation; }
@@ -966,8 +962,6 @@ body.touch-ui:not([data-hud="cinematic"]):not([data-hud="photo"]) #surface-contr
   border: 1px solid rgba(110, 231, 255, 0.36);
   border-top: 2px solid var(--cyan);
   box-shadow: 0 24px 64px rgba(0, 0, 0, 0.76), 0 0 0 1px rgba(255, 255, 255, 0.03) inset;
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
   color: #e8f4ff;
   animation: v7LegendIn 0.18s ease-out;
 }
@@ -1060,15 +1054,13 @@ body.touch-ui:not([data-hud="cinematic"]):not([data-hud="photo"]) #surface-contr
   gap: 6px;
   padding: 4px 11px;
   border-radius: 99px;
-  background: rgba(5, 10, 22, 0.72);
-  border: 1px solid rgba(110, 231, 255, 0.28);
+  background: rgba(8, 12, 22, 0.88);
+  border: 1px solid rgba(165, 200, 255, 0.16);
   color: #dff4ff;
   font-family: var(--font-mono);
   font-size: 10.5px;
   font-weight: 600;
   letter-spacing: 0.45px;
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45);
   cursor: pointer;
   white-space: nowrap;
@@ -1110,8 +1102,6 @@ body.touch-ui:not([data-hud="cinematic"]):not([data-hud="photo"]) #surface-contr
   font: 700 12.5px/1.1 var(--font);
   letter-spacing: 0.2px;
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.58), 0 0 18px rgba(110, 231, 255, 0.28);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
   cursor: pointer;
   animation: v7TriviaPillIn 0.24s cubic-bezier(0.2, 0.9, 0.3, 1.15), v7TriviaGlow 2.4s ease-in-out infinite;
 }
@@ -1710,14 +1700,13 @@ body.touch-ui #eve-overview {
   right: 7px;
   padding: 2px 6px;
   border-radius: 99px;
-  background: rgba(5, 12, 26, 0.78);
-  border: 1px solid rgba(132, 188, 226, 0.28);
+  background: rgba(8, 12, 22, 0.88);
+  border: 1px solid rgba(165, 200, 255, 0.16);
   color: rgba(178, 212, 240, 0.78);
   font-family: var(--font-mono);
   font-size: 8px;
   font-weight: 700;
   letter-spacing: 0.75px;
-  backdrop-filter: blur(6px);
   pointer-events: none;
 }
 /* B6: Keep ship speed readout strictly contained inside circular gauge interior */
@@ -1771,11 +1760,9 @@ body.touch-ui #eve-overview {
 }
 /* Crisp dark glass readability for Rocket Launchpad top-right controls against daytime Florida sky */
 #launch-hud .ap-btn {
-  background: rgba(8, 16, 30, 0.78);
-  border-color: rgba(132, 188, 226, 0.36);
+  background: rgba(8, 12, 22, 0.88);
+  border-color: rgba(165, 200, 255, 0.22);
   color: #f2f8ff;
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.32);
 }
 #launch-hud .ap-btn.land {
@@ -2653,9 +2640,7 @@ body.v9-modal-open #banner {
   align-items: center;
   justify-content: center;
   padding: max(14px, var(--safe-t, 0px)) max(14px, var(--safe-r, 0px)) max(14px, var(--safe-b, 0px)) max(14px, var(--safe-l, 0px));
-  background: rgba(2, 6, 16, 0.78);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
+  background: rgba(4, 7, 16, 0.86);
   opacity: 0;
   visibility: hidden;
   pointer-events: none;
@@ -3065,9 +3050,7 @@ body.v9-modal-open #banner {
   height: 36px;
   padding: 0 4px 0 12px;
   border-radius: 999px;
-  background: rgba(14, 12, 30, 0.92);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
+  background: rgba(8, 12, 22, 0.92);
   border: 1px solid rgba(255, 209, 102, 0.72);
   color: #ffeab5;
   font-family: var(--font-mono, ui-monospace, monospace);
@@ -3488,8 +3471,6 @@ body.touch-ui #v9-hdc-live {
   border: 1px solid rgba(110, 231, 255, 0.45);
   border-top: 2px solid #6ee7ff;
   box-shadow: 0 14px 36px rgba(0, 0, 0, 0.62), 0 0 22px rgba(110, 231, 255, 0.2);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
   display: flex;
   flex-direction: column;
   gap: 7px;
@@ -3880,13 +3861,24 @@ body.touch-ui #v9-fss-tuner.v9-fss-tuner {
   display: none !important;
 }
 
-/* Streamlined #eva-tools sleek icon-only Sky Time button */
+/* Streamlined #eva-tools sleek icon-only Sky Time button (fixed 30px desktop height prevents emoji glyph jump) */
 #eva-tools #btn-eva-sky.icon-only {
   min-width: 32px;
   width: 32px;
-  padding: 5px 0;
+  height: 30px;
+  min-height: 30px;
+  padding: 0;
+  line-height: 1;
   justify-content: center;
   font-size: 14px;
+  box-sizing: border-box;
+}
+#eva-tools #btn-eva-sky.icon-only > span {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+  height: 16px;
 }
 
 /* Tighten #hud left status pills on touch so zero 2px graze occurs with #mission-tracker */
@@ -4244,5 +4236,92 @@ body:has(#v9-mystery-finale.on) #mission-tracker {
   body.phase-roam:has(#ot-chip:not(.hidden)) #photo-card,
   body.phase-roam:has(#ot-chip:not(.hidden)) #sig-card {
     top: calc(188px + var(--safe-t, 0px));
+  }
+}
+
+/* ==========================================================================
+   v14.0 Museum Restraint: Dev-Only Gate, Ephemeral Time Whisper & Witness UI
+   ========================================================================== */
+.dev-only { display: none !important; }
+body.dev-mode .dev-only { display: block !important; }
+body.dev-mode .el-box.dev-only { display: flex !important; }
+
+/* Ephemeral two-finger time-scrub serif date pill (fades in during scrub, out 2s after) */
+#v14-time-whisper {
+  position: fixed;
+  top: calc(194px + var(--safe-t, 0px));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 45;
+  pointer-events: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 18px;
+  border-radius: 999px;
+  background: rgba(8, 12, 22, 0.88);
+  border: 1px solid rgba(165, 200, 255, 0.16);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.54);
+  color: #f0f6ff;
+  font-family: ui-serif, 'New York', 'Iowan Old Style', Georgia, serif;
+  font-size: 14.5px;
+  font-weight: 500;
+  letter-spacing: 0.035em;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  opacity: 0;
+  transition: opacity 0.4s ease, transform 0.4s ease;
+}
+#v14-time-whisper.hidden { display: none !important; }
+#v14-time-whisper.fading,
+#v14-time-whisper.fade-out {
+  opacity: 0;
+  transform: translate(-50%, -4px);
+}
+#v14-time-whisper.visible,
+#v14-time-whisper.on,
+#v14-time-whisper.show {
+  opacity: 1;
+  transform: translateX(-50%);
+}
+#v14-time-whisper .tw-rate,
+#v14-time-whisper .tw-snap,
+#v14-time-whisper small {
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  color: #f6d586;
+  text-transform: uppercase;
+}
+
+/* Witness Points restrained museum framing & panel */
+#v14-witness-panel {
+  background: rgba(8, 12, 22, 0.90);
+  border: 1px solid rgba(165, 200, 255, 0.16);
+  box-shadow: 0 20px 56px rgba(0, 0, 0, 0.68);
+  color: #eef5ff;
+  font-family: ui-serif, 'New York', 'Iowan Old Style', Georgia, serif;
+}
+#v14-witness-panel button,
+#v14-time-whisper button {
+  cursor: pointer;
+  touch-action: manipulation;
+  box-sizing: border-box;
+}
+body.touch-ui #v14-witness-panel button,
+body.touch-ui #v14-time-whisper button,
+body.touch-ui #eva-tools #btn-eva-sky.icon-only {
+  min-width: 44px !important;
+  min-height: 44px !important;
+  height: 44px !important;
+}
+@media (pointer: coarse), (max-width: 1180px) {
+  #v14-witness-panel button,
+  #v14-time-whisper button,
+  #eva-tools #btn-eva-sky.icon-only {
+    min-width: 44px !important;
+    min-height: 44px !important;
+    height: 44px !important;
   }
 }

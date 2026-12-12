@@ -52,6 +52,26 @@ class GalaxyExplorer {
     this.deformNode = null;
     this.starCount = 0;
     this._bgStars = null;
+    this.bgStars = null;
+    this._bgMilkyWay = null;
+    this.bgMilkyWay = null;
+    this.exoConstLines = null;
+    this._exoConstData = null;
+    this._exoConstLabelGroup = null;
+    this._exoConstLabelMap = null;
+    this._exoDynConstLabel = null;
+    this._exoDynConstCanvas = null;
+    this._exoDynConstTex = null;
+    this._exoDynConstName = '';
+    this._solBeaconGroup = null;
+    this._solReticle = null;
+    this._solLabel = null;
+    this._solLabelCanvas = null;
+    this._solLabelTex = null;
+    this._hasSolBeacon = false;
+    this._solBeaconKey = '';
+    this._lastObsRefreshKey = '';
+    this._unsubTrueSkyObs = null;
     this._pulsarT = 0;
     this._pulsarAudio = false;
 
@@ -100,15 +120,53 @@ class GalaxyExplorer {
     this.interstellarReturn = null;
 
     this._buildBackdrop();
+    this.scene.onBeforeRender = (_r, _s, cam) => {
+      if (!cam) return;
+      if (cam.isPerspectiveCamera && cam.far < 2400) {
+        cam.far = 2400;
+        cam.updateProjectionMatrix();
+      }
+      this._syncExoSkyVisibility();
+      this._followBackdrop(cam.position);
+    };
+    // Expose lightweight read/aim debug hook for testing & accessibility without leaking internals
+    if (typeof window !== 'undefined') window.GalaxyExplorer = this;
   }
 
   _buildBackdrop() {
+    const ts = typeof window !== 'undefined' ? window.TRUE_SKY : null;
+    if (ts && typeof ts.createSharedStarPoints === 'function') {
+      const stars = ts.createSharedStarPoints({ radius: 920, scene: 'exoplanet', sizeScale: 1.35, brightness: 1.45 });
+      if (stars) {
+        this._bgStars = stars;
+        this.bgStars = stars;
+        this.scene.add(stars);
+      }
+      if (typeof ts.createSharedMilkyWayDome === 'function') {
+        const mw = ts.createSharedMilkyWayDome({ radius: 980 });
+        if (mw) {
+          this._bgMilkyWay = mw;
+          this.bgMilkyWay = mw;
+          this.scene.add(mw);
+        }
+      }
+      if (typeof ts.onObserverChange === 'function' && !this._unsubTrueSkyObs) {
+        this._unsubTrueSkyObs = ts.onObserverChange(() => {
+          if (this.active && this.view === 'exoplanets') {
+            this._ensureExoSkyOverlay();
+            this._refreshExoSkyOverlay();
+          }
+        });
+      }
+      if (this._bgStars) return;
+    }
+    // Fallback only if window.TRUE_SKY is absent
     const rng = makeRng(314159);
     const n = 2200;
     const pos = new Float32Array(n * 3), col = new Float32Array(n * 3);
     for (let i = 0; i < n; i++) {
-      const u = rng() * 2 - 1, a = rng() * Math.PI * 2, r = Math.sqrt(1 - u * u) * 520;
-      pos[i * 3] = r * Math.cos(a); pos[i * 3 + 1] = u * 520; pos[i * 3 + 2] = r * Math.sin(a);
+      const u = rng() * 2 - 1, a = rng() * Math.PI * 2, r = Math.sqrt(1 - u * u) * 920;
+      pos[i * 3] = r * Math.cos(a); pos[i * 3 + 1] = u * 920; pos[i * 3 + 2] = r * Math.sin(a);
       const b = 0.28 + Math.pow(rng(), 2.5) * 0.72;
       col[i * 3] = b * 0.9; col[i * 3 + 1] = b * 0.95; col[i * 3 + 2] = b;
     }
@@ -116,7 +174,519 @@ class GalaxyExplorer {
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
     g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
     this._bgStars = new THREE.Points(g, new THREE.PointsMaterial({ size: 1.5, vertexColors: true, transparent: true, opacity: 0.7, depthWrite: false }));
+    this.bgStars = this._bgStars;
     this.scene.add(this._bgStars);
+  }
+
+  _isConstellationsEnabled() {
+    if (typeof SAVE !== 'undefined' && SAVE && SAVE.constellationsOn === true) return true;
+    if (typeof constellationSky !== 'undefined' && constellationSky && constellationSky.visible === true) return true;
+    return false;
+  }
+
+  _followBackdrop(camPos) {
+    if (!camPos) return;
+    if (this._bgStars) {
+      this._bgStars.position.copy(camPos);
+      this._bgStars.updateMatrixWorld(true);
+    }
+    if (this._bgMilkyWay) {
+      this._bgMilkyWay.position.copy(camPos);
+      this._bgMilkyWay.updateMatrixWorld(true);
+    }
+    if (this.exoConstLines) {
+      this.exoConstLines.position.copy(camPos);
+      this.exoConstLines.updateMatrixWorld(true);
+    }
+    if (this._exoConstLabelGroup) {
+      this._exoConstLabelGroup.position.copy(camPos);
+      this._exoConstLabelGroup.updateMatrixWorld(true);
+    }
+    if (this._solBeaconGroup) {
+      this._solBeaconGroup.position.copy(camPos);
+      this._solBeaconGroup.updateMatrixWorld(true);
+    }
+  }
+
+  _syncExoSkyVisibility() {
+    const isMw = this.view === 'milkyway';
+    const isConstLab = this.view === 'constellations';
+    const isExo = this.view === 'exoplanets';
+    if (this._bgStars) {
+      this._bgStars.visible = true;
+      const u = this._bgStars.material?.uniforms;
+      if (u?.uOpacity) u.uOpacity.value = isMw ? 0.55 : isConstLab ? 0.52 : 1.0;
+    }
+    if (this._bgMilkyWay) {
+      this._bgMilkyWay.visible = true;
+      const u = this._bgMilkyWay.material?.uniforms;
+      if (u?.uOpacity) u.uOpacity.value = isMw ? 0.26 : isConstLab ? 0.55 : 1.0;
+      if (u?.uNebulaGain) u.uNebulaGain.value = isExo ? 1.15 : isMw ? 0.45 : 0.72;
+    }
+    const constOn = this._isConstellationsEnabled();
+    const showConst = this.active && isExo && constOn;
+    if (this.exoConstLines) this.exoConstLines.visible = showConst;
+    if (this._exoConstLabelGroup) this._exoConstLabelGroup.visible = showConst;
+    if (this._solBeaconGroup) {
+      this._solBeaconGroup.visible = this.active && isExo && this._hasSolBeacon && (constOn || !this.flyMode);
+    }
+  }
+
+  _paintAtlasLabelCanvas(cv, text, tintHex) {
+    const ctx = cv.getContext('2d');
+    const w = cv.width, h = cv.height;
+    ctx.clearRect(0, 0, w, h);
+    const c = new THREE.Color(tintHex);
+    const rgb = `${Math.round(c.r * 255)},${Math.round(c.g * 255)},${Math.round(c.b * 255)}`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.shadowColor = `rgba(${rgb},0.85)`;
+    ctx.shadowBlur = 10;
+    ctx.fillStyle = 'rgba(232,245,255,0.96)';
+    ctx.font = '600 22px system-ui, -apple-system, sans-serif';
+    ctx.fillText(String(text || '').toUpperCase(), w * 0.5, h * 0.5);
+  }
+
+  _paintSolBeaconCanvas(cv, labelText) {
+    const ctx = cv.getContext('2d');
+    const w = cv.width, h = cv.height;
+    ctx.clearRect(0, 0, w, h);
+    ctx.font = '700 25px system-ui, -apple-system, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    const maxTw = w - 44;
+    const tw = Math.min(maxTw, ctx.measureText(labelText).width);
+    const pillW = Math.min(w - 12, Math.max(190, tw + 36));
+    const pillH = 48;
+    const rx = (w - pillW) * 0.5;
+    const ry = (h - pillH) * 0.5;
+    const rad = pillH * 0.5;
+    ctx.fillStyle = 'rgba(6, 12, 26, 0.80)';
+    ctx.beginPath();
+    if (ctx.roundRect) ctx.roundRect(rx, ry, pillW, pillH, rad);
+    else ctx.rect(rx, ry, pillW, pillH);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(255, 214, 112, 0.78)';
+    ctx.lineWidth = 2.2;
+    ctx.stroke();
+    ctx.shadowColor = 'rgba(255, 200, 80, 0.55)';
+    ctx.shadowBlur = 6;
+    ctx.fillStyle = '#fff4cc';
+    ctx.fillText(labelText, w * 0.5, h * 0.5 + 1, maxTw);
+  }
+
+  _ensureExoSkyOverlay() {
+    if (this._exoConstData) return;
+    const ts = typeof window !== 'undefined' ? window.TRUE_SKY : null;
+    if (!ts || !Array.isArray(ts.constellations) || !ts.constellations.length) return;
+
+    const list = ts.constellations;
+    const DEG = Math.PI / 180;
+    const RAD = 180 / Math.PI;
+    const cat = typeof window !== 'undefined' ? window.TRUE_SKY_CATALOG : null;
+
+    // Build 36 declination buckets (5° bands) of HYG catalog stars to match each IAU stick endpoint's true parsec distance
+    let buckets = null, sx = null, sy = null, sz = null, sDist = null;
+    if (cat && typeof cat.decodeStars === 'function') {
+      const s = cat.decodeStars();
+      buckets = Array.from({ length: 36 }, () => []);
+      sx = new Float32Array(s.count);
+      sy = new Float32Array(s.count);
+      sz = new Float32Array(s.count);
+      sDist = s.distPc;
+      for (let i = 1; i < s.count; i++) {
+        const cd = Math.cos(s.decRad[i]);
+        sx[i] = cd * Math.cos(s.raRad[i]);
+        sy[i] = cd * Math.sin(s.raRad[i]);
+        sz[i] = Math.sin(s.decRad[i]);
+        const bi = Math.max(0, Math.min(35, Math.floor((s.decRad[i] * RAD + 90) / 5)));
+        buckets[bi].push(i);
+      }
+    }
+
+    const lookupDistPc = (raDeg, decDeg) => {
+      if (!buckets) return 150.0;
+      const ra = raDeg * DEG, dec = decDeg * DEG;
+      const cd = Math.cos(dec);
+      const qx = cd * Math.cos(ra), qy = cd * Math.sin(ra), qz = Math.sin(dec);
+      const b0 = Math.max(0, Math.min(35, Math.floor((decDeg + 90) / 5)));
+      let bestDot = 0.9998;
+      let bestI = -1;
+      for (let b = Math.max(0, b0 - 1); b <= Math.min(35, b0 + 1); b++) {
+        const arr = buckets[b];
+        for (let m = 0; m < arr.length; m++) {
+          const idx = arr[m];
+          const dot = qx * sx[idx] + qy * sy[idx] + qz * sz[idx];
+          if (dot > bestDot) { bestDot = dot; bestI = idx; }
+        }
+      }
+      return bestI >= 0 ? sDist[bestI] : 150.0;
+    };
+
+    let totalSegs = 0;
+    for (let i = 0; i < list.length; i++) totalSegs += (list[i].lines ? list[i].lines.length >> 2 : 0);
+    if (!totalSegs) return;
+
+    const segDirA = new Float32Array(totalSegs * 3);
+    const segDistA = new Float32Array(totalSegs);
+    const segDirB = new Float32Array(totalSegs * 3);
+    const segDistB = new Float32Array(totalSegs);
+    const segConstId = new Array(totalSegs);
+    const constNameById = new Map();
+    const tmpV = new THREE.Vector3();
+    let si = 0;
+
+    for (let ci = 0; ci < list.length; ci++) {
+      const c = list[ci];
+      constNameById.set(c.id, c.name);
+      const lines = c.lines;
+      if (!lines) continue;
+      const nSeg = lines.length >> 2;
+      for (let k = 0; k < nSeg; k++) {
+        const ra0 = lines[k * 4], dec0 = lines[k * 4 + 1];
+        const ra1 = lines[k * 4 + 2], dec1 = lines[k * 4 + 3];
+        ts.raDecToEclScene(ra0 * DEG, dec0 * DEG, tmpV).normalize();
+        segDirA[si * 3] = tmpV.x; segDirA[si * 3 + 1] = tmpV.y; segDirA[si * 3 + 2] = tmpV.z;
+        segDistA[si] = lookupDistPc(ra0, dec0);
+        ts.raDecToEclScene(ra1 * DEG, dec1 * DEG, tmpV).normalize();
+        segDirB[si * 3] = tmpV.x; segDirB[si * 3 + 1] = tmpV.y; segDirB[si * 3 + 2] = tmpV.z;
+        segDistB[si] = lookupDistPc(ra1, dec1);
+        segConstId[si] = c.id;
+        si++;
+      }
+    }
+
+    const pos = new Float32Array(totalSegs * 4 * 3);
+    const uv = new Float32Array(totalSegs * 4 * 2);
+    const boost = new Float32Array(totalSegs * 4);
+    const indices = new Uint16Array(totalSegs * 6);
+    for (let i = 0; i < totalSegs; i++) {
+      const v0 = i * 4;
+      uv[v0 * 2] = 0; uv[v0 * 2 + 1] = 0;
+      uv[(v0 + 1) * 2] = 0; uv[(v0 + 1) * 2 + 1] = 1;
+      uv[(v0 + 2) * 2] = 1; uv[(v0 + 2) * 2 + 1] = 1;
+      uv[(v0 + 3) * 2] = 1; uv[(v0 + 3) * 2 + 1] = 0;
+      const ii = i * 6;
+      indices[ii] = v0; indices[ii + 1] = v0 + 1; indices[ii + 2] = v0 + 2;
+      indices[ii + 3] = v0; indices[ii + 4] = v0 + 2; indices[ii + 5] = v0 + 3;
+    }
+
+    const geo = new THREE.BufferGeometry();
+    const posAttr = new THREE.Float32BufferAttribute(pos, 3);
+    const boostAttr = new THREE.Float32BufferAttribute(boost, 1);
+    geo.setAttribute('position', posAttr);
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    geo.setAttribute('aBoost', boostAttr);
+    geo.setIndex(new THREE.BufferAttribute(indices, 1));
+
+    const uTimeRef = typeof GLOBAL_TIME !== 'undefined' ? GLOBAL_TIME : { value: 0 };
+    const mat = new THREE.ShaderMaterial({
+      transparent: true,
+      depthTest: true,
+      depthWrite: false,
+      fog: false,
+      side: THREE.DoubleSide,
+      blending: THREE.AdditiveBlending,
+      uniforms: {
+        uColor: { value: new THREE.Color(0x8bc8f8) },
+        uBoostColor: { value: new THREE.Color(0xc4ecff) },
+        uOpacity: { value: 0.44 },
+        uTime: uTimeRef
+      },
+      vertexShader: `
+        attribute float aBoost;
+        varying vec2 vUv;
+        varying float vBoost;
+        void main() {
+          vUv = uv;
+          vBoost = aBoost;
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        }`,
+      fragmentShader: `
+        uniform vec3 uColor;
+        uniform vec3 uBoostColor;
+        uniform float uOpacity;
+        uniform float uTime;
+        varying vec2 vUv;
+        varying float vBoost;
+        void main() {
+          float d = abs(vUv.y * 2.0 - 1.0);
+          float core = exp(-d * d * 26.0);
+          float halo = exp(-d * d * 4.8) * 0.30;
+          float ends = smoothstep(0.0, 0.08, vUv.x) * smoothstep(1.0, 0.92, vUv.x);
+          float pulse = 0.94 + 0.06 * sin(uTime * 0.85 + vUv.x * 3.14159);
+          vec3 baseCol = mix(uColor, uBoostColor, vBoost);
+          vec3 col = mix(baseCol, vec3(0.95, 0.98, 1.0), core * 0.58);
+          float a = clamp((core + halo) * ends * uOpacity * mix(1.0, 1.55, vBoost) * pulse, 0.0, 0.95);
+          if (a < 0.005) discard;
+          gl_FragColor = vec4(col, a);
+        }`
+    });
+
+    this.exoConstLines = new THREE.Mesh(geo, mat);
+    this.exoConstLines.frustumCulled = false;
+    this.exoConstLines.renderOrder = -9;
+    this.exoConstLines.visible = false;
+    this.scene.add(this.exoConstLines);
+
+    // Classic atlas constellation labels (parallax-updated in-place!) + 1 reusable dynamic label for Sol's host constellation
+    const majorIau = [
+      ['Cas', 'Cassiopeia', 0xb9c8ff],
+      ['Ori', 'Orion', 0x9cd8ff],
+      ['UMa', 'Ursa Major', 0x9fdcff],
+      ['Sco', 'Scorpius', 0xffc6a8],
+      ['Cru', 'Crux', 0x9beee2],
+      ['Cyg', 'Cygnus', 0xa2dcff],
+      ['Leo', 'Leo', 0xffe0a8],
+      ['Peg', 'Pegasus', 0xbce6ff],
+      ['Tau', 'Taurus', 0xc2e6ff],
+      ['CMa', 'Canis Major', 0xb8e6ff],
+      ['Gem', 'Gemini', 0xc4e8ff],
+      ['Boo', 'Boötes', 0xc6e8ff],
+      ['Aql', 'Aquila', 0xbce6ff]
+    ];
+    this._exoConstLabelGroup = new THREE.Group();
+    this._exoConstLabelGroup.visible = false;
+    this._exoConstLabelMap = new Map();
+    for (const [cid, name, tint] of majorIau) {
+      const cv = document.createElement('canvas');
+      cv.width = 256; cv.height = 64;
+      this._paintAtlasLabelCanvas(cv, name, tint);
+      const tex = new THREE.CanvasTexture(cv);
+      tex.minFilter = tex.magFilter = THREE.LinearFilter;
+      const sm = new THREE.SpriteMaterial({
+        map: tex, transparent: true, opacity: 0.48,
+        blending: THREE.AdditiveBlending, depthTest: true, depthWrite: false, fog: false
+      });
+      const sp = new THREE.Sprite(sm);
+      sp.scale.set(112, 28, 1);
+      sp.frustumCulled = false;
+      sp.renderOrder = -8;
+      this._exoConstLabelGroup.add(sp);
+      this._exoConstLabelMap.set(cid, { sp, mat: sm });
+    }
+    this._exoDynConstCanvas = document.createElement('canvas');
+    this._exoDynConstCanvas.width = 256; this._exoDynConstCanvas.height = 64;
+    this._exoDynConstTex = new THREE.CanvasTexture(this._exoDynConstCanvas);
+    this._exoDynConstTex.minFilter = this._exoDynConstTex.magFilter = THREE.LinearFilter;
+    this._exoDynConstLabel = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: this._exoDynConstTex, transparent: true, opacity: 0.84,
+      blending: THREE.AdditiveBlending, depthTest: true, depthWrite: false, fog: false
+    }));
+    this._exoDynConstLabel.scale.set(116, 29, 1);
+    this._exoDynConstLabel.frustumCulled = false;
+    this._exoDynConstLabel.renderOrder = -8;
+    this._exoDynConstLabel.visible = false;
+    this._exoConstLabelGroup.add(this._exoDynConstLabel);
+    this.scene.add(this._exoConstLabelGroup);
+
+    // Delicate diegetic Sol Beacon (open thin warm-gold reticle + crisp label pinned cleanly below Sol)
+    this._solBeaconGroup = new THREE.Group();
+    this._solBeaconGroup.visible = false;
+    const retCv = document.createElement('canvas');
+    retCv.width = 128; retCv.height = 128;
+    const rCtx = retCv.getContext('2d');
+    rCtx.strokeStyle = 'rgba(255, 218, 128, 0.78)';
+    rCtx.lineWidth = 2.4;
+    rCtx.beginPath();
+    rCtx.arc(64, 64, 32, 0, Math.PI * 2);
+    rCtx.stroke();
+    rCtx.lineWidth = 2.0;
+    rCtx.beginPath();
+    rCtx.moveTo(64, 14); rCtx.lineTo(64, 24);
+    rCtx.moveTo(64, 104); rCtx.lineTo(64, 114);
+    rCtx.moveTo(14, 64); rCtx.lineTo(24, 64);
+    rCtx.moveTo(104, 64); rCtx.lineTo(114, 64);
+    rCtx.stroke();
+    const retTex = new THREE.CanvasTexture(retCv);
+    retTex.minFilter = retTex.magFilter = THREE.LinearFilter;
+    this._solReticle = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: retTex, transparent: true, opacity: 0.88,
+      blending: THREE.AdditiveBlending, depthTest: true, depthWrite: false, fog: false
+    }));
+    this._solReticle.scale.set(34, 34, 1);
+    this._solReticle.frustumCulled = false;
+    this._solReticle.renderOrder = -7;
+
+    this._solLabelCanvas = document.createElement('canvas');
+    this._solLabelCanvas.width = 576; this._solLabelCanvas.height = 72;
+    this._solLabelTex = new THREE.CanvasTexture(this._solLabelCanvas);
+    this._solLabelTex.minFilter = this._solLabelTex.magFilter = THREE.LinearFilter;
+    this._solLabel = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: this._solLabelTex, transparent: true, opacity: 0.96,
+      depthTest: true, depthWrite: false, fog: false
+    }));
+    this._solLabel.center.set(0.5, 1.48);
+    this._solLabel.scale.set(208, 26, 1);
+    this._solLabel.frustumCulled = false;
+    this._solLabel.renderOrder = -7;
+
+    this._solBeaconGroup.add(this._solReticle, this._solLabel);
+    this.scene.add(this._solBeaconGroup);
+
+    this._exoConstData = {
+      totalSegs,
+      segDirA, segDistA, segDirB, segDistB,
+      segConstId, constNameById,
+      posAttr, boostAttr
+    };
+  }
+
+  _refreshExoSkyOverlay() {
+    const ts = typeof window !== 'undefined' ? window.TRUE_SKY : null;
+    if (!ts || !this._exoConstData) return;
+
+    const obs = ts.uObsPc?.value || { x: 0, y: 0, z: 0 };
+    const obsKey = `${obs.x.toFixed(4)},${obs.y.toFixed(4)},${obs.z.toFixed(4)}`;
+    if (obsKey === this._lastObsRefreshKey) {
+      this._syncExoSkyVisibility();
+      return;
+    }
+    this._lastObsRefreshKey = obsKey;
+
+    const sol = typeof ts.queryStarFromObserver === 'function' ? ts.queryStarFromObserver('sol') : null;
+    const hasSol = !!(sol && sol.distPc > 0.1 && sol.appMag <= 6.2);
+    const solConstId = hasSol ? sol.constellationId : null;
+
+    const { totalSegs, segDirA, segDistA, segDirB, segDistB, segConstId, constNameById, posAttr, boostAttr } = this._exoConstData;
+    const pos = posAttr.array;
+    const boost = boostAttr.array;
+    const radius = 900;
+    const trim = 7.5;
+    const centroids = new Map();
+
+    for (let i = 0; i < totalSegs; i++) {
+      const dA0 = segDistA[i], dB0 = segDistB[i];
+      const rxA = segDirA[i * 3] * dA0 - obs.x;
+      const ryA = segDirA[i * 3 + 1] * dA0 - obs.y;
+      const rzA = segDirA[i * 3 + 2] * dA0 - obs.z;
+      const lenA = Math.hypot(rxA, ryA, rzA);
+
+      const rxB = segDirB[i * 3] * dB0 - obs.x;
+      const ryB = segDirB[i * 3 + 1] * dB0 - obs.y;
+      const rzB = segDirB[i * 3 + 2] * dB0 - obs.z;
+      const lenB = Math.hypot(rxB, ryB, rzB);
+
+      const v0 = i * 4;
+      const cid = segConstId[i];
+      const isBoost = !!(solConstId && cid === solConstId);
+      const bVal = isBoost ? 1.0 : 0.0;
+      boost[v0] = bVal; boost[v0 + 1] = bVal; boost[v0 + 2] = bVal; boost[v0 + 3] = bVal;
+
+      let valid = lenA >= 0.25 && lenB >= 0.25;
+      let uxA = 0, uyA = 0, uzA = 0, uxB = 0, uyB = 0, uzB = 0;
+      if (valid) {
+        uxA = rxA / lenA; uyA = ryA / lenA; uzA = rzA / lenA;
+        uxB = rxB / lenB; uyB = ryB / lenB; uzB = rzB / lenB;
+        if (uxA * uxB + uyA * uyB + uzA * uzB < 0.60) valid = false;
+      }
+      if (!valid) {
+        for (let k = 0; k < 12; k++) pos[v0 * 3 + k] = 0;
+        continue;
+      }
+
+      const pax = uxA * radius, pay = uyA * radius, paz = uzA * radius;
+      const pbx = uxB * radius, pby = uyB * radius, pbz = uzB * radius;
+      const tx = pbx - pax, ty = pby - pay, tz = pbz - paz;
+      const segLen = Math.hypot(tx, ty, tz);
+      if (segLen < 1e-4) {
+        for (let k = 0; k < 12; k++) pos[v0 * 3 + k] = 0;
+        continue;
+      }
+      const invL = 1 / segLen;
+      const dx = tx * invL, dy = ty * invL, dz = tz * invL;
+      const cut = Math.min(trim, segLen * 0.22);
+      const ax = pax + dx * cut, ay = pay + dy * cut, az = paz + dz * cut;
+      const bx = pbx - dx * cut, by = pby - dy * cut, bz = pbz - dz * cut;
+
+      let nx = pax + pbx, ny = pay + pby, nz = paz + pbz;
+      const nLen = Math.hypot(nx, ny, nz) || 1;
+      nx /= nLen; ny /= nLen; nz /= nLen;
+
+      let sx = dy * nz - dz * ny;
+      let sy = dz * nx - dx * nz;
+      let sz = dx * ny - dy * nx;
+      const sLen = Math.hypot(sx, sy, sz);
+      if (sLen < 1e-6) { sx = 0; sy = 1; sz = 0; }
+      else { sx /= sLen; sy /= sLen; sz /= sLen; }
+
+      const halfW = isBoost ? 2.0 : 1.55;
+      sx *= halfW; sy *= halfW; sz *= halfW;
+
+      const o = v0 * 3;
+      pos[o]     = ax - sx; pos[o + 1]  = ay - sy; pos[o + 2]  = az - sz;
+      pos[o + 3] = ax + sx; pos[o + 4]  = ay + sy; pos[o + 5]  = az + sz;
+      pos[o + 6] = bx + sx; pos[o + 7]  = by + sy; pos[o + 8]  = bz + sz;
+      pos[o + 9] = bx - sx; pos[o + 10] = by - sy; pos[o + 11] = bz - sz;
+
+      let cAcc = centroids.get(cid);
+      if (!cAcc) { cAcc = [0, 0, 0, 0]; centroids.set(cid, cAcc); }
+      cAcc[0] += uxA + uxB; cAcc[1] += uyA + uyB; cAcc[2] += uzA + uzB; cAcc[3] += 2;
+    }
+    posAttr.needsUpdate = true;
+    boostAttr.needsUpdate = true;
+
+    // Position parallax-shifted constellation labels
+    if (this._exoConstLabelMap) {
+      for (const [cid, entry] of this._exoConstLabelMap) {
+        const acc = centroids.get(cid);
+        if (!acc || acc[3] === 0) {
+          entry.sp.visible = false;
+          continue;
+        }
+        const len = Math.hypot(acc[0], acc[1], acc[2]) || 1;
+        entry.sp.position.set((acc[0] / len) * 890, (acc[1] / len) * 890 - 20, (acc[2] / len) * 890);
+        entry.mat.opacity = (solConstId && cid === solConstId) ? 0.86 : 0.46;
+        entry.sp.visible = true;
+      }
+    }
+    if (this._exoDynConstLabel) {
+      if (solConstId && !this._exoConstLabelMap?.has(solConstId)) {
+        const acc = centroids.get(solConstId);
+        const cName = constNameById.get(solConstId) || sol?.constellation || '';
+        if (acc && acc[3] > 0 && cName) {
+          if (this._exoDynConstName !== cName) {
+            this._exoDynConstName = cName;
+            this._paintAtlasLabelCanvas(this._exoDynConstCanvas, cName, 0xbce6ff);
+            this._exoDynConstTex.needsUpdate = true;
+          }
+          const len = Math.hypot(acc[0], acc[1], acc[2]) || 1;
+          this._exoDynConstLabel.position.set((acc[0] / len) * 890, (acc[1] / len) * 890 - 20, (acc[2] / len) * 890);
+          this._exoDynConstLabel.visible = true;
+        } else {
+          this._exoDynConstLabel.visible = false;
+        }
+      } else {
+        this._exoDynConstLabel.visible = false;
+      }
+    }
+
+    // Update diegetic Sol Beacon right at Sol's real parallax direction
+    this._hasSolBeacon = hasSol;
+    if (hasSol && this._solBeaconGroup && sol?.dirEclScene) {
+      const bx = sol.dirEclScene.x * 860;
+      const by = sol.dirEclScene.y * 860;
+      const bz = sol.dirEclScene.z * 860;
+      this._solReticle.position.set(bx, by, bz);
+      this._solLabel.position.set(bx, by, bz);
+      const magStr = (sol.appMag >= 0 ? '+' : '') + sol.appMag.toFixed(1);
+      const lbl = `☀ Sol (mag ${magStr} · ${sol.constellation})`;
+      if (this._solBeaconKey !== lbl) {
+        this._solBeaconKey = lbl;
+        this._paintSolBeaconCanvas(this._solLabelCanvas, lbl);
+        this._solLabelTex.needsUpdate = true;
+      }
+    }
+    this._syncExoSkyVisibility();
+  }
+
+  _syncTrueSkyObserver(sysId) {
+    const ts = typeof window !== 'undefined' ? window.TRUE_SKY : null;
+    if (!ts || typeof ts.setObserverStar !== 'function') return;
+    const skyKey = sysId === 'vega_system' ? 'vega' : sysId;
+    ts.setObserverStar(skyKey);
+    this._ensureExoSkyOverlay();
+    this._refreshExoSkyOverlay();
   }
 
   _ensureFlyStyles() {
@@ -214,6 +784,11 @@ class GalaxyExplorer {
       }
       .gx-land-bar-lbl { font-size: 12px; font-weight: 700; color: #bbf7d0; }
       .gx-inspect-land { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 8px; }
+      body.phase-galaxy #banner {
+        top: calc(164px + var(--safe-t, 0px));
+        z-index: 24;
+        max-width: min(520px, calc(100vw - 28px));
+      }
     `;
     document.head.appendChild(st);
   }
@@ -392,6 +967,12 @@ class GalaxyExplorer {
     this._keys.clear();
     this._tapDown = null;
     this._clearView();
+    if (typeof window !== 'undefined' && window.TRUE_SKY && typeof window.TRUE_SKY.resetObserverToSol === 'function') {
+      window.TRUE_SKY.resetObserverToSol();
+    }
+    if (this.exoConstLines) this.exoConstLines.visible = false;
+    if (this._exoConstLabelGroup) this._exoConstLabelGroup.visible = false;
+    if (this._solBeaconGroup) this._solBeaconGroup.visible = false;
     show('galaxy-hud', false);
     if (!silent) {
       G.phase = 'roam';
@@ -441,9 +1022,11 @@ class GalaxyExplorer {
     this._pulsarAudio = false;
     this._clearView();
     if (view === 'milkyway') {
+      if (typeof window !== 'undefined' && window.TRUE_SKY?.resetObserverToSol) window.TRUE_SKY.resetObserverToSol();
       this._buildMilkyWay();
       this.camAz = 0.55; this.camEl = 0.54; this.camDist = 148;
     } else if (view === 'constellations') {
+      if (typeof window !== 'undefined' && window.TRUE_SKY?.resetObserverToSol) window.TRUE_SKY.resetObserverToSol();
       this.subId = subId || (CONSTELLATIONS.some(c => c.id === this.subId) ? this.subId : 'orion');
       this._buildConstellationLab(this.subId);
       this.camAz = 0.0; this.camEl = 0.06; this.camDist = 54;
@@ -457,12 +1040,14 @@ class GalaxyExplorer {
       SAVE.visitedStars[this.subId] = true;
       persistSave();
     } else if (view === 'wonders') {
+      if (typeof window !== 'undefined' && window.TRUE_SKY?.resetObserverToSol) window.TRUE_SKY.resetObserverToSol();
       this.subId = subId || (DEEP_SKY_WONDERS.some(w => w.id === this.subId) ? this.subId : 'sgr_a');
       this._buildWonder(this.subId);
       this.camAz = this.subId === 'andromeda' ? 0.36 : this.subId === 'ring_nebula' ? 0.22 : 0.25;
       this.camEl = this.subId === 'sgr_a' ? 0.18 : this.subId === 'andromeda' ? 0.42 : this.subId === 'ring_nebula' ? 0.22 : 0.14;
       this.camDist = this.subId === 'sgr_a' ? 28 : this.subId === 'andromeda' ? 46 : this.subId === 'ring_nebula' ? 30 : 34;
     }
+    this._syncExoSkyVisibility();
     this._renderHud();
   }
 
@@ -485,6 +1070,7 @@ class GalaxyExplorer {
       this.camTarget.set(0, 0, 0);
       audio?.tick();
     }
+    this._syncExoSkyVisibility();
     this._renderHud();
     if (typeof pointer !== 'undefined') pointer?.syncControlsVisibility?.();
     return this.flyMode;
@@ -1311,6 +1897,7 @@ class GalaxyExplorer {
     const sys = EXOPLANET_SYSTEMS.find(e => e.id === id) || EXOPLANET_SYSTEMS[0];
     this._exoSys = sys;
     this._exoBodies = [];
+    this._syncTrueSkyObserver(sys.id);
     const isBetel = sys.id === 'betelgeuse';
     const isProxima = sys.id === 'proxima';
     const isPulsar = !!sys.isPulsar;
@@ -2771,6 +3358,13 @@ class GalaxyExplorer {
       );
       camera.lookAt(this.camTarget);
     }
+
+    if (camera && camera.isPerspectiveCamera && camera.far < 2400) {
+      camera.far = 2400;
+      camera.updateProjectionMatrix();
+    }
+    this._syncExoSkyVisibility();
+    this._followBackdrop(camera?.position);
 
     if (this.view === 'milkyway' && this._mwPins?.length) {
       this._layoutMilkyWayPins(camera);
