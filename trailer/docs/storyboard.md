@@ -19,7 +19,7 @@
 | **S09** | 2 | 53.150 - 59.583 | 6.433 | 0.80s fade | Solo Voyage V: Neptune silky Voyager-2 royal-cobalt atmospheric bands & orbital flyby |
 | **S10** | 2 | 59.583 - 66.433 | 6.850 | 0.80s fadeblack | Solo Voyage VI: Bespoke Triton pink nitrogen frost, Hover-Rover ice wake & colossal Voyager-2 Neptune |
 | **S11** | 3 | 66.433 - 72.100 | 5.667 | 0.80s fade | Real Science I: Live NASA JPL J2000 elliptical orbits & silver-cyan constellations |
-| **S12** | 3 | 72.100 - 78.100 | 6.000 | 0.80s fade | Real Science II: One True Sky Observatory (8,927 real HYG stars, 88 IAU constellations, true 60.19 deg Milky Way & Hubble/Spitzer nebulae) |
+| **S12** | 3 | 72.100 - 78.100 | 6.000 | 0.80s fade | Real Science II: One True Sky Observatory (8,927 real HYG stars, 88 IAU constellations, true 60.19 deg Milky Way & Hubble and Webb nebulae) |
 | **S13** | 3 | 78.100 - 86.000 | 7.900 | 0.80s fade | Real Science III: Live 3D 100 m gravity drop (sunlit Earth 4.52 s vs textured Mars 7.33 s, wordless) |
 | **S14** | 3 | 86.000 - 95.433 | 9.433 | 0.80s fade | Real Science IV: 3D Universe Scale (`S14a` DNA -> `S14b` Earth/Saturn/Jupiter -> `S14c` Milky Way -> `S14d` 93 Gly Universe) |
 | **S15** | 3 | 95.433 - 100.717 | 5.283 | 0.75s fadeblack | Real Science V: Witness Points live 3D-to-NASA optical match-dissolve (`S15a` Apollo 8 Earthrise 1968 -> `S15b` Voyager 1 Pale Blue Dot 1990) |

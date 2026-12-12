@@ -219,6 +219,14 @@ const CLEAN_RESET_JS = `
   if (g.composer) {
     g.composer.flash = 0;
     if (g.composer.finalMat?.uniforms?.uFlash) g.composer.finalMat.uniforms.uFlash.value = 0;
+    if (g.composer.finalMat?.uniforms?.uExposure && typeof window.__s15SavedExposure === 'number') {
+      g.composer.finalMat.uniforms.uExposure.value = window.__s15SavedExposure;
+    }
+  }
+  if (window.__s15SavedSun) {
+    const _eSun = g.world?.bodies?.get?.('earth')?.mesh?.material?.uniforms?.uSun;
+    if (_eSun?.value) _eSun.value.copy(window.__s15SavedSun);
+    window.__s15SavedSun = null;
   }
   try { g.constellationSky?.setVisible?.(false); } catch {}
   try { g.constellationSky?.highlight?.(null); } catch {}
@@ -1943,42 +1951,79 @@ const SHOT_RECIPES = {
   },
 
   S15a: {
-    // Witness Points Part 1: Apollo 8 Earthrise (Christmas Eve 1968, 110 km lunar orbit) - live 3D -> NASA match-dissolve
+    // Witness Points Part 1: Apollo 8 Earthrise (Christmas Eve 1968, 110 km lunar orbit) - matched half-lit Earth terminator & museum iris surround -> NASA match-dissolve
     framesOverride: 198,
     stillAt: 0.42,
     warmupFrames: 105,
     setupJs: `
       ${CLEAN_RESET_JS}
       window.WitnessPoints.jumpTo('earthrise', { silent: true });
+      const _eSunU = g.world?.bodies?.get?.('earth')?.mesh?.material?.uniforms?.uSun;
+      if (_eSunU?.value && !window.__s15SavedSun) window.__s15SavedSun = _eSunU.value.clone();
+      if (g.composer?.finalMat?.uniforms?.uExposure && typeof window.__s15SavedExposure !== 'number') {
+        window.__s15SavedExposure = g.composer.finalMat.uniforms.uExposure.value;
+      }
       const st = document.createElement('style');
       st.id = 'v14-trailer-wp-css';
       st.textContent = \`
         body > *:not(#game):not(#v14-wp-stage) { display: none !important; }
         #v14-wp-top, #v14-wp-deck .v14-deck-nav, #v14-wp-realign { display: none !important; }
+        #v14-wp-deck { max-width: 880px !important; width: min(880px, calc(100vw - 80px)) !important; }
+        #v14-wp-deck .v14-deck-cap { white-space: nowrap !important; overflow: hidden !important; text-overflow: ellipsis !important; }
       \`;
       document.head.appendChild(st);
+      window.__s15aDis = 0;
       window.__trailerPreRender = (sc, cam) => {
         if (g.composer) {
           g.composer.flash = 0; g.composer.flare = 0; g.composer.flareBoost = 0;
           if (g.composer.finalMat?.uniforms?.uFlash) g.composer.finalMat.uniforms.uFlash.value = 0;
           if (g.composer.finalMat?.uniforms?.uFlare) g.composer.finalMat.uniforms.uFlare.value = 0;
           if (g.composer.finalMat?.uniforms?.uFlareBoost) g.composer.finalMat.uniforms.uFlareBoost.value = 0;
+          // Natural photographic exposure so live 3D lunar horizon matches Apollo 8 Hasselblad regolith tone (never chalk-white!)
+          if (g.composer.finalMat?.uniforms?.uExposure) g.composer.finalMat.uniforms.uExposure.value = 0.88;
         }
         if (g.world.sunHalo) g.world.sunHalo.visible = false;
         if (g.world.sunCorona) g.world.sunCorona.visible = false;
         if (g.world.oortShell) g.world.oortShell.visible = false;
+        // Align live 3D directional sunlight to William Anders' AS08-14-2383 half-lit upper-right Earth terminator (~52% lit crescent, dark lower-left night half!)
+        cam.updateMatrixWorld(true);
+        const _cR = new THREE.Vector3().setFromMatrixColumn(cam.matrixWorld, 0).normalize();
+        const _cU = new THREE.Vector3().setFromMatrixColumn(cam.matrixWorld, 1).normalize();
+        const _cF = new THREE.Vector3().setFromMatrixColumn(cam.matrixWorld, 2).negate().normalize();
+        const _sunDir = _cU.clone().multiplyScalar(0.91).addScaledVector(_cR, 0.36).addScaledVector(_cF, -0.06).normalize();
+        const _earth = g.world?.bodies?.get?.('earth');
+        const _moon = g.world?.bodies?.get?.('moon');
+        for (const obj of [_earth?.mesh, _earth?.cloudMesh, _earth?.atmoMesh, _moon?.mesh]) {
+          if (obj?.material?.uniforms?.uSun?.value) obj.material.uniforms.uSun.value.set(_sunDir.x, _sunDir.y, _sunDir.z, 0.0);
+        }
+        // Hide Earth night city lights for authentic 1968 space-film dark crescent limb
+        if (_earth?.mesh?.material?.uniforms?.uCityScale) _earth.mesh.material.uniforms.uCityScale.value = 0.0;
       };
     `,
     onFrameJs: `(f, t, total, dt) => {
       ${HERMITE_JS}
-      // Hold crisp live 3D lunar horizon + Earth (0..0.65s), then smoothly match-dissolve into NASA Apollo 8 photograph (0.65..2.35s)
-      const disT = _ease((t - 0.65) / 1.70);
-      window.WitnessPoints?.setDissolve?.(disT * 0.96);
+      // Hold matched live 3D half-lit Earth & lunar horizon (0..0.55s), then smoothly match-dissolve into NASA Apollo 8 photograph (0.55..2.25s)
+      const disT = _ease((t - 0.55) / 1.70);
+      const dis = disT * 0.96;
+      window.__s15aDis = dis;
+      window.WitnessPoints?.setDissolve?.(dis);
+      // Smooth cinema museum-mat surround outside the Hasselblad viewfinder aperture so zero harsh box edge clashes against the outer lunar horizon!
+      const ap = document.getElementById('v14-wp-aperture');
+      if (ap) {
+        const matAlpha = 0.42 + disT * 0.54;
+        ap.style.boxShadow = \`0 0 0 200vmax rgba(2, 4, 10, \${matAlpha.toFixed(3)})\`;
+      }
+      // Cleanly fade caption deck & telemetry bar to 0 BEFORE the S15a->S15b cross-dissolve (f=148..166) so zero text/sliders ever collide!
+      const uiAlpha = 1.0 - _ease((f - 148) / 18);
+      const deck = document.getElementById('v14-wp-deck');
+      const tel = document.querySelector('#v14-wp-aperture .v14-vf-tel');
+      if (deck) deck.style.opacity = uiAlpha.toFixed(3);
+      if (tel) tel.style.opacity = uiAlpha.toFixed(3);
     }`
   },
 
   S15b: {
-    // Witness Points Part 2: Voyager 1 Pale Blue Dot (14 Feb 1990, 6.0 billion km / 40.5 AU, 0.42 deg NAC) - live 3D -> NASA match-dissolve
+    // Witness Points Part 2: Voyager 1 Pale Blue Dot (14 Feb 1990, 6.0 billion km / 40.5 AU, 0.42 deg NAC) - luminous sunbeam bloom, clear reticle label, zero blackdetect, zero caption overlap!
     framesOverride: 194,
     stillAt: 0.72,
     warmupFrames: 150,
@@ -1990,6 +2035,12 @@ const SHOT_RECIPES = {
       st.textContent = \`
         body > *:not(#game):not(#v14-wp-stage) { display: none !important; }
         #v14-wp-top, #v14-wp-deck .v14-deck-nav, #v14-wp-realign { display: none !important; }
+        #v14-wp-deck { max-width: 880px !important; width: min(880px, calc(100vw - 80px)) !important; }
+        #v14-wp-deck .v14-deck-cap { white-space: nowrap !important; overflow: hidden !important; text-overflow: ellipsis !important; }
+        /* Drop EARTH 0.12 PX label cleanly below bottom reticle tick (+45px vs +26px) so zero stroke crosses text! */
+        #v14-wp-reticle .v14-reticle-cap { top: calc(56.04% + 45px) !important; }
+        /* Rich sunbeam luminance lift so Pale Blue Dot reads vividly from frame 0 with zero blackdetect dip! */
+        #v14-wp-photo { filter: brightness(1.18) contrast(1.06) !important; }
       \`;
       document.head.appendChild(st);
       window.__trailerPreRender = (sc, cam) => {
@@ -2006,9 +2057,17 @@ const SHOT_RECIPES = {
     `,
     onFrameJs: `(f, t, total, dt) => {
       ${HERMITE_JS}
-      // Open with live 3D glowing pale blue pixel inside golden reticle against a subtle whisper of Voyager's sunbeam (0.34) so zero blackdetect fires, then bloom smoothly into the full NASA photograph (0.34 -> 0.98)!
-      const disT = _ease((t - 0.25) / 1.70);
-      window.WitnessPoints?.setDissolve?.(0.34 + disT * 0.64);
+      // Open with live 3D glowing pale blue pixel inside golden reticle against a rich visible sunbeam (0.64) -> full NASA photograph (0.99), guaranteeing zero blackdetect even at pix_th=0.12!
+      const disT = _ease(t / 1.55);
+      window.WitnessPoints?.setDissolve?.(0.64 + disT * 0.35);
+      const ap = document.getElementById('v14-wp-aperture');
+      if (ap) ap.style.boxShadow = '0 0 0 200vmax rgba(2, 4, 10, 0.94)';
+      // Keep caption deck & telemetry hidden during S15a->S15b cross-dissolve (f=0..26), then fade cleanly IN (f=26..44) so zero text/sliders ever collide!
+      const uiAlpha = _ease((f - 26) / 18);
+      const deck = document.getElementById('v14-wp-deck');
+      const tel = document.querySelector('#v14-wp-aperture .v14-vf-tel');
+      if (deck) deck.style.opacity = uiAlpha.toFixed(3);
+      if (tel) tel.style.opacity = uiAlpha.toFixed(3);
     }`
   },
 

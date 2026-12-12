@@ -76,7 +76,7 @@
     </td>
     <td width="50%" align="center">
       <img src="trailer/gallery/nasa-observatory.jpg" alt="One True Sky Observatory Dome Under 8,927 Real HYG Stars, 88 IAU Constellations, and NASA Nebulae" width="100%" />
-      <sub><b>One True Sky Observatory &amp; NASA Imagery:</b> Gaze past the observatory dome at 8,927 real HYG catalog stars, 88 IAU constellations, the 60.19 deg Milky Way, and Hubble &amp; Spitzer nebulae</sub>
+      <sub><b>One True Sky Observatory &amp; NASA Imagery:</b> Gaze past the observatory dome at 8,927 real HYG catalog stars, 88 IAU constellations, the 60.19 deg Milky Way, and Hubble &amp; Webb nebulae</sub>
     </td>
   </tr>
   <tr>
