@@ -12,12 +12,12 @@
 ![Zero Install](https://img.shields.io/badge/Zero_Install-Browser_%26_iPad_PWA-10b981?style=flat-square)
 ![60 FPS WebGL](https://img.shields.io/badge/Engine-Three.js_r170_WebGL-38bdf8?style=flat-square)
 ![40+ Landable Worlds](https://img.shields.io/badge/Cosmos-40%2B_Landable_Worlds_%26_Exoplanets-a78bfa?style=flat-square)
-![1647 Narrated Lines](https://img.shields.io/badge/Narration-1%2C647_Lines_(6--Voice_Cast)-fbbf24?style=flat-square)
+![2040 Narrated Lines](https://img.shields.io/badge/Narration-2%2C040_Lines_(6--Voice_Cast)-fbbf24?style=flat-square)
 ![Offline Ready](https://img.shields.io/badge/Offline-Installable_PWA-06b6d4?style=flat-square)
 
 <br />
 
-*Take the helm and wander a living 3D cosmos. Glide beneath Earth's volumetric emerald-violet polar auroras, witness blazing solar flares and crimson Mars with Phobos, drift past Jupiter's swirling storms and volcanic Io, Saturn's golden ice rings, active Comet 67P, bespoke Ceres, Neptune's silky cobalt bands, Triton's pink nitrogen frost, and Titan's golden methane sea, explore real J2000 astronomy, a stylised night-sky observatory with real NASA nebula imagery, and an interactive 3D Universe Scale Lab (from DNA to 93 billion light-years), then leave the Sun behind for Andromeda and TRAPPIST-1e. Instant play, zero install, works offline.*
+*Take the helm and wander one true 3D cosmos. Glide beneath Earth's volumetric emerald-violet polar auroras, witness blazing solar flares and crimson Mars with Phobos, drift past Jupiter's swirling storms and volcanic Io, Saturn's golden ice rings, active Comet 67P, bespoke Ceres, Neptune's silky cobalt bands, Triton's pink nitrogen frost, and Titan's golden methane sea, gaze through One True Sky (8,927 real HYG stars, 88 IAU constellations, and a true 60.19 deg Milky Way), stand inside Witness Points to dissolve live 3D space into iconic NASA photographs like Apollo 8 Earthrise and Voyager 1's Pale Blue Dot, explore the interactive 3D Universe Scale Lab (from DNA to 93 billion light-years), then leave the Sun behind for Andromeda and TRAPPIST-1e. Instant play, zero install, works offline.*
 
 </div>
 
@@ -40,7 +40,7 @@
   <img src="trailer/trailer-preview.gif" alt="Odyssey Live Gameplay Highlight Reel" width="88%" />
 </picture>
 
-<sub><i>13-second live gameplay highlight reel captured directly from the Odyssey v13.1 WebGL engine at 1080p 60 FPS. Click the poster above for the full 2m 30s cinema trailer with original 4-act orchestral score, bespoke SFX, and poetic narration.</i></sub>
+<sub><i>13-second live gameplay highlight reel captured directly from the Odyssey v14.0 WebGL engine at 1080p 60 FPS. Click the poster above for the full 2m 30s cinema trailer with original 4-act orchestral score, bespoke SFX, and poetic narration.</i></sub>
 
 </div>
 
@@ -75,8 +75,18 @@
       <sub><b>Bespoke Ceres &amp; NASA Dawn:</b> Gleaming white Cerealia Facula salt domes inside Occator Crater with NASA Dawn's xenon-ion orbiter cruising overhead</sub>
     </td>
     <td width="50%" align="center">
-      <img src="trailer/gallery/nasa-observatory.jpg" alt="Illuminated White 3D Astronomical Observatory Dome Under Milky Way, Constellations, and NASA Nebulae" width="100%" />
-      <sub><b>Earth Observatory &amp; NASA Imagery:</b> Gaze past the illuminated observatory dome at glowing constellations, the Milky Way, and real Hubble &amp; Spitzer nebulae</sub>
+      <img src="trailer/gallery/nasa-observatory.jpg" alt="One True Sky Observatory Dome Under 8,927 Real HYG Stars, 88 IAU Constellations, and NASA Nebulae" width="100%" />
+      <sub><b>One True Sky Observatory &amp; NASA Imagery:</b> Gaze past the observatory dome at 8,927 real HYG catalog stars, 88 IAU constellations, the 60.19 deg Milky Way, and Hubble &amp; Spitzer nebulae</sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" align="center">
+      <img src="trailer/gallery/witness-earthrise.jpg" alt="Witness Points Apollo 8 Earthrise Live 3D to Archival NASA Photograph Optical Match-Dissolve" width="100%" />
+      <sub><b>Witness Points (Apollo 8 Earthrise, 1968):</b> Stand at the exact lunar-orbit UTC vantage and 12.8 deg Hasselblad optics, dissolving live 3D Earth and Moon directly into William Anders' NASA frame</sub>
+    </td>
+    <td width="50%" align="center">
+      <img src="trailer/gallery/witness-pale-blue-dot.jpg" alt="Witness Points Voyager 1 Pale Blue Dot Live 3D to NASA Sunbeam Match-Dissolve at 6 Billion km" width="100%" />
+      <sub><b>Witness Points (Voyager 1 Pale Blue Dot, 1990):</b> Lock onto Earth 6.0 billion km away through 0.42 deg Voyager optics and dissolve live 3D space straight into the iconic sunbeam frame</sub>
     </td>
   </tr>
   <tr>
@@ -111,10 +121,11 @@
 - **Dynamic Cosmic Events:** Jump straight to the **Total Solar Eclipse** to watch totality, the diamond-ring corona, and the Moon's volumetric umbral cone sweep across NASA 2K Earth; trigger **Solar Flares / CME shockwaves**; or glide right alongside active bilobed **Comet 67P** with automatic proximity approach braking and twin anti-solar tails.
 - **Visceral 60 FPS Spaceflight & 2.39:1 Cinema Photo Studio:** Seamless 6-axis flight with **Hold-Shift Overdrive**, curved hyperspace **Warp Tunnels**, Oberth gravity assists, Newtonian drift (`H`), **4 camera modes (`V`)** including a **114-mesh 3D Armored Bridge Cockpit**, **45-Stop Guided Grand Tour (`Y`)**, and a **2.39:1 Cinema Photo Studio (`P`)** exporting framed `ODYSSEY · MISSION ARCHIVE` postcards.
 
-### Real Science, 3D Universe Scale Lab & Interactive Astronomy
+### Real Science, Witness Points, One True Sky & 3D Universe Scale Lab
+- **Witness Points (7 Historic NASA Photographs as Live 3D Geometry):** Jump to the exact spacecraft position, real UTC instant, and optical field of view of **Apollo 8 Earthrise (1968)**, **Voyager 1 Pale Blue Dot (1990)**, **Cassini "The Day the Earth Smiled" (2013)**, **Hubble Deep Field (1995)**, **New Horizons Pluto Heart (2015)**, **Apollo 11 Tranquility Base (1969)**, and **Voyager 1 One Light-Day (2026)**, then dissolve live 3D geometry directly into each authentic archival NASA photograph.
+- **One True Sky & Earth Observatory (`U`):** One unified GPU sky shared across Space, Planetary Surfaces, and Earth's dark-sky observatory featuring **8,927 real HYG v4.1 catalog stars**, all **88 IAU constellations**, the true **60.19 deg tilted Milky Way plane**, real-time **3D interstellar stellar parallax** (Sol emerges in Cassiopeia from Alpha Centauri), and public-domain NASA, ESA, Hubble, and JWST imagery.
 - **3D Universe Size Comparison & Live Gravity Drop:** Compare 48 cosmic objects side-by-side in interactive 3D, from a **Proton (`1.68 fm`) & DNA Double Helix (`2.5 nm`)** through **Human**, **Earth**, **Saturn**, **Sun**, and **Milky Way** to the **Observable Universe (`93 Gly`)**, and drop objects side-by-side in real time to watch true surface gravity across worlds (`9.81 m/s^2` vs `3.72 m/s^2`).
-- **Earth Night-Sky Observatory (`U`) & NASA Media:** Step onto a dark-sky observatory meadow, dial Bortle light-pollution levels, trace **3D Hipparcos Constellations**, and inspect genuine public-domain NASA, ESA, Hubble, and JWST photographs and mission videos right where they sit in the sky.
-- **Voice-Narrated Educational Exploration:** Explore with **1,647 pre-generated Kokoro-82M neural narration lines** performed by a **6-voice cast** across 4 explorer ranks, guiding you through planetary science, orbital mechanics, and cosmic phenomena as you fly.
+- **Voice-Narrated Educational Exploration:** Explore with **2,040 pre-generated Kokoro-82M neural narration lines** performed by a **6-voice cast** across 4 explorer ranks, guiding you through planetary science, orbital mechanics, historic missions, and cosmic phenomena as you fly.
 
 ### Seamless Zoom Past the Oort Cloud to Interstellar Space
 - **Unbroken Cosmic Zoom:** Pull continuously outward from your starship past planetary orbits, the Main Asteroid Belt (`3,600` tumbling rocks), the Kuiper Belt (`3,800` KBOs), and the translucent **3D Spherical Oort Cloud** (`4,500` comets) into neighboring star systems (*Alpha Centauri, Sirius, TRAPPIST-1, Tau Ceti*), the **16,000-star GPU barred-spiral Milky Way**, and **Andromeda (M31)**, then dive right back home.
@@ -160,14 +171,14 @@ Rebuild the single-file bundle from modular source (`src-v5/`):
 # Standard build -> CosmicSpellExplorer-v5.html & index.html
 node src-v5/build.js
 
-# Fully standalone portable build (embeds all 1,647 narration clips + NASA photos)
+# Fully standalone portable build (embeds all 2,040 narration clips + NASA photos)
 node src-v5/build.js --embed-audio=16
 ```
 
 ### Project Layout
-- `index.html` / `CosmicSpellExplorer-v5.html`: Built Odyssey v13.1 single-file game (98 modules)
-- `src-v5/`: Modular game engine source (`01-data.js` through `36-v12-profiles-tour.js`, `planets/` including `triton.js` & `ceres.js`, `build.js`)
-- `narration-audio/`: 1,647 pre-generated multi-cast Kokoro-82M neural narration clips (`.m4a`)
+- `index.html` / `CosmicSpellExplorer-v5.html`: Built Odyssey v14.0 single-file game
+- `src-v5/`: Modular game engine source (`00-clock.js`, `00b-true-sky-catalog.js`, `00c-true-sky-renderer.js` through `37-v14-witness-points.js`, `planets/` including `triton.js` & `ceres.js`, `build.js`)
+- `narration-audio/`: 2,040 pre-generated multi-cast Kokoro-82M neural narration clips (`.m4a`)
 - `sky-media/`: Public-domain NASA/ESA/Hubble/JWST photographs and mission videos
 - `trailer/`: Official 2m 30s 1080p 60 FPS Odyssey cinema trailer, poster thumbnail, animated preview, gallery stills, and production scripts
 - `manifest.json` & `sw.js`: Offline-capable Progressive Web App manifest and service worker

@@ -294,18 +294,18 @@ function main() {
   console.log(`[MASTER OK] ${OUT_MP4} -> ${sizeBytes.toLocaleString()} B (${(sizeBytes / (1024 * 1024)).toFixed(2)} MiB)`);
 
   // Step 3: Smooth cross-dissolved 13-second highlight loop for GitHub README (WebP + GIF fallback)
-  // Showcases Odyssey v13.1 pillars: Earth Aurora (S01), Saturn V (S02), Jupiter Aurora (S05), Saturn Rings (S06),
-  // Bespoke Ceres (S08), Neptune Aurora (S09), Bespoke Triton & Neptune (S10), Gravity Drop (S13), 93 Gly Universe (S14), Eclipse (S24)
+  // Showcases Odyssey v14.0 pillars: Earth Aurora (S01), Solar Flare (S02), Jupiter & Io (S05), Saturn Rings (S06),
+  // Bespoke Ceres (S08), Bespoke Triton & Neptune (S10), Gravity Drop (S13), 93 Gly Universe (S14), Witness Points (S15), Eclipse (S24)
   const previewShots = [
     { id: 'S01', ss: 2.2, dur: 1.45 },
     { id: 'S02', ss: 2.8, dur: 1.40 },
     { id: 'S05', ss: 2.6, dur: 1.45 },
     { id: 'S06', ss: 3.0, dur: 1.45 },
     { id: 'S08', ss: 2.2, dur: 1.45 },
-    { id: 'S09', ss: 2.4, dur: 1.40 },
     { id: 'S10', ss: 2.8, dur: 1.45 },
     { id: 'S13', ss: 3.4, dur: 1.45 },
     { id: 'S14', ss: 8.1, dur: 1.40 },
+    { id: 'S15', ss: 1.10, dur: 1.50 },
     { id: 'S24', ss: 2.4, dur: 1.65 }
   ];
   const prevInputs = [];

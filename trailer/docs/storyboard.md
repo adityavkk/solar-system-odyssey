@@ -1,8 +1,8 @@
-# Odyssey (v13.1) - Official Cinema Trailer Storyboard (V3)
+# Odyssey (v14.0) - Official Cinema Trailer Storyboard (V3)
 
 - **Format:** 1920x1080p60 CFR, BT.709 TV range, 2-pass H.264 High L4.2 (`+faststart`), 150.000 s (2m 30s | 70 Bars @ 112 BPM | 9,000 frames)
 - **Audio Master:** `-14.0 LUFS`, True Peak `<= -1.0 dBTP`, LRA `7.5-11.5 LU`, Silence Drop `135.000-136.067 s` (`>= 28 dB` contrast)
-- **Voice & Narrative:** Single unified documentary narrator (`0.60 bm_george + 0.40 bm_lewis` blend, `en-gb`, unhurried `0.87-0.89x` with natural studio breaths), 17 poetic lines strictly locked to their matching visual windows and separated by generous wordless awe beats.
+- **Voice & Narrative:** Single unified documentary narrator (`0.60 bm_george + 0.40 bm_lewis` blend, `en-gb`, unhurried `0.87-0.89x` with natural studio breaths), 18 poetic lines strictly locked to their matching visual windows and separated by generous wordless awe beats.
 
 ## 4-Act Shot Schedule
 
@@ -19,10 +19,10 @@
 | **S09** | 2 | 53.150 - 59.583 | 6.433 | 0.80s fade | Solo Voyage V: Neptune silky Voyager-2 royal-cobalt atmospheric bands & orbital flyby |
 | **S10** | 2 | 59.583 - 66.433 | 6.850 | 0.80s fadeblack | Solo Voyage VI: Bespoke Triton pink nitrogen frost, Hover-Rover ice wake & colossal Voyager-2 Neptune |
 | **S11** | 3 | 66.433 - 72.100 | 5.667 | 0.80s fade | Real Science I: Live NASA JPL J2000 elliptical orbits & silver-cyan constellations |
-| **S12** | 3 | 72.100 - 78.100 | 6.000 | 0.80s fade | Real Science II: Illuminated Earth night-sky observatory dome, Milky Way, constellations & Hubble/Spitzer nebulae |
+| **S12** | 3 | 72.100 - 78.100 | 6.000 | 0.80s fade | Real Science II: One True Sky Observatory (8,927 real HYG stars, 88 IAU constellations, true 60.19 deg Milky Way & Hubble/Spitzer nebulae) |
 | **S13** | 3 | 78.100 - 86.000 | 7.900 | 0.80s fade | Real Science III: Live 3D 100 m gravity drop (sunlit Earth 4.52 s vs textured Mars 7.33 s, wordless) |
 | **S14** | 3 | 86.000 - 95.433 | 9.433 | 0.80s fade | Real Science IV: 3D Universe Scale (`S14a` DNA -> `S14b` Earth/Saturn/Jupiter -> `S14c` Milky Way -> `S14d` 93 Gly Universe) |
-| **S15** | 3 | 95.433 - 100.717 | 5.283 | 0.75s fadeblack | Real Science V: 2.39:1 Cinema Photo Studio over Earth emerald aurora (`ODYSSEY MISSION ARCHIVE` postcard) |
+| **S15** | 3 | 95.433 - 100.717 | 5.283 | 0.75s fadeblack | Real Science V: Witness Points live 3D-to-NASA optical match-dissolve (`S15a` Apollo 8 Earthrise 1968 -> `S15b` Voyager 1 Pale Blue Dot 1990) |
 | **S16** | 4 | 100.717 - 105.000 | 4.283 | 0.75s fade | Beyond I: Dynamic fiery atmospheric re-entry dive plunging into Titan's glowing golden haze limb |
 | **S17** | 4 | 105.000 - 109.283 | 4.283 | 0.75s fade | Beyond II: Titan golden Kraken Mare methane sea & orbiting NASA Dragonfly Octocopter |
 | **S18** | 4 | 109.283 - 114.650 | 5.367 | 0.75s fade | Beyond III: Seamless cosmic zoom out past the 3D Spherical Oort Cloud |

@@ -1,6 +1,6 @@
 {
-  "project": "Odyssey (v13.1) - Official Cinema Trailer (V3)",
-  "version": "13.1",
+  "project": "Odyssey (v14.0) - Official Cinema Trailer (V3)",
+  "version": "14.0",
   "liveUrl": "https://adityavkk.github.io/solar-system-odyssey/",
   "bpm": 112,
   "beatsPerBar": 4,
@@ -355,7 +355,7 @@
     {
       "id": "S12",
       "act": 3,
-      "title": "Real Science II - Earth Night-Sky Observatory Silhouette, Milky Way & NASA/JWST Nebulae",
+      "title": "Real Science II - One True Sky Observatory (8,927 HYG Stars, 88 IAU Constellations & NASA/JWST Nebulae)",
       "startBeat": 135,
       "endBeat": 146,
       "beats": 11,
@@ -467,7 +467,7 @@
     {
       "id": "S15",
       "act": 3,
-      "title": "Real Science V - 2.39:1 Cinema Photo Studio (Earth Aurora & ODYSSEY MISSION ARCHIVE)",
+      "title": "Real Science V - Witness Points: Apollo 8 Earthrise (1968) to Voyager 1 Pale Blue Dot (1990)",
       "startBeat": 178,
       "endBeat": 188,
       "beats": 10,
@@ -480,18 +480,17 @@
       "xfadeOutSec": 0.75,
       "frames60fps": 362,
       "recordDurSec": 6.033,
-      "gameMode": "photo_studio_cinema",
-      "worldId": "earth_photo_studio",
+      "gameMode": "witness_points",
+      "worldId": "witness_earthrise_pale_blue_dot",
       "hud": {
         "pureCinema": false,
         "keepSelectors": [
-          "#v6-studio-matte",
-          "#v6-studio-toast"
+          "#v14-wp-stage"
         ],
         "hideSelectors": [
           "#hud",
-          "#v6-studio-bar",
-          "#v6-studio-vf"
+          "#v14-wp-top",
+          "#v14-wp-realign"
         ]
       }
     },
@@ -962,6 +961,18 @@
       "radioFilter": false,
       "pauseSec": 0.30,
       "text": "To ninety-three billion light-years."
+    },
+    {
+      "id": "V12c",
+      "role": "narrator",
+      "voice": "blend:bm_george:0.60,bm_lewis:0.40",
+      "lang": "en-gb",
+      "speed": 0.88,
+      "startSec": 96.25,
+      "maxDurSec": 3.9,
+      "radioFilter": false,
+      "pauseSec": 0.36,
+      "text": "Stand where history looked back, at one pale blue dot."
     },
     {
       "id": "V13",

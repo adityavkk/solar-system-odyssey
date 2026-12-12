@@ -1,14 +1,14 @@
 #!/usr/bin/env node
 /**
  * 25-Shot 1080p 60 FPS Cinema Choreography & Recording Runner (V3 Cinema Edition)
- * for Odyssey (v13.1).
+ * for Odyssey (v14.0).
  *
  * 4-Act Poetic Structure (150.000 s | 70 Bars @ 112 BPM | 9,000 net frames):
- *   Act 1 (S01-S04): The Quiet Blue Horizon (Volumetric Aurora -> Saturn V -> Keplerian Arc -> Constellations)
- *   Act 2 (S05-S10): Drifting Through the Giants (Jupiter UV-Cyan Aurora, Wordless Saturn Rings, Comet 67P,
- *                    Bespoke Ceres & Dawn Orbiter, Neptune Ice-Cyan Aurora, Bespoke Triton & Colossal Neptune)
- *   Act 3 (S11-S15): Real Science & The Scale of Everything (J2000 Orbits, Bold NASA/JWST Observatory,
- *                    Live 3D 100m Gravity Drop, 4-Stage 3D Scale Lab DNA->93 Gly, 2.39:1 Cinema Photo Studio)
+ *   Act 1 (S01-S04): The Quiet Blue Horizon (Volumetric Aurora -> Solar Flare -> Mars & Phobos -> Constellations)
+ *   Act 2 (S05-S10): Drifting Through the Giants (Jupiter Storms & Io, Wordless Saturn Rings, Comet 67P,
+ *                    Bespoke Ceres & Dawn Orbiter, Neptune Cobalt Bands, Bespoke Triton & Colossal Neptune)
+ *   Act 3 (S11-S15): Real Science & The Scale of Everything (J2000 Orbits, One True Sky Observatory,
+ *                    Live 3D 100m Gravity Drop, 4-Stage 3D Scale Lab DNA->93 Gly, Witness Points: Earthrise & Pale Blue Dot)
  *   Act 4 (S16-S25): Beyond the Sun & Totality Climax (Titan Re-Entry Bow-Shock, Titan Kraken Mare & Dragonfly,
  *                    Oort Cloud, Milky Way->M31, Doppler Starbow, TRAPPIST-1e, Sagittarius A*, Eclipse Silence Drop,
  *                    Sunlit Umbral Cone Bloom & Odyssey End Slate)
@@ -213,7 +213,13 @@ const CLEAN_RESET_JS = `
     if (g.LivingCosmos.flareFlash) g.LivingCosmos.flareFlash.visible = false;
     if (g.LivingCosmos.earthCmeGroup) g.LivingCosmos.earthCmeGroup.visible = false;
   }
+  try { window.WitnessPoints?.close?.(); } catch {}
+  try { document.getElementById('v14-trailer-wp-css')?.remove(); } catch {}
   try { window.PhotoStudio?.close?.(); } catch {}
+  if (g.composer) {
+    g.composer.flash = 0;
+    if (g.composer.finalMat?.uniforms?.uFlash) g.composer.finalMat.uniforms.uFlash.value = 0;
+  }
   try { g.constellationSky?.setVisible?.(false); } catch {}
   try { g.constellationSky?.highlight?.(null); } catch {}
   try { g.StargazeMode?.exit?.(); } catch {}
@@ -1565,7 +1571,12 @@ const SHOT_RECIPES = {
                 if (sm.aboveHorizon && sm.mat?.uniforms?.uBoost) sm.mat.uniforms.uBoost.value = 2.05;
               }
             }
-            if (sg._starMat?.uniforms?.uZoomBoost) sg._starMat.uniforms.uZoomBoost.value = 1.78;
+            if (sg._starMat?.uniforms) {
+              if (sg._starMat.uniforms.uZoomBoost) sg._starMat.uniforms.uZoomBoost.value = 2.05;
+              if (sg._starMat.uniforms.uStarBright) sg._starMat.uniforms.uStarBright.value = 2.65;
+              if (sg._starMat.uniforms.uSizeScale) sg._starMat.uniforms.uSizeScale.value = 1.60;
+              if (sg._starMat.uniforms.uBortle) sg._starMat.uniforms.uBortle.value = 1.0;
+            }
           }
           return _origSgRender(renderer);
         };
@@ -1931,129 +1942,73 @@ const SHOT_RECIPES = {
     }`
   },
 
-  S15: {
-    stillAt: 0.62,
-    warmupFrames: 18,
+  S15a: {
+    // Witness Points Part 1: Apollo 8 Earthrise (Christmas Eve 1968, 110 km lunar orbit) - live 3D -> NASA match-dissolve
+    framesOverride: 198,
+    stillAt: 0.42,
+    warmupFrames: 105,
     setupJs: `
       ${CLEAN_RESET_JS}
-      g.warpToWorld('earth', false);
-      window.PhotoStudio.open();
-      window.PhotoStudio.setAspect('cinema');
-      window.PhotoStudio.setStyle('classic');
-      window.PhotoStudio.setGrid(false);
-      window.PhotoStudio.setShipVisible(true);
-      window.PhotoStudio.setFov(42, true);
-      window.__s15Snapped = false;
-      const bar = document.getElementById('v6-studio-bar');
-      if (bar) bar.style.display = 'none';
-      const vf = document.getElementById('v6-studio-vf');
-      if (vf) vf.style.display = 'none';
-      document.querySelectorAll('#v6-studio-matte .v6-matte-bar').forEach(el => {
-        el.style.setProperty('background', '#000000', 'important');
-        el.style.setProperty('backdrop-filter', 'none', 'important');
-        el.style.setProperty('-webkit-backdrop-filter', 'none', 'important');
-        el.style.setProperty('opacity', '1', 'important');
-      });
+      window.WitnessPoints.jumpTo('earthrise', { silent: true });
+      const st = document.createElement('style');
+      st.id = 'v14-trailer-wp-css';
+      st.textContent = \`
+        body > *:not(#game):not(#v14-wp-stage) { display: none !important; }
+        #v14-wp-top, #v14-wp-deck .v14-deck-nav, #v14-wp-realign { display: none !important; }
+      \`;
+      document.head.appendChild(st);
+      window.__trailerPreRender = (sc, cam) => {
+        if (g.composer) {
+          g.composer.flash = 0; g.composer.flare = 0; g.composer.flareBoost = 0;
+          if (g.composer.finalMat?.uniforms?.uFlash) g.composer.finalMat.uniforms.uFlash.value = 0;
+          if (g.composer.finalMat?.uniforms?.uFlare) g.composer.finalMat.uniforms.uFlare.value = 0;
+          if (g.composer.finalMat?.uniforms?.uFlareBoost) g.composer.finalMat.uniforms.uFlareBoost.value = 0;
+        }
+        if (g.world.sunHalo) g.world.sunHalo.visible = false;
+        if (g.world.sunCorona) g.world.sunCorona.visible = false;
+        if (g.world.oortShell) g.world.oortShell.visible = false;
+      };
     `,
     onFrameJs: `(f, t, total, dt) => {
       ${HERMITE_JS}
-      const g = window.__cosmicGame;
-      const earth = g.world.bodies.get('earth');
-      if (!earth) return;
-      const u = _cruise(f / Math.max(1, total - 1));
-      const ep = earth.worldPos;
-      const rE = earth.radius || 12.07;
-      const sunAng = Math.atan2(-ep.z, -ep.x);
-      // 2.39:1 Cinema Photo Studio framing sunlit Blue Marble Earth + emerald-violet polar aurora + clean starship (zero Saturn repetition!)
-      const az = sunAng + _lerp(0.55, 1.05, u);
-      const el = _lerp(0.32, 0.44, u);
-      const dist = rE * _lerp(3.25, 2.88, u);
-      const cx = ep.x + Math.cos(az) * Math.cos(el) * dist;
-      const cy = ep.y + Math.sin(el) * dist;
-      const cz = ep.z + Math.sin(az) * Math.cos(el) * dist;
-      g.G.speed = 0;
-      g.G.boostT = 0;
-      const bar = document.getElementById('v6-studio-bar');
-      if (bar) bar.style.display = 'none';
-      const vf = document.getElementById('v6-studio-vf');
-      if (vf) vf.style.display = 'none';
-      document.querySelectorAll('#v6-studio-matte .v6-matte-bar').forEach(el => {
-        el.style.setProperty('background', '#000000', 'important');
-        el.style.setProperty('backdrop-filter', 'none', 'important');
-        el.style.setProperty('-webkit-backdrop-filter', 'none', 'important');
-        el.style.setProperty('opacity', '1', 'important');
-      });
+      // Hold crisp live 3D lunar horizon + Earth (0..0.65s), then smoothly match-dissolve into NASA Apollo 8 photograph (0.65..2.35s)
+      const disT = _ease((t - 0.65) / 1.70);
+      window.WitnessPoints?.setDissolve?.(disT * 0.96);
+    }`
+  },
+
+  S15b: {
+    // Witness Points Part 2: Voyager 1 Pale Blue Dot (14 Feb 1990, 6.0 billion km / 40.5 AU, 0.42 deg NAC) - live 3D -> NASA match-dissolve
+    framesOverride: 194,
+    stillAt: 0.72,
+    warmupFrames: 150,
+    setupJs: `
+      ${CLEAN_RESET_JS}
+      window.WitnessPoints.jumpTo('pale_blue_dot', { silent: true });
+      const st = document.createElement('style');
+      st.id = 'v14-trailer-wp-css';
+      st.textContent = \`
+        body > *:not(#game):not(#v14-wp-stage) { display: none !important; }
+        #v14-wp-top, #v14-wp-deck .v14-deck-nav, #v14-wp-realign { display: none !important; }
+      \`;
+      document.head.appendChild(st);
       window.__trailerPreRender = (sc, cam) => {
-        if (window.ENGINE_CONFIG) window.ENGINE_CONFIG.speedStreaks = 0;
-        if (typeof g.world?.setOrbitsEnabled === 'function') g.world.setOrbitsEnabled(false);
-        if (g.orbitalStation?.root) g.orbitalStation.root.visible = false;
-        for (const [id, b] of g.world.bodies) { if (b?.group) b.group.visible = (id === 'earth' || id === 'sun'); }
-        for (const b of g.G.bases || []) { if (b.root) b.root.visible = false; }
-        for (const m of g.world._beltInsts || []) { if (m) m.visible = false; }
-        for (const b of g.world._beltBands || []) { if (b) b.visible = false; }
-        for (const s of g.signatures?.items || []) { if (s?.group) s.group.visible = false; }
-        if (g.world.comet?.group) g.world.comet.group.visible = false;
-        const lc = g.LivingCosmos?.auroras?.get?.('earth');
-        if (lc) { lc.boost = 0.78; if (lc.north) lc.north.visible = false; if (lc.south) lc.south.visible = false; }
-        if (earth.aurora) {
-          earth.aurora.group.visible = true;
-          earth.aurora.mat.uniforms.uOpacity.value = earth.aurora.baseOpacity * 1.18;
-          earth.aurora.mat.uniforms.uBoost.value = 0.78;
+        if (g.composer) {
+          g.composer.flash = 0; g.composer.flare = 0; g.composer.flareBoost = 0;
+          if (g.composer.finalMat?.uniforms?.uFlash) g.composer.finalMat.uniforms.uFlash.value = 0;
+          if (g.composer.finalMat?.uniforms?.uFlare) g.composer.finalMat.uniforms.uFlare.value = 0;
+          if (g.composer.finalMat?.uniforms?.uFlareBoost) g.composer.finalMat.uniforms.uFlareBoost.value = 0;
         }
-        if (earth.atmoMesh) {
-          const sVis = earth.tiltPivot?.scale?.x || 1;
-          earth.atmoMesh.scale.setScalar(rE * 1.020 * sVis);
-          if (earth.atmoMesh.material?.uniforms?.uStrength) earth.atmoMesh.material.uniforms.uStrength.value = 0.64;
-        }
-        if (earth.mesh) earth.mesh.rotation.y = 1.65 + u * 0.20;
-        ${HIDE_FAR_BEACONS_JS}
-        sc.traverse(o => { if (o.isInstancedMesh && ((o.count >= 200 && o.count <= 320) || o.count === 560)) o.visible = false; });
-        g.G.trailT = 999;
-        cam.fov = 42;
-        cam.updateProjectionMatrix();
-        const camP = new THREE.Vector3(cx, cy, cz);
-        const lookP = new THREE.Vector3(ep.x, ep.y + rE * 0.14, ep.z);
-        cam.position.copy(camP);
-        cam.lookAt(lookP);
-        const viewF = lookP.clone().sub(camP).normalize();
-        const viewR = new THREE.Vector3().crossVectors(viewF, new THREE.Vector3(0, 1, 0)).normalize();
-        const viewU = new THREE.Vector3().crossVectors(viewR, viewF).normalize();
-        const shipP = camP.clone()
-          .addScaledVector(viewF, 11.4)
-          .addScaledVector(viewR, _lerp(-3.3, -2.5, u))
-          .addScaledVector(viewU, -0.88);
-        g.G.pos.copy(shipP);
-        g.ship.root.position.copy(shipP);
-        g.ship.root.lookAt(ep.x, ep.y + rE * 0.25, ep.z);
-        g.ship.root.rotateZ(-0.22);
-        g.ship.root.visible = true;
-        ${HIDE_SHIP_RINGS_JS}
-        g.world.followSky(cam.position);
+        if (g.world.sunHalo) g.world.sunHalo.visible = false;
+        if (g.world.sunCorona) g.world.sunCorona.visible = false;
+        if (g.world.oortShell) g.world.oortShell.visible = false;
       };
-      // Snap crisp 2.39:1 ODYSSEY MISSION ARCHIVE gallery postcard cleanly mid-shot without wall-clock dismiss timer!
-      if (f === 110 && !window.__s15Snapped) {
-        window.__s15Snapped = true;
-        try {
-          window.__s15PostcardUrl = window.PhotoStudio.capturePostcard({ style: 'classic', aspect: 'cinema', silent: true, showToast: false });
-        } catch {}
-      }
-      const toast = document.getElementById('v6-studio-toast');
-      if (toast && window.__s15Snapped && window.__s15PostcardUrl && f >= 112) {
-        const img = toast.querySelector('#v6-toast-img');
-        if (img && img.getAttribute('src') !== window.__s15PostcardUrl) img.src = window.__s15PostcardUrl;
-        const ttl = toast.querySelector('#v6-toast-title');
-        if (ttl) ttl.textContent = 'ODYSSEY · MISSION ARCHIVE';
-        const acts = toast.querySelector('.v6-toast-acts');
-        if (acts) acts.style.display = 'none';
-        toast.classList.remove('hidden');
-        toast.classList.add('show');
-        toast.style.display = 'block';
-        toast.style.opacity = '1';
-        toast.style.width = '380px';
-        toast.style.bottom = '156px';
-        toast.style.right = '44px';
-        toast.style.transform = 'none';
-      }
+    `,
+    onFrameJs: `(f, t, total, dt) => {
+      ${HERMITE_JS}
+      // Open with live 3D glowing pale blue pixel inside golden reticle against a subtle whisper of Voyager's sunbeam (0.34) so zero blackdetect fires, then bloom smoothly into the full NASA photograph (0.34 -> 0.98)!
+      const disT = _ease((t - 0.25) / 1.70);
+      window.WitnessPoints?.setDissolve?.(0.34 + disT * 0.64);
     }`
   },
 
@@ -3193,9 +3148,11 @@ async function main() {
     process.exit(1);
   }
   const wantsS14Stitch = targetIds.includes('S14') || (targetIds.includes('S14a') && targetIds.includes('S14b') && targetIds.includes('S14c') && targetIds.includes('S14d'));
+  const wantsS15Stitch = targetIds.includes('S15') || (targetIds.includes('S15a') && targetIds.includes('S15b'));
   const wantsS19Stitch = targetIds.includes('S19') || (targetIds.includes('S19a') && targetIds.includes('S19b'));
   targetIds = targetIds.flatMap(id => {
     if (id === 'S14') return ['S14a', 'S14b', 'S14c', 'S14d'];
+    if (id === 'S15') return ['S15a', 'S15b'];
     if (id === 'S19') return ['S19a', 'S19b'];
     return [id];
   });
@@ -3207,7 +3164,7 @@ async function main() {
   const results = [];
   try {
     for (const id of targetIds) {
-      const parentId = /^S14[abcd]$/.test(id) ? 'S14' : (/^S19[ab]$/.test(id) ? 'S19' : id);
+      const parentId = /^S14[abcd]$/.test(id) ? 'S14' : (/^S15[ab]$/.test(id) ? 'S15' : (/^S19[ab]$/.test(id) ? 'S19' : id));
       const shot = STORYBOARD.shots.find(s => s.id === parentId);
       const recipe = SHOT_RECIPES[id];
       if (!shot || !recipe) {
@@ -3272,6 +3229,32 @@ async function main() {
       const stB = path.join(STILLS_DIR, 'S14b.png');
       if (fs.existsSync(stB)) fs.copyFileSync(stB, path.join(STILLS_DIR, 'S14.png'));
       console.log(`[S14 STITCH OK] ${outS14} (614 frames / 10.233 s via 3x 0.50s optical fades)`);
+    }
+  }
+
+  // Seamlessly stitch S15a (Apollo 8 Earthrise 1968) + S15b (Voyager 1 Pale Blue Dot 1990)
+  // with 0.50s (30f) optical cross-dissolve -> EXACT 362 frames (6.033 s) into S15.mp4!
+  if (wantsS15Stitch) {
+    const a = path.join(CLIPS_DIR, 'S15a.mp4');
+    const b = path.join(CLIPS_DIR, 'S15b.mp4');
+    if (fs.existsSync(a) && fs.existsSync(b)) {
+      const outS15 = path.join(CLIPS_DIR, 'S15.mp4');
+      // 198 + 194 - 30 = 362 frames (6.033 s EXACT!)
+      const fc = [
+        '[0:v]fps=60,settb=1/60,setpts=PTS-STARTPTS,format=yuv420p[a]',
+        '[1:v]fps=60,settb=1/60,setpts=PTS-STARTPTS,format=yuv420p[b]',
+        '[a][b]xfade=transition=fade:duration=0.50:offset=2.800000,settb=1/60,trim=start_frame=0:end_frame=362,setpts=PTS-STARTPTS[v]'
+      ].join(';');
+      execFileSync(FFMPEG, [
+        '-y', '-loglevel', 'error',
+        '-i', a, '-i', b,
+        '-filter_complex', fc, '-map', '[v]',
+        '-c:v', 'libx264', '-preset', 'fast', '-crf', '14', '-pix_fmt', 'yuv420p',
+        outS15
+      ]);
+      const stA = path.join(STILLS_DIR, 'S15a.png');
+      if (fs.existsSync(stA)) fs.copyFileSync(stA, path.join(STILLS_DIR, 'S15.png'));
+      console.log(`[S15 STITCH OK] ${outS15} (362 frames / 6.033 s via 0.50s optical fade)`);
     }
   }
 
