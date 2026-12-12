@@ -1,5 +1,5 @@
-// Odyssey v13.0 — Offline-Ready Service Worker
-const CACHE_NAME = 'odyssey-v13-cache';
+// Odyssey v14.0 — Offline-Ready Service Worker
+const CACHE_NAME = 'odyssey-v14-cache';
 
 const PRECACHE_URLS = [
   './index.html',
@@ -7,7 +7,15 @@ const PRECACHE_URLS = [
   './icon-192.png',
   './icon-512.png',
   './icon-192.svg',
-  './icon-512.svg'
+  './icon-512.svg',
+  './sky-media/history/apollo8_earthrise.jpg',
+  './sky-media/history/voyager_pale_blue_dot.jpg',
+  './sky-media/history/cassini_earth_smiled.jpg',
+  './sky-media/history/hubble_deep_field.jpg',
+  './sky-media/history/pluto_heart_nh.jpg',
+  './sky-media/history/apollo11_aldrin.jpg',
+  './sky-media/history/voyager_golden_record.jpg',
+  './sky-media/worlds/comet_67p.jpg'
 ];
 
 self.addEventListener('install', (event) => {
